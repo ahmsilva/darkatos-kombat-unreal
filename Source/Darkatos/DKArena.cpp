@@ -116,8 +116,8 @@ void ADKArena::Tempestade(float K)
 	Sol->SetIntensity(ForcaSol * (1 - 0.654f * K)); ClaraoCeu(1 - 0.467f * K); Sol->SetLightColor(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K)); Nevoa->SetFogInscatteringColor(FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K));
 }
 
-/** a luz que vem do céu; lá a cor dela é sempre a mesma, aqui sai da foto do céu e na tempestade ficaria roxa e escura demais */
-void ADKArena::ClaraoCeu(float X) { const float K = FMath::Max(Escuro, 0.f); LuzCeu->SetIntensity(ForcaCeu * X * (1 + 3.4f * K)); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, FLinearColor(0.64f, 1.f, 0.44f), K)); }
+/** a luz que vem do céu; a cor dela não muda na tempestade (M_Ceu mostra o céu de dia para quem mede a luz) */
+void ADKArena::ClaraoCeu(float X) { LuzCeu->SetIntensity(ForcaCeu * X); }
 
 void ADKArena::Luz(const dk::Cena* C)
 {
