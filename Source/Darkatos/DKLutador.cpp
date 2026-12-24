@@ -5,6 +5,7 @@
 #include "DKPonte.h"
 #include "DKRastro.h"
 #include "DKSom.h"
+#include "Regras/Cena.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -22,6 +23,7 @@ namespace
 		dk::V Ponto(const FVector& P) const { return Dono->L->pos + DK::DeLugar(P - Dono->GetActorLocation()); }
 		virtual dk::V mao(bool bDireita) override { return Ponto(Dono->Osso(bDireita ? "RightHand" : "LeftHand")); }
 		virtual dk::V rosto(int Lado) override { return Ponto(Lado ? Dono->Olho(Lado) : (Dono->Olho(1) + Dono->Olho(-1)) * 0.5); }
+		virtual dk::V cabo() override { return Dono->L->cfg.espada ? Ponto(Dono->Lamina(0.f)) : mao(true); }
 		virtual dk::V ponta() override { return Dono->L->cfg.espada ? Ponto(Dono->Lamina(ADKLutador::PontaDaLamina)) : mao(true); }
 	};
 	bool E(dk::Est X, std::initializer_list<dk::Est> Lista) { for (dk::Est Y : Lista) if (X == Y) return true; return false; }
@@ -98,9 +100,10 @@ void ADKLutador::Vestir(const FString& Id)
 void ADKLutador::Reiniciar() { Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; bCorrendo = false; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
 
 /* ---------- quadro a quadro ---------- */
-void ADKLutador::Mostrar(float Dt, float DtLuta, float Entre)
+void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 {
 	if (!L) return;
+	Entre = Agora; const dk::Cena* C = L->jogo.cena.get(); if (const bool bSome = C && !C->visivel[L->lado]; IsHidden() != bSome) SetActorHiddenInGame(bSome);
 	// entre dois passos das regras mostra o meio do caminho; teletransporte não tem meio
 	dk::V P = L->pos, Olhar = L->dir; T = L->t;
 	if ((L->pos - L->posAntes).tam() < 1.8) { P = L->posAntes; P.rumo(L->pos, Entre); }
@@ -143,6 +146,12 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 	using dk::Est;
 	const V3 Pes = Metros(GetActorLocation()), Meio = Pes + V3(0, 0, L->cfg.altura * 0.6); const FLinearColor Cor = DK::Cor(L->cfg.cor), CorR = DK::Cor(L->cfg.corRaio); ADKEfeitos& Fx = *Efeitos;
 	Raio(DtLuta);
+	if (const dk::Cena* C = L->jogo.cena.get())
+	{
+		if (!C->visivel[L->lado]) { AuraAgora = 0.f; return; }
+		if (C->olhos.ativo && &C->a == L) FeixeDosOlhos(V3(DK::Dir(C->olhos.orig)) + V3(DK::Dir(C->olhos.dir)) * FMath::Max(C->olhos.comp, 1.0), C->olhos.comp, C->olhos.larg, C->olhos.t);
+		if (C->brilhoOlhos.quem == L->lado) for (int32 l : { 1, -1 }) { const V3 O = Metros(Olho(l)), D = V3(DK::Dir(L->jogo.camera)) - O; Fx.Ponto(O + D * FMath::Min(0.3f, 0.09f / FMath::Max(D.Size(), 0.01f)), CorR, C->brilhoOlhos.tam); } // um pouco à frente do rosto
+	}
 
 	AuraAgora += (static_cast<float>(L->aura) - AuraAgora) * DK::Amort(12.f, DtLuta);
 	if (DtLuta > 0.f) { const V3 V = V3::Dist(Antes, Pes) < 5.f ? ((Antes - Pes) / DtLuta).GetClampedToMaxSize(34.f) * 0.055f : V3::ZeroVector; Puxa += (V - Puxa) * DK::Amort(10.f, DtLuta); Antes = Pes; }
@@ -181,7 +190,7 @@ void ADKLutador::Pouso(float DtLuta)
 	if (Y > 0.06) { Voou = FMath::Max(Voou, Y); if (Q < 120) Queda = FMath::Max(Q, Queda * FMath::Exp(-DtLuta * 2.5)); return; }
 	if (Voou <= 0) return;
 	const double V = Q < 120 ? FMath::Max(Q, Queda) : 0.0;
-	if (Voou > 0.35 && V > 1 && !E(L->estado, { dk::Est::caido, dk::Est::arremessado, dk::Est::preso, dk::Est::cine })) { if (Som) Som->Tocar(V > 20 ? TEXT("pouso_forte") : TEXT("pouso")); if (V > 7) TPouso = 0.f; }
+	if (Voou > 0.35 && V > 1 && !E(L->estado, { dk::Est::caido, dk::Est::arremessado, dk::Est::preso }) && !(L->estado == dk::Est::cine && L->jogo.cena && &L->jogo.cena->a != L)) { if (Som) Som->Tocar(V > 20 ? TEXT("pouso_forte") : TEXT("pouso")); if (V > 7) TPouso = 0.f; }
 	Voou = Queda = 0.0;
 }
 
@@ -287,10 +296,8 @@ void ADKLutador::Pose(float DtLuta)
 		if (!L->cfg.repouso.empty()) { if (T < 1.9) Marcar(TEXT("Vitoria"), T, 0.25f); else Tocar(TEXT("Repouso"), 0.25f); }
 		else if (!L->cfg.postura.empty()) Tocar(TEXT("Repouso"), 0.35f);
 		else Tocar(bAr ? TEXT("Voo_Parado") : TEXT("Pose_Heroi"), 0.35f); break;
-	case Est::cine: // cena provisória: um bate, o outro apanha
-		if (bReagiu) { Reage(); break; }
-		if (L->alvo->nReacao != BatidaCena) { BatidaCena = L->alvo->nReacao; const auto& Bate = L->estilo().solto.at(BatidaCena % 5 == 4 ? 'c' : 's'); Marcar(FString(bAr ? TEXT("Ar_") : TEXT("Golpe_")) + DK::Texto(Bate[BatidaCena % Bate.size()]->id), 0.12f, 0.03f, true); }
-		if (UDKAnim* A = Cast<UDKAnim>(Malha->GetAnimInstance())) if (A->Camadas.Num()) A->Camadas.Last().Ritmo = 1.f;
+	case Est::cine: // a cena inteira é uma animação só, gravada com cada um no seu papel
+		if (const dk::Cena* C = L->jogo.cena.get()) Marcar(FString(&C->a == L ? TEXT("Cena_") : TEXT("Cena_Vitima_")) + UTF8_TO_TCHAR(C->nomeCena()) + (C->final ? TEXT("_Final") : TEXT("")), C->mostrador(Entre), 0.06f);
 		break;
 	default: break;
 	}
@@ -304,6 +311,7 @@ void ADKLutador::UsarEspada(float DtLuta)
 	if (L->estado == Est::ataque && L->golpe && L->golpe->esp && !(L->aprox > 0.05 && T < 0.05)) { bQuer = true; bRisca = T > L->golpe->bate * 0.45 && T < L->golpe->bate + 0.14; Forca = L->golpe->lanca > 0 ? 0.8f : 0.3f; }
 	else if (L->estado == Est::raio) { bQuer = true; Forca = 1.f; }
 	else if (L->estado == Est::trovao && L->golpeT) { bQuer = L->golpeT->fase > 0 && !(L->golpeT->fase == 2 && L->golpeT->t > 0.38); bRisca = bQuer && L->golpeT->fase == 2 && L->golpeT->t < 0.12; Forca = 1.f; }
+	else if (L->estado == Est::cine && L->jogo.cena) { const auto& S = L->jogo.cena->espada[L->lado]; bQuer = S.fora; bRisca = S.risca; Forca = S.carga; }
 	if (bQuer) TFora = 0.22f; else if ((TFora -= DtLuta) > 0.f && E(L->estado, { Est::livre, Est::ataque })) bQuer = true; // demora um instante para guardar
 	if (bFora != bQuer)
 	{
@@ -326,6 +334,11 @@ FVector ADKLutador::BocaDoRaio() const
 	return L->cfg.duasMaos ? (Osso("RightHand") + Osso("LeftHand")) * 0.5 : Osso("RightHand");
 }
 
+void ADKLutador::FeixeDosOlhos(const V3& Fim, float Comp, float Larg, float Tempo)
+{
+	for (int32 i = 0; i < 2; i++) { const V3 O = Metros(Olho(i ? -1 : 1)), D = Fim - O; Efeitos->Raio(O, D, Comp > 0 ? D.Size() : 0.f, Larg * (Comp > 0 ? 0.1f : 0.075f), Tempo + i, DK::Cor(L->cfg.corRaio), L->lado * 0.37f + i * 0.5f, 14.f * Larg / 0.62f); }
+}
+
 /** raio forte (I) ou laser (K segurado), conforme verRaio() de src/lutador.js. Dos olhos saem dois feixes finos que se encontram na ponta; das mãos e da espada, um só, grosso */
 void ADKLutador::Raio(float DtLuta)
 {
@@ -340,7 +353,7 @@ void ADKLutador::Raio(float DtLuta)
 		for (int32 i = Vezes(0.7f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal(); Efeitos->Brilho(Meio + D * 1.6f, D * -6.f, Cor, 0.16f, 0.26f); }
 	}
 	const V3 Fim = Metros(DK::Lugar(R->orig)) + Dir * FMath::Max(Comp, 1.f); const float Sorteio = L->lado * 0.37f;
-	if (L->cfg.olhos) for (int32 i = 0; i < 2; i++) { const V3 O = Metros(Olho(i ? -1 : 1)), D = Fim - O; Efeitos->Raio(O, D, Comp > 0 ? D.Size() : 0.f, Larg * (Comp > 0 ? 0.1f : 0.075f), Tempo + i, Cor, Sorteio + i * 0.5f, 14.f * Larg / 0.62f); }
+	if (L->cfg.olhos) FeixeDosOlhos(Fim, Comp, Larg, Tempo);
 	else { const V3 D = Fim - Meio; Efeitos->Raio(Meio, Comp > 0 ? D : Dir, Comp > 0 ? D.Size() : 0.f, Larg, Tempo, Cor, Sorteio); }
 	if (L->laser && R->solo && Comp > 0) for (int32 i = Vezes(1.f / 6.f, DtLuta); i > 0; i--) Efeitos->Pedra(Fim, 1, 0.5f, 6.f);
 }

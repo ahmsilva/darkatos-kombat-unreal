@@ -18,6 +18,14 @@ public:
 	bool Falar(const FString& Quem, const FString& Rival, const FString& Evento);
 	void Narrar(const FString& Evento);
 	float DuracaoNarrador(const FString& Evento);
+	/** a gravação mais comprida desta fala, em segundos */
+	float DuracaoFala(const FString& Quem, const FString& Rival, const FString& Evento);
+	/** quanto falta para esta pessoa acabar de falar */
+	float RestaFala(const FString& Quem) const;
+	/** ninguém mais fala; os outros sons continuam */
+	void CalarVozes();
+	/** efeitos bem baixos por um tempo, para o narrador aparecer */
+	void Abafar(float Segundos) { FimAbafado = Agora() + Segundos; }
 	void Tick();
 	void Calar();
 private:
@@ -27,6 +35,8 @@ private:
 	TArray<USoundBase*> Versoes(const FString& Nome);
 	bool Dizer(const FString& Quem, const FString& Evento, const FRegra& R);
 	double Agora() const;
+	float Volume() const { return FMath::Lerp(0.25f, 1.f, FMath::Clamp(static_cast<float>(Agora() - FimAbafado) / 0.6f, 0.f, 1.f)); }
+	double FimAbafado = -9.0;
 	TMap<FString, int32> Sons, Ultimo;
 	TMap<FString, float> Lacos;
 	TMap<FString, double> Quando, FimLaco;

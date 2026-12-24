@@ -57,7 +57,7 @@ void UDKSom::Tocar(const FString& Nome)
 		USoundBase* S = Abrir(Nome + TEXT("_laco"));
 		if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true;
 		if (C) C->Stop();
-		C = S ? UGameplayStatics::CreateSound2D(Onde, S, VolEfeito, 1.f, 0.f, nullptr, false, false) : nullptr;
+		C = S ? UGameplayStatics::CreateSound2D(Onde, S, VolEfeito * Volume(), 1.f, 0.f, nullptr, false, false) : nullptr;
 		if (C) C->FadeIn(0.05f, 1.f, S->GetDuration() < 100.f ? FMath::FRand() * S->GetDuration() : 0.f);
 		return;
 	}
@@ -68,7 +68,7 @@ void UDKSom::Tocar(const FString& Nome)
 	int32& U = Ultimo.FindOrAdd(Nome, -1);
 	if (*Quantos > 1 && i == U) i = (i + 1) % *Quantos;
 	U = i;
-	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, VolEfeito, Nome == TEXT("gongo") ? 1.f : FMath::FRandRange(0.95f, 1.05f));
+	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, VolEfeito * Volume(), Nome == TEXT("gongo") ? 1.f : FMath::FRandRange(0.95f, 1.05f));
 }
 
 void UDKSom::Tick()
@@ -80,9 +80,25 @@ void UDKSom::Tick()
 void UDKSom::Calar()
 {
 	for (auto& P : Tocando) if (P.Value) P.Value->Stop();
+	FimAbafado = -9.0; CalarVozes();
+}
+
+void UDKSom::CalarVozes()
+{
 	for (auto& P : Boca) if (P.Value) P.Value->Stop();
 	for (auto& P : Vozes) P.Value.Fim = -1.0;
 }
+
+float UDKSom::DuracaoFala(const FString& Quem, const FString& Rival, const FString& Evento)
+{
+	const FString Dele = Evento + TEXT("_") + Rival; const TMap<FString, FRegra>* F = Falas.Find(Quem); TArray<USoundBase*> L;
+	if (F && F->Contains(Dele)) L = Versoes(Quem + TEXT("_") + Dele);
+	if (!L.Num()) L = Versoes(Quem + TEXT("_") + Evento);
+	float D = 0.f; for (const USoundBase* S : L) D = FMath::Max(D, S->GetDuration());
+	return D;
+}
+
+float UDKSom::RestaFala(const FString& Quem) const { const FVoz* V = Vozes.Find(Quem); return V ? FMath::Max(0.0, V->Fim - Agora()) : 0.f; }
 
 bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R)
 {

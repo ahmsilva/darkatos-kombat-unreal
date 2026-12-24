@@ -1,0 +1,1 @@
+float3 n = normalize(WSDemote(Lugar) - WSDemote(Centro)).xzy, p = E.gira(n, float3(0, 1, 0), -giro), c = tF.SampleLevel(tFSampler, E.mapa(p), 0).rgb; c = pow(max(c, 0), 1.15) * 1.9 * (0.86 + 0.28 * E.fb(p * 38)); return E.tela(c * (0.03 + 1.1 * K.sv(-0.06, 0.75, dot(n, normalize(float3(-0.6, 0.45, 0.66))))));

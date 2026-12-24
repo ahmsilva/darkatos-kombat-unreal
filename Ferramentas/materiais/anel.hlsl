@@ -1,0 +1,1 @@
+float r = length(UV), w = 0.03 + onda * 0.07, k = (1 - K.sv(0, w, abs(r - onda))) * (0.6 + 0.6 * E.n3(float3(E.rumo(UV) * 9, 1))); Alfa = saturate(k * (1 - K.sv(0.45, 1, onda)) * step(0.001, onda)); return E.tela(lerp(float3(1, 0.45, 0.12), float3(1, 0.95, 0.8), saturate(k))) * 2.4 * Alfa;

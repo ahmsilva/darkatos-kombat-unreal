@@ -44,6 +44,8 @@ private:
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);
 	void Raio(float DtLuta);
+	/** visão de calor: dois feixes finos que se encontram em Fim, em metros */
+	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
 	void UsarEspada(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
@@ -61,10 +63,10 @@ private:
 	TSharedPtr<dk::Corpo> Pontos;
 	FString Pasta;
 	FVector3f Puxa = FVector3f::ZeroVector, Antes = FVector3f::ZeroVector; // o movimento puxa as chamas da aura para trás, em metros
-	double T = 0.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
+	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
-	int32 ReacaoVista = 0, GuardaVista = 0, BatidaCena = 0, SocoVisto = 0;
+	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false;
 	bool bRecua = false, bPique = false, bCorrendo = false;
 	const void* GolpeVisto = nullptr;

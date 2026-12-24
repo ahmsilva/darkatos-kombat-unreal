@@ -1,0 +1,152 @@
+#pragma once
+// As cenas: os ataques especiais (src/especial.js), as cenas finais (src/finais.js) e a matemática do dragão (src/fera.js).
+// Aqui fica o que acontece e onde: danos, posições, câmera e o estado do céu. Quem desenha é o DKCena.cpp.
+#include "Regras.h"
+
+namespace dk
+{
+/** lugar, giro e tamanho de uma peça: três eixos e a origem */
+struct Eixos
+{
+	V x{ 1, 0, 0 }, y{ 0, 1, 0 }, z{ 0, 0, 1 }, o;
+	V dir(const V& p) const { return x * p.x + y * p.y + z * p.z; }
+	V ponto(const V& p) const { return dir(p) + o; }
+	Eixos operator*(const Eixos& f) const { Eixos r; r.x = dir(f.x); r.y = dir(f.y); r.z = dir(f.z); r.o = ponto(f.o); return r; }
+	/** lugar e giros em x, y e z, nesta ordem, como no original */
+	static Eixos de(const V& lugar, double gx = 0, double gy = 0, double gz = 0);
+};
+
+/** O dragão de raios: guarda a pose e responde onde está cada peça */
+struct Fera
+{
+	static constexpr double COMP = 13;
+	static constexpr int ESPINHOS = 33, PRESOS = ESPINHOS + 5; // espinhos das costas, quatro patas e a ponta da cauda
+	bool visivel = false;
+	V pos; double giro = 0, inclina = 0, esc = 5;        // grupo inteiro: virar para o lado e depois embicar
+	double t = 0, a = 1, nasce = 1;                      // tempo dos veios, transparência e quanto já tomou forma
+	double f = 0, ruge = 0, mergulho = 0;                // fase da onda, boca aberta e corpo esticado
+	void voar(double passo, double r = 0, double m = 0) { f = passo * 3.6; ruge = r; mergulho = m; }
+
+	static double grossura(double s);
+	V espinha(double s) const;
+	Eixos raiz() const;
+	Eixos preso(int i) const;                            // em relação à raiz
+	Eixos cranio() const;
+	Eixos boca() const { return Eixos::de({ 0, -0.12, 0.06 }, 0.1 + std::fmax(ruge, mergulho * 0.8) * 0.6); }  // em relação ao crânio
+	Eixos fio(int lado, int i) const;                    // gomo i do bigode, em relação ao anterior (o 0, ao crânio)
+	Eixos coxa(int i) const;                             // pata i, em relação ao preso dela
+	Eixos canela(int i) const;                           // em relação à coxa
+	V goela() const { return (raiz() * cranio()).ponto({ 0, -0.12, 0.62 }); }
+	V garra(int i) const { i %= 4; return (raiz() * preso(ESPINHOS + i) * coxa(i) * canela(i)).ponto({ 0, -0.5, 0.35 }); }
+	static constexpr int PONTAS = 9;
+	V ponta(int i) const;                                // galhada, bigodes e cauda: de onde saem faíscas
+	static Fera entre(const Fera& x, const Fera& y, double u);
+};
+
+/** o espaço das cenas finais, bem longe da arena */
+enum class Espaco { nenhum, terra, lua, sol, noite };
+
+class Cena
+{
+public:
+	enum Qual { tempestade, aco, flash };
+	Cena(Partida& jogo, Lutador& a, Lutador& v);
+	void passo(double dt);
+	/** a cena acabou e a luta volta */
+	bool acabou = false;
+
+	Partida& jogo; Lutador &a, &v; Qual qual = aco;
+	int i = -1; double t = 0, relogio = 0, relogioAntes = 0, dado = 0; // relogio: segundos desde o começo do especial ou, depois da troca, do final; é o tempo das animações gravadas
+	 bool final = false, matou = false;
+	V dir, lado;
+	struct { V pos, olha, posAntes, olhaAntes; double fov = 50, k = 8; bool corte = true; } cam;
+
+	/* só para a imagem */
+	struct Feixe { bool ativo = false; V orig, dir; double comp = 0, larg = 0, t = 0; } rv, rv2, olhos; // olhos: a visão de calor, que vira dois feixes finos
+	struct { bool fora = false, risca = false; double carga = 0; } espada[2];                          // pela posição (lado) do lutador
+	bool visivel[2] = { true, true };
+	double nublado = 0, tNublado = 0;
+	bool ceu = true, luzPropria = false; double sol = 2.6, luzCeu = 1.5;                               // luzPropria: a cena manda na luz em vez do céu
+	Fera fera, feraAntes;
+	Espaco espaco = Espaco::nenhum; V centro;
+	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
+	struct { double t = 0, brilho = 1, furo = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; } astro;
+	struct { int quem = -1; double tam = 0; } brilhoOlhos;
+	bool legenda = false; int cartao = 0;                                                               // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
+	/** onde as animações gravadas estão entre dois passos */
+	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : "tempestade"; }
+	const char* nomeFinal() const { return qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Noite sem Lua"; }
+	const char* textoFinal() const { return qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
+	/** alguma pedra tampa a câmera? */
+	bool tampa(const Pedra& q) const;
+
+	static constexpr double RT = 60, RL = 8.5, RS = 55; // raios da Terra, da lua e do sol
+	static V longe() { return { 0, 3000, 0 }; }
+private:
+	/* ferramentas dos roteiros, com os nomes do original */
+	double ale(double x, double y);
+	bool sorte(double p);
+	V solto(double r = 1) { return V{ ale(-r, r), ale(-r, r), ale(-r, r) }; }
+	void prox();
+	void fim();
+	void ini();
+	void quadro(double k, double dt);
+	void olhar(Lutador& q, const V& d) { q.dir.set(d.x, 0, d.z); q.dir.normaliza(); }
+	void viraLado() { lado = dir.cruz({ 0, 1, 0 }); }
+	void acharEspaco(double d);
+	void encara(double longe);
+	void filma(const V& alvo, double frente, double l, double alto, double oy, double fov, double k, bool corte);
+	void corta(bool sim = true) { if (sim) cam.corte = true; }
+	void dano(double n);
+	void bate(const V& p, double f, double gelo);
+	struct Alvo { Pedra* q; double d; };
+	std::vector<Alvo> pedrasNoCaminho(const V& p0, std::initializer_list<double> dist);
+	void quebrarPerto(double raio);
+	void limparPerto(const V& p, double raio);
+	void maos(V& o, double frente);
+	double raioOlhos(double comp, double larg);
+	void apaga() { rv.ativo = rv2.ativo = olhos.ativo = false; a.pararRaio(); }
+	void mostrar(Feixe& f, const V& o, const V& d, double comp, double larg, double tempo) { f = { true, o, d, comp, larg, tempo }; }
+	void ceuFecha(double k, double tempo) { nublado = k; tNublado = tempo; }
+	void corteEspada(bool risca, double carga) { auto& e = espada[a.lado]; e.fora = true; e.risca = risca; e.carga = carga; }
+	/* efeitos */
+	void tocar(const char* n) { jogo.saida.tocar(n); }
+	void fala(const char* ev) { jogo.saida.fala(a.lado, ev); }
+	void clarao(double k) { jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", k, 0); }
+	void tremor(double k) { jogo.tremor = std::fmax(jogo.tremor, k); }
+	void impacto(const V& p, const std::string& cor, double f) { jogo.saida.efeito(Fx::Impacto, p, {}, cor, f, 0); tremor(0.08 + f * 0.2); }
+	void onda(const V& p, const std::string& cor, double r, double dura) { jogo.saida.efeito(Fx::Onda, p, {}, cor, r, dura); }
+	void explosao(const V& p, const std::string& cor, double r) { jogo.saida.efeito(Fx::Explosao, p, {}, cor, r, 0); tremor(std::fmin(1.0, r * 0.14)); }
+	void po(const V& p, double f) { jogo.saida.efeito(Fx::Po, p, {}, "#b0906b", f, 0); }
+	void sumico(const V& p, const std::string& cor) { jogo.saida.efeito(Fx::Sumico, p, {}, cor, 1, 0); }
+	void pedra(const V& p, int n, double esp, double forca) { jogo.saida.lascas(p, n, esp, forca); }
+	void marcar(const V& p, double r, const char* cor = "#6e4a2c") { jogo.saida.marcar(p, r, cor); }
+	void corte(const V& p, const std::string& cor, double ang, double tam, double dura) { jogo.saida.corte(p, cor, ang, tam, dura); }
+	void relampago(const V& p, const V& ate, const std::string& cor, double larg, double dura, double torto) { jogo.saida.relampago(p, ate, cor, larg, dura, torto); }
+	void faiscas(const V& p, const std::string& cor, double raio, int n, double larg);
+	void brilho(const V& p, const V& vel, const std::string& cor, double tam, double vida) { jogo.saida.brilho(p, vel, cor, tam, vida); }
+	void poeira(const V& p, const V& vel, const char* cor, double tam, double vida, double cresce, double alfa) { jogo.saida.poeira(p, vel, cor, tam, vida, cresce, alfa); }
+	void faiscarFera(int n);
+	/* roteiros: ini_ e passo_ de cada cena */
+	void iniTempestade(); void passoTempestade(double k, double dt);
+	void iniAco(); void passoAco(double k, double dt);
+	void iniFlash(); void passoFlash(double k, double dt);
+	/* cenas finais */
+	void iniFinal(); void passoFinal(double k, double dt);
+	void estouro(double r1, double r2, double r3, const char* cor2, const char* marca);
+	void aoEspaco(Espaco qualE);
+	void mostrarAstro(Espaco qualE, const V& onde);
+	void passoTerra(double dt, double racha, double ex);
+	void fixa(double z, double x = 0);
+	void encerramento(double t0);
+
+	/* o que um trecho deixa para o outro */
+	double vozEm = -1; bool temVoz = true;
+	V p0, alto, casa, chao, de, ate, d3, va, a1, alvoRaio, rOrig, rDir;
+	int n = -1, ang = -99, ang2 = -99, longeE = -1, passoF = 0;
+	double tick = 0, y0 = 0, luz = 0;
+	bool som = false, berrou = false, bateu = false, foi = false, caiu = false, vira = false, forte = false, guardou = false, apagou = false;
+	std::vector<Alvo> pedras;
+};
+}

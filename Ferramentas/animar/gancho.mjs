@@ -10,6 +10,7 @@ registerHooks({
     // todos os golpes pelo nome que têm no código, e um aviso a cada som pedido
     if (u.endsWith('/src/golpes.js')) s += '\nexport const TODOS = { ' + [...s.matchAll(/[\s,](\w+) = (?:G\(|\{ \.\.\.kiPerto)/g)].map((m) => m[1]).join(', ') + ' };';
     if (u.endsWith('/src/som.js')) s = s.replace('export function tocar(n) {', 'export function tocar(n) { globalThis.aoTocar?.(n);') + '\nexport { SONS, LACOS };';
+    if (u.endsWith('/src/som.js')) s = s.replace('export function dizer(id, ev) {', 'export function dizer(id, ev) { globalThis.aoDizer?.(id, ev);').replace('export const duracaoFala = (id, ev) => ', 'export const duracaoFala = (id, ev) => globalThis.duracaoFixa ?? ');
     if (u.endsWith('/src/lutador.js')) s += '\nexport { INVESTIDA };';
     return { format: 'module', source: s, shortCircuit: true }; },
 });

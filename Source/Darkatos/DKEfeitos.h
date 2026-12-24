@@ -37,6 +37,10 @@ public:
 	void Chuva(const V3& P, const FLinearColor& Cor, int32 N, float Forca, const FFagulhaOp& O);
 	void Relampago(const V3& A, const V3& B, const FLinearColor& Cor, float Larg = 0.05f, float Dura = 0.12f, float Torto = 0.07f);
 	void Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg);
+	/** risco de lâmina; Ang em radianos */
+	void Corte(const V3& P, const FLinearColor& Cor, float Ang, float Tam, float Dura);
+	/** as pedrinhas soltas somem em Resta segundos */
+	void LascasSomem(float Resta) { for (FLasca& L : Lascas) L.Vida = FMath::Min(L.Vida, Resta); }
 	void Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
 	void Impacto(const V3& P, const FLinearColor& Cor, float Forca);
 	void Explodir(const V3& P, FLinearColor Cor, float R);
@@ -82,7 +86,7 @@ private:
 	TArray<FLasca> Lascas; int32 VezLasca = 0; bool bHaLascas = false;
 	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora;
 	float Relogio = 0.f;
-	enum ELote { LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, NLotes };
+	enum ELote { LSombra, LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, NLotes };
 	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rochas;

@@ -1,6 +1,6 @@
 # Darkatos Kombat no Unreal
 
-Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. A arena e todos os efeitos (energia, fogo, explosões, poeira, pedras que quebram, ondas de choque) também são os do original. Ainda provisórios: cenas dos especiais, finais, menus e modos.
+Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. A arena e todos os efeitos (energia, fogo, explosões, poeira, pedras que quebram, ondas de choque) também são os do original, assim como os três especiais e as três cenas finais (Fim do Mundo, do Dedos; Último Pôr do Sol, do Marcão; Noite sem Lua, do Boris). Ainda provisórios: menus, modos e música.
 
 **Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. São três grupos (0 Dedos, 1 Marcão, 2 Boris): `-DKGrupo=1 -DKSoUm` roda um só e `-DKPasso=Combo_S+Raio` escolhe os passos. Para abrir com uma dupla, `-DKEu=boris -DKRival=marcao`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
 
@@ -52,8 +52,10 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKModo.cpp` | Liga as regras à tela: comandos, atalhos, a ordem de cada quadro |
 | `Source/Darkatos/DKArena.cpp` | Céu, sol, neblina, chão, mar, montanhas, pedras, capim, marcas no chão e a imagem final |
 | `Source/Darkatos/DKEfeitos.cpp` | Todos os efeitos: partículas, fogo, fagulhas, relâmpagos, ondas, lascas e luzes |
+| `Source/Darkatos/Regras/Cena.cpp`, `Fera.cpp` | Os especiais e os finais: tempos, câmera, golpes e o movimento do dragão |
+| `Source/Darkatos/DKCena.cpp` | Mostra o dragão, a Terra, a lua, o sol e as estrelas |
 | `Source/Darkatos/DKLote.cpp` | Desenha centenas de peças de efeito de uma vez, para uma ou mais câmeras |
-| `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` |
+| `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` ou, para o dragão e o espaço, com `cenas` |
 | `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp`, `DKSom.cpp` | Câmera, placar, sons e falas |
 | `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Passagem entre animações, pano da capa e fita da lâmina |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
@@ -68,11 +70,15 @@ Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar
 
 ## Animações
 
-As animações de `Fonte/Modelos/SK_*.glb` (102 do Dedos, 100 do Marcão, 107 do Boris) são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica em cada quadro; a espada sai de `espada.mjs` e as texturas de `texturas.py`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/<Lutador>/Anim`.
+As animações de `Fonte/Modelos/SK_*.glb` (110 do Dedos, 108 do Marcão, 115 do Boris) são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica em cada quadro; a espada sai de `espada.mjs` e as texturas de `texturas.py`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/<Lutador>/Anim`.
+
+Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Cena_<cena>_Final` para quem ataca, `Cena_Vitima_<cena>` e `Cena_Vitima_<cena>_Final` para quem apanha. O tempo delas é o da cena: se mudar a duração de uma parte em `Cena.cpp`, grave de novo.
 
 ## Arena
 
 `JOGO=<pasta do original> node Ferramentas/arena/exportar.mjs <pasta deste projeto>` tira do jogo do navegador o chão, as montanhas, as 24 pedras, o capim e as texturas, nos mesmos lugares e tamanhos, e grava em `Fonte/Arena`. `Ferramentas/importar.py` leva para o Unreal.
+
+`JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o que só aparece nas cenas: o dragão (`Content/Dados/fera.bin`), a Terra em pedaços, a lua e o sol.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
 

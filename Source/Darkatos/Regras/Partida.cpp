@@ -1,5 +1,5 @@
 // Tradução da simulação de src/main.js: rounds, relógio, tiros, disputa de raios e nocaute.
-#include "Regras.h"
+#include "Cena.h"
 #include <random>
 
 namespace dk
@@ -40,7 +40,7 @@ Pedra* Partida::pedraEm(const V& p, double folga)
 	return nullptr;
 }
 void Partida::quebrar(Pedra& p) { p.viva = false; tremor = std::fmax(tremor, 0.6); saida.efeito(Fx::Quebrar, { p.x, p.h * 0.5, p.z }, {}, "#a98663", p.r, p.h); }
-void Partida::dentro(V& p) const { const double h = hipo(p.x, p.z); if (h > R.raioArena) { p.x *= R.raioArena / h; p.z *= R.raioArena / h; } }
+void Partida::dentro(V& p, double r) const { if (r <= 0) r = R.raioArena; const double h = hipo(p.x, p.z); if (h > r) { p.x *= r / h; p.z *= r / h; } }
 // um combo da lista terminou: mostra o nome
 void Partida::combo(Lutador* q, const std::string& n) { if (n.empty()) return; saida.aviso(q->lado, n + "!"); q->ki = std::fmin(R.ki, q->ki + 3); }
 
@@ -59,28 +59,8 @@ void Partida::esgotou()
 	saida.letreiro("Tempo!", 1.6); saida.narrador("tempo"); saida.tocar("gongo");
 }
 
-/* ---- especial: cena provisória ---- */
-void Partida::iniciarCena(Lutador* x, Lutador* v)
-{
-	projeteis.clear(); cena = std::make_unique<CenaE>(); cena->a = x; cena->v = v;
-	for (Lutador* q : { x, v }) { q->pararRaio(); q->sopro.reset(); q->muda(Est::cine); q->vel = V(); q->dashing = false; q->congelouAgora = false; }
-	saida.fala(x->lado, "especial_acerto");
-}
-void Partida::passoCena(double dt)
-{
-	Lutador &x = *cena->a, &v = *cena->v; cena->t += dt; constexpr int VEZES = 10;
-	for (Lutador* q : { &x, &v }) { q->t += dt; q->tRajada += dt; q->brilhoHit -= dt; }
-	v.tCombo = 1;
-	while (cena->batidas < VEZES && cena->t > 0.15 + cena->batidas * 0.2)
-	{
-		cena->batidas++; const double d = x.cfg.danoEspecial / VEZES * x.multDano * x.cfg.energia; v.vida = std::fmax(1.0, v.vida - d); v.brilhoHit = 0.1; v.comboTomado++; x.stats.golpes++; x.stats.dano += d; x.stats.maiorCombo = std::max(x.stats.maiorCombo, v.comboTomado); if (v.vida <= 1) cena->matou = true;
-		v.torce = cena->batidas % 2 ? 1 : -1; v.zona = "cabeca"; v.nReacao++; saida.efeito(Fx::Impacto, v.meio(), {}, x.cfg.cor, cena->batidas == VEZES ? 1.6 : 0.7, 0); saida.tocar("punho_forte"); tremor = std::fmax(tremor, 0.4);
-	}
-	if (cena->t < 2.4) return;
-	const bool matou = cena->matou; cena.reset(); for (Lutador* q : { &x, &v }) { q->pos.y = std::fmax(0.0, q->pos.y); q->vel = V(); }
-	x.invul = 0.5; x.muda(Est::livre); v.muda(Est::caido); v.comboTomado = 0; x.perseg = 0; dentro(x.pos); dentro(v.pos);
-	if (matou && !treino) { v.vida = 0; nocaute(&v, &x); }
-}
+Partida::~Partida() = default;
+void Partida::iniciarCena(Lutador* x, Lutador* v) { projeteis.clear(); cena = std::make_unique<Cena>(*this, *x, *v); if (cena->acabou) cena.reset(); }
 
 // dois raios ao mesmo tempo viram disputa de força
 void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
@@ -116,7 +96,7 @@ void Partida::simular(double dt)
 	}
 	// treino: ki volta rápido e a vida enche 1,5 s depois do último golpe
 	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (q->tCombo < -0.4) q->vida = R.vida; }
-	if (cena) { passoCena(dt); return; }
+	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
 	if (cena) return;
 	for (int i = static_cast<int>(projeteis.size()) - 1; i >= 0; i--)

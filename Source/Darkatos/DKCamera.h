@@ -9,6 +9,7 @@ struct FDKCamera
 	void Atualizar(dk::Partida& P, float Dt, float Proporcao);
 	void Soltar() { bPronta = false; }
 	FVector Lugar = FVector::ZeroVector; FRotator Giro = FRotator::ZeroRotator; float Abertura = 80.f;
+	bool bCortou = false; // a imagem pulou: nada de rastro entre o quadro velho e o novo
 private:
-	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58, TTremor = 0; dk::V Pos, Olha; bool bPronta = false, bClose = false;
+	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58, TTremor = 0; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false;
 };

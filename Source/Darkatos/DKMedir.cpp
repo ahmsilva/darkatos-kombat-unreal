@@ -7,7 +7,9 @@
 #include "HAL/PlatformMemory.h"
 #include "HAL/PlatformMisc.h"
 #include "Engine/GameViewportClient.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "RHI.h"
 
@@ -47,13 +49,16 @@ void ADKMedir::Tick(float Dt)
 		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) V->Set(0);
 		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"))) V->Set(0);
 		Modo->Luta->travaEntrada = true;
-		Atual = 0; Aplicar(); Relogio = Agora; return;
+		Atual = 0; FParse::Value(FCommandLine::Get(), TEXT("DKCaso="), Atual); Atual = FMath::Clamp(Atual, 0, static_cast<int32>(UE_ARRAY_COUNT(Casos)) - 1); Aplicar(); Relogio = Agora; return; // -DKCaso=N começa do caso N
 	}
 	dk::Partida& P = *Modo->Luta;
 	for (dk::Lutador* L : P.l) if (P.fase == dk::Fase::luta) { L->vida = P.R.vida; L->ki = P.R.ki; } // luta sem fim, com raios o tempo todo
 	P.tempo = 99; const dk::Comandos Pedidos = P.travado; P.travado = dk::Comandos(); P.travado.juntaApertos(Pedidos);
 	const float Ciclo = FMath::Fmod(T, 3.5f);
 	if (Ciclo < 1.8f) P.travado.socoP = FMath::Fmod(T, 0.12f) < Dt; else P.travado.raioP = Ciclo - 1.8f < Dt * 2.f;
+#if !UE_BUILD_SHIPPING
+	if (T < 6.f && T + Dt >= 6.f && FParse::Param(FCommandLine::Get(), TEXT("DKPerfil"))) GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); // quanto cada etapa do quadro gasta na placa de vídeo, no log
+#endif
 	T += Dt;
 	if (T > Assenta) { Tempos.Add((Agora - Relogio) * 1000.0); SomaGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); }
 	Relogio = Agora;
@@ -63,7 +68,7 @@ void ADKMedir::Tick(float Dt)
 	UE_LOG(LogTemp, Display, TEXT("MEDIR: %s media %.0f qps, 1%% pior %.0f qps, placa de video %.1f ms, memoria do jogo %.1f GB"), Casos[Atual].Nome,
 		1000.0 * Tempos.Num() / Soma, 1000.f / Tempos[FMath::Min(Tempos.Num() - 1, Tempos.Num() * 99 / 100)], SomaGpu / Tempos.Num(), FPlatformMemory::GetStats().UsedPhysical / 1073741824.0);
 	Relatorio += FString::Printf(TEXT("%-10s %4.0f quadros por segundo, nos piores momentos %4.0f\r\n"), Casos[Atual].Nome, 1000.0 * Tempos.Num() / Soma, 1000.f / Tempos[FMath::Min(Tempos.Num() - 1, Tempos.Num() * 99 / 100)]);
-	if (++Atual < static_cast<int32>(UE_ARRAY_COUNT(Casos))) { Aplicar(); return; }
+	if (++Atual < static_cast<int32>(UE_ARRAY_COUNT(Casos)) && !FParse::Param(FCommandLine::Get(), TEXT("DKSoUm"))) { Aplicar(); return; }
 	Scalability::SetQualityLevels(Antes, true);
 	const FString Pasta = FPaths::ConvertRelativePathToFull(WITH_EDITOR ? FPaths::ProjectSavedDir() : FPaths::RootDir());
 	FFileHelper::SaveStringToFile(Relatorio, *(Pasta / TEXT("resultado.txt")), FFileHelper::EEncodingOptions::ForceUTF8);

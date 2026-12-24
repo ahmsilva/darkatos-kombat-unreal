@@ -1,5 +1,6 @@
 #include "DKArena.h"
 #include "DKPonte.h"
+#include "Regras/Cena.h"
 #include "Components/DecalComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -93,7 +94,7 @@ void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 
 void ADKArena::Atualizar(const dk::Partida& P, const FVector& Camera, const FVector& Foco)
 {
-	Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
+	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
 	const FVector2D C(Camera), D = FVector2D(Foco) - C; const double L2 = FMath::Max(D.SizeSquared(), 1.0);
 	for (int32 i = 0; i < Pedras.Num(); i++)
 	{
@@ -101,7 +102,8 @@ void ADKArena::Atualizar(const dk::Partida& P, const FVector& Camera, const FVec
 		if (bVe)
 		{
 			const FVector2D M(Q.x * 100, Q.z * 100); const double T = FMath::Clamp(FVector2D::DotProduct(M - C, D) / L2, 0.0, 1.0);
-			bVe = !(FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(Camera.Z, Foco.Z, T) < Q.h * 100 + 80);
+			bVe = !(FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(Camera.Z, Foco.Z, T) < Q.h * 100 + 80) && !(P.cena && P.cena->tampa(Q));
+			if (const FVector L = Pedras[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) Pedras[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
 		}
 		if (Pedras[i]->IsVisible() != bVe) Pedras[i]->SetVisibility(bVe);
 	}
@@ -111,5 +113,19 @@ void ADKArena::Tempestade(float K)
 {
 	if (K == Escuro) return; Escuro = K;
 	if (MatCeu) MatCeu->SetScalarParameterValue("Tempestade", K);
-	Sol->SetIntensity(ForcaSol * (1 - 0.654f * K)); LuzCeu->SetIntensity(ForcaCeu * (1 - 0.467f * K)); Sol->SetLightColor(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K)); Nevoa->SetFogInscatteringColor(FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K));
+	Sol->SetIntensity(ForcaSol * (1 - 0.654f * K)); ClaraoCeu(1 - 0.467f * K); Sol->SetLightColor(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K)); Nevoa->SetFogInscatteringColor(FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K));
+}
+
+/** a luz que vem do céu; lá a cor dela é sempre a mesma, aqui sai da foto do céu e na tempestade ficaria roxa e escura demais */
+void ADKArena::ClaraoCeu(float X) { const float K = FMath::Max(Escuro, 0.f); LuzCeu->SetIntensity(ForcaCeu * X * (1 + 3.4f * K)); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, FLinearColor(0.64f, 1.f, 0.44f), K)); }
+
+void ADKArena::Luz(const dk::Cena* C)
+{
+	if (bLuzPropria && !(C && C->luzPropria)) { bLuzPropria = false; Escuro = -1.f; }
+	Tempestade(C ? C->nublado : 0.f);
+	if (C && C->luzPropria) { bLuzPropria = true; Sol->SetIntensity(ForcaSol * C->sol / 2.6); ClaraoCeu(C->luzCeu / 1.5); }
+	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum;
+	if (E == dk::Espaco::noite) Nevoa->SetFogInscatteringColor(Hex("#07040f"));
+	const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
+	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) Nevoa->SetVisibility(bNevoa); // no espaço não há névoa
 }

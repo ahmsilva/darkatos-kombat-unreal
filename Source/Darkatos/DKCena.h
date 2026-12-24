@@ -1,0 +1,36 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Regras/Cena.h"
+#include "DKCena.generated.h"
+
+class ADKEfeitos;
+class UMaterialInstanceDynamic;
+class UProceduralMeshComponent;
+class UStaticMeshComponent;
+
+/** O que só aparece nos especiais e nas cenas finais: o dragão de raios, a Terra, a lua, o sol e as estrelas. Não decide nada: lê o que Regras/Cena.cpp calculou e mostra. */
+UCLASS()
+class ADKCena : public AActor
+{
+	GENERATED_BODY()
+public:
+	ADKCena();
+	virtual void BeginPlay() override;
+	/** C nula: nada no ar. Entre: quanto falta para o próximo passo das regras */
+	void Mostrar(const dk::Cena* C, double Entre);
+	/** deixa tudo à vista atrás do aviso de preparo, para os efeitos compilarem antes da luta */
+	void Aquecer(const FVector& Olho, const FVector& Frente);
+	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
+	int32 Faltando = 0; // peças que não vieram, para o teste automático
+private:
+	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, NPecas };
+	void Dragao(const dk::Fera& F, const FLinearColor& Cor);
+	void Numero(int32 Qual, FName Nome, double V);
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pecas;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Corpo;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCorpo;
+	/** pontos do dragão, de Content/Dados/fera.bin: lugar e direção em relação à peça de cada um */
+	TArray<FVector3f> Lugar, Face; TArray<uint8> Dono; TArray<int32> Tri; TArray<FVector2D> Uv0, Uv1, Uv2; TArray<FVector> Pontos, Faces;
+};

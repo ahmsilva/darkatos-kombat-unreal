@@ -1,6 +1,8 @@
 #include "DKModo.h"
 #include "DKArena.h"
 #include "DKCamera.h"
+#include "DKCena.h"
+#include "Camera/PlayerCameraManager.h"
 #include "DKEfeitos.h"
 #include "DKLutador.h"
 #include "DKMedir.h"
@@ -50,6 +52,19 @@ namespace
 		virtual void fala(int Quem, const char* Evento) override { if (!Modo->Luta) return; const dk::Lutador& L = *Modo->Luta->l[Quem]; Modo->Som->Falar(DK::Texto(L.cfg.id), DK::Texto(L.alvo->cfg.id), UTF8_TO_TCHAR(Evento)); }
 		virtual void narrador(const std::string& E) override { Modo->Som->Narrar(DK::Texto(E)); }
 		virtual double duracaoNarrador(const std::string& E) override { return Modo->Som->DuracaoNarrador(DK::Texto(E)); }
+		/* cenas */
+		static FVector3f M3(const dk::V& P) { return FVector3f(DK::Dir(P)); }
+		virtual double duracaoFala(int Quem, const char* Evento) override { const dk::Lutador& L = *Modo->Luta->l[Quem]; return Modo->Som->DuracaoFala(DK::Texto(L.cfg.id), DK::Texto(L.alvo->cfg.id), UTF8_TO_TCHAR(Evento)); }
+		virtual double restaFala(int Quem) override { return Modo->Som->RestaFala(DK::Texto(Modo->Luta->l[Quem]->cfg.id)); }
+		virtual void calar() override { Modo->Som->CalarVozes(); }
+		virtual void abafar(double S) override { Modo->Som->Abafar(S); }
+		virtual void brilho(const dk::V& P, const dk::V& Vel, const std::string& Cor, double Tam, double Vida) override { Modo->Efeitos->Brilho(M3(P), M3(Vel), DK::Cor(Cor), Tam, Vida); }
+		virtual void poeira(const dk::V& P, const dk::V& Vel, const char* Cor, double Tam, double Vida, double Cresce, double Alfa) override { ADKEfeitos::FPontoOp O; O.Cresce = Cresce; O.Alfa = Alfa; Modo->Efeitos->Poeira(M3(P), M3(Vel), DK::Cor(Cor), Tam, Vida, O); }
+		virtual void relampago(const dk::V& A, const dk::V& B, const std::string& Cor, double Larg, double Dura, double Torto) override { Modo->Efeitos->Relampago(M3(A), M3(B), DK::Cor(Cor), Larg, Dura, Torto); }
+		virtual void corte(const dk::V& P, const std::string& Cor, double Ang, double Tam, double Dura) override { Modo->Efeitos->Corte(M3(P), DK::Cor(Cor), Ang, Tam, Dura); }
+		virtual void marcar(const dk::V& P, double Raio, const char* Cor) override { Modo->Arena->Marcar(DK::Lugar(P), Raio, DK::Cor(Cor)); }
+		virtual void lascas(const dk::V& P, int N, double Esp, double Forca) override { Modo->Efeitos->Pedra(M3(P), N, Esp, Forca); }
+		virtual void lascasSomem(double Resta) override { Modo->Efeitos->LascasSomem(Resta); }
 		virtual void aviso(int Quem, const std::string& T) override { Modo->Avisos[Quem] = { DK::Texto(T), 1.5f }; }
 		virtual void letreiro(const std::string& T, double S) override { Modo->Letreiro = { DK::Texto(T), static_cast<float>(S) }; }
 		virtual void efeito(dk::Fx F, const dk::V& Onde, const dk::V& Ate, const std::string& Cor, double Tam, double Outro) override { Modo->Efeitos->Soltar(F, DK::Lugar(Onde), DK::Lugar(Ate), DK::Cor(Cor), Tam, Outro); }
@@ -80,6 +95,7 @@ void ADKModo::StartPlay()
 	Arena = GetWorld()->SpawnActor<ADKArena>();
 	Som = NewObject<UDKSom>(this); Som->Preparar(this);
 	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>(); Efeitos->Arena = Arena;
+	Cena = GetWorld()->SpawnActor<ADKCena>(); Cena->Efeitos = Efeitos;
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
 	Olho = GetWorld()->SpawnActor<ACameraActor>();
@@ -205,10 +221,12 @@ void ADKModo::Tick(float Dt)
 	FVector2D Tela(1920, 1080); if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(Tela);
 	Cam->Atualizar(*Luta, Dt, Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0);
 	Olho->SetActorLocationAndRotation(Cam->Lugar, Cam->Giro); Olho->GetCameraComponent()->SetFieldOfView(Cam->Abertura);
+	{ FPostProcessSettings& Imagem = Olho->GetCameraComponent()->PostProcessSettings; Imagem.bOverride_MotionBlurMax = Luta->cena != nullptr; Imagem.MotionBlurMax = 0.f; } // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
+	if (Cam->bCortou) if (APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 	const float DtFx = Antes > 0 ? Dt * 0.3f : DtLuta;
 	Luta->tremor *= FMath::Exp(-DtFx * 6.0); Efeitos->Clarao *= FMath::Exp(-Dt * 5.f);
-	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) Efeitos->Aquecer(Cam->Lugar, Cam->Giro.Vector()); Efeitos->Atualizar(DtFx);
-	Arena->Atualizar(*Luta, Cam->Lugar, DK::Lugar(Luta->fase == dk::Fase::ko ? Luta->vencedor->alvo->pos : Luta->a.pos)); Som->Tick();
+	Cena->Mostrar(Luta->cena.get(), Luta->entre); Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(Cam->Lugar, Cam->Giro.Vector()); Cena->Aquecer(Cam->Lugar, Cam->Giro.Vector()); } Efeitos->Atualizar(DtFx);
+	Arena->Luz(Luta->cena.get()); Arena->Atualizar(*Luta, Cam->Lugar, DK::Lugar(Luta->fase == dk::Fase::ko ? Luta->vencedor->alvo->pos : Luta->a.pos)); Som->Tick();
 
 	TempoAviso -= Dt; Letreiro.Tempo -= Dt;
 	for (int32 i = 0; i < 2; i++)

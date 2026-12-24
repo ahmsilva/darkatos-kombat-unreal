@@ -26,8 +26,11 @@ private:
 		TFunction<void()> Comeca;
 		TFunction<void(dk::Comandos&, bool)> Joga; // bool: hora de apertar (a cada 0,12 s)
 		TFunction<FString()> Confere; // vazio quando deu certo
+		int32 Cena = 0; // as horas das fotos são: 0 = do passo, 1 = do relógio do especial, 2 = do relógio da cena final
 	};
 	void Montar();
+	/** o especial e a cena final de quem está jogando, do começo ao fim */
+	void MontarCenas();
 	void MontarNovos(TFunction<void(double, double)> Perto, TFunction<bool(const TCHAR*, dk::Est)> Viu, TFunction<float()> Tirou, TFunction<FString(bool, const FString&)> Junta);
 	void Anotar(const FString& Linha);
 	void Aperta(const struct FKey& Tecla, bool bDesce);
@@ -35,7 +38,7 @@ private:
 	FString Relatorio, Vistos;
 	int32 Grupo = 0, Montado = -1, UltimoGrupo = 2; // 0 Dedos, 1 Marcão contra Boris, 2 Boris contra Marcão
 	int32 Atual = -1, Falhas = 0, Foto = 0, Quadros = 0, MaxSeguidos = 0, Tecla = 0;
-	float T = 0.f, Espera = 1.f, Ritmo = 0.f, PiorQuadro = 0.f, VidaAntes = 0.f, MaxAltura = 0.f, MaxVel = 0.f;
+	float T = 0.f, Espera = 1.f, Ritmo = 0.f, PiorQuadro = 0.f, VidaAntes = 0.f, MaxAltura = 0.f, MaxVel = 0.f, MaxTrecho = 0.f;
 	double Soma = 0.0, Relogio = 0.0;
 	bool bSemFotos = false, bPrimeiro = false;
 };

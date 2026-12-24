@@ -1,4 +1,5 @@
 #include "DKCamera.h"
+#include "Regras/Cena.h"
 
 void FDKCamera::Atualizar(dk::Partida& P, float Dt, float Proporcao)
 {
@@ -6,8 +7,13 @@ void FDKCamera::Atualizar(dk::Partida& P, float Dt, float Proporcao)
 	// lugares entre um passo e outro das regras, como na imagem
 	auto Onde = [&P](const dk::Lutador& L) { dk::V V = L.pos; if ((L.pos - L.posAntes).tam() < 1.8) { V = L.posAntes; V.rumo(L.pos, P.entre); } return V; };
 	const dk::Lutador &a = P.a, &b = P.b; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[0];
+	if (bCena && !P.cena) { bCena = false; Soltar(); }
 	dk::V qPos, qOlha; double fov = 58, k = 9; bool corte = !bPronta;
-	if (P.fase == dk::Fase::ko || P.fase == dk::Fase::fim)
+	if (P.cena) // a cena diz onde a câmera fica
+	{
+		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
+	}
+	else if (P.fase == dk::Fase::ko || P.fase == dk::Fase::fim)
 	{
 		const dk::Lutador &v = *P.vencedor, &q = *v.alvo; const dk::V Q = Onde(q), W = Onde(v);
 		if (P.tFase < 2) { const double g = P.tFase * 0.5; qPos.set(Q.x + sin(Yaw + 2 + g) * 6, Q.y + 2.4, Q.z + cos(Yaw + 2 + g) * 6); qOlha.set(Q.x, Q.y + 0.9, Q.z); k = 5; }
@@ -29,7 +35,7 @@ void FDKCamera::Atualizar(dk::Partida& P, float Dt, float Proporcao)
 		else if (((a.raio && !a.raio->fogo) || (a.estado == dk::Est::especial && a.t < 0.78)) && !P.op.demo) { if (!bClose) corte = bClose = true; const double z = 3.1 - a.t * 0.8; qPos.set(A.x + fx * z + fz * -1.5, A.y + 1.25, A.z + fz * z + fx * 1.5); qOlha.set(A.x, A.y + 1.2, A.z); fov = 50; }
 		else if (bClose) { bClose = false; corte = true; }
 	}
-	Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
+	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
 	if (!P.pedraEm(Pos, 0.2)) Pos.y = FMath::Max(0.3, Pos.y);
 	P.camera = Pos; TTremor += Dt; const double t = P.tremor * 0.35; dk::V C = Pos;
 	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;

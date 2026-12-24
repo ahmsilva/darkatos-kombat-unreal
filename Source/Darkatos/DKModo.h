@@ -5,6 +5,7 @@
 
 class ACameraActor;
 class ADKArena;
+class ADKCena;
 class ADKEfeitos;
 class ADKLutador;
 class UDKSom;
@@ -36,6 +37,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKLutador> Rival;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
+	UPROPERTY() TObjectPtr<ADKCena> Cena;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 
 	bool bPronto = false, bMostraQuadros = false, bMostraAjuda = true;

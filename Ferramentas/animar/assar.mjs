@@ -44,7 +44,7 @@ const OSSOS = new Map(G.nodes.map((n, i) => [n.name, i])), clipes = [];
 async function gravar(nome, dur, { ini, antes = 1, passo, laco = false, extra = {}, vinha }) {
   const l = await novo(), n = Math.round(dur * FPS), h = dur / n, ossos = l.corpo.glb.rig.lista.filter((x) => OSSOS.has(x.o.name) && x.o.isBone), hips = l.corpo.glb.rig.hips; let tempo = 0;
   l.pos.y = extra.ar ? 6 : 0; const nA = Math.round(antes / h); if (laco) ini?.(l); else vinha?.(l);
-  for (let i = -nA; i < 0; i++) { tempo = i * h; if (laco) passo?.(l, tempo, h); l.t += h; l.desenhar(h, tempo); }
+  for (let i = -nA; i < 0; i++) { tempo = i * h; if (laco || extra.corrido) passo?.(l, tempo, h); l.t += h; l.desenhar(h, tempo); }
   if (!laco) { l.t = 0; ini?.(l); }
   const q = ossos.map(() => []), p = [], ex = EXTRAS.map(() => ({ q: [], p: [] })); const igual = (a, v) => { const u = v.length - 4; if (u >= 0 && a[0] * v[u] + a[1] * v[u + 1] + a[2] * v[u + 2] + a[3] * v[u + 3] < 0) for (let z = 0; z < 4; z++) a[z] = -a[z]; v.push(...a); };
   for (let i = 0; i <= n; i++) { // o quadro 0 já é a pose de saída
@@ -109,6 +109,24 @@ await gravar('Arremessado', 0.7, { ini: (l) => { Object.assign(l, { estado: 'arr
 await gravar('Arremessado_Laco', PI2 / 9, { laco: true, antes: PI2 / 9 * 3, extra: ar, ini: est('arremessado', { vel: new T.Vector3(0, 0, -30) }) });
 await gravar('Caido', 1, { laco: true, antes: 1.2, ini: est('caido', { vida: 0 }) });
 await gravar('Levanta', 0.95, { ini: est('caido'), antes: 0.1, passo: () => {} });
+
+/* ---- cenas: a cena roda de verdade, sem tela, e o corpo copia a pose de cada passo. O relógio do clipe é o Cena::relogio das regras ---- */
+process.env.CONTAS_NORMAIS = '1'; const { novaLuta } = await import('../comparar/original.mjs'), { pedras: PEDRAS } = JSON.parse(fs.readFileSync(new URL('../../Content/Dados/regras.json', import.meta.url)));
+const MAIS = 7, ehFinal = (c) => c.roteiro.at(-1).dur === Infinity; // segundos gravados do último trecho das cenas finais; depois disso todos estão parados
+function encena(p1, p2, mata) {
+  const L = novaLuta({ p1, p2, nivel: mata ? 'normal' : 'treino', rounds: 1, tempo: 60, demo: 0, semente: 1, pedras: PEDRAS }); for (let i = 0; i < 130; i++) L.quadro(H); L.tecla('@cena' + (mata ? 300 : 1000) + ',0,0', 1); const c = L.jogo.cine;
+  L.anda = () => { const t = c.t, i = c.i, r = c.roteiro; for (let n = 0; L.jogo.cine === c && c.t === t && c.i === i && c.roteiro === r; n++) { if (n > 60) throw new Error('a cena parou'); L.quadro(H); } return L.jogo.cine === c; }; L.c = c; return L;
+}
+for (const p of PERSONAGENS) for (const mata of [false, true]) {
+  const M = encena(p.id, QUEM, mata); let especial = 0, primeiro = 0, final = 0; // passos do especial antes da troca, do primeiro trecho do final e até a hora de parar
+  if (mata) { while (!ehFinal(M.c)) { M.anda(); especial++; } while (M.c.i < M.c.roteiro.length - 1) { M.anda(); final++; if (!M.c.i) primeiro = final; } final += MAIS * FPS; } else while (M.anda()) final++;
+  for (const lado of p.id === QUEM ? [0, 1] : [1]) {
+    const dura = lado && mata && p.especial.cena !== 'tempestade' ? primeiro : final, L = encena(p.id, QUEM, mata), F = lado ? L.b : L.a; let vez = 0;
+    await gravar((lado ? 'Cena_Vitima_' + p.especial.cena : 'Cena_' + p.especial.cena) + (mata ? '_Final' : ''), dura * H, { antes: especial * H, extra: { corrido: mata }, vinha: est(lado ? 'livre' : 'especial', { t: 0.9 }),
+      passo: (l) => { if (vez++ !== especial) L.anda(); l.estado = F.estado; l.cine = F.cine; l.t = F.t; l.pos.copy(F.pos); l.dir.copy(F.dir); } });
+    const c = clipes.at(-1), u = Math.max(...c.q.map((v) => { const n = v.length - 4, m = n - 60; return 2 * Math.acos(Math.min(1, Math.abs(v[n] * v[m] + v[n + 1] * v[m + 1] + v[n + 2] * v[m + 2] + v[n + 3] * v[m + 3]))) * 57.3; })); console.log(c.nome, c.dur.toFixed(2) + ' s', mata ? 'no fim ainda anda ' + u.toFixed(2) + ' graus' : '');
+  }
+}
 
 /* ---- grava ---- */
 const partes = [bin, Buffer.alloc((4 - bin.length % 4) % 4)]; let fim = bin.length + partes[1].length; G.animations = []; const conta = (vals, tipo, lim) => { const b = Buffer.from(Float32Array.from(vals).buffer), v = G.bufferViews.push({ buffer: 0, byteOffset: fim, byteLength: b.length }) - 1; partes.push(b); fim += b.length; return G.accessors.push({ bufferView: v, componentType: 5126, count: vals.length / { SCALAR: 1, VEC3: 3, VEC4: 4 }[tipo], type: tipo, ...(lim ? { min: [vals[0]], max: [vals.at(-1)] } : {}) }) - 1; };

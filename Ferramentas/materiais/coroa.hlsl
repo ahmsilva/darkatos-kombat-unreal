@@ -1,0 +1,1 @@
+float r = length(UV) * 3, k = saturate(1 - (r - 1) / (1.1 + 0.9 * E.fb(float3(E.rumo(UV) * 2.4, t * 0.25)))); Alfa = pow(saturate(k * k * (0.95 - apaga * 0.9)), 1.7); return E.tela(lerp(float3(1, 0.3, 0.04), float3(1, 0.8, 0.35), k * k)) * Alfa;

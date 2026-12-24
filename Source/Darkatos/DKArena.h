@@ -11,7 +11,7 @@ class UMaterialInstanceDynamic;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
-namespace dk { class Partida; }
+namespace dk { class Cena; class Partida; }
 
 /** O cenário: ilha de grama e terra, mar, montanhas, pedras que quebram, céu, luz e a imagem final. Traduzido de src/arena.js. */
 UCLASS()
@@ -30,6 +30,8 @@ public:
 	void Atualizar(const dk::Partida& P, const FVector& Camera, const FVector& Foco);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
+	/** as cenas mandam no céu, na luz e na névoa; C nula: volta ao dia */
+	void Luz(const dk::Cena* C);
 	int32 Faltando = 0; // peças do cenário que não vieram, para o teste automático
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
@@ -44,5 +46,6 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marcas;
-	int32 VezMarca = 0; float Escuro = 0.f;
+	int32 VezMarca = 0; float Escuro = 0.f; bool bLuzPropria = false;
+	void ClaraoCeu(float X);
 };

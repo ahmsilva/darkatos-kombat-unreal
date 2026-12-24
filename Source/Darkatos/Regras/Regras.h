@@ -97,7 +97,7 @@ struct Ficha // um personagem
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
-	double resistencia = 0, danoEspecial = 0;
+	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
 };
 
@@ -168,6 +168,18 @@ struct Saida
 	virtual void aviso(int /*quem*/, const std::string&) {}
 	virtual void letreiro(const std::string&, double /*segundos*/) {}
 	virtual void efeito(Fx, const V& /*onde*/, const V& /*ate*/, const std::string& /*cor*/, double /*tamanho*/, double /*outro*/) {}
+	/* só as cenas usam */
+	virtual double duracaoFala(int /*quem*/, const char* /*evento*/) { return 1.5; }
+	virtual double restaFala(int /*quem*/) { return 0; }
+	virtual void calar() {}
+	virtual void abafar(double /*segundos*/) {}
+	virtual void brilho(const V& /*onde*/, const V& /*vel*/, const std::string& /*cor*/, double /*tam*/, double /*vida*/) {}
+	virtual void poeira(const V& /*onde*/, const V& /*vel*/, const char* /*cor*/, double /*tam*/, double /*vida*/, double /*cresce*/, double /*alfa*/) {}
+	virtual void relampago(const V& /*de*/, const V& /*ate*/, const std::string& /*cor*/, double /*larg*/, double /*dura*/, double /*torto*/) {}
+	virtual void corte(const V& /*onde*/, const std::string& /*cor*/, double /*angulo*/, double /*tam*/, double /*dura*/) {}
+	virtual void marcar(const V& /*onde*/, double /*raio*/, const char* /*cor*/) {}
+	virtual void lascas(const V& /*onde*/, int /*n*/, double /*espalha*/, double /*forca*/) {}
+	virtual void lascasSomem(double /*vida que resta*/) {}
 };
 /** de onde saem os tiros: vem do esqueleto desenhado */
 struct Corpo
@@ -176,6 +188,7 @@ struct Corpo
 	virtual V mao(bool direita) = 0;
 	virtual V rosto(int lado) = 0;
 	virtual V ponta() = 0;
+	virtual V cabo() { return ponta(); } // o cabo da espada
 };
 
 /* ---------- luta ---------- */
@@ -286,13 +299,13 @@ enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false; };
 
-/** cena curta no lugar da cinematográfica do especial, com o mesmo dano total; a de verdade entra na etapa das cenas */
-struct CenaE { Lutador *a, *v; double t = 0; int batidas = 0; bool matou = false; };
+class Cena; // Cena.h
 
 class Partida
 {
 public:
 	Partida(const Dados& D, const Opcoes& op, Corpo* c1, Corpo* c2, Saida& saida);
+	~Partida();
 	/** avança o tempo real; anda em passos fixos e deixa em `entre` quanto falta para o próximo */
 	void quadro(double real);
 	void iniciarRound();
@@ -310,7 +323,7 @@ public:
 	bool semLimite = false, treino = false, acabou = false, empate = false, falouEmpate = false, faltaFalaFim = false, anunciou = false;
 	int vit[2] = { 0, 0 }, vitAlvo = 2, round = 1;
 	struct { bool ativo = false; double pos = 0.5, t = 0; } choque;
-	std::unique_ptr<CenaE> cena; Lutador* vencedor = nullptr;
+	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
 
 	void congelar(double s) { gelo = std::fmax(gelo, s); }
@@ -319,14 +332,15 @@ public:
 	void projetil(Lutador* de, const V& pos, const V& vel, double bola = 0, double dano = -1);
 	Pedra* pedraEm(const V& p, double folga = 0.4);
 	void quebrar(Pedra& p);
-	void dentro(V& p) const;
+	void dentro(V& p, double r = 0) const; // r = 0: o tamanho da arena
 	void combo(Lutador* quem, const std::string& nome);
 	bool decide(const Lutador* q) const { return !treino && vit[q->lado] + 1 >= vitAlvo; }
+	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */
+	void encerrarFinal(Lutador* q) { ganhou(q); fase = Fase::fim; }
 private:
 	void simular(double dt);
 	void disputa(double dt, const Comandos& ca, const Comandos& cb);
 	void ganhou(Lutador* q) { vencedor = q; acabou = decide(q); vit[q->lado]++; }
 	void esgotou();
-	void passoCena(double dt);
 };
 }

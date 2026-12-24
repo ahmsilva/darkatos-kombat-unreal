@@ -52,8 +52,8 @@ ADKEfeitos::ADKEfeitos()
 void ADKEfeitos::BeginPlay()
 {
 	Super::BeginPlay();
-	const TCHAR* Nomes[NLotes] = { TEXT("M_Filme"), TEXT("M_Aura"), TEXT("M_Bola"), TEXT("M_Raio"), TEXT("M_Luz"), TEXT("M_Torto_Raio"), TEXT("M_Torto_Onda") };
-	for (int32 i = 0; i < NLotes; i++) Lotes[i]->Usar(DK::Material(Nomes[i]), 5 + i);
+	const TCHAR* Nomes[NLotes] = { TEXT("M_Luz"), TEXT("M_Filme"), TEXT("M_Aura"), TEXT("M_Bola"), TEXT("M_Raio"), TEXT("M_Luz"), TEXT("M_Torto_Raio"), TEXT("M_Torto_Onda") };
+	for (int32 i = 0; i < NLotes; i++) Lotes[i]->Usar(DK::Material(Nomes[i]), 4 + i);
 	Lascas.SetNum(MaxLascas); UMaterialInterface* Rocha = DK::Material(TEXT("M_Lasca"));
 	for (FLasca& L : Lascas) L.A = FRotator3f(Ale(0, 360), Ale(0, 360), 0);
 	for (int32 i = 0; i < 3; i++)
@@ -94,6 +94,7 @@ void ADKEfeitos::Relampago(const V3& A, const V3& B, const FLinearColor& Cor, fl
 	if (Fios.Num() >= 48) Fios.RemoveAt(0);
 	FFio F; F.Pt.SetNumZeroed(NT); F.F.SetNumZeroed(NT); F.A = A; F.B = B; F.Cor = FDKPaleta(Cor); F.Larg = Larg; F.Dura = Dura; F.Torto = Torto; Fios.Add(MoveTemp(F));
 }
+void ADKEfeitos::Corte(const V3& P, const FLinearColor& Cor, float Ang, float Tam, float Dura) { if (Cortes.Num() >= 10) Cortes.RemoveAt(0); Cortes.Add({ P, Tom(Escura(Cor) ? FLinearColor(FDKPaleta(Cor).Cor) : Cor), Ang, Tam, Dura, 0.f, Escura(Cor) }); }
 void ADKEfeitos::Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg) { for (int32 i = 0; i < N; i++) Relampago(P + Solto() * Raio * 0.4f, P + Solto() * Raio, Cor, Larg, 0.1f, 0.16f); }
 void ADKEfeitos::Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura) { if (Ondas.Num() >= 18) Ondas.RemoveAt(0); Ondas.Add({ P, FDKPaleta(Cor).Cor, Raio, Dura, 0.f, FMath::FRand(), FMath::Min3(Cor.R, Cor.G, Cor.B) > 0.55f }); }
 
@@ -186,7 +187,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 		Po(P, 5); break;
 	}
 	case dk::Fx::Sumico: for (int32 i = 0; i < 26; i++) Brilho(P + V3(Ale(-0.5f, 0.5f), Ale(-0.5f, 0.5f), Ale(0, 1.9f)), V3(0, 0, Ale(-5, 9)), Cor, Ale(0.08f, 0.2f), Ale(0.12f, 0.3f)); break;
-	case dk::Fx::Corte: if (Cortes.Num() >= 10) Cortes.RemoveAt(0); Cortes.Add({ P, Tom(Escura(Cor) ? FLinearColor(FDKPaleta(Cor).Cor) : Cor), Outro, Tam, Tam > 3.5f ? 0.3f : 0.2f, 0.f, Escura(Cor) }); break;
+	case dk::Fx::Corte: Corte(P, Cor, Outro, Tam, Tam > 3.5f ? 0.3f : 0.2f); break;
 	case dk::Fx::Faiscas: Faiscas(P, Cor, Tam, FMath::Max(1, FMath::RoundToInt32(Outro)), 0.03f); break;
 	case dk::Fx::Relampago: Relampago(P, Ate, Cor, Tam, Outro, Tam > 0.1f ? 0.06f : 0.15f); break;
 	case dk::Fx::OlhosGolpe: { const V3 D = Ate - P, Lado = V3(-D.Y, D.X, 0).GetSafeNormal() * 0.031f; for (const float S : { 1.f, -1.f }) Relampago(P + Lado * S, Ate, Cor, 0.09f, 0.2f, 0.f); break; }
@@ -326,7 +327,8 @@ void ADKEfeitos::Atualizar(float Dt)
 		}
 		FDKFio Y; Y.P.Reserve(NT); for (const V3& Q : P) Y.P.Add(Q * 100.f); Y.F = X.F; Y.Cor = X.Cor.Cor; Y.Quente = X.Cor.Quente; Y.bPreto = X.Cor.bPreto; Y.Larg = X.Larg * 100.f; Y.Alfa = (1 - FMath::Square(X.T / X.Dura)) * X.Pisca; X.T += Dt; R.Add(MoveTemp(Y));
 	}
-	Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO));
+	TArray<FDKPeca> S; for (int32 i = L.Num() - 1; i >= 0; i--) if (L[i].Tipo == ETipo::Sombra) { S.Add(L[i]); L.RemoveAtSwap(i); } // a energia preta fica atrás da aura e dos raios
+	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO));
 	Auras.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset();
 }
 

@@ -4,6 +4,7 @@
 #include "DKModo.h"
 #include "DKPonte.h"
 #include "DKQualidade.h"
+#include "Regras/Cena.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -44,7 +45,21 @@ void ADKPlacar::DrawHUD()
 	};
 	if (M->Efeitos && M->Efeitos->Clarao > 0.02f) DrawRect(FLinearColor(1, 1, 1, FMath::Min(1.f, M->Efeitos->Clarao)), 0, 0, L, A);
 
-	for (int32 i = 0; i < 2; i++)
+	// cenas: faixas pretas em cima e embaixo, fala com legenda e o cartão do final
+	const dk::Cena* C = P.cena.get(); const bool bFinal = C && C->final, bCine = C && C->cartao < 3; const float Dt = GetWorld()->GetDeltaSeconds();
+	Faixa = FMath::Clamp(Faixa + (bCine ? Dt : -Dt) / 0.25f, 0.f, 1.f); const float AltF = A * 0.11f * Faixa * Faixa * (3 - 2 * Faixa);
+	if (AltF > 0.5f) { DrawRect(FLinearColor::Black, 0, 0, L, AltF); DrawRect(FLinearColor::Black, 0, A - AltF, L, AltF); }
+	const int32 Cartao = C ? C->cartao : 0; TCartao = Cartao == CartaoVisto ? TCartao + Dt : 0.f; CartaoVisto = Cartao;
+	auto Bate = [this](float X, bool bEste) { const float K = bEste ? FMath::Clamp(TCartao / 0.3f, 0.f, 1.f) : 1.f; return X * (1 + 2.f * (1 - K * K)); }; // chega grande e encolhe
+	if (C && C->legenda) Texto(DK::Texto(C->textoFinal()), L * 0.5f, A * 0.89f - 14 * E - 44 * E, 40 * E, Branco, 0.5f);
+	if (Cartao == 1 || Cartao == 2)
+	{
+		const float Grande = Bate(230 * E, Cartao == 1), Nome = Bate(60 * E, Cartao == 2); const FLinearColor Vermelho = DK::Cor("#ff3a1c");
+		Texto(TEXT("ULTIMATE"), L * 0.5f, A * 0.88f - 66 * E - 100 * E - Grande * 0.5f, Grande, Vermelho, 0.5f);
+		if (Cartao == 2) Texto(DK::Maiusculas(DK::Texto(C->nomeFinal())), L * 0.5f, A * 0.88f - 33 * E - Nome * 0.5f, Nome, DK::Cor("#ffe9b0"), 0.5f);
+	}
+
+	if (!bFinal) for (int32 i = 0; i < 2; i++)
 	{
 		const dk::Lutador& Q = *P.l[i]; const bool bD = i == 1; const float X = bD ? L - Larg - Margem : Margem, Ponta = bD ? X + Larg : X, S = bD ? -1.f : 1.f;
 		Texto(DK::Maiusculas(DK::Texto(Q.cfg.nome)), Ponta, 18 * E, 34 * E, Branco, bD ? 1.f : 0.f);
@@ -60,9 +75,10 @@ void ADKPlacar::DrawHUD()
 		if (!P.treino) Texto(TEXT("ESPECIAL"), Xh, 119 * E, 20 * E, !Q.temEspecial() ? FLinearColor(0.35f, 0.35f, 0.35f) : bCheio ? Ouro : FLinearColor(0.8f, 0.8f, 0.8f), bD ? 1.f : 0.f);
 		if (!P.treino && P.vitAlvo > 1) for (int32 k = 0; k < P.vitAlvo; k++) { const float Xv = L * 0.5f - S * (74 + k * 22) * E - 7 * E; DrawRect(Fundo, Xv - 2 * E, 62 * E, 18 * E, 18 * E); DrawRect(P.vit[i] > k ? Ouro : FLinearColor(0.15f, 0.15f, 0.18f), Xv, 64 * E, 14 * E, 14 * E); }
 		if (M->Avisos[i].Tempo > 0.f) Texto(DK::Maiusculas(M->Avisos[i].Texto), Ponta, 205 * E, 44 * E, FLinearColor(1.f, bD ? 0.6f : 1.f, bD ? 0.5f : 1.f, FMath::Min(1.f, M->Avisos[i].Tempo * 3.f)), bD ? 1.f : 0.f);
-		if (M->TempoCombo[i] > 0.f) Texto(FString::Printf(TEXT("%d golpes"), M->Combo[i]), Ponta, 150 * E, 46 * E, FLinearColor(1.f, 0.72f, 0.12f, FMath::Min(1.f, M->TempoCombo[i] * 4.f)), bD ? 1.f : 0.f);
+		if (!C && M->TempoCombo[i] > 0.f) Texto(FString::Printf(TEXT("%d golpes"), M->Combo[i]), Ponta, 150 * E, 46 * E, FLinearColor(1.f, 0.72f, 0.12f, FMath::Min(1.f, M->TempoCombo[i] * 4.f)), bD ? 1.f : 0.f);
 	}
-	if (P.treino) Texto(TEXT("TREINO"), L * 0.5f, 26 * E, 34 * E, Ouro, 0.5f);
+	if (C) {}
+	else if (P.treino) Texto(TEXT("TREINO"), L * 0.5f, 26 * E, 34 * E, Ouro, 0.5f);
 	else { const int32 S = FMath::CeilToInt32(P.tempo); Texto(P.semLimite ? FString(TEXT("--")) : FString::FromInt(S), L * 0.5f, 34 * E, 62 * E, !P.semLimite && S <= 10 ? FLinearColor(1.f, 0.2f, 0.1f) : Branco, 0.5f); }
 
 	if (P.choque.ativo)
@@ -74,13 +90,13 @@ void ADKPlacar::DrawHUD()
 	}
 	if (P.a.estado == dk::Est::preso) Texto(TEXT("Aperte soco sem parar para escapar"), L * 0.5f, A * 0.78f, 32 * E, Ouro, 0.5f);
 	if (P.a.estado == dk::Est::congelado) Texto(TEXT("Aperte soco sem parar para quebrar o gelo"), L * 0.5f, A * 0.78f, 32 * E, Ouro, 0.5f);
-	if (P.cena && P.cena->a) Texto(DK::Maiusculas(DK::Texto(P.cena->a->cfg.especial)), L * 0.5f, A * 0.16f, 70 * E, Ouro, 0.5f);
 	if (M->Letreiro.Tempo > 0.f) Texto(DK::Maiusculas(M->Letreiro.Texto), L * 0.5f, A * 0.32f, 130 * E, FLinearColor(1.f, 0.8f, 0.3f, FMath::Min(1.f, M->Letreiro.Tempo * 4.f)), 0.5f);
 	if (P.fase == dk::Fase::fim && P.vencedor)
 	{
-		Texto(P.vencedor == &P.a ? TEXT("VITÓRIA") : TEXT("DERROTA"), L * 0.5f, A * 0.3f, 130 * E, P.vencedor == &P.a ? Ouro : FLinearColor(1.f, 0.2f, 0.12f), 0.5f);
-		for (int32 i = 0; i < 2; i++) { const auto& S = P.l[i]->stats; Texto(FString::Printf(TEXT("%s: %d golpes, %.0f de dano, maior combo %d"), *DK::Texto(P.l[i]->cfg.nome), S.golpes, S.dano, S.maiorCombo), L * 0.5f, A * (0.46f + i * 0.04f), 30 * E, Branco, 0.5f); }
-		Texto(TEXT("Enter luta de novo   F2 dificuldade   F6 seu lutador   F7 rival"), L * 0.5f, A * 0.56f, 30 * E, Ouro, 0.5f);
+		const float Desce = bFinal ? 0.36f : 0.f; // no fim de um ultimate a cena continua à vista
+		Texto(P.vencedor == &P.a ? TEXT("VITÓRIA") : TEXT("DERROTA"), L * 0.5f, A * (0.3f + Desce), 130 * E, P.vencedor == &P.a ? Ouro : FLinearColor(1.f, 0.2f, 0.12f), 0.5f);
+		for (int32 i = 0; i < 2; i++) { const auto& S = P.l[i]->stats; Texto(FString::Printf(TEXT("%s: %d golpes, %.0f de dano, maior combo %d"), *DK::Texto(P.l[i]->cfg.nome), S.golpes, S.dano, S.maiorCombo), L * 0.5f, A * (0.46f + Desce + i * 0.04f), 30 * E, Branco, 0.5f); }
+		Texto(TEXT("Enter luta de novo   F2 dificuldade   F6 seu lutador   F7 rival"), L * 0.5f, A * (0.56f + Desce), 30 * E, Ouro, 0.5f);
 	}
 	const FString Nivel = DK::Texto(DK::Dados()->nivel(P.op.nivel)->nome);
 	if (M->TempoAviso > 0.f) Texto(FString::Printf(TEXT("Dificuldade: %s   Qualidade: %s"), *Nivel, DKQualidade::Nome(DKQualidade::Atual())), L * 0.5f, 170 * E, 34 * E, Branco, 0.5f);

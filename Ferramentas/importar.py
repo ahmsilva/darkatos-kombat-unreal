@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), dedos, marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), dedos, marcao, boris ou sons depois do nome do script, dentro das aspas.
 """
 import glob
 import json
@@ -157,16 +157,17 @@ def textura(arquivo):
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
     t.set_editor_property('srgb', not (filme or ruido or nome.endswith('_N')))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
-    if filme or nome == 'T_Ceu':  # quadros vizinhos não podem se misturar
+    inteira = nome in ('T_Ceu', 'T_Planeta', 'T_Lua')
+    if filme or inteira:  # quadros vizinhos não podem se misturar
         t.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-        t.set_editor_property('address_x', unreal.TextureAddress.TA_WRAP if nome == 'T_Ceu' else unreal.TextureAddress.TA_CLAMP)
+        t.set_editor_property('address_x', unreal.TextureAddress.TA_WRAP if inteira else unreal.TextureAddress.TA_CLAMP)
         t.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
-    t.set_editor_property('never_stream', filme or ruido or nome == 'T_Ceu')
+    t.set_editor_property('never_stream', filme or ruido or inteira)
     E.save_asset('/Game/Arena/' + nome)
 
 
-def forma(arquivo):
-    """um modelo parado de Fonte/Arena"""
+def forma(arquivo, inteira=False):
+    """um modelo parado de Fonte/Arena; inteira: sem simplificar de longe, para o material poder mover cada ponto"""
     nome = os.path.splitext(os.path.basename(arquivo))[0]
     bruto = '/Game/Arena/Bruto_' + nome
     importar([arquivo], bruto)
@@ -178,6 +179,12 @@ def forma(arquivo):
     if not m:
         erros.append(f'{nome} não entrou')
         return
+    if inteira:
+        n = m.get_editor_property('nanite_settings')
+        antes = n.get_editor_property('enabled')
+        n.set_editor_property('enabled', False)
+        m.set_editor_property('nanite_settings', n)
+        unreal.log(f'IMPORTAR: {nome} inteira, {m.get_num_triangles(0)} triângulos, nanite era {antes}')
     E.save_asset('/Game/Arena/' + nome)
 
 
@@ -185,7 +192,8 @@ PROP = unreal.MaterialProperty
 NOS = {  # nome usado nos arquivos .hlsl: (tipo do nó, saída)
     'Lugar': (unreal.MaterialExpressionWorldPosition, ''), 'Meio': (unreal.MaterialExpressionObjectPositionWS, ''), 'Face': (unreal.MaterialExpressionVertexNormalWS, ''),
     'T': (unreal.MaterialExpressionTime, ''), 'Fundo': (unreal.MaterialExpressionPixelDepth, ''), 'FundoCena': (unreal.MaterialExpressionSceneDepth, ''), 'Vc': (unreal.MaterialExpressionVertexColor, ''),
-    'Pixel': (unreal.MaterialExpressionScreenPosition, 'PixelPosition'),
+    'Pixel': (unreal.MaterialExpressionScreenPosition, 'PixelPosition'), 'Centro': (unreal.MaterialExpressionActorPositionWS, ''), 'Olhar': (unreal.MaterialExpressionCameraVectorWS, ''),
+    'Solto': (unreal.MaterialExpressionWorldPosition, ''),  # onde o ponto estava antes de o material mexer nele
 }
 
 
@@ -197,6 +205,10 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
     m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
+    if nome in ('M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra'):  # vestem modelos em Nanite
+        m.set_editor_property('used_with_nanite', True)
+    # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
+    empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
     no = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 0)
     texto = ''
     for a in ['comum'] + list(arquivos):
@@ -209,6 +221,8 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
     ligas = []
     for e in entradas:
         x = MEL.create_material_expression(m, NOS[e][0], -800, len(ligas) * 120)
+        if e == 'Solto':
+            x.set_editor_property('world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
         ligas.append((e, x, NOS[e][1]))
     for i in range(uvs):
         x = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1000, i * 120)
@@ -247,7 +261,8 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         o.set_editor_property('output_type', {1: F.CMOT_FLOAT1, 2: F.CMOT_FLOAT2, 3: F.CMOT_FLOAT3}[q])
         fora.append(o)
     no.set_editor_property('additional_outputs', fora)
-    no.set_editor_property('code', texto)
+    TIPO = {1: 'float', 2: 'float2', 3: 'float3'}
+    no.set_editor_property('code', ''.join(f'{TIPO[q]} {n} = 0;\n' for n, q, _ in empurra) + texto)
     for n, x, s in ligas:
         if not MEL.connect_material_expressions(x, s, no, n):
             erros.append(f'{nome}: não liguei {n}')
@@ -255,6 +270,17 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         MEL.connect_material_property(no, 'return' if saidas else '', liga)
     for n, _, p in saidas:
         if not MEL.connect_material_property(no, n, p):
+            erros.append(f'{nome}: não liguei a saída {n}')
+    for n, q, p in empurra:
+        v = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 600)
+        v.set_editor_property('description', f'{nome} {n}')
+        v.set_editor_property('output_type', F.CMOT_FLOAT3)
+        v.set_editor_property('inputs', ini)
+        v.set_editor_property('code', ''.join(f'{TIPO[k]} {a} = 0;\n' for a, k, _ in [*empurra, *saidas]) + texto[:texto.rindex('return ')] + f'return {n};')
+        for a, x, s in ligas:
+            if not MEL.connect_material_expressions(x, s, v, a):
+                erros.append(f'{nome}: não liguei {a} em {n}')
+        if not MEL.connect_material_property(v, '', p):
             erros.append(f'{nome}: não liguei a saída {n}')
     MEL.layout_material_expressions(m)
     MEL.recompile_material(m)
@@ -313,6 +339,24 @@ def materiais_dos_efeitos():
     material('M_Gelo', gelo)
 
 
+def materiais_das_cenas():
+    solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    recorte = dict(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, **solido)
+    luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    cobre, mascara, vai = [('Alfa', 1, PROP.MP_OPACITY)], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)]
+    hlsl('M_Fera', ['fera'], ['Face', 'Olhar', 'Pixel'], mascara, [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=3, has_pixel_animation=True, **recorte)
+    hlsl('M_Estrelas', ['espaco', 'estrelas'], ['Lugar', 'Centro'], [], [], dict(t=0.0, brilho=1.0), two_sided=True, **solido)
+    hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro'], vai, [('tF', 'T_Planeta')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96), uvs=3, two_sided=True, **solido)
+    hlsl('M_Cascalho', ['espaco', 'cascalho'], ['Solto', 'Centro'], mascara + vai, [], dict(ex=0.0), uvs=2, **recorte)
+    hlsl('M_Halo', ['espaco', 'halo'], [], cobre, [], dict(racha=0.0, ex=0.0), uvs=1, **luz)
+    hlsl('M_Fogo_Terra', ['espaco', 'fogo_terra'], [], cobre, [], dict(t=0.0, fogo=0.0, raioF=0.0), uvs=1, disable_depth_test=True, **luz)
+    hlsl('M_Anel', ['espaco', 'anel'], [], cobre, [], dict(onda=0.0), uvs=1, **luz)
+    hlsl('M_Lua', ['espaco', 'lua'], ['Lugar', 'Centro'], [], [('tF', 'T_Lua')], dict(giro=0.0), **solido)
+    hlsl('M_Clarao_Lua', ['espaco', 'clarao_lua'], [], cobre, [], uvs=1, **luz)
+    hlsl('M_Sol', ['espaco', 'sol'], ['Lugar', 'Centro'], [], [], dict(t=0.0, furo=0.0, apaga=0.0), dict(alvo=(0, 0, 1, 1)), **solido)
+    hlsl('M_Coroa', ['espaco', 'coroa'], [], cobre, [], dict(t=0.0, apaga=0.0), uvs=1, **luz)
+
+
 def parametro(m, nome, padrao, y):
     p = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, y)
     p.set_editor_property('parameter_name', nome)
@@ -358,7 +402,12 @@ if 'arena' in partes:
         textura(a)
 if 'arena' in partes or 'formas' in partes:
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'SM_*.glb'))):
-        forma(a)
+        forma(a, os.path.basename(a) in ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb'))
+if 'cenas' in partes and 'arena' not in partes:
+    for a in ['T_Planeta.png', 'T_Lua.png']:
+        textura(os.path.join(FONTE, 'Arena', a))
+    for a in ['SM_Terra', 'SM_Cascalho', 'SM_Bola', 'SM_Placa']:
+        forma(os.path.join(FONTE, 'Arena', a + '.glb'), True)
 if 'materiais' in partes:  # depois da arena: usam as texturas dela
     material('M_Capa', liso((0.024, 0.026, 0.042, 1), 0.82), dois_lados=True)
     material('M_Rastro', rastro, dois_lados=True, energia=True)
@@ -366,6 +415,8 @@ if 'materiais' in partes:  # depois da arena: usam as texturas dela
 if 'materiais' in partes or 'efeitos' in partes:
     materiais_da_arena()
     materiais_dos_efeitos()
+if 'materiais' in partes or 'cenas' in partes:
+    materiais_das_cenas()
 for quem in ('Dedos', 'Marcao', 'Boris'):
     if quem.lower() in partes:
         lutador(quem)

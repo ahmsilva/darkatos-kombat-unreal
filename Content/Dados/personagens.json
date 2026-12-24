@@ -23,8 +23,7 @@
    },
    "especial": {
     "nome": "Fúria de Aço",
-    "cena": "aco",
-    "dano": 429
+    "cena": "aco"
    }
   },
   {
@@ -50,8 +49,7 @@
    },
    "especial": {
     "nome": "Final Flash",
-    "cena": "flash",
-    "dano": 305
+    "cena": "flash"
    }
   },
   {
@@ -75,8 +73,7 @@
    },
    "especial": {
     "nome": "Tempestade Final",
-    "cena": "tempestade",
-    "dano": 305
+    "cena": "tempestade"
    }
   }
  ]

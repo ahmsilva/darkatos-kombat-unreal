@@ -1,6 +1,6 @@
 // Roda lutas com o código do porte e escreve o estado a cada quadro, para o comparar.mjs conferir com o original.
 // Uso: comparar.exe <pasta Content/Dados> <lutas.txt> <saida.txt>
-#include "../../Source/Darkatos/Regras/Regras.h"
+#include "../../Source/Darkatos/Regras/Cena.h"
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -48,12 +48,18 @@ int main(int argc, char** argv)
 				else if (x.t == "@perto" || x.t == "@ar") { const double y = x.t == "@ar" ? 9 : 0; a.pos.set(0, y, 1.6); b.pos.set(0, y, 0); a.vel = b.vel = V(); }
 				else if (x.t == "@longe") { a.pos.set(0, 0, 14); b.pos.set(0, 0, -14); a.ki = b.ki = 100; }
 				else if (x.t == "@raio") { b.pararRaio(); b.muda(Est::livre); b.soltarRaio(); }
+				else if (x.t.rfind("@cena", 0) == 0) { double v, px, y; char s; std::istringstream(x.t.substr(5)) >> v >> s >> px >> s >> y; a.pos.set(px, y, 1); b.pos.set(px, y, -1); a.muda(Est::livre); b.muda(Est::livre); a.dir.set(0, 0, -1); a.d3.set(0, 0, -1); b.vida = v; j.iniciarCena(&a, &b); }
 				else if (x.t == "@fim") j.tempo = 0.5;
 				else e.tecla(x.t, x.d != 0);
 			}
 			j.quadro(1.0 / 60);
 			fprintf(sai, "%s %.9g %.9g %.9g %zu %d %d", nome(j.fase), j.tFase, j.semLimite ? -1 : j.tempo, j.choque.ativo ? j.choque.pos : -1, j.projeteis.size(), j.vit[0], j.vit[1]);
 			for (const Lutador* l : j.l) fprintf(sai, " %s %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %.9g %d %d %d %.9g %d %.9g", nome(l->estado), l->t, l->pos.x, l->pos.y, l->pos.z, l->vel.x, l->vel.y, l->vel.z, l->dir.x, l->dir.z, l->vida, l->ki, l->hab, l->invul, l->n, l->perseg, l->comboTomado, l->stats.dano, l->stats.maiorCombo, l->cargaL);
+			if (const Cena* c = j.cena.get())
+			{
+				fprintf(sai, " %d %.9g %d", c->i, c->t, c->final); for (const V& w : { c->cam.pos, c->cam.olha }) fprintf(sai, " %.9g %.9g %.9g", w.x, w.y, w.z); fprintf(sai, " %.9g %.9g", c->cam.fov, c->cam.k);
+				if (c->fera.visivel && c->t > 0) for (const V& w : { c->fera.pos, c->fera.goela(), c->fera.garra(0), c->fera.garra(3), c->fera.ponta(0), c->fera.ponta(6), c->fera.ponta(8) }) fprintf(sai, " %.9g %.9g %.9g", w.x, w.y, w.z);
+			}
 			fprintf(sai, "\t%s\n", diario.s.c_str());
 		}
 	}
