@@ -1,0 +1,134 @@
+#include "DKPose.h"
+#include "BonePose.h"
+#include "Engine/SkeletalMesh.h"
+
+using namespace dkp;
+
+namespace
+{
+	const FVector Ex(1, 0, 0), Ey(0, 1, 0), Ez(0, 0, 1); // no modelo: X é a esquerda do lutador, Y a frente, Z para cima
+	FQuat Gx(float G) { return FQuat(Ex, FMath::DegreesToRadians(G)); }
+	FQuat Gy(float G) { return FQuat(Ey, FMath::DegreesToRadians(G)); }
+	FQuat Gz(float G) { return FQuat(Ez, FMath::DegreesToRadians(G)); }
+	/** giro do corpo: primeiro cai de lado, depois inclina, depois vira */
+	FQuat Corpo(float Frente, float Gira, float Lado) { return Gz(Gira) * Gx(-Frente) * Gy(-Lado); }
+	/** leva a direção e a dobradiça de repouso para as novas */
+	FQuat Encaixa(const FVector& De, const FVector& DobraDe, const FVector& Para, const FVector& DobraPara)
+	{
+		return FRotationMatrix::MakeFromZX(Para, DobraPara).ToQuat() * FRotationMatrix::MakeFromZX(De, DobraDe).ToQuat().Inverse();
+	}
+}
+
+FDKPose FDKPose::Espelho() const
+{
+	FDKPose S = *this;
+	for (int32 i = 0; i < PorLado; i++) { S.V[OmbroSobe + i] = V[OmbroSobe + PorLado + i]; S.V[OmbroSobe + PorLado + i] = V[OmbroSobe + i]; }
+	for (int32 i : { int32(QuadrilX), int32(QuadrilGira), int32(QuadrilLado), int32(QuadrilTorce), int32(TroncoGira), int32(TroncoLado), int32(CabecaGira), int32(CabecaLado) }) S.V[i] = -V[i];
+	return S;
+}
+
+void FDKPose::Limita()
+{
+	for (int32 l = 0; l < 2; l++)
+	{
+		const int32 B = l * PorLado;
+		V[B + Cotovelo] = FMath::Clamp(V[B + Cotovelo], 2.f, 148.f); V[B + Joelho] = FMath::Clamp(V[B + Joelho], 2.f, 150.f);
+		V[B + Planta] = FMath::Clamp(V[B + Planta], 0.f, 1.f); V[B + Pe] = FMath::Clamp(V[B + Pe], -25.f, 65.f);
+	}
+}
+
+void FDKEsqueleto::Ler(const USkeletalMesh* Modelo)
+{
+	bValido = false; if (!Modelo) return;
+	const FReferenceSkeleton& R = Modelo->GetRefSkeleton();
+	static const FName Nomes[Quantos] = { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "RightShoulder", "RightArm", "RightForeArm", "RightHand", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "EspadaMao" };
+	static const int32 Pais[Quantos] = { -1, Quadril, Coluna, Coluna1, Coluna2, Pescoco, Coluna2, OmbroD, BracoD, AnteD, Quadril, CoxaD, PernaD, PeD, Coluna2, OmbroE, BracoE, AnteE, Quadril, CoxaE, PernaE, PeE, MaoD };
+	auto NoModelo = [&R](int32 i) { FTransform T = R.GetRefBonePose()[i]; for (int32 p = R.GetParentIndex(i); p != INDEX_NONE; p = R.GetParentIndex(p)) T = T * R.GetRefBonePose()[p]; return T; };
+	for (int32 i = 0; i < Quantos; i++)
+	{
+		Indice[i] = R.FindBoneIndex(Nomes[i]); Pai[i] = Pais[i]; Alinha[i] = FQuat::Identity;
+		if (Indice[i] == INDEX_NONE) { if (i != EspadaMao) return; continue; }
+		Ref[i] = NoModelo(Indice[i]);
+	}
+	const int32 Raiz = R.GetParentIndex(Indice[Quadril]); const FTransform TR = Raiz == INDEX_NONE ? FTransform::Identity : NoModelo(Raiz); RefRaiz = TR.GetRotation(); RefRaizPos = TR.GetLocation();
+	for (int32 l = 0; l < 2; l++)
+	{
+		const int32 B = l ? BracoE : BracoD, C = l ? CoxaE : CoxaD;
+		for (int32 i : { B, B + 1, C, C + 1 }) Alinha[i] = FQuat::FindBetweenVectors(Ref[i + 1].GetLocation() - Ref[i].GetLocation(), -Ez);
+		Alinha[B + 2] = Alinha[B + 1]; // a mão segue o antebraço
+	}
+	bValido = true;
+}
+
+void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, FCompactPose& Saida) const
+{
+	FQuat G[Quantos]; FVector L[Quantos]; // giro a partir do repouso e lugar, no espaço do modelo
+	auto Leva = [&](int32 i) { L[i] = L[Pai[i]] + G[Pai[i]].RotateVector(Ref[i].GetLocation() - Ref[Pai[i]].GetLocation()); };
+	G[Quadril] = Corpo(P[QuadrilFrente], P[QuadrilGira], P[QuadrilLado]) * Gz(P[QuadrilTorce]);
+	L[Quadril] = Ref[Quadril].GetLocation() + FVector(-P[QuadrilX], P[QuadrilY], P[QuadrilZ]);
+	static const float Parte[3] = { 0.26f, 0.34f, 0.4f };
+	for (int32 i = 0; i < 3; i++) { G[Coluna + i] = G[Coluna + i - 1] * Corpo(P[TroncoFrente] * Parte[i], P[TroncoGira] * Parte[i], P[TroncoLado] * Parte[i]); Leva(Coluna + i); }
+	G[Pescoco] = G[Coluna2] * Corpo(P[CabecaFrente] * 0.45f, P[CabecaGira] * 0.45f, P[CabecaLado] * 0.45f); Leva(Pescoco);
+	G[Cabeca] = G[Pescoco] * Corpo(P[CabecaFrente] * 0.55f, P[CabecaGira] * 0.55f, P[CabecaLado] * 0.55f); Leva(Cabeca);
+	float Fundo = FMath::Min(L[Quadril].Z - 13.f, L[Cabeca].Z - 6.f) - Piso;
+	for (int32 l = 0; l < 2; l++)
+	{
+		const int32 V = l * PorLado, O = l ? OmbroE : OmbroD; const float S = l ? 1.f : -1.f; // X do modelo é a esquerda
+		// a escápula acompanha o braço que sobe, como em gente
+		const float Alto = FMath::Max(0.f, FMath::Max(FMath::Abs(P[V + BracoFrente]), P[V + BracoAbre]) - 70.f);
+		G[O] = G[Coluna2] * Gz(S * P[V + OmbroFrente]) * Gy(-S * (P[V + OmbroSobe] + Alto * 0.22f)); Leva(O);
+		const FQuat Braco = G[Coluna2] * Gx(P[V + BracoFrente]) * Gy(-S * P[V + BracoAbre]) * Gz(S * P[V + BracoTorce]), Ante = Braco * Gx(P[V + Cotovelo]);
+		G[O + 1] = Braco * Alinha[O + 1]; Leva(O + 1);
+		G[O + 2] = Ante * Gz(S * P[V + MaoTorce] * 0.45f) * Alinha[O + 2]; Leva(O + 2);
+		G[O + 3] = Ante * Gz(S * P[V + MaoTorce]) * Gx(P[V + MaoDobra]) * Alinha[O + 3]; Leva(O + 3);
+		if (P[V + Planta] < 0.98f) Fundo = FMath::Min(Fundo, L[O + 3].Z - 7.f - Piso);
+	}
+	auto PernaSolta = [&](int32 l, FQuat* Q)
+	{
+		const int32 V = l * PorLado, C = l ? CoxaE : CoxaD; const float S = l ? 1.f : -1.f;
+		const FQuat Coxa = G[Quadril] * Gx(P[V + CoxaFrente]) * Gy(-S * P[V + CoxaAbre]) * Gz(-S * P[V + CoxaTorce]), Perna = Coxa * Gx(-P[V + Joelho]);
+		Q[0] = Coxa * Alinha[C]; Q[1] = Perna * Alinha[C + 1]; Q[2] = Perna * Gx(-P[V + Pe]); Q[3] = Q[2];
+	};
+	FQuat Solta[2][4];
+	for (int32 l = 0; l < 2; l++) // a perna solta também não entra no chão
+	{
+		PernaSolta(l, Solta[l]); const int32 C = l ? CoxaE : CoxaD; if (P[l * PorLado + Planta] > 0.02f) continue;
+		FVector A = L[Quadril] + G[Quadril].RotateVector(Ref[C].GetLocation() - Ref[Quadril].GetLocation());
+		for (int32 i = 0; i < 3; i++) { A += Solta[l][i].RotateVector(Ref[C + i + 1].GetLocation() - Ref[C + i].GetLocation()); Fundo = FMath::Min(Fundo, A.Z - (i == 1 ? 8.f : i == 2 ? 2.f : 6.f) - Piso); }
+	}
+	if (Fundo < 0.f) for (int32 i = 0; i < Quantos; i++) if (i < CoxaD || (i >= OmbroE && i < CoxaE)) L[i].Z -= Fundo;
+	for (int32 l = 0; l < 2; l++)
+	{
+		const int32 V = l * PorLado, C = l ? CoxaE : CoxaD; const float S = l ? 1.f : -1.f, Peso = FMath::Clamp(P[V + Planta], 0.f, 1.f); FQuat* Q = Solta[l];
+		Leva(C);
+		if (Peso > 0.001f)
+		{
+			// o joelho vai para onde o pé aponta; os dois comprimentos da perna dão o ângulo
+			const FQuat GiroPe = Gz(-S * P[V + PlantaGira]) * Gx(-P[V + PlantaPonta]);
+			const FVector Sola(0.f, 0.f, Ref[C + 2].GetLocation().Z), Ponta = Ref[C + 3].GetLocation() - Ref[C + 2].GetLocation(); // com a ponta apoiada o tornozelo sobe
+			FVector Alvo(S * P[V + PlantaX], P[V + PlantaY], Piso + Sola.Z + P[V + PlantaZ]);
+			if (P[V + PlantaPonta] > 0.f) Alvo += Gz(-S * P[V + PlantaGira]).RotateVector(Ponta) - GiroPe.RotateVector(Ponta);
+			const float A = (Ref[C + 1].GetLocation() - Ref[C].GetLocation()).Size(), B = (Ref[C + 2].GetLocation() - Ref[C + 1].GetLocation()).Size();
+			FVector Vai = Alvo - L[C]; const float Longe = FMath::Clamp(Vai.Size(), 12.f, (A + B) * 0.9985f); Vai = Vai.GetSafeNormal(KINDA_SMALL_NUMBER, -Ez);
+			const FVector Frente = Gz(-S * P[V + PlantaGira] * 0.7f).RotateVector(Ey) + G[Quadril].RotateVector(Ey) * 0.35f + Ex * (S * 0.06f);
+			FVector Dobra = FVector::CrossProduct(Vai, Frente).GetSafeNormal(KINDA_SMALL_NUMBER, Ex); if (Dobra.X < 0.f && FMath::Abs(P[V + PlantaGira]) < 80.f && FMath::Abs(P[QuadrilGira]) < 80.f) Dobra = -Dobra;
+			const float Cos = FMath::Clamp((A * A + Longe * Longe - B * B) / (2.f * A * Longe), -1.f, 1.f); const FVector Coxa = FQuat(Dobra, FMath::Acos(Cos)).RotateVector(Vai);
+			const FVector Joe = L[C] + Coxa * A, Perna = (L[C] + Vai * Longe - Joe).GetSafeNormal();
+			const FVector D0 = (Ref[C + 1].GetLocation() - Ref[C].GetLocation()).GetSafeNormal(), D1 = (Ref[C + 2].GetLocation() - Ref[C + 1].GetLocation()).GetSafeNormal();
+			const FQuat Ik[4] = { Encaixa(D0, Ex, Coxa, Dobra), Encaixa(D1, Ex, Perna, Dobra), GiroPe, P[V + PlantaPonta] > 0.f ? Gz(-S * P[V + PlantaGira]) : GiroPe }; // na ponta do pé os dedos ficam no chão
+			for (int32 i = 0; i < 4; i++) Q[i] = FQuat::Slerp(Q[i], Ik[i], Peso).GetNormalized();
+		}
+		for (int32 i = 0; i < 4; i++) { G[C + i] = Q[i]; if (i) Leva(C + i); }
+	}
+	if (Indice[EspadaMao] != INDEX_NONE) G[EspadaMao] = G[MaoD] * Gx(-P[Fio]);
+
+	const FBoneContainer& Ossos = Saida.GetBoneContainer();
+	for (int32 i = 0; i < Quantos; i++)
+	{
+		if (Indice[i] == INDEX_NONE) continue;
+		const FCompactPoseBoneIndex C = Ossos.MakeCompactPoseIndex(FMeshPoseBoneIndex(Indice[i])); if (C == INDEX_NONE) continue;
+		const FQuat Meu = G[i] * Ref[i].GetRotation(), Dele = i ? G[Pai[i]] * Ref[Pai[i]].GetRotation() : RefRaiz;
+		Saida[C].SetRotation((Dele.Inverse() * Meu).GetNormalized());
+		if (!i) Saida[C].SetTranslation(RefRaiz.UnrotateVector(L[0] - RefRaizPos));
+	}
+}

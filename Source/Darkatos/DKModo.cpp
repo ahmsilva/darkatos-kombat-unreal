@@ -10,6 +10,7 @@
 #include "DKPonte.h"
 #include "DKQualidade.h"
 #include "DKSom.h"
+#include "DKEnsaio.h"
 #include "DKTeste.h"
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
@@ -111,6 +112,7 @@ void ADKModo::StartPlay()
 #endif
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->bAutoManageActiveCameraTarget = false; PC->SetViewTarget(Olho); }
 	if (FParse::Param(FCommandLine::Get(), TEXT("DKTeste"))) GetWorld()->SpawnActor<ADKTeste>()->Modo = this;
+	if (FString So; FParse::Value(FCommandLine::Get(), TEXT("DKEnsaio="), So)) GetWorld()->SpawnActor<ADKEnsaio>()->Modo = this;
 	if (FParse::Param(FCommandLine::Get(), TEXT("DKMedir"))) GetWorld()->SpawnActor<ADKMedir>()->Modo = this;
 }
 
