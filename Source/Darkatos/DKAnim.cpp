@@ -4,14 +4,22 @@
 #include "Animation/AnimationPoseData.h"
 #include "AnimationRuntime.h"
 
-void UDKAnim::Tocar(UAnimSequence* Anim, bool bLaco, float Mistura, float Ritmo)
+void UDKAnim::Tocar(UAnimSequence* Anim, bool bLaco, float Mistura, float Ritmo, bool bMesmoPasso)
 {
 	if (!Anim) return;
 	if (Camadas.Num() && Camadas.Last().Anim == Anim && bLaco && Camadas.Last().bLaco) { Camadas.Last().Ritmo = Ritmo; return; }
 	FDKCamada C;
-	C.Anim = Anim; C.bLaco = bLaco; C.Ritmo = Ritmo; C.Mistura = FMath::Max(Mistura, 0.001f); C.Peso = Camadas.Num() ? 0.f : 1.f;
+	C.Anim = Anim; C.bLaco = bLaco; C.Ritmo = Ritmo; C.Mistura = FMath::Max(Mistura, 0.001f); C.Peso = Camadas.Num() && Mistura > 0.f ? 0.f : 1.f;
+	if (bMesmoPasso && Camadas.Num() && Camadas.Last().Anim) C.Tempo = Camadas.Last().Tempo / FMath::Max(0.01f, Camadas.Last().Anim->GetPlayLength()) * Anim->GetPlayLength();
 	Camadas.Add(C);
 	if (Camadas.Num() > 6) Camadas.RemoveAt(0);
+}
+
+void UDKAnim::Marcar(UAnimSequence* Anim, float Tempo, float Mistura, bool bDoZero)
+{
+	if (!Anim) return;
+	if (bDoZero || !Camadas.Num() || Camadas.Last().Anim != Anim || Camadas.Last().bLaco) Tocar(Anim, false, Mistura, 0.f);
+	Camadas.Last().Tempo = Tempo; Camadas.Last().Ritmo = 0.f;
 }
 
 void UDKAnim::NativeUpdateAnimation(float Dt)

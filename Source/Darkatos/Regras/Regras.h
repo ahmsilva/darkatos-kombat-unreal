@@ -1,0 +1,329 @@
+#pragma once
+// Regras da luta, traduzidas do jogo do navegador (src/lutador.js, golpes.js, ia.js, entrada.js e main.js).
+// Aqui não entra nada do Unreal: metros, segundos, Y para cima, passos fixos de 1/60 s. Assim dá para
+// rodar este código sozinho ao lado do original e comparar os dois número a número (Ferramentas/comparar).
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace dk
+{
+#ifdef DK_COMPARAR // contas feitas só com + * / e raiz, iguais bit a bit às do comparar.mjs: aí sobra só a lógica para comparar
+inline double expo(double x) { const double y = x / 1024; double r = 1; for (int i = 10; i > 0; i--) r = 1 + r * y / i; for (int i = 0; i < 10; i++) r *= r; return r; }
+inline double hipo(double x, double y) { return std::sqrt(x * x + y * y); }
+inline double arco(double x) { double t = std::sqrt((1 - x) / (1 + x + 1e-300)); for (int i = 0; i < 4; i++) t = t / (1 + std::sqrt(1 + t * t)); double r = 0; for (int k = 15; k >= 0; k--) r = 1.0 / (2 * k + 1) - r * t * t; return r * t * 32; }
+#else
+inline double expo(double x) { return std::exp(x); }
+inline double hipo(double x, double y) { return std::hypot(x, y); }
+inline double arco(double x) { return std::acos(x); }
+#endif
+
+struct V
+{
+	double x = 0, y = 0, z = 0;
+	V() = default;
+	V(double X, double Y, double Z) : x(X), y(Y), z(Z) {}
+	V& set(double X, double Y, double Z) { x = X; y = Y; z = Z; return *this; }
+	V operator+(const V& o) const { return { x + o.x, y + o.y, z + o.z }; }
+	V operator-(const V& o) const { return { x - o.x, y - o.y, z - o.z }; }
+	V operator-() const { return { -x, -y, -z }; }
+	V operator*(double k) const { return { x * k, y * k, z * k }; }
+	V& operator+=(const V& o) { x += o.x; y += o.y; z += o.z; return *this; }
+	V& operator-=(const V& o) { x -= o.x; y -= o.y; z -= o.z; return *this; }
+	V& operator*=(double k) { x *= k; y *= k; z *= k; return *this; }
+	V& soma(const V& o, double k) { x += o.x * k; y += o.y * k; z += o.z * k; return *this; }
+	V& rumo(const V& o, double k) { x += (o.x - x) * k; y += (o.y - y) * k; z += (o.z - z) * k; return *this; }
+	double ponto(const V& o) const { return x * o.x + y * o.y + z * o.z; }
+	V cruz(const V& o) const { return { y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x }; }
+	double tam2() const { return x * x + y * y + z * z; }
+	double tam() const { return std::sqrt(tam2()); }
+	V& normaliza() { const double l = tam(); return *this *= 1 / (l ? l : 1); }
+	double angulo(const V& o) const;
+};
+
+/* ---------- números, lidos de Content/Dados ---------- */
+#define DK_REGRAS(R) \
+	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(voarVertical) R(dash) R(dashKi) \
+	R(rajadaDano) R(rajadaKi) R(rajadaVel) R(raioKi) R(raioCarga) R(raioDur) R(raioDano) R(raioVel) \
+	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(vingaCusto) \
+	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
+	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
+	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
+	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto)
+struct Regras
+{
+#define R(n) double n = 0;
+	DK_REGRAS(R)
+#undef R
+};
+
+struct Golpe
+{
+	std::string id;               // também é o nome da animação
+	uint64_t obj = 0;             // cada golpe "solto" (carregado, perseguição) ganha um número novo: o rival reage uma vez a cada um
+	double bate = 0, dur = 0, dano = 0;
+	double lanca = 0;             // arremessa
+	int altura = 0;               // 1 joga para cima, -1 para baixo
+	double gira = 0, alcance = 0, carga = 0, risco = 0, fio = 50;
+	std::string efeito;
+	bool esp = false, inteiro = false, sobe = false;
+	std::string zona = "corpo", membro; // onde pega no rival e com que parte do corpo
+	int lado = 1;
+	bool varre = false;
+};
+
+/** um lugar da árvore de combos */
+struct No { const Golpe* golpe = nullptr; std::string nome; std::map<char, No> f; };
+struct Combo { std::string nome, cmd; std::vector<std::string> golpes; };
+struct Estilo
+{
+	std::vector<Combo> combos, ar;
+	No chao, voo;
+	std::map<char, std::vector<const Golpe*>> solto;
+	std::map<char, const Golpe*> fecha, fim;
+	std::map<char, std::string> nomes;
+	std::map<int, const Golpe*> forte, forteC;
+	std::vector<const Golpe*> persegue, persegueC;
+	const Golpe* some = nullptr;
+};
+
+struct Ficha // um personagem
+{
+	std::string id, nome, raio, golpes, cor, corRaio, especial, cena;
+	uint64_t obj = 0;
+	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
+	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false;
+	double resistencia = 0, danoEspecial = 0;
+	std::string sopro, agarrao, trovao;
+};
+
+struct Nivel { std::string id, nome; bool parado = false, mole = false; double reacao = 0, defende = 0, desvia = 0, combo = 0, ritmo = 1, choque = 0, forca = 1; };
+struct Pedra { double x = 0, z = 0, r = 0, h = 0; bool viva = true; };
+
+struct Dados
+{
+	Regras R;
+	std::map<std::string, Golpe> golpes;
+	std::map<std::string, Estilo> estilos;
+	std::vector<Ficha> fichas;
+	std::vector<Nivel> niveis;
+	std::vector<Pedra> pedras;
+	Golpe investida;
+	/** textos JSON; devolve o erro, ou vazio */
+	std::string ler(const std::string& regras, const std::string& golpesJson, const std::string& personagens);
+	const Ficha* ficha(const std::string& id) const { for (const Ficha& f : fichas) if (f.id == id) return &f; return nullptr; }
+	const Nivel* nivel(const std::string& id) const { for (const Nivel& n : niveis) if (n.id == id) return &n; return nullptr; }
+};
+uint64_t novoObj();
+
+/* ---------- comandos ---------- */
+struct Comandos
+{
+	double x = 0, z = 0, zs = 0, forca = 0;
+	bool temZs = false; // direção no instante do aperto, mesmo que já tenha soltado
+	bool subir = false, descer = false, carregar = false;
+	bool soco = false, chute = false, ki = false, defesa = false, dash = false, raio = false, esp2 = false, percep = false, vinga = false, dragao = false, sumir = false, ult = false;
+	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false;
+	double dirAtaque() const { return temZs ? zs : z; }
+};
+
+struct Controle { bool ligado = false; bool b[16] = {}; double eixo[4] = {}; };
+/** teclado e controle viram o mesmo pacote de comandos */
+class Entrada
+{
+public:
+	std::map<std::string, std::string> teclas; // tecla -> ação
+	bool classico = false, usandoControle = false;
+	Controle pad;
+	double camX = 0, camY = 0;
+	Entrada();
+	void tecla(const std::string& qual, bool desce);
+	Comandos ler();
+	void limpar() { pend.clear(); k.clear(); }
+	void prender() { for (int i = 0; i < 16; i++) presos[i] = pad.b[i]; }
+private:
+	std::map<std::string, std::string> k;
+	std::map<std::string, bool> pend, antes, cru, desvio;
+	bool presos[16] = {};
+	double zSoco = 0;
+	int n = 0, qSoco = -99, qDash = -50, qMod = -99;
+};
+
+/* ---------- o que a luta pede para a tela e o som ---------- */
+enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, GeloQuebra, Romper, OlhosGolpe, FogoGolpe };
+struct Saida
+{
+	virtual ~Saida() = default;
+	virtual void tocar(const char*) {}
+	virtual void fala(int /*quem*/, const char* /*evento*/) {}
+	virtual void narrador(const std::string&) {}
+	virtual double duracaoNarrador(const std::string&) { return 1.5; }
+	virtual void aviso(int /*quem*/, const std::string&) {}
+	virtual void letreiro(const std::string&, double /*segundos*/) {}
+	virtual void efeito(Fx, const V& /*onde*/, const V& /*ate*/, const std::string& /*cor*/, double /*tamanho*/, double /*outro*/) {}
+};
+/** de onde saem os tiros: vem do esqueleto desenhado */
+struct Corpo
+{
+	virtual ~Corpo() = default;
+	virtual V mao(bool direita) = 0;
+	virtual V rosto(int lado) = 0;
+	virtual V ponta() = 0;
+};
+
+/* ---------- luta ---------- */
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera };
+const char* nome(Est);
+enum class Tipo { leve, forte, raio, rajada, corte };
+enum class Deu { nada, acertou, defendeu, desviou };
+
+struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0; int n = 0; };
+struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; };
+struct TrovaoE { uint64_t obj = 0; int fase = 0; V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
+
+class Partida;
+class Lutador;
+struct Pancada { double dano = 0; V dir; Tipo tipo = Tipo::leve; double lanca = 0; bool quebra = false; int altura = 0; bool golpe = false; Lutador* de = nullptr; bool temN = false; int n = 0; bool fim = false, conta = true; };
+
+class Lutador
+{
+public:
+	Lutador(const Ficha& c, Corpo* corpo, Partida& jogo, int lado);
+	void reset(const V& p);
+	void atualizar(double dt, const Comandos& it);
+	Deu receber(Pancada h);
+	void muda(Est e) { estado = e; t = 0; }
+	void pararRaio() { raio.reset(); laser.reset(); }
+	V meio() const { return { pos.x, pos.y + cfg.altura * 0.6, pos.z }; }
+	V bocaKi();
+	bool noAr() const { return pos.y > 0.06; }
+	bool derrotado() const { return vida <= 0; }
+	bool temEspecial() const;
+	const Estilo& estilo() const;
+	void sumirAtras(const char* txt = "Z COUNTER!");
+	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
+	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
+
+	const Ficha& cfg; Corpo* corpo; Partida& jogo; int lado; Lutador* alvo = nullptr;
+	V pos, vel, dir{ 0, 0, 1 }, d3, mexe, posAntes, dirAntes;
+	double vida = 1000, vidaFantasma = 1000, ki = 40, hab = 1, t = 0, tAntes = 0, dist = 0; bool temDist = false;
+	Est estado = Est::livre, estadoAntes = Est::livre;
+	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
+	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
+	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
+	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
+	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
+	std::shared_ptr<FeixeE> raio, laser; std::shared_ptr<SoproE> sopro; std::shared_ptr<TrovaoE> golpeT;
+	Lutador* agressor = nullptr;
+	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
+	// só para a imagem: onde e de que lado o último golpe pegou
+	std::string zona = "corpo"; int torce = 1; bool varre = false; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
+
+private:
+	void mirar(double dt, double rapidez = 14);
+	double mover(double dt, const Comandos& it);
+	void emanar(double f);
+	void romper(bool anel = true);
+	void atacar(int n, const Golpe* g, const Comandos* it = nullptr);
+	const Golpe* prepara(const Golpe& base, std::function<void(Golpe&)> muda);
+	void lerCombo(const Comandos& it);
+	bool seguirCombo();
+	void efeitoGolpe(const Golpe& g, bool parou);
+	bool podePerseguir() const;
+	void perseguir(bool pe);
+	bool tecnica(const Comandos& it);
+	bool sumirAtacar();
+	void estourar(double raio, double dano);
+	void vingar();
+	void rajada(bool rapida = false);
+	void atualizarTrovao(double dt);
+	bool podeCortar() const;
+	void iniciarRaio();
+	void atualizarRaio(double dt);
+	bool tracarRaio(FeixeE& r, double dt, V& pt);
+	void iniciarLaser();
+	void atualizarLaser(double dt, const Comandos& it);
+	void atualizarSopro(double dt);
+	void congelar(Lutador* de, const V& dir);
+	void quebrarGelo();
+	bool serAgarrado(Lutador* de);
+	void atualizarAgarrao();
+	void sentir(const Pancada& h);
+	void voarLonge(double dt, const Comandos& it);
+	void limites();
+	void fx(Fx f, const V& p, double tam = 1, double outro = 0, const char* cor = nullptr, const V& ate = V());
+	void tremor(double k);
+};
+
+struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false; uint64_t obj = 0; };
+
+/** rival controlado pelo computador: devolve os mesmos comandos que um jogador daria */
+class Rival
+{
+public:
+	Rival(const Nivel& nivel, Partida& jogo) : n(nivel), jogo(jogo) {}
+	Comandos pensar(double dt, Lutador& eu);
+private:
+	void novo(const char* p, double tempo) { cacou = false; plano = p; t = tempo; }
+	void escolher(Lutador& eu, Lutador& o, double d);
+	double ale(double a, double b);
+	const Nivel& n; Partida& jogo;
+	std::string plano = "cercar", cmd;
+	double t = 0.8, apertar = 0, guarda = 0, solta = 0, alto = 0, atraso = 0, zGuarda = 0, zSolta = 0, lado = 1;
+	uint64_t viu = 0;
+	bool usaPercep = false, superC = false, desvio = false, pe = false, cacou = false, viuL = false, querUlt = false;
+	std::map<std::string, bool> antes;
+};
+
+enum class Fase { intro, luta, ko, fim };
+const char* nome(Fase);
+struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false; };
+
+/** cena curta no lugar da cinematográfica do especial, com o mesmo dano total; a de verdade entra na etapa das cenas */
+struct CenaE { Lutador *a, *v; double t = 0; int batidas = 0; bool matou = false; };
+
+class Partida
+{
+public:
+	Partida(const Dados& D, const Opcoes& op, Corpo* c1, Corpo* c2, Saida& saida);
+	/** avança o tempo real; anda em passos fixos e deixa em `entre` quanto falta para o próximo */
+	void quadro(double real);
+	void iniciarRound();
+	void comecar();
+	static constexpr double PASSO = 1.0 / 60;
+
+	const Dados& D; const Regras& R; Opcoes op; Saida& saida;
+	Lutador a, b; Lutador* l[2];
+	std::unique_ptr<Rival> ia[2];
+	Entrada entradas[2];
+	bool travaEntrada = false; Comandos travado; // comandos prontos, para os testes
+	std::function<double()> ale, aleIA; // sorteios de 0 a 1; o do rival é separado para dar para repetir nas comparações
+	std::vector<Pedra> pedras; std::vector<Projetil> projeteis;
+	Fase fase = Fase::intro; double t = 0, tFase = 0, gelo = 0, lento = 1, tempo = 0, introFim = 0, anuncio = 0, fimNarra = 0, tremor = 0, sobra = 0, entre = 0;
+	bool semLimite = false, treino = false, acabou = false, empate = false, falouEmpate = false, faltaFalaFim = false, anunciou = false;
+	int vit[2] = { 0, 0 }, vitAlvo = 2, round = 1;
+	struct { bool ativo = false; double pos = 0.5, t = 0; } choque;
+	std::unique_ptr<CenaE> cena; Lutador* vencedor = nullptr;
+	V camera{ 0, 3, 20 };
+
+	void congelar(double s) { gelo = std::fmax(gelo, s); }
+	void nocaute(Lutador* quem, Lutador* de);
+	void iniciarCena(Lutador* a, Lutador* v);
+	void projetil(Lutador* de, const V& pos, const V& vel, double bola = 0, double dano = -1);
+	Pedra* pedraEm(const V& p, double folga = 0.4);
+	void quebrar(Pedra& p);
+	void dentro(V& p) const;
+	void combo(Lutador* quem, const std::string& nome);
+	bool decide(const Lutador* q) const { return !treino && vit[q->lado] + 1 >= vitAlvo; }
+private:
+	void simular(double dt);
+	void disputa(double dt, const Comandos& ca, const Comandos& cb);
+	void ganhou(Lutador* q) { vencedor = q; acabou = decide(q); vit[q->lado]++; }
+	void esgotou();
+	void passoCena(double dt);
+};
+}

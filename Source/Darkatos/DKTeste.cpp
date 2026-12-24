@@ -1,9 +1,15 @@
 #include "DKTeste.h"
 #include "DKLutador.h"
 #include "DKModo.h"
+#include "DKPonte.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
-#include "Misc/FileHelper.h"
+#include "InputCoreTypes.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -18,73 +24,89 @@ void ADKTeste::Anotar(const FString& Linha)
 	FFileHelper::SaveStringToFile(Relatorio, *(FPaths::ProjectSavedDir() / TEXT("Teste/teste.txt")), FFileHelper::EEncodingOptions::ForceUTF8);
 }
 
+/** pelo mesmo caminho de uma tecla de verdade */
+void ADKTeste::Aperta(const FKey& Qual, bool bDesce) { GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs::CreateSimulated(Qual, bDesce ? IE_Pressed : IE_Released, bDesce ? 1.f : 0.f)); }
+
 void ADKTeste::Montar()
 {
-	ADKLutador* J = Modo->Jogador; ADKLutador* R = Modo->Rival;
-	auto Aperta = [](float T, float Dt) { return FMath::Fmod(T, 0.12f) < Dt; };
-	auto Perto = [J, R](float Dist, float Alt) { J->Reiniciar(FVector(-Dist * 0.5f, 0, Alt)); R->Reiniciar(FVector(Dist * 0.5f, 0, Alt)); R->Treino = EDKTreino::Parado; };
+	using dk::Est;
+	dk::Partida* P = Modo->Luta.Get(); dk::Lutador *J = &P->a, *R = &P->b;
+	// põe os dois frente a frente, a Dist metros, no meio da arena
+	auto Perto = [=](double Dist, double Alt)
+	{
+		J->reset({ 0, Alt, Dist * 0.5 }); R->reset({ 0, Alt, -Dist * 0.5 }); J->dir.set(0, 0, -1); R->dir.set(0, 0, 1); J->guardar(); R->guardar(); J->hab = 3;
+	};
+	auto Viu = [this](const TCHAR* Quem, Est E) { return Vistos.Contains(FString::Printf(TEXT(" %s:%s "), Quem, UTF8_TO_TCHAR(dk::nome(E)))); };
+	auto Tirou = [=] { return static_cast<float>(J->stats.dano); }; // pela vida não dá: no treino ela enche de volta
+	auto Junta = [](bool bOk, const FString& Se) { return bOk ? FString() : Se; };
 
-	Passos.Add({ TEXT("Guarda"), 1.5f, { 1.2f }, [=] { Perto(400.f, 0.f); }, nullptr, [=]() -> FString { return J->Estado == EDKEstado::Livre ? TEXT("") : TEXT("saiu do estado livre sozinho"); } });
-	Passos.Add({ TEXT("Andar"), 1.0f, { 0.7f }, [=] { Perto(3000.f, 0.f); }, [](FDKEntrada& E, float) { E.Frente = 1.f; },
-		[=, this]() -> FString { const float D = J->GetActorLocation().X - PosAntes.X; return D > 700.f && D < 1500.f ? FString() : FString::Printf(TEXT("andou %.0f cm"), D); } });
-	Passos.Add({ TEXT("Combo"), 3.2f, { 0.15f, 0.5f, 0.85f, 1.25f, 1.7f, 2.1f }, [=] { Perto(400.f, 0.f); }, [=, this](FDKEntrada& E, float Dt) { E.bSoco = Aperta(T, Dt); },
-		[=, this]() -> FString { return MaxSeguidos >= 5 && bArremessou && bReagiu && R->Vida < VidaAntes ? FString() : FString::Printf(TEXT("%d golpes, arremesso %d, reacao %d, vida do rival %.0f"), MaxSeguidos, bArremessou, bReagiu, R->Vida); } });
-	Passos.Add({ TEXT("Chutes_No_Ar"), 2.8f, { 0.2f, 0.6f, 1.1f }, [=] { Perto(400.f, 900.f); }, [=, this](FDKEntrada& E, float Dt) { E.bChute = Aperta(T, Dt); },
-		[=, this]() -> FString { return MaxSeguidos >= 4 && bArremessou ? FString() : FString::Printf(TEXT("%d golpes, arremesso %d"), MaxSeguidos, bArremessou); } });
-	Passos.Add({ TEXT("Voo_Rapido"), 2.2f, { 0.5f, 0.8f, 1.1f, 1.6f }, [=] { Perto(9000.f, 0.f); J->Ki = 100.f; }, [=, this](FDKEntrada& E, float) { if (T < 0.6f) E.Sobe = 1.f; else { E.bRapido = true; E.Frente = 1.f; } },
-		[=, this]() -> FString { return MaxAltura > 400.f && MaxVel > 3000.f ? FString() : FString::Printf(TEXT("altura %.0f, velocidade %.0f"), MaxAltura, MaxVel); } });
-	Passos.Add({ TEXT("Raio"), 3.0f, { 0.5f, 1.1f, 1.6f, 2.3f }, [=] { Perto(2200.f, 0.f); J->Ki = 100.f; }, [=, this](FDKEntrada& E, float Dt) { E.bRaio = T <= Dt * 2.f; },
-		[=, this]() -> FString { return J->Ki < 50.f && R->Vida < VidaAntes - 100.f ? FString() : FString::Printf(TEXT("ki %.0f, dano %.0f"), J->Ki, VidaAntes - R->Vida); } });
-	Passos.Add({ TEXT("Defesa"), 2.0f, { 0.5f }, [=] { Perto(300.f, 0.f); R->Treino = EDKTreino::Defende; }, [=, this](FDKEntrada& E, float Dt) { E.bSoco = T > 0.2f && Aperta(T, Dt); },
-		[=, this]() -> FString { const float D = VidaAntes - R->Vida; return D > 0.f && D < 40.f && !bReagiu ? FString() : FString::Printf(TEXT("dano na defesa %.0f, reagiu %d"), D, bReagiu); } });
-	Passos.Add({ TEXT("Rival_Luta"), 8.0f, { 2.f, 5.f }, [=] { Perto(1200.f, 0.f); R->Treino = EDKTreino::Luta; }, nullptr,
-		[=]() -> FString { return J->Vida < J->D.Lutador.Vida ? FString() : FString(TEXT("o rival nao acertou nada em 8 s")); } });
-	Passos.Add({ TEXT("Nocaute"), 7.0f, { 0.6f, 3.f }, [=] { Perto(300.f, 0.f); R->Vida = 5.f; }, [=, this](FDKEntrada& E, float Dt) { E.bSoco = T < 1.f && Aperta(T, Dt); },
-		[=, this]() -> FString { return bArremessou && R->Vida == R->D.Lutador.Vida ? FString() : FString::Printf(TEXT("arremesso %d, vida depois %.0f"), bArremessou, R->Vida); } });
+	Passos.Add({ TEXT("Guarda"), 1.2f, { 1.0f }, [=] { Perto(4, 0); }, nullptr, [=] { return Junta(J->estado == Est::livre, TEXT("saiu do estado livre sozinho")); } });
+	Passos.Add({ TEXT("Teclado"), 0.8f, {}, [=] { Perto(1.6, 0); }, [this](dk::Comandos&, bool) { if (Tecla == 0) { Modo->Luta->travaEntrada = false; Aperta(EKeys::J, true); Tecla = 1; } else if (Tecla == 1 && T > 0.1f) { Aperta(EKeys::J, false); Tecla = 2; } },
+		[=, this] { return Junta(Viu(TEXT("J"), Est::ataque) && Tirou() > 10, TEXT("a tecla J não virou soco")); } });
+	Passos.Add({ TEXT("Andar"), 1.0f, { 0.7f }, [=] { Perto(30, 0); }, [](dk::Comandos& C, bool) { C.z = 1; }, [=] { const double D = 15 - J->pos.z; return Junta(D > 7 && D < 15, FString::Printf(TEXT("andou %.1f m"), D)); } });
+	Passos.Add({ TEXT("Andar_De_Lado"), 1.0f, { 0.7f }, [=] { Perto(12, 0); }, [](dk::Comandos& C, bool) { C.x = 1; }, [=] { return Junta(J->pos.x > 5, FString::Printf(TEXT("a direita da tela deu x = %.1f"), J->pos.x)); } });
+	Passos.Add({ TEXT("Combo"), 3.0f, { 0.18f, 0.55f, 0.9f, 1.3f, 1.7f }, [=] { Perto(3, 0); }, [](dk::Comandos& C, bool b) { C.socoP = b; C.soco = b; }, [=, this] { return Junta(MaxSeguidos >= 4 && Viu(TEXT("R"), Est::arremessado) && Viu(TEXT("R"), Est::atingido), FString::Printf(TEXT("%d golpes, dano %.0f, %s"), MaxSeguidos, Tirou(), *Vistos)); } });
+	Passos.Add({ TEXT("Chutes_No_Ar"), 2.4f, { 0.25f, 0.6f, 1.1f }, [=] { Perto(3, 9); }, [](dk::Comandos& C, bool b) { C.chuteP = b; C.chute = b; }, [=, this] { return Junta(MaxSeguidos >= 3 && Viu(TEXT("R"), Est::arremessado), FString::Printf(TEXT("%d golpes"), MaxSeguidos)); } });
+	Passos.Add({ TEXT("Golpe_Segurado"), 2.0f, { 0.6f, 1.1f }, [=] { Perto(2, 0); }, [this](dk::Comandos& C, bool) { C.socoP = bPrimeiro; C.soco = T < 0.9f; }, [=, this] { return Junta(Viu(TEXT("J"), Est::segurando) && Viu(TEXT("R"), Est::arremessado), Vistos); } });
+	Passos.Add({ TEXT("Voo_Rapido"), 2.0f, { 0.4f, 0.8f, 1.1f }, [=] { Perto(80, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { if (T < 0.6f) C.subir = true; else { C.dash = true; C.dashP = T < 0.63f; C.z = 1; } }, [=, this] { return Junta(MaxAltura > 4 && MaxVel > 35, FString::Printf(TEXT("altura %.1f m, velocidade %.0f m/s"), MaxAltura, MaxVel)); } });
+	Passos.Add({ TEXT("Rajadas"), 1.6f, { 0.35f, 0.6f }, [=] { Perto(18, 0); J->ki = 100; }, [](dk::Comandos& C, bool b) { C.kiP = b; }, [=, this] { return Junta(Tirou() > 20, FString::Printf(TEXT("dano %.0f"), Tirou())); } });
+	Passos.Add({ TEXT("Laser"), 2.0f, { 0.7f, 1.2f }, [=] { Perto(16, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.kiP = bPrimeiro; C.ki = T < 1.7f; }, [=, this] { return Junta(Viu(TEXT("J"), Est::laser) && Tirou() > 40, FString::Printf(TEXT("dano %.0f %s"), Tirou(), *Vistos)); } });
+	Passos.Add({ TEXT("Raio"), 3.0f, { 0.5f, 1.1f, 1.6f, 2.2f }, [=] { Perto(22, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.raioP = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::raio) && Tirou() > 100, FString::Printf(TEXT("dano %.0f"), Tirou())); } });
+	Passos.Add({ TEXT("Sopro"), 2.2f, { 0.25f, 0.6f, 1.2f }, [=] { Perto(5, 0); }, [this](dk::Comandos& C, bool) { C.esp2P = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("R"), Est::congelado), Vistos); } });
+	Passos.Add({ TEXT("Vinganca"), 1.6f, { 0.5f }, [=] { Perto(1.6, 0); J->muda(Est::atingido); J->atordoado = 0.5; }, [this](dk::Comandos& C, bool) { C.vingaP = T > 0.2f && T < 0.23f; }, [=, this] { return Junta(Viu(TEXT("R"), Est::arremessado), Vistos); } });
+	Passos.Add({ TEXT("Disputa_De_Raios"), 4.0f, { 1.3f, 2.2f }, [=] { Perto(24, 0); J->ki = R->ki = 100; R->soltarRaio(); }, [this](dk::Comandos& C, bool b) { C.raioP = bPrimeiro; C.socoP = b && T > 1.f; }, [=, this] { return Junta(Vistos.Contains(TEXT("disputa")) && Tirou() > 60, FString::Printf(TEXT("dano %.0f %s"), Tirou(), *Vistos)); } });
+	Passos.Add({ TEXT("Pedra_Quebra"), 2.4f, { 1.0f, 1.3f }, [=] { const dk::Pedra Q = P->pedras[0]; const double D = std::hypot(Q.x, Q.z); Perto(3, 0); J->pos.set(Q.x * (1 - (Q.r + 9) / D), 0, Q.z * (1 - (Q.r + 9) / D)); R->pos.set(Q.x * (1 - (Q.r + 6) / D), 0, Q.z * (1 - (Q.r + 6) / D)); J->guardar(); R->guardar(); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.raioP = bPrimeiro; }, [=] { return Junta(!P->pedras[0].viva, TEXT("a pedra ficou de pé")); } });
+	Passos.Add({ TEXT("Especial"), 5.0f, { 0.5f, 1.4f, 2.4f, 4.2f }, [=] { Perto(9, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.ultP = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::cine) && Tirou() > 300, FString::Printf(TEXT("dano %.0f %s"), Tirou(), *Vistos)); } });
+	Passos.Add({ TEXT("Luta_De_Verdade"), 14.0f, { 3.f, 6.f, 9.f, 12.f }, [=, this] { Modo->Luta->op.demo = true; Modo->MudarNivel(TEXT("dificil")); }, nullptr, [=, this] { const bool bOk = J->stats.dano + R->stats.dano > 0 && Viu(TEXT("J"), Est::ataque) && Viu(TEXT("R"), Est::ataque); return Junta(bOk, FString::Printf(TEXT("danos %.0f e %.0f, %s"), J->stats.dano, R->stats.dano, *Vistos)); } });
+	Passos.Add({ TEXT("Nocaute_E_Round_2"), 9.0f, { 1.0f, 3.2f, 7.f }, [=, this] { Modo->Luta->op.demo = false; Modo->MudarNivel(TEXT("facil")); P->fase = dk::Fase::luta; Perto(1.6, 0); J->muda(Est::livre); R->muda(Est::atingido); R->atordoado = 1; R->vida = 5; }, [](dk::Comandos& C, bool b) { C.socoP = b; }, [=, this] { return Junta(Viu(TEXT("J"), Est::vitoria) && P->round == 2 && P->vit[0] == 1 && R->vida > 900, FString::Printf(TEXT("round %d, vitorias %d, vida %.0f, %s"), P->round, P->vit[0], R->vida, *Vistos)); } });
 }
 
 void ADKTeste::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	if (!Modo || !Modo->Jogador || !Modo->Rival || !Modo->bPronto) return;
-	ADKLutador* J = Modo->Jogador; ADKLutador* R = Modo->Rival;
-	if (Atual < 0) // espera os shaders e as texturas aparecerem
+	if (!Modo || !Modo->Luta || !Modo->bPronto) return;
+	dk::Partida& P = *Modo->Luta;
+	if (Atual < 0)
 	{
-		J->bRoteiro = true;
-		if ((Espera -= Dt) > 0.f) return;
+		if ((Espera -= Dt) > 0.f) return; // espera as texturas aparecerem
 		Montar();
 		Anotar(FString::Printf(TEXT("preparo %.0f s, %d efeitos"), Modo->TempoPreparo, Modo->MaisFaltam));
 		bSemFotos = FParse::Param(FCommandLine::Get(), TEXT("DKSemFotos"));
 		Relogio = FPlatformTime::Seconds();
-		FString So; // -DKPasso=Combo roda um passo so
-		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) Passos.RemoveAll([&So](const FPasso& P) { return P.Nome != So; });
+		FString So; // -DKPasso=Combo roda um passo só
+		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) Passos.RemoveAll([&So](const FPasso& X) { return X.Nome != So; });
+		P.op.nivel = "treino"; Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
 	else
 	{
-		T += Dt; Quadros++;
+		T += Dt; Quadros++; Ritmo += Dt; bPrimeiro = T <= Dt * 1.5f;
 		const double Agora = FPlatformTime::Seconds();
 		Soma += Agora - Relogio; PiorQuadro = FMath::Max(PiorQuadro, static_cast<float>(Agora - Relogio)); Relogio = Agora;
-		MaxSeguidos = FMath::Max(MaxSeguidos, J->GolpesSeguidos);
-		MaxAltura = FMath::Max(MaxAltura, J->GetActorLocation().Z);
-		MaxVel = FMath::Max(MaxVel, J->Rapidez());
-		bArremessou |= R->Estado == EDKEstado::Arremessado; bReagiu |= R->Estado == EDKEstado::Atingido;
-		const FPasso& P = Passos[Atual];
-		if (!bSemFotos && Foto < P.Fotos.Num() && T >= P.Fotos[Foto])
-			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Teste") / FString::Printf(TEXT("%d_%s_%d.png"), Atual, *P.Nome, Foto++), true, false);
-		if (T < P.Dura) { FDKEntrada E; if (P.Joga) P.Joga(E, Dt); J->Roteiro = E; return; }
-		const FString Erro = P.Confere();
+		MaxSeguidos = FMath::Max(MaxSeguidos, P.b.comboTomado); MaxAltura = FMath::Max<float>(MaxAltura, P.a.pos.y); MaxVel = FMath::Max<float>(MaxVel, P.a.vel.tam());
+		for (const dk::Lutador* L : P.l) { const FString S = FString::Printf(TEXT(" %s:%s "), L->lado ? TEXT("R") : TEXT("J"), UTF8_TO_TCHAR(dk::nome(L->estado))); if (!Vistos.Contains(S)) Vistos += S; }
+		if (P.choque.ativo && !Vistos.Contains(TEXT("disputa"))) Vistos += TEXT(" disputa ");
+		const FPasso& X = Passos[Atual];
+		if (!bSemFotos && Foto < X.Fotos.Num() && T >= X.Fotos[Foto]) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Teste") / FString::Printf(TEXT("%02d_%s_%d.png"), Atual, *X.Nome, Foto++), true, false);
+		if (T < X.Dura)
+		{
+			const bool bHora = Ritmo >= 0.12f; if (bHora) Ritmo = 0.f;
+			P.travado = dk::Comandos(); if (X.Joga) X.Joga(P.travado, bHora);
+			return;
+		}
+		const FString Erro = X.Confere();
 		Falhas += !Erro.IsEmpty();
-		Anotar(FString::Printf(TEXT("%s %s %s"), *P.Nome, Erro.IsEmpty() ? TEXT("ok") : TEXT("FALHOU"), *Erro));
+		Anotar(FString::Printf(TEXT("%s %s %s"), *X.Nome, Erro.IsEmpty() ? TEXT("ok") : TEXT("FALHOU"), *Erro));
 	}
 	if (++Atual >= Passos.Num())
 	{
+		const int32 SemAnim = Modo->Jogador->AnimsFaltando + Modo->Rival->AnimsFaltando;
+		if (SemAnim) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d animacoes"), SemAnim)); }
 		Anotar(FString::Printf(TEXT("fim, %d falhas, %.0f quadros por segundo, pior quadro %.0f ms"), Falhas, Quadros / FMath::Max(Soma, 0.001), PiorQuadro * 1000.f));
 		FPlatformMisc::RequestExit(false);
 		SetActorTickEnabled(false);
 		return;
 	}
-	T = MaxAltura = MaxVel = 0.f; Foto = MaxSeguidos = 0; bArremessou = bReagiu = false;
+	T = MaxAltura = MaxVel = Ritmo = 0.f; Foto = MaxSeguidos = Tecla = 0; Vistos.Reset(); P.travado = dk::Comandos(); P.travaEntrada = true; P.projeteis.clear(); P.gelo = 0;
 	Passos[Atual].Comeca();
-	J->Roteiro = FDKEntrada();
-	VidaAntes = R->Vida; PosAntes = J->GetActorLocation();
+	VidaAntes = P.b.vida;
 }

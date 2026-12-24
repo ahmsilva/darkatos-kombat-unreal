@@ -1,0 +1,39 @@
+#include "DKCamera.h"
+
+void FDKCamera::Atualizar(dk::Partida& P, float Dt, float Proporcao)
+{
+	using std::sin; using std::cos; using std::exp;
+	// lugares entre um passo e outro das regras, como na imagem
+	auto Onde = [&P](const dk::Lutador& L) { dk::V V = L.pos; if ((L.pos - L.posAntes).tam() < 1.8) { V = L.posAntes; V.rumo(L.pos, P.entre); } return V; };
+	const dk::Lutador &a = P.a, &b = P.b; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[0];
+	dk::V qPos, qOlha; double fov = 58, k = 9; bool corte = !bPronta;
+	if (P.fase == dk::Fase::ko || P.fase == dk::Fase::fim)
+	{
+		const dk::Lutador &v = *P.vencedor, &q = *v.alvo; const dk::V Q = Onde(q), W = Onde(v);
+		if (P.tFase < 2) { const double g = P.tFase * 0.5; qPos.set(Q.x + sin(Yaw + 2 + g) * 6, Q.y + 2.4, Q.z + cos(Yaw + 2 + g) * 6); qOlha.set(Q.x, Q.y + 0.9, Q.z); k = 5; }
+		else { const double g = std::atan2(v.dir.x, v.dir.z) + 0.35; qPos.set(W.x + sin(g) * 3.4, W.y + 1.2, W.z + cos(g) * 3.4); qOlha.set(W.x, W.y + 1.15, W.z); fov = 46; k = 4; }
+	}
+	else
+	{
+		const double alvoYaw = std::atan2(a.dir.x, a.dir.z), dif = std::atan2(sin(alvoYaw - Yaw), cos(alvoYaw - Yaw)); Yaw += dif * (1 - exp(-Dt * 8.0));
+		// analógico direito espia em volta; ao soltar, a câmera volta a mirar o rival
+		const double kc = 1 - exp(-Dt * 6.0); GiroOlho += (E.camX * -1.5 - GiroOlho) * kc; Alto += (E.camY * 2.4 - Alto) * kc;
+		const double fx = sin(Yaw + GiroOlho), fz = cos(Yaw + GiroOlho), dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, dist = FMath::Max((B - A).tam(), 0.001), perto = FMath::Max(0.0, 1 - dist / 9), inc = FMath::Clamp(dy / dist, -0.75, 0.75);
+		const double atras = 4.3 + perto * 1.1 - FMath::Abs(inc) * 0.9, ld = 0.95 + perto * 1.9;
+		qPos.set(A.x - fx * atras - fz * ld, FMath::Max(0.35, A.y + 2.15 - inc * 4.2 + Alto), A.z - fz * atras + fx * ld);
+		const double m = FMath::Min(dist, 16.0) * 0.5 / dist; qOlha.set(A.x + dx * m, A.y + 1.15 + dy * m, A.z + dz * m);
+		if (a.dashing) fov = 68;
+		if (a.vel.tam2() > 400) k = 20;
+		if (a.raio && a.raio->fogo) { qPos.x -= fx * 1.4 + fz * 1.1; qPos.z -= fz * 1.4 - fx * 1.1; qPos.y += 0.5; fov = 64; }
+		if (P.choque.ativo) { const double l = FMath::Min(dist * 0.75 + 5, 40.0); qPos.set(A.x + dx * 0.4 - fz * l, FMath::Max(1.0, (A.y + B.y) / 2 + 3 + l * 0.12), A.z + dz * 0.4 + fx * l); qOlha.set(A.x + dx / 2, A.y + dy / 2 + 1, A.z + dz / 2); k = 5; }
+		else if (((a.raio && !a.raio->fogo) || (a.estado == dk::Est::especial && a.t < 0.78)) && !P.op.demo) { if (!bClose) corte = bClose = true; const double z = 3.1 - a.t * 0.8; qPos.set(A.x + fx * z + fz * -1.5, A.y + 1.25, A.z + fz * z + fx * 1.5); qOlha.set(A.x, A.y + 1.2, A.z); fov = 50; }
+		else if (bClose) { bClose = false; corte = true; }
+	}
+	Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
+	if (!P.pedraEm(Pos, 0.2)) Pos.y = FMath::Max(0.3, Pos.y);
+	P.camera = Pos; TTremor += Dt; const double t = P.tremor * 0.35; dk::V C = Pos;
+	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;
+	Fov += (fov - Fov) * (corte ? 1 : 1 - exp(-Dt * 7.0));
+	Lugar = DK::Lugar(C); Giro = (DK::Lugar(Olha) - Lugar).Rotation();
+	Abertura = FMath::RadiansToDegrees(2.0 * std::atan(std::tan(FMath::DegreesToRadians(Fov) / 2) * Proporcao)); // lá a abertura é medida na vertical
+}

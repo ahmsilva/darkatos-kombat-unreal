@@ -1,6 +1,6 @@
 #include "DKMedir.h"
-#include "DKLutador.h"
 #include "DKModo.h"
+#include "DKPonte.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
@@ -27,15 +27,14 @@ void ADKMedir::Aplicar()
 	N.ResolutionQuality = Casos[Atual].Resolucao;
 	Scalability::SetQualityLevels(N, true);
 	T = 0.f; SomaGpu = 0.0; Tempos.Reset();
-	Modo->Recomecar();
+	Modo->MudarNivel(TEXT("normal"));
 	Modo->Preparar(); // cada qualidade usa efeitos diferentes: espera ficarem prontos antes de medir
-	Modo->Rival->Treino = EDKTreino::Luta;
 }
 
 void ADKMedir::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	if (!Modo || !Modo->Jogador || !Modo->bPronto) return;
+	if (!Modo || !Modo->Luta || !Modo->bPronto) return;
 	const double Agora = FPlatformTime::Seconds();
 	if (Atual < 0)
 	{
@@ -47,14 +46,14 @@ void ADKMedir::Tick(float Dt)
 			*GRHIAdapterName, *FPlatformMisc::GetCPUBrand().TrimStartAndEnd(), FPlatformMemory::GetPhysicalGBRam(), *Windows, *Extra, Tela.X, Tela.Y);
 		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) V->Set(0);
 		if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"))) V->Set(0);
-		Modo->Jogador->bRoteiro = true;
+		Modo->Luta->travaEntrada = true;
 		Atual = 0; Aplicar(); Relogio = Agora; return;
 	}
-	ADKLutador* J = Modo->Jogador;
-	J->Vida = J->D.Lutador.Vida; Modo->Rival->Vida = Modo->Rival->D.Lutador.Vida; J->Ki = J->D.Lutador.KiMax;
+	dk::Partida& P = *Modo->Luta;
+	for (dk::Lutador* L : P.l) if (P.fase == dk::Fase::luta) { L->vida = P.R.vida; L->ki = P.R.ki; } // luta sem fim, com raios o tempo todo
+	P.tempo = 99; P.travado = dk::Comandos();
 	const float Ciclo = FMath::Fmod(T, 3.5f);
-	J->Roteiro = FDKEntrada();
-	if (Ciclo < 1.8f) J->Roteiro.bSoco = FMath::Fmod(T, 0.12f) < Dt; else J->Roteiro.bRaio = true;
+	if (Ciclo < 1.8f) P.travado.socoP = FMath::Fmod(T, 0.12f) < Dt; else P.travado.raioP = Ciclo - 1.8f < Dt * 2.f;
 	T += Dt;
 	if (T > Assenta) { Tempos.Add((Agora - Relogio) * 1000.0); SomaGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); }
 	Relogio = Agora;
@@ -66,7 +65,6 @@ void ADKMedir::Tick(float Dt)
 	Relatorio += FString::Printf(TEXT("%-10s %4.0f quadros por segundo, nos piores momentos %4.0f\r\n"), Casos[Atual].Nome, 1000.0 * Tempos.Num() / Soma, 1000.f / Tempos[FMath::Min(Tempos.Num() - 1, Tempos.Num() * 99 / 100)]);
 	if (++Atual < static_cast<int32>(UE_ARRAY_COUNT(Casos))) { Aplicar(); return; }
 	Scalability::SetQualityLevels(Antes, true);
-	Modo->Rival->Treino = EDKTreino::Parado;
 	const FString Pasta = FPaths::ConvertRelativePathToFull(WITH_EDITOR ? FPaths::ProjectSavedDir() : FPaths::RootDir());
 	FFileHelper::SaveStringToFile(Relatorio, *(Pasta / TEXT("resultado.txt")), FFileHelper::EEncodingOptions::ForceUTF8);
 	SetActorTickEnabled(false);

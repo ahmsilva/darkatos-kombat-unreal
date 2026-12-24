@@ -1,0 +1,80 @@
+{
+ "personagens": [
+  {
+   "id": "dedos",
+   "nome": "Dedos",
+   "estilo": "Superpoderes",
+   "altura": 1.8,
+   "forca": 0.9,
+   "velocidade": 1.03,
+   "energia": 0.85,
+   "golpes": "dedos",
+   "raio": "Heat Vision",
+   "cor": "#9fc4ff",
+   "corRaio": "#ff2414",
+   "espada": false,
+   "poderes": {
+    "olhos": true,
+    "heroi": true,
+    "investida": true,
+    "resistencia": 0.8,
+    "sopro": "Sopro Congelante"
+   },
+   "especial": {
+    "nome": "Fúria de Aço",
+    "cena": "aco",
+    "dano": 429
+   }
+  },
+  {
+   "id": "marcao",
+   "nome": "Marcão do Mal",
+   "estilo": "Guerreiro impiedoso",
+   "altura": 1.7,
+   "forca": 1.02,
+   "velocidade": 1,
+   "energia": 1.02,
+   "golpes": "marcao",
+   "raio": "Galick Gun",
+   "cor": "#08070c",
+   "corRaio": "#08070c",
+   "corUI": "#ff2a2a",
+   "espada": false,
+   "postura": "Idle_FoldArms_Loop",
+   "poderes": {
+    "duasMaos": true,
+    "metralha": true,
+    "agarrao": "Agarrão"
+   },
+   "especial": {
+    "nome": "Final Flash",
+    "cena": "flash",
+    "dano": 305
+   }
+  },
+  {
+   "id": "boris",
+   "nome": "Boris",
+   "estilo": "Espadachim da tempestade",
+   "altura": 1.78,
+   "forca": 1.07,
+   "velocidade": 1.06,
+   "energia": 1.05,
+   "golpes": "boris",
+   "raio": "Rugido Violeta",
+   "cor": "#8a3cff",
+   "corRaio": "#7a2bff",
+   "espada": true,
+   "repouso": "maoNaEspada",
+   "poderes": {
+    "fogo": true,
+    "trovao": "Passo do Trovão"
+   },
+   "especial": {
+    "nome": "Tempestade Final",
+    "cena": "tempestade",
+    "dano": 305
+   }
+  }
+ ]
+}

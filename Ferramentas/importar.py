@@ -70,7 +70,7 @@ def dedos():
     unreal.log(f'Dedos: {len(achadas)} de {len(nomes)} animações')
 
 
-def material(nome, montar, dois_lados=False, energia=False):
+def material(nome, montar, dois_lados=False, energia=False, poeira=False):
     c = '/Game/Materiais/' + nome
     if E.does_asset_exist(c):
         E.delete_asset(c)
@@ -79,6 +79,9 @@ def material(nome, montar, dois_lados=False, energia=False):
     if energia:
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
         m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_ADDITIVE)
+    if poeira:
+        m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
     montar(m)
     MEL.recompile_material(m)
     E.save_asset(c)
@@ -108,12 +111,62 @@ def energia(m):
     MEL.connect_material_property(vezes, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
 
+def parametro(m, nome, padrao, y):
+    p = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, y)
+    p.set_editor_property('parameter_name', nome)
+    p.set_editor_property('default_value', padrao)
+    return p
+
+
+def borda(m, expoente, y):
+    """0 no meio da esfera, 1 na beirada"""
+    f = MEL.create_material_expression(m, unreal.MaterialExpressionFresnel, -700, y)
+    f.set_editor_property('exponent', expoente)
+    f.set_editor_property('base_reflect_fraction', 0.0)
+    return f
+
+
+def vezes(m, a, b, x, y):
+    v = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, x, y)
+    MEL.connect_material_expressions(a, '', v, 'A')
+    MEL.connect_material_expressions(b, '', v, 'B')
+    return v
+
+
+def cor_parametro(m, padrao):
+    cor = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -700, 0)
+    cor.set_editor_property('parameter_name', 'Cor')
+    cor.set_editor_property('default_value', unreal.LinearColor(*padrao))
+    return cor
+
+
+def casca(m):
+    """anel macio: brilha perto da beirada e some antes dela. Serve de onda de choque e de aura"""
+    f = borda(m, 1.0, 400)
+    um = MEL.create_material_expression(m, unreal.MaterialExpressionOneMinus, -500, 500)
+    MEL.connect_material_expressions(f, '', um, '')
+    f2 = vezes(m, f, f, -500, 400)
+    anel = vezes(m, vezes(m, f2, f2, -400, 400), um, -300, 450)
+    v = vezes(m, vezes(m, cor_parametro(m, (1, 1, 1, 1)), parametro(m, 'Forca', 6.0, 200), -400, 0), anel, -150, 0)
+    MEL.connect_material_property(v, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+
+def poeira(m):
+    """bola macia: cheia no meio, some na beirada"""
+    MEL.connect_material_property(cor_parametro(m, (0.35, 0.26, 0.17, 1)), '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    um = MEL.create_material_expression(m, unreal.MaterialExpressionOneMinus, -500, 400)
+    MEL.connect_material_expressions(borda(m, 0.8, 400), '', um, '')
+    MEL.connect_material_property(vezes(m, um, parametro(m, 'Forca', 0.5, 200), -250, 200), '', unreal.MaterialProperty.MP_OPACITY)
+
+
 partes = sys.argv[1:] or ['materiais', 'dedos', 'sons']
 if 'materiais' in partes:
     material('M_Capa', liso((0.024, 0.026, 0.042, 1), 0.82), dois_lados=True)
     material('M_Chao', liso((0.17, 0.12, 0.07, 1), 0.95))
     material('M_Rocha', liso((0.23, 0.12, 0.06, 1), 0.9))
     material('M_Energia', energia, energia=True)
+    material('M_Casca', casca, energia=True)
+    material('M_Poeira', poeira, poeira=True)
 if 'dedos' in partes:
     dedos()
 if 'sons' in partes:

@@ -36,8 +36,10 @@ class UDKAnim : public UAnimInstance
 {
 	GENERATED_BODY()
 public:
-	/** Repetir a mesma animação em laço só ajusta o ritmo; as outras recomeçam. */
-	void Tocar(UAnimSequence* Anim, bool bLaco, float Mistura = 0.1f, float Ritmo = 1.f);
+	/** Repetir a mesma animação em laço só ajusta o ritmo; as outras recomeçam. bMesmoPasso: entra no mesmo ponto da passada da anterior */
+	void Tocar(UAnimSequence* Anim, bool bLaco, float Mistura = 0.1f, float Ritmo = 1.f, bool bMesmoPasso = false);
+	/** Mostra a animação num instante exato: o golpe acompanha o relógio das regras. bDoZero: começa de novo mesmo que já seja ela */
+	void Marcar(UAnimSequence* Anim, float Tempo, float Mistura = 0.05f, bool bDoZero = false);
 	virtual void NativeUpdateAnimation(float Dt) override;
 	UPROPERTY() TArray<FDKCamada> Camadas;
 protected:

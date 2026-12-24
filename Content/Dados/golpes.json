@@ -1,0 +1,1059 @@
+{
+ "_leia": "bate = quando acerta, dur = duração, lanca = arremessa, altura = 1 joga para cima e -1 para baixo. Nos combos: s soco, f cima + soco, t baixo + soco, c chute, u cima + chute, b baixo + chute, k ki, h habilidade.",
+ "investida": {
+  "bate": 0.05,
+  "dur": 0.42,
+  "dano": 38,
+  "lanca": 38,
+  "carga": 0.5,
+  "alcance": 0.6
+ },
+ "golpes": {
+  "jab": {
+   "bate": 0.13,
+   "dur": 0.32,
+   "dano": 16,
+   "inteiro": true,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "direto": {
+   "bate": 0.13,
+   "dur": 0.35,
+   "dano": 19,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "jab_m": {
+   "bate": 0.13,
+   "dur": 0.32,
+   "dano": 16,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "cruzado": {
+   "bate": 0.14,
+   "dur": 0.35,
+   "dano": 20,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "cruzado_m": {
+   "bate": 0.14,
+   "dur": 0.35,
+   "dano": 20,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "corpo": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 19,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "corpo_m": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 19,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handL"
+  },
+  "ombro": {
+   "bate": 0.15,
+   "dur": 0.39999999999999997,
+   "dano": 24,
+   "efeito": "onda",
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "head"
+  },
+  "cabeca": {
+   "bate": 0.17,
+   "dur": 0.39999999999999997,
+   "dano": 24,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "head"
+  },
+  "ganchao": {
+   "bate": 0.2,
+   "dur": 0.65,
+   "dano": 46,
+   "lanca": 30,
+   "altura": 1,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "marreta": {
+   "bate": 0.22999999999999998,
+   "dur": 0.65,
+   "dano": 48,
+   "lanca": 30,
+   "altura": -1,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "porCima": {
+   "bate": 0.22000000000000003,
+   "dur": 0.65,
+   "dano": 47,
+   "lanca": 32,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "palmada": {
+   "bate": 0.22000000000000003,
+   "dur": 0.6699999999999999,
+   "dano": 44,
+   "lanca": 34,
+   "efeito": "palmada",
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "diretao": {
+   "bate": 0.21000000000000002,
+   "dur": 0.65,
+   "dano": 47,
+   "lanca": 34,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "cotovelo": {
+   "bate": 0.12,
+   "dur": 0.32,
+   "dano": 17,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "foreR"
+  },
+  "cotovelo_m": {
+   "bate": 0.12,
+   "dur": 0.32,
+   "dano": 17,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "foreL"
+  },
+  "joelho": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 20,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "shinR"
+  },
+  "joelho_m": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 20,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "shinL"
+  },
+  "rasteira": {
+   "bate": 0.15,
+   "dur": 0.38,
+   "dano": 19,
+   "zona": "perna",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "chute": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 19,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "chute_m": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 19,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "footL"
+  },
+  "alto": {
+   "bate": 0.15,
+   "dur": 0.38,
+   "dano": 21,
+   "inteiro": true,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "footR"
+  },
+  "voadora": {
+   "bate": 0.15,
+   "dur": 0.42,
+   "dano": 24,
+   "alcance": 0.42,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "costas": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 18,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "girado": {
+   "bate": 0.17,
+   "dur": 0.44,
+   "dano": 24,
+   "gira": -360,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "giratorio": {
+   "bate": 0.2,
+   "dur": 0.69,
+   "dano": 47,
+   "lanca": 32,
+   "gira": -360,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "machado": {
+   "bate": 0.25,
+   "dur": 0.6699999999999999,
+   "dano": 48,
+   "lanca": 30,
+   "altura": -1,
+   "zona": "perna",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "kiPerto": {
+   "bate": 0.22999999999999998,
+   "dur": 0.69,
+   "dano": 46,
+   "lanca": 34,
+   "efeito": "ki",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "mortal": {
+   "bate": 0.2,
+   "dur": 0.6699999999999999,
+   "dano": 45,
+   "lanca": 30,
+   "altura": 1,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "palma": {
+   "bate": 0.12,
+   "dur": 0.31,
+   "dano": 16,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "palma_m": {
+   "bate": 0.12,
+   "dur": 0.31,
+   "dano": 16,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "frontal": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 18,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "frontal_m": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 18,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "footL"
+  },
+  "lateral": {
+   "bate": 0.14,
+   "dur": 0.37,
+   "dano": 20,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "calcanhar": {
+   "bate": 0.17,
+   "dur": 0.44,
+   "dano": 23,
+   "inteiro": true,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "talho": {
+   "bate": 0.13,
+   "dur": 0.36,
+   "dano": 21,
+   "esp": true,
+   "efeito": "corte",
+   "risco": 0.12,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "volta": {
+   "bate": 0.13,
+   "dur": 0.36,
+   "dano": 21,
+   "esp": true,
+   "efeito": "corte",
+   "risco": -0.25,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "sobe": {
+   "bate": 0.13,
+   "dur": 0.36,
+   "dano": 21,
+   "esp": true,
+   "efeito": "corte",
+   "risco": 1.1,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "desce": {
+   "bate": 0.13,
+   "dur": 0.36,
+   "dano": 22,
+   "esp": true,
+   "efeito": "corte",
+   "risco": -1.1,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "estoca": {
+   "bate": 0.14,
+   "dur": 0.39999999999999997,
+   "dano": 24,
+   "esp": true,
+   "efeito": "corte",
+   "fio": 86,
+   "risco": 0,
+   "alcance": 0.42,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "saque": {
+   "bate": 0.22999999999999998,
+   "dur": 0.69,
+   "dano": 47,
+   "esp": true,
+   "efeito": "corte",
+   "lanca": 34,
+   "risco": 0.08,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "lua": {
+   "bate": 0.22000000000000003,
+   "dur": 0.6699999999999999,
+   "dano": 46,
+   "esp": true,
+   "efeito": "corte",
+   "lanca": 30,
+   "altura": 1,
+   "risco": 1.2,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "raioCai": {
+   "bate": 0.22999999999999998,
+   "dur": 0.6699999999999999,
+   "dano": 48,
+   "esp": true,
+   "efeito": "corte",
+   "lanca": 30,
+   "altura": -1,
+   "risco": -1.35,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "ciclone": {
+   "bate": 0.19,
+   "dur": 0.69,
+   "dano": 46,
+   "esp": true,
+   "efeito": "corte",
+   "lanca": 32,
+   "gira": 360,
+   "risco": 0,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "olhar": {
+   "bate": 0.22999999999999998,
+   "dur": 0.69,
+   "dano": 52,
+   "lanca": 34,
+   "efeito": "olhos",
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "head"
+  },
+  "galick": {
+   "bate": 0.22999999999999998,
+   "dur": 0.69,
+   "dano": 52,
+   "lanca": 34,
+   "efeito": "ki",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "fogareu": {
+   "bate": 0.22999999999999998,
+   "dur": 0.69,
+   "dano": 52,
+   "lanca": 34,
+   "efeito": "fogo",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "sola": {
+   "bate": 0.15,
+   "dur": 0.38,
+   "dano": 21,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "joelhao": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 19,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "shinR"
+  },
+  "joelhao_m": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 19,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "shinL"
+  },
+  "bicuda": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 20,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "footR"
+  },
+  "bicuda_m": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 20,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "footL"
+  },
+  "pisada": {
+   "bate": 0.15,
+   "dur": 0.38,
+   "dano": 20,
+   "zona": "perna",
+   "lado": -1,
+   "varre": false,
+   "membro": "footL"
+  },
+  "solaco": {
+   "bate": 0.22999999999999998,
+   "dur": 0.6699999999999999,
+   "dano": 48,
+   "lanca": 35,
+   "efeito": "onda",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "joelhaco": {
+   "bate": 0.21000000000000002,
+   "dur": 0.65,
+   "dano": 46,
+   "lanca": 30,
+   "altura": 1,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "shinR"
+  },
+  "pisao": {
+   "bate": 0.22999999999999998,
+   "dur": 0.6699999999999999,
+   "dano": 48,
+   "lanca": 30,
+   "altura": -1,
+   "efeito": "palmada",
+   "zona": "perna",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "garra": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 19,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "costas_m": {
+   "bate": 0.13,
+   "dur": 0.33999999999999997,
+   "dano": 18,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handL"
+  },
+  "cotoveloCeu": {
+   "bate": 0.2,
+   "dur": 0.65,
+   "dano": 45,
+   "lanca": 30,
+   "altura": 1,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "foreR"
+  },
+  "cotoveloChao": {
+   "bate": 0.22999999999999998,
+   "dur": 0.65,
+   "dano": 47,
+   "lanca": 30,
+   "altura": -1,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "foreR"
+  },
+  "lateral_m": {
+   "bate": 0.14,
+   "dur": 0.37,
+   "dano": 20,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "footL"
+  },
+  "ladino": {
+   "bate": 0.15,
+   "dur": 0.38,
+   "dano": 21,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "vendaval": {
+   "bate": 0.2,
+   "dur": 0.69,
+   "dano": 47,
+   "lanca": 34,
+   "gira": -360,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "foguete": {
+   "bate": 0.22000000000000003,
+   "dur": 0.6699999999999999,
+   "dano": 46,
+   "lanca": 30,
+   "altura": 1,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "footR"
+  },
+  "guilhotina": {
+   "bate": 0.22999999999999998,
+   "dur": 0.6699999999999999,
+   "dano": 47,
+   "lanca": 30,
+   "altura": -1,
+   "zona": "perna",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  }
+ },
+ "estilos": {
+  "dedos": {
+   "combos": [
+    {
+     "nome": "Punhos de Aço",
+     "cmd": "sssss",
+     "golpes": ["jab", "direto", "corpo_m", "cruzado", "diretao"]
+    },
+    {
+     "nome": "Elevador",
+     "cmd": "ssf",
+     "golpes": ["jab", "direto", "ganchao"]
+    },
+    {
+     "nome": "Bate-Estaca",
+     "cmd": "ssst",
+     "golpes": ["jab", "direto", "corpo_m", "marreta"]
+    },
+    {
+     "nome": "Trator",
+     "cmd": "fssc",
+     "golpes": ["ombro", "direto", "cruzado_m", "solaco"]
+    },
+    {
+     "nome": "Quebra-Costela",
+     "cmd": "tss",
+     "golpes": ["corpo", "cabeca", "palmada"]
+    },
+    {
+     "nome": "Bota de Chumbo",
+     "cmd": "cccc",
+     "golpes": ["bicuda", "joelhao", "sola", "solaco"]
+    },
+    {
+     "nome": "Joelho no Queixo",
+     "cmd": "ccu",
+     "golpes": ["bicuda", "joelhao", "joelhaco"]
+    },
+    {
+     "nome": "Pisa na Uva",
+     "cmd": "cccb",
+     "golpes": ["bicuda", "joelhao", "sola", "pisao"]
+    },
+    {
+     "nome": "Um-Dois-Bicuda",
+     "cmd": "sscc",
+     "golpes": ["jab", "direto", "bicuda_m", "solaco"]
+    },
+    {
+     "nome": "Chuta e Soca",
+     "cmd": "cscs",
+     "golpes": ["bicuda", "cruzado", "joelhao_m", "porCima"]
+    },
+    {
+     "nome": "Terremoto",
+     "cmd": "bcsb",
+     "golpes": ["pisada", "bicuda", "cruzado_m", "pisao"]
+    },
+    {
+     "nome": "Olhar Fulminante",
+     "cmd": "sck",
+     "golpes": ["jab", "sola", "olhar"]
+    },
+    {
+     "nome": "Geladeira",
+     "cmd": "ccsh",
+     "golpes": ["bicuda", "joelhao", "corpo_m"]
+    }
+   ],
+   "ar": [
+    {
+     "nome": "Meteoro",
+     "cmd": "ssst",
+     "golpes": ["cruzado", "cruzado_m", "corpo", "marreta"]
+    },
+    {
+     "nome": "Foguete",
+     "cmd": "fss",
+     "golpes": ["ombro", "direto", "diretao"]
+    },
+    {
+     "nome": "Bate-Asa",
+     "cmd": "cscu",
+     "golpes": ["sola", "jab_m", "bicuda", "joelhaco"]
+    },
+    {
+     "nome": "Aterrissagem",
+     "cmd": "ccb",
+     "golpes": ["sola", "joelhao", "pisao"]
+    }
+   ],
+   "solto": {
+    "s": ["cruzado", "corpo_m", "direto"],
+    "c": ["joelhao", "bicuda_m", "sola"]
+   },
+   "fecha": {
+    "s": "diretao",
+    "c": "solaco"
+   },
+   "fim": {
+    "f": "ganchao",
+    "t": "marreta",
+    "u": "joelhaco",
+    "b": "pisao",
+    "k": "olhar"
+   },
+   "nomes": {
+    "f": "Elevador",
+    "t": "Bate-Estaca",
+    "u": "Joelho no Queixo",
+    "b": "Pisa na Uva",
+    "k": "Olhar Fulminante"
+   },
+   "forte": {
+    "0": "ganchao",
+    "1": "ganchao",
+    "-1": "porCima"
+   },
+   "forteC": {
+    "0": "solaco",
+    "1": "joelhaco",
+    "-1": "pisao"
+   },
+   "persegue": ["marreta", "ganchao", "diretao"],
+   "persegueC": ["pisao", "joelhaco", "solaco"],
+   "some": "porCima"
+  },
+  "marcao": {
+   "combos": [
+    {
+     "nome": "Surra do Mal",
+     "cmd": "sssss",
+     "golpes": ["cotovelo", "cotovelo_m", "garra", "costas", "kiPerto"]
+    },
+    {
+     "nome": "Cotovelo Voador",
+     "cmd": "ssf",
+     "golpes": ["cotovelo", "cotovelo_m", "cotoveloCeu"]
+    },
+    {
+     "nome": "Martelo do Mal",
+     "cmd": "ssst",
+     "golpes": ["cotovelo", "cotovelo_m", "garra", "cotoveloChao"]
+    },
+    {
+     "nome": "Sem Conversa",
+     "cmd": "fsc",
+     "golpes": ["garra", "costas_m", "giratorio"]
+    },
+    {
+     "nome": "Tira o Chão",
+     "cmd": "bss",
+     "golpes": ["rasteira", "cotovelo_m", "kiPerto"]
+    },
+    {
+     "nome": "Chuva de Botina",
+     "cmd": "ccccc",
+     "golpes": ["chute", "chute_m", "joelho", "alto", "giratorio"]
+    },
+    {
+     "nome": "Mortal",
+     "cmd": "ccu",
+     "golpes": ["chute", "chute_m", "mortal"]
+    },
+    {
+     "nome": "Machado",
+     "cmd": "cccb",
+     "golpes": ["chute", "chute_m", "joelho", "machado"]
+    },
+    {
+     "nome": "Pião",
+     "cmd": "cscc",
+     "golpes": ["chute", "cotovelo_m", "girado", "giratorio"]
+    },
+    {
+     "nome": "Joelhada Suja",
+     "cmd": "sscb",
+     "golpes": ["cotovelo", "cotovelo_m", "joelho_m", "machado"]
+    },
+    {
+     "nome": "Voadora Cruel",
+     "cmd": "ucss",
+     "golpes": ["voadora", "joelho", "cotovelo", "kiPerto"]
+    },
+    {
+     "nome": "Galick na Cara",
+     "cmd": "sck",
+     "golpes": ["cotovelo", "joelho", "galick"]
+    },
+    {
+     "nome": "Vem Cá",
+     "cmd": "ccsh",
+     "golpes": ["chute", "chute_m", "garra"]
+    }
+   ],
+   "ar": [
+    {
+     "nome": "Queda Livre",
+     "cmd": "cccb",
+     "golpes": ["joelho", "girado", "chute_m", "machado"]
+    },
+    {
+     "nome": "Hélice",
+     "cmd": "csc",
+     "golpes": ["joelho", "cotovelo_m", "giratorio"]
+    },
+    {
+     "nome": "Salto Mortal",
+     "cmd": "scu",
+     "golpes": ["costas", "joelho_m", "mortal"]
+    },
+    {
+     "nome": "Cotovelada Aérea",
+     "cmd": "sst",
+     "golpes": ["costas", "cotovelo_m", "cotoveloChao"]
+    }
+   ],
+   "solto": {
+    "s": ["cotovelo", "costas", "cotovelo_m"],
+    "c": ["joelho", "chute_m", "alto"]
+   },
+   "fecha": {
+    "s": "kiPerto",
+    "c": "giratorio"
+   },
+   "fim": {
+    "f": "cotoveloCeu",
+    "t": "cotoveloChao",
+    "u": "mortal",
+    "b": "machado",
+    "k": "galick"
+   },
+   "nomes": {
+    "f": "Cotovelo Voador",
+    "t": "Martelo do Mal",
+    "u": "Mortal",
+    "b": "Machado",
+    "k": "Galick na Cara"
+   },
+   "forte": {
+    "0": "kiPerto",
+    "1": "cotoveloCeu",
+    "-1": "cotoveloChao"
+   },
+   "forteC": {
+    "0": "giratorio",
+    "1": "mortal",
+    "-1": "machado"
+   },
+   "persegue": ["cotoveloChao", "kiPerto", "cotoveloCeu"],
+   "persegueC": ["machado", "giratorio", "mortal"],
+   "some": "giratorio"
+  },
+  "boris": {
+   "combos": [
+    {
+     "nome": "Cinco Trovões",
+     "cmd": "sssss",
+     "golpes": ["palma", "palma_m", "talho", "volta", "saque"]
+    },
+    {
+     "nome": "Lua Crescente",
+     "cmd": "ssf",
+     "golpes": ["palma", "palma_m", "lua"]
+    },
+    {
+     "nome": "Raio que Cai",
+     "cmd": "ssst",
+     "golpes": ["palma", "palma_m", "talho", "raioCai"]
+    },
+    {
+     "nome": "Estocada Violeta",
+     "cmd": "fsss",
+     "golpes": ["estoca", "talho", "volta", "ciclone"]
+    },
+    {
+     "nome": "Corte Duplo",
+     "cmd": "tss",
+     "golpes": ["desce", "sobe", "saque"]
+    },
+    {
+     "nome": "Vendaval",
+     "cmd": "cccc",
+     "golpes": ["frontal", "lateral", "calcanhar", "vendaval"]
+    },
+    {
+     "nome": "Pé na Lua",
+     "cmd": "ccu",
+     "golpes": ["frontal", "lateral", "foguete"]
+    },
+    {
+     "nome": "Guilhotina",
+     "cmd": "cccb",
+     "golpes": ["frontal", "lateral", "calcanhar", "guilhotina"]
+    },
+    {
+     "nome": "Dança da Lâmina",
+     "cmd": "cscs",
+     "golpes": ["frontal", "palma_m", "lateral_m", "ciclone"]
+    },
+    {
+     "nome": "Chuta e Corta",
+     "cmd": "sscs",
+     "golpes": ["palma", "palma_m", "calcanhar", "saque"]
+    },
+    {
+     "nome": "Meia-Lua",
+     "cmd": "ucs",
+     "golpes": ["ladino", "frontal_m", "lua"]
+    },
+    {
+     "nome": "Fogaréu",
+     "cmd": "sck",
+     "golpes": ["palma", "frontal_m", "fogareu"]
+    },
+    {
+     "nome": "Some e Corta",
+     "cmd": "ccsh",
+     "golpes": ["frontal", "lateral", "palma"]
+    }
+   ],
+   "ar": [
+    {
+     "nome": "Chuva de Lâminas",
+     "cmd": "ssst",
+     "golpes": ["talho", "volta", "desce", "raioCai"]
+    },
+    {
+     "nome": "Tornado",
+     "cmd": "csc",
+     "golpes": ["calcanhar", "talho", "vendaval"]
+    },
+    {
+     "nome": "Lua Cheia",
+     "cmd": "ssf",
+     "golpes": ["talho", "volta", "lua"]
+    },
+    {
+     "nome": "Eclipse",
+     "cmd": "ccb",
+     "golpes": ["calcanhar", "lateral_m", "guilhotina"]
+    }
+   ],
+   "solto": {
+    "s": ["palma", "volta", "palma_m"],
+    "c": ["lateral", "frontal_m", "ladino"]
+   },
+   "fecha": {
+    "s": "saque",
+    "c": "vendaval"
+   },
+   "fim": {
+    "f": "lua",
+    "t": "raioCai",
+    "u": "foguete",
+    "b": "guilhotina",
+    "k": "fogareu"
+   },
+   "nomes": {
+    "f": "Lua Crescente",
+    "t": "Raio que Cai",
+    "u": "Pé na Lua",
+    "b": "Guilhotina",
+    "k": "Fogaréu"
+   },
+   "forte": {
+    "0": "saque",
+    "1": "lua",
+    "-1": "raioCai"
+   },
+   "forteC": {
+    "0": "vendaval",
+    "1": "foguete",
+    "-1": "guilhotina"
+   },
+   "persegue": ["raioCai", "ciclone", "lua"],
+   "persegueC": ["guilhotina", "vendaval", "foguete"],
+   "some": "saque"
+  }
+ }
+}

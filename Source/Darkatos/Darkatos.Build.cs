@@ -5,8 +5,10 @@ public class Darkatos : ModuleRules
 	public Darkatos(ReadOnlyTargetRules Target) : base(Target)
 	{
 		bUseUnity = false; // cada .cpp por si: nomes iguais em arquivos diferentes não se chocam
+		PublicIncludePaths.Add(ModuleDirectory);
+		CppCompileWarningSettings.ShadowVariableWarningLevel = WarningLevel.Off; // a pasta Regras segue os nomes curtos do original
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "JsonUtilities", "RenderCore", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "RenderCore", "RHI" });
 	}
 }

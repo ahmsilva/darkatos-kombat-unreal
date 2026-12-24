@@ -4,10 +4,11 @@
 #include "DKTeste.generated.h"
 
 class ADKModo;
-struct FDKEntrada;
+namespace dk { struct Comandos; }
 
-/** Joga sozinho e confere as regras. Ligado com -DKTeste na linha de comando; fotos em Saved/Teste.
-    As fotos travam a tela: para conferir regras use também -usefixedtimestep -fps=60; para medir velocidade, -DKSemFotos. */
+/** Joga sozinho e confere se as regras chegam certas à tela. Ligado com -DKTeste na linha de comando; fotos em Saved/Teste.
+    As fotos travam a tela: para conferir regras use também -usefixedtimestep -fps=60; para medir velocidade, -DKSemFotos.
+    As regras em si são conferidas contra o jogo original por Ferramentas/comparar. */
 UCLASS()
 class ADKTeste : public AActor
 {
@@ -23,16 +24,16 @@ private:
 		float Dura;
 		TArray<float> Fotos;
 		TFunction<void()> Comeca;
-		TFunction<void(FDKEntrada&, float)> Joga;
+		TFunction<void(dk::Comandos&, bool)> Joga; // bool: hora de apertar (a cada 0,12 s)
 		TFunction<FString()> Confere; // vazio quando deu certo
 	};
 	void Montar();
 	void Anotar(const FString& Linha);
+	void Aperta(const struct FKey& Tecla, bool bDesce);
 	TArray<FPasso> Passos;
-	FString Relatorio;
-	int32 Atual = -1, Falhas = 0, Foto = 0, Quadros = 0, MaxSeguidos = 0;
-	float T = 0.f, Espera = 3.f, PiorQuadro = 0.f, VidaAntes = 0.f, MaxAltura = 0.f, MaxVel = 0.f;
+	FString Relatorio, Vistos;
+	int32 Atual = -1, Falhas = 0, Foto = 0, Quadros = 0, MaxSeguidos = 0, Tecla = 0;
+	float T = 0.f, Espera = 1.f, Ritmo = 0.f, PiorQuadro = 0.f, VidaAntes = 0.f, MaxAltura = 0.f, MaxVel = 0.f;
 	double Soma = 0.0, Relogio = 0.0;
-	bool bSemFotos = false, bArremessou = false, bReagiu = false;
-	FVector PosAntes = FVector::ZeroVector;
+	bool bSemFotos = false, bPrimeiro = false;
 };

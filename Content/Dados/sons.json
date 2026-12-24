@@ -1,0 +1,596 @@
+{
+ "sons": {
+  "punho": 20,
+  "punho_forte": 11,
+  "chute": 4,
+  "vento": 5,
+  "defesa": 3,
+  "dash": 3,
+  "sumir": 3,
+  "falhou": 1,
+  "pronto": 1,
+  "carga": 1,
+  "raio": 2,
+  "tremor": 3,
+  "explosao": 4,
+  "sopro": 1,
+  "gelo": 3,
+  "contra": 3,
+  "clique": 1,
+  "eletrico": 3,
+  "fogo": 3,
+  "fogao": 1,
+  "fera": 2,
+  "asa": 2,
+  "trovao": 3,
+  "menu": 1,
+  "volta": 1,
+  "gongo": 1,
+  "flash_maos": 1,
+  "flash_raio": 1,
+  "tempestade_faiscas": 1,
+  "tempestade_rugido": 1,
+  "tempestade_estalo": 1,
+  "tempestade_explosao": 1,
+  "olhos_tiro": 3,
+  "olhos_abre": 1,
+  "olhos_maxabre": 1,
+  "pouso": 1,
+  "pouso_forte": 1,
+  "astro_racha": 1,
+  "astro_estouro": 1,
+  "blast": 3,
+  "blast_rapido": 3,
+  "blast_forte": 1,
+  "katana": 1,
+  "esp_vento": 5,
+  "esp_corte": 5,
+  "esp_forte": 2,
+  "esp_aco": 5,
+  "esp_saca": 1,
+  "barreira": 2,
+  "barreira_forte": 1,
+  "decola": 1,
+  "decola_forte": 1,
+  "escolhe": 1,
+  "relampago": 3,
+  "relampago_forte": 1
+ },
+ "lacos": {
+  "voo": 0.16,
+  "ki": 0.42,
+  "olhos_laser": 0.24,
+  "olhos_raio": 0.24,
+  "olhos_max": 0.32
+ },
+ "falas": {
+  "dedos": {
+   "entrada_dedos": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_boris": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_boris": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_boris": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_marcao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_marcao": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "derrota": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vitoria": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vida_baixa": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vinganca": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "contra": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "dano_forte": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 1.2
+   },
+   "dano": {
+    "chance": 0.4,
+    "prio": 0,
+    "espera": 0.9
+   },
+   "final": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "especial_fim": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_grito": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_acerto": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_inicio": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "habilidade": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_fogo": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_carga": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "ki": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 6
+   },
+   "forte": {
+    "chance": 0.7,
+    "prio": 1,
+    "espera": 1
+   },
+   "ataque": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 0.7
+   },
+   "entrada": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   }
+  },
+  "marcao": {
+   "entrada_marcao": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "especial_acerto_boris": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "provocacao_boris": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_boris": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_boris": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_dedos": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_dedos": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "derrota": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vitoria": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vida_baixa": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vinganca": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "contra": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "dano_forte": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 1.2
+   },
+   "dano": {
+    "chance": 0.4,
+    "prio": 0,
+    "espera": 0.9
+   },
+   "final": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "especial_fim": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_grito": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_acerto": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_inicio": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "habilidade_acerto": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "habilidade": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_fogo": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_carga": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "rajadas": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 4
+   },
+   "ki": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 6
+   },
+   "forte": {
+    "chance": 0.7,
+    "prio": 1,
+    "espera": 1
+   },
+   "ataque": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 0.7
+   },
+   "entrada": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   }
+  },
+  "boris": {
+   "provocacao_marcao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_marcao": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_marcao": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_dedos": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_dedos": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_dedos": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "derrota": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vitoria": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vida_baixa": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vinganca": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "contra": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "dano_forte": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 1.2
+   },
+   "dano": {
+    "chance": 0.4,
+    "prio": 0,
+    "espera": 0.9
+   },
+   "final": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "especial_fim": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_grito": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_acerto": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_inicio": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "habilidade_acerto": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "habilidade": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_fogo": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_carga": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "rajadas": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 4
+   },
+   "ki": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 6
+   },
+   "forte": {
+    "chance": 0.7,
+    "prio": 1,
+    "espera": 1
+   },
+   "ataque": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 0.7
+   },
+   "entrada": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   }
+  },
+  "narrador": {
+   "perfeito": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "ult_boris": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_marcao": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_dedos": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ultimate": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "vence_boris": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "vence_marcao": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "vence_dedos": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "ko": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "lutem": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "empate": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "tempo": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "round_final": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "round_quatro": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "round_tres": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "round_dois": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "round_um": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "prontos": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "boris": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "marcao": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "dedos": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   }
+  }
+ }
+}

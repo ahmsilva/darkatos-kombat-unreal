@@ -1,21 +1,26 @@
 #include "DKModo.h"
+#include "DKCamera.h"
+#include "DKEfeitos.h"
 #include "DKLutador.h"
 #include "DKMedir.h"
+#include "DKPlacar.h"
+#include "DKPonte.h"
 #include "DKQualidade.h"
+#include "DKSom.h"
 #include "DKTeste.h"
-#include "Misc/App.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
+#include "AssetCompilingManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "AssetCompilingManager.h"
-#include "Engine/Canvas.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -24,6 +29,42 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace
+{
+	struct FTecla { const char* Codigo; FKey Chave; };
+	const TArray<FTecla>& Teclas()
+	{
+		static const TArray<FTecla> L = { { "KeyW", EKeys::W }, { "KeyS", EKeys::S }, { "KeyA", EKeys::A }, { "KeyD", EKeys::D }, { "ArrowUp", EKeys::Up }, { "ArrowDown", EKeys::Down }, { "ArrowLeft", EKeys::Left }, { "ArrowRight", EKeys::Right },
+			{ "Space", EKeys::SpaceBar }, { "KeyC", EKeys::C }, { "ShiftLeft", EKeys::LeftShift }, { "ShiftRight", EKeys::RightShift }, { "KeyJ", EKeys::J }, { "KeyN", EKeys::N }, { "KeyK", EKeys::K }, { "KeyL", EKeys::L }, { "KeyU", EKeys::U },
+			{ "KeyI", EKeys::I }, { "KeyO", EKeys::O }, { "KeyH", EKeys::H }, { "KeyF", EKeys::F }, { "KeyP", EKeys::P } };
+		return L;
+	}
+	/** botões na numeração que as regras usam, a mesma dos navegadores */
+	const FKey* Botoes()
+	{
+		static const FKey B[16] = { EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger,
+			EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right, EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right };
+		return B;
+	}
+
+	/** o que a luta pede vai para os sons, os efeitos e o placar */
+	struct FLiga : dk::Saida
+	{
+		explicit FLiga(ADKModo* M) : Modo(M) {}
+		ADKModo* Modo;
+		virtual void tocar(const char* N) override { Modo->Som->Tocar(UTF8_TO_TCHAR(N)); }
+		virtual void fala(int Quem, const char* Evento) override { if (!Modo->Luta) return; const dk::Lutador& L = *Modo->Luta->l[Quem]; Modo->Som->Falar(DK::Texto(L.cfg.id), DK::Texto(L.alvo->cfg.id), UTF8_TO_TCHAR(Evento)); }
+		virtual void narrador(const std::string& E) override { Modo->Som->Narrar(DK::Texto(E)); }
+		virtual double duracaoNarrador(const std::string& E) override { return Modo->Som->DuracaoNarrador(DK::Texto(E)); }
+		virtual void aviso(int Quem, const std::string& T) override { Modo->Avisos[Quem] = { DK::Texto(T), 1.5f }; }
+		virtual void letreiro(const std::string& T, double S) override { Modo->Letreiro = { DK::Texto(T), static_cast<float>(S) }; }
+		virtual void efeito(dk::Fx F, const dk::V& Onde, const dk::V& Ate, const std::string& Cor, double Tam, double Outro) override { Modo->Efeitos->Soltar(F, DK::Lugar(Onde), DK::Lugar(Ate), DK::Cor(Cor), Tam, Outro); }
+	};
+}
 
 ADKModo::ADKModo()
 {
@@ -65,9 +106,26 @@ void ADKModo::MontarArena()
 	}
 }
 
+/** as pedras da área de luta, nos lugares e tamanhos das regras; as que quebram somem */
+void ADKModo::MontarPedras()
+{
+	UStaticMesh* Forma = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); UMaterialInterface* Rocha = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Rocha.M_Rocha"));
+	for (const dk::Pedra& P : Luta->pedras)
+	{
+		AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(FVector(P.x, P.z, P.h * 0.5) * 100.0, FRotator(0.f, P.x * 31.f, 0.f));
+		A->SetMobility(EComponentMobility::Movable);
+		A->GetStaticMeshComponent()->SetStaticMesh(Forma);
+		if (Rocha) A->GetStaticMeshComponent()->SetMaterial(0, Rocha);
+		A->SetActorScale3D(FVector(P.r * 2, P.r * 2, P.h));
+		Rochas.Add(A);
+	}
+}
+
 void ADKModo::StartPlay()
 {
 	Super::StartPlay(); // depois disto, quem nasce já recebe BeginPlay na hora
+	const dk::Dados* D = DK::Dados();
+	if (!D) return;
 	for (const TCHAR* Pasta : { TEXT("/Game/Dedos/Anim"), TEXT("/Game/Sons") })
 	{
 		TArray<UObject*> Achados;
@@ -76,95 +134,142 @@ void ADKModo::StartPlay()
 	}
 	DKQualidade::Iniciar();
 	MontarArena();
+	Som = NewObject<UDKSom>(this); Som->Preparar(this);
+	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>();
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
-	Rival->bRival = true; Jogador->Alvo = Rival; Rival->Alvo = Jogador;
-	Recomecar();
+	Olho = GetWorld()->SpawnActor<ACameraActor>();
+	Olho->GetCameraComponent()->SetConstraintAspectRatio(false);
+	Cam = MakeShared<FDKCamera>(); Liga = MakeShared<FLiga>(this);
+	dk::Opcoes Op; FString Nivel = TEXT("normal"); FParse::Value(FCommandLine::Get(), TEXT("DKNivel="), Nivel);
+	if (D->nivel(DK::Simples(Nivel))) Op.nivel = DK::Simples(Nivel);
+	Op.demo = FParse::Param(FCommandLine::Get(), TEXT("DKDemo"));
+	Luta = MakeShared<dk::Partida>(*D, Op, Jogador->Corpo(), Rival->Corpo(), *Liga);
+	ADKLutador* Ls[] = { Jogador, Rival };
+	for (int32 i = 0; i < 2; i++)
+	{
+		Ls[i]->L = Luta->l[i]; Ls[i]->Efeitos = Efeitos; Ls[i]->Som = Som; Ls[i]->Vestir(DK::Texto(Luta->l[i]->cfg.id));
+		Ls[i]->Malha->AddTickPrerequisiteActor(this); // primeiro as regras, depois a animação do mesmo quadro
+	}
+	Apertadas.Init(false, Teclas().Num());
+	MontarPedras();
 #if WITH_EDITOR
 	FAssetCompilingManager::Get().FinishAllCompilation(); // no editor, espera animações e materiais ficarem prontos
 #endif
-	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->Possess(Jogador); PC->SetViewTarget(Jogador); }
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->bAutoManageActiveCameraTarget = false; PC->SetViewTarget(Olho); }
 	Preparar();
 	if (FParse::Param(FCommandLine::Get(), TEXT("DKTeste"))) GetWorld()->SpawnActor<ADKTeste>()->Modo = this;
 	if (FParse::Param(FCommandLine::Get(), TEXT("DKMedir"))) GetWorld()->SpawnActor<ADKMedir>()->Modo = this;
 }
 
-void ADKModo::Recomecar()
+void ADKModo::EndPlay(const EEndPlayReason::Type Motivo)
 {
-	TempoFim = 0.f;
-	Jogador->Reiniciar(FVector(-500.f, 0.f, 0.f));
-	Rival->Reiniciar(FVector(500.f, 0.f, 0.f));
+	if (Jogador) Jogador->L = nullptr;
+	if (Rival) Rival->L = nullptr;
+	Luta.Reset();
+	Super::EndPlay(Motivo);
 }
 
-void ADKModo::Preparar()
+void ADKModo::Comecar()
 {
-	bPronto = false; TempoPreparo = Quieto = 0.f; MaisFaltam = 0;
-	Jogador->SetActorTickEnabled(false); Rival->SetActorTickEnabled(false);
+	Avisos[0] = Avisos[1] = Letreiro = FAviso(); Combo[0] = Combo[1] = 0;
+	Som->Calar(); Luta->comecar(); RoundVisto = -1;
+}
+
+void ADKModo::MudarNivel(const FString& Qual) { if (DK::Dados()->nivel(DK::Simples(Qual))) { Luta->op.nivel = DK::Simples(Qual); Comecar(); } }
+
+void ADKModo::Preparar() { bPronto = false; TempoPreparo = Quieto = 0.f; MaisFaltam = 0; }
+
+/** teclado e controle entram nas regras do mesmo jeito que no navegador */
+void ADKModo::LerComandos()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController(); dk::Entrada& E = Luta->entradas[0];
+	for (int32 i = 0; i < Teclas().Num(); i++)
+	{
+		const FTecla& T = Teclas()[i]; const bool bBaixo = PC->IsInputKeyDown(T.Chave), bBateu = PC->WasInputKeyJustPressed(T.Chave);
+		if (bBateu || (bBaixo && !Apertadas[i])) E.tecla(T.Codigo, true);
+		if (!bBaixo && (Apertadas[i] || bBateu)) E.tecla(T.Codigo, false); // aperto mais curto que um quadro também conta
+		Apertadas[i] = bBaixo;
+	}
+	E.pad.ligado = true;
+	for (int32 i = 0; i < 16; i++) E.pad.b[i] = PC->IsInputKeyDown(Botoes()[i]);
+	E.pad.eixo[0] = PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX); E.pad.eixo[1] = -PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY);
+	E.pad.eixo[2] = PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX); E.pad.eixo[3] = -PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY);
+}
+
+void ADKModo::Atalhos()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	auto Bateu = [PC](const FKey& K) { return PC->WasInputKeyJustPressed(K); };
+	if (Bateu(EKeys::F1)) bMostraAjuda = !bMostraAjuda;
+	if (Bateu(EKeys::F2) || Bateu(EKeys::Gamepad_Special_Left))
+	{
+		const std::vector<dk::Nivel>& N = DK::Dados()->niveis; size_t i = 0;
+		while (i < N.size() && N[i].id != Luta->op.nivel) i++;
+		TempoAviso = 3.f; MudarNivel(DK::Texto(N[(i + 1) % N.size()].id));
+	}
+	if (Bateu(EKeys::F3)) bMostraQuadros = !bMostraQuadros;
+	if (Bateu(EKeys::F4)) { DKQualidade::Usar((DKQualidade::Atual() + 1) % 4, true); TempoAviso = 3.f; Preparar(); }
+	if (Bateu(EKeys::F5)) Comecar();
+	if (Luta->fase == dk::Fase::fim && (Bateu(EKeys::Enter) || Bateu(EKeys::Gamepad_FaceButton_Bottom) || Bateu(EKeys::Gamepad_Special_Right))) Comecar();
+}
+
+void ADKModo::Pedras()
+{
+	const FVector C = Cam->Lugar, A = Jogador->GetActorLocation() + FVector(0, 0, 100);
+	for (int32 i = 0; i < Rochas.Num(); i++)
+	{
+		const dk::Pedra& P = Luta->pedras[i]; bool bVe = P.viva;
+		if (bVe) // pedra entre a câmera e o lutador some, para não tapar a luta
+		{
+			const FVector Meio(P.x * 100, P.z * 100, 0), Perto = FMath::ClosestPointOnSegment(Meio, FVector(C.X, C.Y, 0), FVector(A.X, A.Y, 0));
+			const double L = FVector::Dist2D(C, A), U = L > 1 ? FVector::Dist2D(C, Perto) / L : 0, Alt = FMath::Lerp(C.Z, A.Z, U);
+			bVe = !(FVector::Dist2D(Perto, Meio) < P.r * 100 + 20 && Alt < P.h * 100 + 20 && FVector::Dist2D(A, Meio) > P.r * 100);
+		}
+		Rochas[i]->SetActorHiddenInGame(!bVe);
+	}
 }
 
 void ADKModo::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (!Jogador || !Rival || !PC) return;
+	if (!Luta || !GetWorld()->GetFirstPlayerController()) return;
+	const float Real = FApp::GetDeltaTime();
 	if (!bPronto)
 	{
-		const float Passou = FApp::GetDeltaTime();
-		TempoPreparo += Passou;
+		TempoPreparo += Real;
 		const int32 Faltam = DKQualidade::Faltam();
 		MaisFaltam = FMath::Max(MaisFaltam, Faltam);
-		Quieto = Faltam > 0 ? 0.f : Quieto + Passou; // meio segundo sem pedido novo quer dizer que acabou
-		if ((Quieto < 0.5f || TempoPreparo < 1.f) && TempoPreparo < 180.f) return;
-		bPronto = true;
-		Jogador->SetActorTickEnabled(true); Rival->SetActorTickEnabled(true);
-		Recomecar();
+		Quieto = Faltam > 0 ? 0.f : Quieto + Real; // meio segundo sem pedido novo quer dizer que acabou
+		if ((Quieto >= 0.5f && TempoPreparo >= 1.f) || TempoPreparo >= 180.f) { bPronto = true; Comecar(); }
+		Dt = 0.f;
 	}
-	if (PC->WasInputKeyJustPressed(EKeys::R) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)) { Recomecar(); return; }
-	if (PC->WasInputKeyJustPressed(EKeys::T) || PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up)) Rival->Treino = static_cast<EDKTreino>((static_cast<uint8>(Rival->Treino) + 1) % static_cast<uint8>(EDKTreino::Total));
-	if (PC->WasInputKeyJustPressed(EKeys::G)) { DKQualidade::Usar((DKQualidade::Atual() + 1) % 4, true); TempoAviso = 3.f; Preparar(); return; }
-	if (PC->WasInputKeyJustPressed(EKeys::F)) bMostraQuadros = !bMostraQuadros;
-	TempoAviso -= Dt;
-	const float Real = FApp::GetDeltaTime();
-	if (Real > 0.f) Quadros += (1.f / Real - Quadros) * 0.05f;
-	if (Jogador->Vida <= 0.f || Rival->Vida <= 0.f) { TempoFim += Dt; if (TempoFim > 4.f) Recomecar(); }
-}
+	else
+	{
+		Atalhos(); LerComandos();
+		if (!bPronto) Dt = 0.f;
+	}
+	Dt = FMath::Min(Dt, 0.1f);
+	const double Antes = Luta->gelo;
+	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
+	if (Dt > 0.f) Luta->quadro(Dt);
+	if (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cam->Soltar(); Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); } }
+	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
+	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre);
 
-void ADKPlacar::DrawHUD()
-{
-	Super::DrawHUD();
-	const ADKModo* M = GetWorld()->GetAuthGameMode<ADKModo>();
-	if (!M || !M->Jogador || !M->Rival || !Canvas) return;
-	const float L = Canvas->ClipX, A = Canvas->ClipY, E = A / 1080.f, Larg = L * 0.36f;
-	UFont* Letra = GEngine->GetMediumFont();
-	if (!M->bPronto)
-	{
-		const float Feito = M->MaisFaltam > 0 ? 1.f - static_cast<float>(DKQualidade::Faltam()) / M->MaisFaltam : 1.f;
-		DrawRect(FLinearColor(0.01f, 0.01f, 0.02f, 1.f), 0, 0, L, A);
-		DrawText(TEXT("DARKATOS KOMBAT"), FLinearColor(1.f, 0.8f, 0.2f), L * 0.32f, A * 0.4f, Letra, 4.f * E);
-		DrawText(TEXT("Preparando os efeitos visuais. Demora só na primeira vez em cada PC."), FLinearColor::White, L * 0.32f, A * 0.52f, Letra, 1.4f * E);
-		DrawRect(FLinearColor(0.1f, 0.1f, 0.14f, 1.f), L * 0.32f, A * 0.57f, Larg, 10 * E);
-		DrawRect(FLinearColor(1.f, 0.8f, 0.2f, 1.f), L * 0.32f, A * 0.57f, Larg * FMath::Clamp(Feito, 0.f, 1.f), 10 * E);
-		return;
-	}
-	auto Barra = [&](float X, float Y, float Alt, float V, const FLinearColor& Cor, bool bDireita)
-	{
-		V = FMath::Clamp(V, 0.f, 1.f);
-		DrawRect(FLinearColor(0.02f, 0.02f, 0.04f, 0.85f), X - 3 * E, Y - 3 * E, Larg + 6 * E, Alt + 6 * E);
-		DrawRect(Cor, bDireita ? X + Larg * (1.f - V) : X, Y, Larg * V, Alt);
-	};
-	const ADKLutador* Ls[] = { M->Jogador, M->Rival };
+	FVector2D Tela(1920, 1080); if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(Tela);
+	Cam->Atualizar(*Luta, Dt, Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0);
+	Olho->SetActorLocationAndRotation(Cam->Lugar, Cam->Giro); Olho->GetCameraComponent()->SetFieldOfView(Cam->Abertura);
+	const float DtFx = Antes > 0 ? Dt * 0.3f : DtLuta;
+	Luta->tremor *= FMath::Exp(-DtFx * 6.0); Efeitos->Atualizar(DtFx); Efeitos->Tiros(*Luta); Efeitos->Clarao *= FMath::Exp(-Dt * 5.f);
+	Pedras(); Som->Tick();
+
+	TempoAviso -= Dt; Letreiro.Tempo -= Dt;
 	for (int32 i = 0; i < 2; i++)
 	{
-		const ADKLutador* P = Ls[i]; const float X = i ? L - Larg - 40 * E : 40 * E;
-		DrawText(i ? FString(TEXT("RIVAL")) : P->D.Lutador.Nome.ToUpper(), FLinearColor::White, X, 22 * E, Letra, 1.6f * E);
-		Barra(X, 62 * E, 26 * E, P->Vida / P->D.Lutador.Vida, FLinearColor(0.2f, 0.75f, 0.1f), i == 1);
-		Barra(X, 100 * E, 12 * E, P->Ki / P->D.Lutador.KiMax, FLinearColor(0.1f, 0.5f, 1.f), i == 1);
+		Avisos[i].Tempo -= Dt; TempoCombo[i] -= Dt;
+		const int32 N = Luta->l[i]->alvo->comboTomado;
+		if (N >= 2) { Combo[i] = N; TempoCombo[i] = 0.6f; }
 	}
-	if (M->Jogador->GolpesSeguidos > 1) DrawText(FString::Printf(TEXT("%d GOLPES"), M->Jogador->GolpesSeguidos), FLinearColor(1.f, 0.8f, 0.1f), 44 * E, 150 * E, Letra, 2.4f * E);
-	if (M->TempoFim > 0.f) DrawText(TEXT("K.O."), FLinearColor(1.f, 0.15f, 0.1f), L * 0.45f, A * 0.35f, Letra, 6.f * E);
-	if (M->TempoAviso > 0.f) DrawText(FString::Printf(TEXT("Qualidade %s"), DKQualidade::Nome(DKQualidade::Atual())), FLinearColor::White, L * 0.44f, 130 * E, Letra, 2.f * E);
-	if (M->bMostraQuadros) DrawText(FString::Printf(TEXT("%.0f quadros por segundo"), M->Quadros), FLinearColor(0.6f, 1.f, 0.6f), L * 0.44f, 30 * E, Letra, 1.3f * E);
-	const TCHAR* Modo[] = { TEXT("parado"), TEXT("defende"), TEXT("luta") };
-	DrawText(TEXT("WASD mover   Espaço / C subir e descer   Shift voo rápido   J soco   N chute   L defesa   U carregar ki   I raio (3 barras)"), FLinearColor(1, 1, 1, 0.9f), 40 * E, A - 84 * E, Letra, 1.2f * E);
-	DrawText(FString::Printf(TEXT("Do 3º golpe em diante: W + ataque joga para cima, S + ataque joga para baixo   T rival: %s   R recomeça   G qualidade   F quadros por segundo"), Modo[static_cast<uint8>(M->Rival->Treino)]), FLinearColor(1.f, 0.85f, 0.3f, 0.95f), 40 * E, A - 52 * E, Letra, 1.2f * E);
+	if (Real > 0.f) Quadros += (1.f / Real - Quadros) * 0.05f;
 }

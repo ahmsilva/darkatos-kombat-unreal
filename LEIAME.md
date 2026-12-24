@@ -1,6 +1,6 @@
 # Darkatos Kombat no Unreal
 
-Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. Hoje tem o Dedos contra um rival.
+Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Na tela, por enquanto, só o Dedos.
 
 **Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
 
@@ -17,17 +17,23 @@ Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. Hoje tem o Dedos
 |---|---|---|
 | Mover | W A S D | Analógico esquerdo |
 | Subir / descer | Espaço / C | LB / LT |
-| Voo rápido | Shift | A |
-| Soco / chute | J / N | X / B |
-| Defesa | L | RB |
+| Passo e voo rápido | Shift | A |
+| Soco / chute (segurar carrega) | J / N | X / B |
+| Rajada (segurar: laser) | K | Y |
+| Defesa; na hora do golpe, contra-ataque | L | RB |
 | Carregar ki | U | RT |
-| Raio (3 barras) | I | Y |
-| Rival: parado, defende, luta | T | direcional para cima |
-| Recomeçar | R | View |
-| Trocar a qualidade gráfica | G | – |
-| Mostrar quadros por segundo | F | – |
+| Raio | I | RT + Y |
+| Habilidade | O | RT + X |
+| Especial, com o ki cheio | P | RT + B |
+| Perseguição voando | U + Shift | RT + A |
+| Investida (some e ataca) | J + Shift juntos | X + A juntos |
+| Percepção | H | apertar o analógico esquerdo |
+| Vingança, para sair de um combo | F | apertar o analógico direito |
+| Olhar em volta | – | Analógico direito |
+| Lutar de novo | Enter | A |
+| Ajuda, rival, quadros por segundo, qualidade, recomeçar | F1 a F5 | View muda o rival |
 
-Do 3º golpe em diante, W + ataque joga para cima e S + ataque joga para baixo.
+Os combos estão em `Content/Dados/golpes.json`, em `estilos`.
 
 ## Mandar para os amigos
 
@@ -39,18 +45,25 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 
 | Arquivo | O que tem |
 |---|---|
-| `Content/Dados/dedos.json` | Dano, tempo e efeito dos golpes, combos, vida, ki e velocidades |
-| `Source/Darkatos/DKLutador.cpp` | Regras da luta, voo, reações, raio e câmera |
-| `Source/Darkatos/DKAnim.cpp` | Toca as animações com passagem suave |
-| `Source/Darkatos/DKCapa.cpp` | Pano da capa |
-| `Source/Darkatos/DKModo.cpp` | Arena, recomeço e placar |
+| `Content/Dados/*.json` | Números das regras, golpes, combos, níveis do rival, personagens e sons |
+| `Source/Darkatos/Regras/` | As regras, traduzidas arquivo por arquivo de `src/`, sem nada do Unreal |
+| `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe a animação de cada estado, raio e aura |
+| `Source/Darkatos/DKModo.cpp` | Liga as regras à tela: arena, comandos, atalhos |
+| `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp`, `DKEfeitos.cpp`, `DKSom.cpp` | Câmera, placar, efeitos provisórios, sons e falas |
+| `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp` | Passagem entre animações e pano da capa |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
-| `Source/Darkatos/DKTeste.cpp`, `DKMedir.cpp` | Teste automático das regras e medidor de desempenho |
+| `Source/Darkatos/DKTeste.cpp`, `DKMedir.cpp` | Teste automático e medidor de desempenho |
 | `Fonte/` | Modelo, texturas, sons e vozes originais, antes de importar |
+
+## Mexeu nas regras?
+
+`powershell -ExecutionPolicy Bypass -File Ferramentas\comparar\comparar.ps1 -Jogo <pasta do darkatos-kombat>` joga centenas de lutas iguais no jogo do navegador e no porte e aponta o primeiro quadro diferente. Enquanto os dois jogos existirem, regra nova entra nos dois ou a comparação acusa.
+
+Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar.mjs Content/Dados`. Depois que o original for aposentado, edite direto.
 
 ## Animações
 
-As 58 animações de `Fonte/Modelos/SK_Dedos.glb` são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/Dedos/Anim`.
+As 102 animações de `Fonte/Modelos/SK_Dedos.glb` são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/Dedos/Anim`.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`.
 
