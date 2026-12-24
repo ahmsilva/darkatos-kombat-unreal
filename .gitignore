@@ -1,0 +1,11 @@
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Pacote/
+.vs/
+*.sln
+*.slnx
+*.vsconfig
+__pycache__/

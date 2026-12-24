@@ -1,0 +1,60 @@
+#include "DKAnim.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimNodeBase.h"
+#include "Animation/AnimationPoseData.h"
+#include "AnimationRuntime.h"
+
+void UDKAnim::Tocar(UAnimSequence* Anim, bool bLaco, float Mistura, float Ritmo)
+{
+	if (!Anim) return;
+	if (Camadas.Num() && Camadas.Last().Anim == Anim && bLaco && Camadas.Last().bLaco) { Camadas.Last().Ritmo = Ritmo; return; }
+	FDKCamada C;
+	C.Anim = Anim; C.bLaco = bLaco; C.Ritmo = Ritmo; C.Mistura = FMath::Max(Mistura, 0.001f); C.Peso = Camadas.Num() ? 0.f : 1.f;
+	Camadas.Add(C);
+	if (Camadas.Num() > 6) Camadas.RemoveAt(0);
+}
+
+void UDKAnim::NativeUpdateAnimation(float Dt)
+{
+	Super::NativeUpdateAnimation(Dt);
+	int32 Cheia = 0;
+	for (int32 i = 0; i < Camadas.Num(); i++)
+	{
+		FDKCamada& C = Camadas[i];
+		const float Dur = C.Anim ? C.Anim->GetPlayLength() : 1.f;
+		C.Tempo += Dt * C.Ritmo;
+		C.Tempo = C.bLaco ? FMath::Fmod(C.Tempo, Dur) : FMath::Min(C.Tempo, Dur);
+		if (C.Tempo < 0.f) C.Tempo += Dur;
+		C.Peso = FMath::Min(1.f, C.Peso + Dt / C.Mistura);
+		if (C.Peso >= 1.f) Cheia = i;
+	}
+	if (Cheia > 0) Camadas.RemoveAt(0, Cheia); // o que está embaixo de uma camada cheia não aparece mais
+}
+
+void FDKAnimProxy::PreUpdate(UAnimInstance* Dono, float Dt)
+{
+	FAnimInstanceProxy::PreUpdate(Dono, Dt);
+	Camadas = CastChecked<UDKAnim>(Dono)->Camadas;
+}
+
+bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
+{
+	Saida.ResetToRefPose();
+	bool bPrimeira = true;
+	for (const FDKCamada& C : Camadas)
+	{
+		if (!C.Anim) continue;
+		FPoseContext Nova(this);
+		Nova.ResetToRefPose();
+		FAnimationPoseData DadosNova(Nova);
+		C.Anim->GetAnimationPose(DadosNova, FAnimExtractContext(static_cast<double>(C.Tempo), false, FDeltaTimeRecord(), C.bLaco));
+		if (bPrimeira) { Saida = Nova; bPrimeira = false; continue; }
+		FPoseContext Mistura(this);
+		Mistura.ResetToRefPose();
+		FAnimationPoseData DadosAntes(Saida), DadosMistura(Mistura);
+		const float P = C.Peso * C.Peso * (3.f - 2.f * C.Peso);
+		FAnimationRuntime::BlendTwoPosesTogether(DadosAntes, DadosNova, 1.f - P, DadosMistura);
+		Saida = Mistura;
+	}
+	return true;
+}

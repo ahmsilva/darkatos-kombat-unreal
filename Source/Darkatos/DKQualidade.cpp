@@ -1,0 +1,53 @@
+#include "DKQualidade.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
+#include "PipelineStateCache.h"
+#include "ShaderPipelineCache.h"
+
+namespace
+{
+	const TCHAR* Secao = TEXT("Darkatos");
+	int32 Escolhido = 3;
+}
+
+const TCHAR* DKQualidade::Nome(int32 Nivel)
+{
+	static const TCHAR* Nomes[] = { TEXT("baixa"), TEXT("média"), TEXT("alta"), TEXT("épica") };
+	return Nomes[FMath::Clamp(Nivel, 0, 3)];
+}
+
+int32 DKQualidade::Faltam() { return static_cast<int32>(PipelineStateCache::NumActivePrecacheRequests() + FShaderPipelineCache::NumPrecompilesRemaining()); }
+
+int32 DKQualidade::Atual() { return Escolhido; }
+
+void DKQualidade::Usar(int32 Nivel, bool bGuardar)
+{
+	Escolhido = FMath::Clamp(Nivel, 0, 3);
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings();
+	if (!G) return;
+	G->SetOverallScalabilityLevel(Escolhido);
+	G->SetResolutionScaleValueEx(Escolhido == 0 ? 80.f : 100.f);
+	G->ApplyNonResolutionSettings();
+	if (!bGuardar) return;
+	GConfig->SetInt(Secao, TEXT("Qualidade"), Escolhido, GGameUserSettingsIni);
+	G->SaveSettings();
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void DKQualidade::Iniciar()
+{
+	int32 Nivel = -1;
+	if (FParse::Value(FCommandLine::Get(), TEXT("DKNivel="), Nivel)) { Usar(Nivel, false); return; } // só nesta vez, para testes
+	if (GConfig->GetInt(Secao, TEXT("Qualidade"), Nivel, GGameUserSettingsIni)) { Usar(Nivel, false); return; }
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings();
+	if (!G) return;
+	G->RunHardwareBenchmark();
+	const float Placa = G->GetLastGPUBenchmarkResult(), Processador = G->GetLastCPUBenchmarkResult();
+	// iluminação e reflexos são o que mais pesa: a nota do Unreal para eles decide o conjunto
+	// a épica fica só para quem escolher: numa RX 7600 em 1440p ela dá 57 quadros por segundo e a alta, 88
+	Nivel = FMath::Min3(G->ScalabilityQuality.GlobalIlluminationQuality, G->ScalabilityQuality.ShadowQuality, 2);
+	UE_LOG(LogTemp, Display, TEXT("QUALIDADE: placa %.0f, processador %.0f, escolhi %s"), Placa, Processador, Nome(Nivel));
+	Usar(Nivel, true);
+}

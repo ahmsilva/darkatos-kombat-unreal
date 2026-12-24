@@ -1,0 +1,16 @@
+# Efeitos sonoros
+
+Exceção: `flash_maos_1.ogg` e `flash_raio_1.ogg` (Final Flash) e `tempestade_*.ogg` (especial do Boris) e `olhos_*.ogg` (laser do Dedos) e `pouso_*.ogg` (pousar no chão) e `astro_*.ogg` (planetas explodindo), `blast_*.ogg` (rajadas de ki) e `katana_1.ogg` (Passo do Trovão) e `esp_*.ogg` (golpes de espada) e `punho_*.ogg` (socos), `barreira_*.ogg` , `voo_laco.ogg` (voo rápido), `sopro_1.ogg` (sopro congelante), `decola_*.ogg` (decolagem), `relampago_*.ogg` (final do Boris) vieram de áudios enviados pelo Boris (`guardados/final_flash_marcao.mp3`, `guardados/ataque_especial_boris.mp3`, `guardados/laser_dedos.mp3`, `guardados/pouso.mp3`, `guardados/planeta.mp3`, `guardados/blast_ki.mp3` , `guardados/katana_boris.mp3` , `guardados/espadas.mp3` e `guardados/soco_a.mp3`, `soco_b.mp3`, `soco_c.mp3`, `barreira_som.mp3`, `sopro.mp3`, `decolagem.mp3` e `raios_final_boris.mp3`), de origem e licença não registradas.
+
+Os sons do menu (`menu_1.ogg`, `escolhe_1.ogg` e `volta_1.ogg`) são montados por `ferramentas/sons_menu.sh` a partir das gravações CC0 desta pasta.
+
+Todos os outros efeitos desta pasta foram montados por `ferramentas/sons.py` a partir de pacotes publicados no OpenGameArt em domínio público (CC0). Crédito não é obrigatório; fica aqui como agradecimento e registro. Os arquivos usados estão em `usados.txt`.
+
+- 150 Combat Sound Effects (untamedpixels): https://opengameart.org/content/150-combat-sound-effects
+- Sci-Fi Sounds (Kenney): https://opengameart.org/content/sci-fi-sounds
+- Interface Sounds (Kenney): https://opengameart.org/content/interface-sounds
+- Swishes Sound Pack: https://opengameart.org/content/swishes-sound-pack
+- 20 Sword Sound Effects (StarNinjas): https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+- Punch e Impact (qubodup): https://opengameart.org/content/punch e https://opengameart.org/content/impact
+- Thwack Sounds (Jordan Irwin): https://opengameart.org/content/thwack-sounds
+- 100 CC0 SFX, 100 CC0 SFX #2, 80 CC0 creature SFX, 80 CC0 creature SFX #2, 80 CC0 RPG SFX, 75 CC0 breaking/falling/hit SFX, 25 CC0 bang/firework SFX, 50 CC0 sci-fi SFX (rubberduck): https://opengameart.org/content/cc0-audio-uploader-rubberduck
