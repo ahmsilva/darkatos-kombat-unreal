@@ -99,7 +99,13 @@ struct Ficha // um personagem
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
+	std::string estilo;               // a linha embaixo do nome, na tela de escolha
+	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
+	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
+	std::string sombra, frase;        // só o chefão: a cor da brasa e o que diz na entrada
 };
+/** o chefão é a sombra de quem está subindo a torre: mesmos golpes, maior, com brilho de brasa */
+Ficha chefao(const Ficha& p);
 
 struct Nivel { std::string id, nome; bool parado = false, mole = false; double reacao = 0, defende = 0, desvia = 0, combo = 0, ritmo = 1, choque = 0, forca = 1; };
 struct Pedra { double x = 0, z = 0, r = 0, h = 0; bool viva = true; };
@@ -144,6 +150,8 @@ public:
 	Controle pad;
 	double camX = 0, camY = 0;
 	Entrada();
+	enum class Mapa { inteiro, j1, j2, nenhum }; // j1 e j2: os dois no mesmo teclado
+	void usarMapa(Mapa qual);
 	void tecla(const std::string& qual, bool desce);
 	Comandos ler();
 	void limpar() { pend.clear(); k.clear(); }
@@ -171,6 +179,9 @@ struct Saida
 	/* só as cenas usam */
 	virtual double duracaoFala(int /*quem*/, const char* /*evento*/) { return 1.5; }
 	virtual double restaFala(int /*quem*/) { return 0; }
+	/* a conversa de entrada: o evento já vem com o nome do rival e só vale essa gravação */
+	virtual double duracaoExata(int /*quem*/, const char* /*evento*/) { return 0; }
+	virtual void falaExata(int /*quem*/, const char* /*evento*/) {}
 	virtual void calar() {}
 	virtual void abafar(double /*segundos*/) {}
 	virtual void brilho(const V& /*onde*/, const V& /*vel*/, const std::string& /*cor*/, double /*tam*/, double /*vida*/) {}
@@ -189,6 +200,7 @@ struct Corpo
 	virtual V rosto(int lado) = 0;
 	virtual V ponta() = 0;
 	virtual V cabo() { return ponta(); } // o cabo da espada
+	virtual bool espadaFora() { return false; } // já está na mão: o golpe só corta o ar, sem o som de sacar
 };
 
 /* ---------- luta ---------- */
@@ -297,14 +309,29 @@ private:
 
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
-struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false; };
+struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
+	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
+	bool chefe = false;          // o segundo lutador é a sombra do primeiro
+	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
+};
+/** uma fala da conversa antes da luta */
+struct Conversa { std::string evento, texto; };
+/** o que quem diz a rival na entrada; evento vazio: nada */
+Conversa entradaDe(const Ficha& quem, const Ficha& rival);
+/** quem fala primeiro nesta dupla; as que não têm regra começam pelo primeiro */
+std::string quemComeca(const std::string& a, const std::string& b);
+/** letras de um texto, como o navegador conta */
+int letras(const std::string& s);
+/** maiúsculas com acento, em UTF-8 */
+std::string maiusculas(std::string s);
 
 class Cena; // Cena.h
 
 class Partida
 {
 public:
-	Partida(const Dados& D, const Opcoes& op, Corpo* c1, Corpo* c2, Saida& saida);
+	/** ja: começa na hora; senão espera alguém chamar comecar() */
+	Partida(const Dados& D, const Opcoes& op, Corpo* c1, Corpo* c2, Saida& saida, bool ja = true);
 	~Partida();
 	/** avança o tempo real; anda em passos fixos e deixa em `entre` quanto falta para o próximo */
 	void quadro(double real);
@@ -313,6 +340,7 @@ public:
 	static constexpr double PASSO = 1.0 / 60;
 
 	const Dados& D; const Regras& R; Opcoes op; Saida& saida;
+	Ficha sombra; // o chefão, quando op.chefe; antes de a e b, que apontam para ela
 	Lutador a, b; Lutador* l[2];
 	std::unique_ptr<Rival> ia[2];
 	Entrada entradas[2];
@@ -325,6 +353,7 @@ public:
 	struct { bool ativo = false; double pos = 0.5, t = 0; } choque;
 	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
+	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
 
 	void congelar(double s) { gelo = std::fmax(gelo, s); }
 	void nocaute(Lutador* quem, Lutador* de);
@@ -338,7 +367,11 @@ public:
 	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */
 	void encerrarFinal(Lutador* q) { ganhou(q); fase = Fase::fim; }
 private:
+	struct Fala { double quando; int quem; Conversa c; };
+	std::vector<Fala> roteiro; size_t vez = 0;
 	void simular(double dt);
+	void conversar();
+	void pularConversa();
 	void disputa(double dt, const Comandos& ca, const Comandos& cb);
 	void ganhou(Lutador* q) { vencedor = q; acabou = decide(q); vit[q->lado]++; }
 	void esgotou();

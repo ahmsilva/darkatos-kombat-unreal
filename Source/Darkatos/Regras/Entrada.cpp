@@ -8,9 +8,21 @@ static const char* const CLASSICO[] = { "dash", "chute", "soco", "ki", "defesa",
 
 Entrada::Entrada()
 {
+	usarMapa(Mapa::inteiro);
+}
+void Entrada::usarMapa(Mapa qual)
+{
+	limpar(); teclas.clear(); if (qual == Mapa::nenhum) return;
+	if (qual == Mapa::j2)
+	{
+		teclas = { { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" }, { "Numpad1", "soco" }, { "Numpad2", "chute" }, { "Numpad3", "ki" }, { "Numpad0", "dash" }, { "Numpad4", "defesa" }, { "Numpad5", "carregar" },
+			{ "Numpad6", "raio" }, { "Numpad7", "esp2" }, { "Numpad8", "percep" }, { "Numpad9", "ult" }, { "NumpadAdd", "subir" }, { "NumpadEnter", "descer" }, { "NumpadDecimal", "vinga" } };
+		return;
+	}
 	teclas = { { "KeyW", "frente" }, { "KeyS", "tras" }, { "KeyA", "esq" }, { "KeyD", "dir" }, { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" },
 		{ "Space", "subir" }, { "KeyC", "descer" }, { "ShiftLeft", "dash" }, { "ShiftRight", "dash" }, { "KeyJ", "soco" }, { "KeyN", "chute" }, { "KeyK", "ki" }, { "KeyL", "defesa" }, { "KeyU", "carregar" },
 		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" } };
+	if (qual == Mapa::j1) { for (const char* s : { "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" }) teclas.erase(s); teclas["KeyV"] = "dash"; }
 }
 void Entrada::tecla(const std::string& qual, bool desce)
 {

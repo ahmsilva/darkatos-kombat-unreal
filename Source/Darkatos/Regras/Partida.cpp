@@ -6,11 +6,11 @@ namespace dk
 {
 const char* nome(Fase f) { static const char* N[] = { "intro", "luta", "ko", "fim" }; return N[static_cast<int>(f)]; }
 
-Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida& s)
-	: D(D_), R(D_.R), op(op_), saida(s), a(*D_.ficha(op_.p1), c1, *this, 0), b(*D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
+Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida& s, bool ja)
+	: D(D_), R(D_.R), op(op_), saida(s), sombra(op_.chefe ? chefao(*D_.ficha(op_.p1)) : Ficha()), a(*D_.ficha(op_.p1), c1, *this, 0), b(op_.chefe ? sombra : *D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
 {
 	auto motor = std::make_shared<std::mt19937>(std::random_device{}()); ale = aleIA = [motor] { return std::uniform_real_distribution<double>(0, 1)(*motor); };
-	a.alvo = &b; b.alvo = &a; comecar();
+	a.alvo = &b; b.alvo = &a; if (ja) comecar();
 }
 void Partida::comecar()
 {
@@ -25,10 +25,60 @@ void Partida::iniciarRound()
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
 	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, *this));
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
-	b.multDano = op.dois ? 1 : n.forca; a.multDano = 1;
+	b.multDano = op.dois ? 1 : op.bate >= 0 ? op.bate : n.forca; a.multDano = op.couro;
 	static const char* NUMERO[] = { "", "um", "dois", "tres", "quatro" };
 	const bool rounds = vitAlvo > 1, ultimo = rounds && vit[0] == vitAlvo - 1 && vit[1] == vitAlvo - 1; const std::string fala = !rounds ? "prontos" : ultimo ? "round_final" : std::string("round_") + NUMERO[round < 5 ? round : 4];
-	anuncio = rounds ? std::fmax(1.5, saida.duracaoNarrador(fala) - 0.5) : 1.2; introFim = anuncio; anunciou = false;
+	anuncio = rounds ? std::fmax(1.5, saida.duracaoNarrador(fala) - 0.5) : 1.2; anunciou = false;
+	// conversa antes da luta, própria de cada dupla; sem gravação, aparece só a legenda
+	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); double quando = 0.15;
+	if (op.conversa && !op.demo && !segue)
+	{
+		const bool iguais = &a.cfg == &b.cfg; const int um = iguais || quemComeca(a.cfg.id, b.cfg.id) == a.cfg.id ? 0 : 1;
+		for (int k = 0; k < (iguais ? 1 : 2); k++)
+		{
+			const int q = k ? 1 - um : um; const Conversa c = entradaDe(l[q]->cfg, l[1 - q]->cfg); if (c.texto.empty()) continue;
+			const double grava = std::fmin(6.0, saida.duracaoExata(q, c.evento.c_str())); roteiro.push_back({ quando, q, c }); quando += (grava > 0 ? grava : 1.1 + letras(c.texto) * 0.05) + 0.35;
+		}
+	}
+	introFim = (roteiro.empty() ? 0 : quando) + anuncio;
+}
+void Partida::conversar()
+{
+	while (vez < roteiro.size() && tFase >= roteiro[vez].quando) { const Fala& f = roteiro[vez++]; quemFala = f.quem; legenda = f.c.texto; saida.falaExata(f.quem, f.c.evento.c_str()); }
+}
+/** um aperto pula a conversa inteira e vai direto ao anúncio */
+void Partida::pularConversa() { saida.calar(); tFase = introFim - anuncio; vez = roteiro.size(); }
+
+std::string quemComeca(const std::string& a, const std::string& b)
+{
+	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" } };
+	const auto p = PUXA.find(a < b ? a + " " + b : b + " " + a); return p == PUXA.end() ? a : p->second;
+}
+std::string maiusculas(std::string s)
+{
+	for (size_t i = 0; i < s.size(); i++) { unsigned char c = s[i]; if (c >= 'a' && c <= 'z') s[i] = static_cast<char>(c - 32); else if (i && static_cast<unsigned char>(s[i - 1]) == 0xC3 && c >= 0xA0 && c <= 0xBE && c != 0xB7) s[i] = static_cast<char>(c - 32); }
+	return s;
+}
+int letras(const std::string& s) { int n = 0; for (const char c : s) n += (c & 0xC0) != 0x80; return n; }
+Conversa entradaDe(const Ficha& quem, const Ficha& rival)
+{
+	static const struct { const char *quem, *rival, *evento, *texto; } L[] = {
+		{ "dedos", "marcao", "entrada", "Última chance, Marcão. Vai pra casa." },
+		{ "dedos", "boris", "entrada_boris", "Cuidado, Boris. Essa espada vai ficar cega." },
+		{ "dedos", "dedos", "entrada_dedos", "Bela roupa. Agora devolve." },
+		{ "marcao", "dedos", "entrada", "Hoje eu arranco essa capa e faço de pano de chão." },
+		{ "marcao", "boris", "entrada_boris", "Trouxe a espadinha, Boris? Pra lutar ou fazer churrasco?" },
+		{ "marcao", "marcao", "entrada_marcao", "Marcão só tem um. Some daqui, imitação barata!" },
+		{ "boris", "dedos", "entrada_dedos", "Dizem que você é de aço. Vim testar." },
+		{ "boris", "marcao", "entrada_marcao", "Eu vim cortar essa sua risada." },
+		{ "boris", "", "entrada", "Não pisca. Vai acabar rápido." } }; // rival vazio: serve para qualquer um
+	for (const auto& f : L) if (quem.id == f.quem && (!*f.rival || rival.id == f.rival)) return { f.evento, f.texto };
+	return quem.frase.empty() ? Conversa() : Conversa{ "entrada", quem.frase };
+}
+Ficha chefao(const Ficha& p)
+{
+	Ficha c = p; c.obj = novoObj(); c.id = "darkatos"; c.nome = "Darkatos"; c.estilo = "A sombra no topo da torre"; c.altura *= 1.28; c.forca *= 1.08;
+	c.cor = c.corUI = c.corMenu = "#ff3a10"; c.corRaio = c.sombra = "#ff2a08"; c.frase = "Você subiu até aqui... só para cair."; return c;
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
@@ -42,7 +92,7 @@ Pedra* Partida::pedraEm(const V& p, double folga)
 void Partida::quebrar(Pedra& p) { p.viva = false; tremor = std::fmax(tremor, 0.6); saida.efeito(Fx::Quebrar, { p.x, p.h * 0.5, p.z }, {}, "#a98663", p.r, p.h); }
 void Partida::dentro(V& p, double r) const { if (r <= 0) r = R.raioArena; const double h = hipo(p.x, p.z); if (h > r) { p.x *= r / h; p.z *= r / h; } }
 // um combo da lista terminou: mostra o nome
-void Partida::combo(Lutador* q, const std::string& n) { if (n.empty()) return; saida.aviso(q->lado, n + "!"); q->ki = std::fmin(R.ki, q->ki + 3); }
+void Partida::combo(Lutador* q, const std::string& n) { if (n.empty()) return; saida.aviso(q->lado, maiusculas(n) + "!"); q->ki = std::fmin(R.ki, q->ki + 3); }
 
 void Partida::nocaute(Lutador* quem, Lutador* de)
 {
@@ -81,8 +131,10 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 void Partida::simular(double dt)
 {
 	t += dt; tFase += dt;
-	if (fase == Fase::intro && !anunciou)
+	if (fase == Fase::intro) conversar();
+	if (fase == Fase::intro && !anunciou && tFase >= introFim - anuncio)
 	{
+		quemFala = -1; legenda.clear();
 		static const char* TXT[] = { "Prontos?", "Round final" }; anunciou = true; const bool rounds = vitAlvo > 1, ultimo = rounds && vit[0] == vitAlvo - 1 && vit[1] == vitAlvo - 1; static const char* NUMERO[] = { "", "um", "dois", "tres", "quatro" };
 		saida.letreiro(!rounds ? TXT[0] : ultimo ? TXT[1] : "Round " + std::to_string(round), anuncio - 0.1); saida.narrador(!rounds ? "prontos" : ultimo ? "round_final" : std::string("round_") + NUMERO[round < 5 ? round : 4]);
 	}
@@ -91,6 +143,7 @@ void Partida::simular(double dt)
 	for (int i = 0; i < 2; i++)
 	{
 		const bool gente = !op.demo && (i == 0 || op.dois); Comandos h; if (gente) { h = entradas[i].ler(); if (travaEntrada && i == 0) { h = travado; travado.soltaApertos(); } }
+		if (gente && fase == Fase::intro && quemFala >= 0 && (h.socoP || h.defesaP || h.kiP)) pularConversa();
 		if (fase != Fase::luta) continue;
 		cmd[i] = gente ? h : ia[i]->pensar(dt, *l[i]);
 	}

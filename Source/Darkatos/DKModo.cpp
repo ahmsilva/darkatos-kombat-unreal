@@ -141,7 +141,7 @@ void ADKModo::Escalar(const FString& Eu, const FString& Outro)
 	Op.p1 = DK::Simples(Eu); Op.p2 = DK::Simples(Outro);
 	Som->Calar(); Efeitos->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset();
 	Luta = MakeShared<dk::Partida>(*D, Op, Jogador->Corpo(), Rival->Corpo(), *Liga);
-	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Eu); Rival->Vestir(Outro);
+	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
 	Apertadas.Init(false, Teclas().Num());
 	Preparar();
 }

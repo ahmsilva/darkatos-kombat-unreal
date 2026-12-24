@@ -77,7 +77,7 @@ public:
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
 	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : "tempestade"; }
 	const char* nomeFinal() const { return qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Noite sem Lua"; }
-	const char* textoFinal() const { return qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
+	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 

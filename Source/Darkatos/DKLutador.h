@@ -11,7 +11,7 @@ class UDKSom;
 class UMaterialInstanceDynamic;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
-namespace dk { class Lutador; struct Corpo; }
+namespace dk { class Lutador; struct Corpo; struct Ficha; }
 
 /** O corpo de um lutador na tela. Não decide nada: lê o que as regras (Regras/Lutador.cpp) calcularam e mostra. */
 UCLASS()
@@ -20,8 +20,9 @@ class ADKLutador : public AActor
 	GENERATED_BODY()
 public:
 	ADKLutador();
-	/** carrega modelo, animações e cores do personagem */
-	void Vestir(const FString& Id);
+	/** carrega modelo, animações e cores do personagem; o chefão da torre é a sombra de outro */
+	void Vestir(const dk::Ficha& Qual);
+	bool EspadaFora() const { return bFora; }
 	/** Dt: tempo do quadro; DtLuta: quanto a luta andou (zero na pausa do impacto); Entre: quanto falta para o próximo passo das regras */
 	void Mostrar(float Dt, float DtLuta, float Entre);
 	void Reiniciar();

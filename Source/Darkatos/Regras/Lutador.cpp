@@ -283,7 +283,7 @@ void Lutador::atacar(int qual, const Golpe* g, const Comandos* it)
 	}
 	n = g ? 4 : qual; golpe = g ? g : no->golpe;
 	muda(Est::ataque); golpeNovo = true; acertou = conectou = false; buffer = 0; aprox = 0; segura = 0;
-	if (golpe->esp) jogo.saida.tocar("esp_saca"); else if (qual == 0) jogo.saida.tocar("vento");
+	if (golpe->esp) jogo.saida.tocar(corpo && corpo->espadaFora() ? "esp_vento" : "esp_saca"); else if (qual == 0) jogo.saida.tocar("vento");
 	jogo.saida.fala(lado, golpe->lanca ? "forte" : "ataque");
 }
 // guarda o último botão apertado durante o golpe; direção segurada desde o começo do combo não conta
@@ -337,7 +337,7 @@ bool Lutador::tecnica(const Comandos& it)
 {
 	const Regras& R = jogo.R; const bool tem = !cfg.especial.empty();
 	if (it.ultP && tem && !temEspecial()) { jogo.saida.aviso(lado, "ESPECIAL JÁ USADO NESTE ROUND"); jogo.saida.tocar("falhou"); }
-	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar("ki"); jogo.saida.aviso(lado, cfg.especial + "!"); jogo.saida.fala(lado, "especial_inicio"); return true; }
+	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar("ki"); jogo.saida.aviso(lado, maiusculas(cfg.especial) + "!"); jogo.saida.fala(lado, "especial_inicio"); return true; }
 	if (it.sumirP && sumirAtacar()) return true;
 	if (it.raioP && ki >= R.raioKi) { iniciarRaio(); return true; }
 	if (it.esp2P && hab >= R.habCusto)
