@@ -1,0 +1,11 @@
+// céu: foto girada para o sol ficar onde a luz nasce; Tempestade de 0 a 1 troca por nuvens escuras em redemoinho (src/arena.js)
+float3 v = normalize(WSDemote(Lugar) - WSDemote(Meio)).xzy; float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
+float u = frac(0.5994 + (atan2(v.z, v.x) - atan2(0.35, 0.45)) / 6.28318), el = asin(clamp(v.y, -0.02, 1)) / 3.14159;
+float3 c = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb; c = lerp(c, float3(0.60, 0.68, 0.78), (1 - K.sv(-0.01, 0.10, v.y)) * 0.75);
+if (Tempestade > 0)
+{
+	float g = 1.6 / (length(v.xz) / (y + 0.15) + 0.35) + T * 0.35; float2 e = float2(cos(g) * p.x + sin(g) * p.y, -sin(g) * p.x + cos(g) * p.y) * 1.3;
+	float w = K.rn(e + T * 0.2) * 0.55 + K.rn(e * 2.3 - T * 0.3) * 0.3 + K.rn(e * 5) * 0.15;
+	float3 z = lerp(float3(0.02, 0.012, 0.05), float3(0.17, 0.09, 0.34), K.sv(0.35, 0.75, w)); z += float3(0.55, 0.3, 1) * K.sv(0.93, 1, y) * 0.7 * step(0.45, w); z = lerp(z, float3(0.32, 0.14, 0.55), (1 - K.sv(0, 0.12, y)) * 0.6); c = lerp(c, z, Tempestade);
+}
+return c;

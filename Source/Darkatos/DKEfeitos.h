@@ -1,52 +1,90 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "DKLote.h"
 #include "DKEfeitos.generated.h"
 
-class UMaterialInstanceDynamic;
-class UMaterialInterface;
+class ADKArena;
+class UInstancedStaticMeshComponent;
 class UPointLightComponent;
-class UStaticMesh;
-class UStaticMeshComponent;
-namespace dk { class Partida; struct V; enum class Fx; }
+namespace dk { class Partida; enum class Fx; }
 
-USTRUCT()
-struct FDKParte
-{
-	GENERATED_BODY()
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> C = nullptr;
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mat = nullptr;
-	FVector Vel = FVector::ZeroVector, De = FVector::OneVector, Ate = FVector::OneVector; // tamanhos em metros
-	float T = 0.f, Dura = 0.f, Forca = 1.f, Cai = 0.f;
-};
+/** cor da borda, cor do miolo quente e se é energia preta */
+struct FDKPaleta { FVector3f Cor, Quente; bool bPreto = false; explicit FDKPaleta(const FLinearColor& C = FLinearColor::White); };
 
-/** Efeitos simples feitos de formas que crescem e somem. Na etapa da arena entram os definitivos, só aqui. */
+/** Todos os efeitos da luta, traduzidos de src/efeitos.js, energia.js e fogo.js. Por dentro as contas são em metros, com Z para cima; quem chama de fora usa centímetros. */
 UCLASS()
 class ADKEfeitos : public AActor
 {
 	GENERATED_BODY()
 public:
+	using V3 = FVector3f;
+	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca };
+	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0; };
+	struct FPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1; };
+	struct FFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
+
 	ADKEfeitos();
 	virtual void BeginPlay() override;
+	/** o que as regras da luta pedem */
 	void Soltar(dk::Fx Qual, const FVector& Onde, const FVector& Ate, const FLinearColor& Cor, float Tam, float Outro);
-	void Puff(const FVector& Onde, const FVector& Vel, const FLinearColor& Cor, float De, float Ate, float Dura, float Forca);
-	/** labaredas soltas em volta de um ponto; Raio em metros, Vel é o movimento da bola e o fogo fica para trás */
-	void Labareda(const FVector& Onde, float Raio, const FVector& Vel, int32 Quantas);
+
+	/* peças soltas, em metros */
+	void Brilho(const V3& P, const V3& Vel, const FLinearColor& Cor, float Tam, float Vida, const FPontoOp& O = FPontoOp());
+	void Poeira(const V3& P, const V3& Vel, const FLinearColor& Cor, float Tam, float Vida, const FPontoOp& O = FPontoOp());
+	void Filme(EFilme Qual, const V3& P, const FLinearColor& Cor, const FFilmeOp& O);
+	void Fagulha(const V3& P, const V3& Vel, const FLinearColor& Cor, const FFagulhaOp& O = FFagulhaOp());
+	void Chuva(const V3& P, const FLinearColor& Cor, int32 N, float Forca, const FFagulhaOp& O);
+	void Relampago(const V3& A, const V3& B, const FLinearColor& Cor, float Larg = 0.05f, float Dura = 0.12f, float Torto = 0.07f);
+	void Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg);
+	void Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
+	void Impacto(const V3& P, const FLinearColor& Cor, float Forca);
+	void Explodir(const V3& P, FLinearColor Cor, float R);
+	void Po(const V3& P, float F);
+	void Pedra(const V3& P, int32 N, float Esp, float Forca);
+	/** labaredas soltas em volta de um ponto; Vel é o movimento da bola e o fogo fica para trás */
+	void Labareda(const V3& P, float Raio, const V3& Vel, int32 N);
+	/** energia que sai do corpo enquanto carrega; F de 0 a 1 */
+	void Emanar(const V3& Pes, const FLinearColor& Cor, float F);
+	/** clarão que apaga sozinho */
+	void Pisca(const V3& P, const FLinearColor& Cor, float Forca, float Alcance, float Dura);
+
+	/* peças que valem só para este quadro: quem quer que continuem pede de novo no próximo */
+	void Raio(const V3& P, const V3& Dir, float Comp, float Larg, float T, const FLinearColor& Cor, float Sorteio, float Luz = -1.f);
+	void Tiro(const V3& P, const V3& Dir, float R, float De, float Ate, bool bCometa, const FLinearColor& Cor, float Sorteio);
+	void Bola(const V3& P, float R);
+	void Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor);
+	void Ponto(const V3& P, const FLinearColor& Cor, float Tam);
+	void Luz(const V3& P, const FVector3f& Cor, float Forca, float Alcance);
+
+	/** os tiros que estão voando; Dt: quanto a luta andou */
+	void Tiros(const dk::Partida& P, float Dt);
+	/** anda no tempo e manda tudo para a tela; por último no quadro */
 	void Atualizar(float Dt);
-	void Tiros(const dk::Partida& P);
 	void Limpar();
+	/** põe um de cada na tela, atrás do aviso de preparo, para nada engasgar na primeira explosão */
+	void Aquecer(const FVector& Olho, const FVector& Frente);
 	float Clarao = 0.f; // brilho branco na tela inteira
+	UPROPERTY() TObjectPtr<ADKArena> Arena;
+	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 private:
-	enum EForma { Energia, Casca, Poeira, Pedra, Risco, Fogo, Formas };
-	void Por(EForma F, const FVector& Onde, const FRotator& Giro, const FVector& De, const FVector& Ate, float Dura, const FLinearColor& Cor, float Forca, const FVector& Vel = FVector::ZeroVector, float Cai = 0.f);
-	UStaticMeshComponent* Peca(UStaticMesh* M, UMaterialInterface* Mat);
-	void Luz(const FVector& Onde, const FLinearColor& Cor, float Forca);
-	UPROPERTY() TArray<FDKParte> Partes; // blocos iguais, um por forma
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bolas;
-	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatBolas;
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatTreva;
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Luzes;
-	TArray<float> LuzForca;
-	int32 Vez[Formas] = {}, VezLuz = 0;
-	static constexpr int32 PorForma = 36, MaxTiros = 40;
+	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; };
+	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase; int32 Tipo; bool bFixo; };
+	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
+	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; };
+	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; };
+	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
+	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; float E = 0, Vida = 0; bool bRastro = false; };
+	struct FLuz { V3 P, Cor; float Forca, Alcance, Dura, T = 0; };
+	void AndaLascas(float Dt);
+	void Clareia(float Dt);
+	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
+	TArray<FLasca> Lascas; int32 VezLasca = 0; bool bHaLascas = false;
+	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora;
+	float Relogio = 0.f;
+	enum ELote { LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, NLotes };
+	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rochas;
+	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 330;
 };

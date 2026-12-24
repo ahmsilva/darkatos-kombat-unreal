@@ -1,4 +1,5 @@
 #include "DKTeste.h"
+#include "DKArena.h"
 #include "DKLutador.h"
 #include "DKModo.h"
 #include "DKPonte.h"
@@ -94,7 +95,7 @@ void ADKTeste::Montar()
 	Passos.Add({ TEXT("Laser"), 2.0f, { 0.7f, 1.2f }, [=] { Perto(16, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.kiP = bPrimeiro; C.ki = T < 1.7f; }, [=, this] { return Junta(Viu(TEXT("J"), Est::laser) && Tirou() > 40, FString::Printf(TEXT("dano %.0f %s"), Tirou(), *Vistos)); } });
 	Passos.Add({ TEXT("Raio"), 3.0f, { 0.5f, 1.1f, 1.6f, 2.2f }, [=] { Perto(22, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.raioP = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::raio) && Tirou() > 100, FString::Printf(TEXT("dano %.0f"), Tirou())); } });
 	Passos.Add({ TEXT("Sopro"), 2.2f, { 0.25f, 0.6f, 1.2f }, [=] { Perto(5, 0); }, [this](dk::Comandos& C, bool) { C.esp2P = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("R"), Est::congelado), Vistos); } });
-	Passos.Add({ TEXT("Vinganca"), 1.6f, { 0.5f }, [=] { Perto(1.6, 0); J->muda(Est::atingido); J->atordoado = 0.5; }, [this](dk::Comandos& C, bool) { C.vingaP = T > 0.2f && T < 0.23f; }, [=, this] { return Junta(Viu(TEXT("R"), Est::arremessado), Vistos); } });
+	Passos.Add({ TEXT("Vinganca"), 1.6f, { 0.5f }, [=] { Perto(1.6, 0); J->muda(Est::atingido); J->atordoado = 0.5; }, [this](dk::Comandos& C, bool) { if (T > 0.2f && !Tecla) { C.vingaP = true; Tecla = 1; } }, [=, this] { return Junta(Viu(TEXT("R"), Est::arremessado), Vistos); } });
 	Passos.Add({ TEXT("Disputa_De_Raios"), 4.0f, { 1.3f, 2.2f }, [=] { Perto(24, 0); J->ki = R->ki = 100; R->soltarRaio(); }, [this](dk::Comandos& C, bool b) { C.raioP = bPrimeiro; C.socoP = b && T > 1.f; }, [=, this] { return Junta(Vistos.Contains(TEXT("disputa")) && Tirou() > 60, FString::Printf(TEXT("dano %.0f %s"), Tirou(), *Vistos)); } });
 	Passos.Add({ TEXT("Pedra_Quebra"), 2.4f, { 1.0f, 1.3f }, [=] { const dk::Pedra Q = P->pedras[0]; const double D = std::hypot(Q.x, Q.z); Perto(3, 0); J->pos.set(Q.x * (1 - (Q.r + 9) / D), 0, Q.z * (1 - (Q.r + 9) / D)); R->pos.set(Q.x * (1 - (Q.r + 6) / D), 0, Q.z * (1 - (Q.r + 6) / D)); J->guardar(); R->guardar(); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.raioP = bPrimeiro; }, [=] { return Junta(!P->pedras[0].viva, TEXT("a pedra ficou de pé")); } });
 	Passos.Add({ TEXT("Especial"), 5.0f, { 0.5f, 1.4f, 2.4f, 4.2f }, [=] { Perto(9, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.ultP = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::cine) && Tirou() > 300, FString::Printf(TEXT("dano %.0f %s"), Tirou(), *Vistos)); } });
@@ -150,6 +151,7 @@ void ADKTeste::Tick(float Dt)
 	{
 		const int32 SemAnim = Modo->Jogador->AnimsFaltando + Modo->Rival->AnimsFaltando;
 		if (SemAnim) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d animacoes"), SemAnim)); }
+		if (Modo->Arena->Faltando) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d pecas do cenario"), Modo->Arena->Faltando)); }
 		Anotar(FString::Printf(TEXT("fim, %d falhas, %.0f quadros por segundo, pior quadro %.0f ms"), Falhas, Quadros / FMath::Max(Soma, 0.001), PiorQuadro * 1000.f));
 		FPlatformMisc::RequestExit(false);
 		SetActorTickEnabled(false);

@@ -9,7 +9,6 @@ class UDKCapa;
 class UDKRastro;
 class UDKSom;
 class UMaterialInstanceDynamic;
-class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 namespace dk { class Lutador; struct Corpo; }
@@ -42,9 +41,10 @@ public:
 
 private:
 	void Pose(float DtLuta);
-	void Raio();
+	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
+	void Energia(float Dt, float DtLuta);
+	void Raio(float DtLuta);
 	void UsarEspada(float DtLuta);
-	void BolaDeFogo(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
 	UAnimSequence* Anim(const FString& Nome);
@@ -52,22 +52,15 @@ private:
 	void Marcar(const FString& Nome, float Tempo, float Mistura = 0.05f, bool bDoZero = false);
 
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Feixes;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Brilho;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Boca;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Fogo;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
 	UPROPERTY() TObjectPtr<UDKRastro> Rastro;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
-	UPROPERTY() TObjectPtr<UStaticMeshComponent> Aura;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
-	UPROPERTY() TObjectPtr<UPointLightComponent> LuzRaio;
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAura;
 	UPROPERTY() TMap<FString, TObjectPtr<UAnimSequence>> Anims;
 	TSharedPtr<dk::Corpo> Pontos;
 	FString Pasta;
-	FVector Vindo = FVector::ZeroVector; // posição mostrada, em metros das regras
+	FVector3f Puxa = FVector3f::ZeroVector, Antes = FVector3f::ZeroVector; // o movimento puxa as chamas da aura para trás, em metros
 	double T = 0.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;

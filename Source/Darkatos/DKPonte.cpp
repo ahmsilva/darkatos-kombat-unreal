@@ -1,8 +1,13 @@
 #include "DKPonte.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
 FLinearColor DK::Cor(const std::string& Hex) { return FLinearColor(FColor::FromHex(Texto(Hex))); }
+
+UMaterialInterface* DK::Material(const TCHAR* Nome) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Materiais/%s.%s"), Nome, Nome)); }
+UStaticMesh* DK::Forma(const TCHAR* Nome) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Arena/%s.%s"), Nome, Nome)); }
 
 const dk::Dados* DK::Dados()
 {

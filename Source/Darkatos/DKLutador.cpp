@@ -6,13 +6,11 @@
 #include "DKRastro.h"
 #include "DKSom.h"
 #include "Animation/AnimSequence.h"
-#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -27,6 +25,12 @@ namespace
 		virtual dk::V ponta() override { return Dono->L->cfg.espada ? Ponto(Dono->Lamina(ADKLutador::PontaDaLamina)) : mao(true); }
 	};
 	bool E(dk::Est X, std::initializer_list<dk::Est> Lista) { for (dk::Est Y : Lista) if (X == Y) return true; return false; }
+	using V3 = FVector3f; V3 Metros(const FVector& P) { return V3(P * 0.01); }
+	float Ale(float A, float B) { return FMath::FRandRange(A, B); }
+	V3 Solto() { return V3(Ale(-1, 1), Ale(-1, 1), Ale(-1, 1)); }
+	/** quantas vezes neste quadro acontece algo que o original sorteia a cada passo de 1/60 s */
+	int32 Vezes(float PorPasso, float Dt) { const float N = PorPasso * Dt * 60.f; return FMath::FloorToInt32(N) + (FMath::FRand() < FMath::Frac(N)); }
+	const FLinearColor Branco = FLinearColor::White;
 	float Graus(double Seno) { return FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Seno, -1.0, 1.0))); }
 }
 
@@ -38,36 +42,12 @@ ADKLutador::ADKLutador()
 	Malha->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); // o modelo olha para +Y, o ator para +X
 	Malha->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Malha->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-	Malha->BoundsScale = 2.f;
+	Malha->BoundsScale = 2.f; Malha->SetReceivesDecals(false);
 	Capa = CreateDefaultSubobject<UDKCapa>("Capa");
 	Capa->SetupAttachment(RootComponent);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cilindro(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Esfera(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	auto Efeito = [this](const TCHAR* Nome, UStaticMesh* Forma)
-	{
-		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Nome);
-		C->SetupAttachment(RootComponent);
-		C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true);
-		C->SetStaticMesh(Forma);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCastShadow(false);
-		C->SetVisibility(false);
-		return C;
-	};
-	Feixes.Add(Efeito(TEXT("FeixeE"), Cilindro.Object));
-	Feixes.Add(Efeito(TEXT("FeixeD"), Cilindro.Object));
-	Brilho = Efeito(TEXT("Brilho"), Esfera.Object);
-	Boca = Efeito(TEXT("Boca"), Esfera.Object);
-	Fogo = Efeito(TEXT("Fogo"), Esfera.Object);
-	Aura = Efeito(TEXT("Aura"), Esfera.Object);
-	Gelo = Efeito(TEXT("Gelo"), Esfera.Object);
-	LuzRaio = CreateDefaultSubobject<UPointLightComponent>("LuzRaio");
-	LuzRaio->SetupAttachment(RootComponent);
-	LuzRaio->SetUsingAbsoluteLocation(true);
-	LuzRaio->SetAttenuationRadius(1400.f);
-	LuzRaio->SetCastShadows(false);
-	LuzRaio->SetVisibility(false);
+	Gelo = CreateDefaultSubobject<UStaticMeshComponent>("Gelo");
+	Gelo->SetupAttachment(RootComponent); Gelo->SetCollisionEnabled(ECollisionEnabled::NoCollision); Gelo->SetCastShadow(false); Gelo->SetVisibility(false); Gelo->SetRelativeRotation(FRotator(0.f, -23.f, 0.f));
 	auto Ferro = [this](const TCHAR* Nome, FName OssoDono)
 	{
 		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Nome);
@@ -104,25 +84,18 @@ void ADKLutador::Vestir(const FString& Id)
 	auto Forma = [this](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)); };
 	for (UStaticMeshComponent* X : { Espada.Get(), Bainha.Get() }) { X->SetVisibility(F->espada); X->EmptyOverrideMaterials(); }
 	Bainha->SetStaticMesh(F->espada ? Forma(TEXT("SM_Bainha")) : nullptr); Espada->SetStaticMesh(F->espada ? Forma(TEXT("SM_Espada")) : nullptr); MatAco = nullptr;
-	const bool bPreta = DK::Preta(F->corRaio); const FLinearColor Luz = DK::CorLuz(F->corRaio);
-	auto Mat = [this](const TCHAR* N) -> UMaterialInstanceDynamic* { UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Materiais/%s.%s"), N, N)); return M ? UMaterialInstanceDynamic::Create(M, this) : nullptr; };
-	if (UMaterialInterface* Pano = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Capa.M_Capa"))) Capa->SetMaterial(0, Pano);
-	if (UMaterialInstanceDynamic* M = Mat(bPreta ? TEXT("M_Treva") : TEXT("M_Energia"))) { M->SetVectorParameterValue("Cor", Luz); if (!F->olhos && !bPreta) M->SetScalarParameterValue("Forca", 7.f); for (UStaticMeshComponent* X : { Brilho.Get(), Boca.Get(), Feixes[0].Get(), Feixes[1].Get() }) X->SetMaterial(0, M); }
-	if (!F->olhos) if (UMaterialInstanceDynamic* M = Mat(TEXT("M_Casca"))) { M->SetVectorParameterValue("Cor", Luz); M->SetScalarParameterValue("Forca", 4.f); Feixes[1]->SetMaterial(0, M); } // o de fora é o halo do de dentro
-	if (UMaterialInstanceDynamic* M = Mat(TEXT("M_Energia"))) { M->SetVectorParameterValue("Cor", FLinearColor(1.f, 0.3f, 0.04f)); M->SetScalarParameterValue("Forca", 3.f); Fogo->SetMaterial(0, M); }
+	auto Mat = [this](const TCHAR* N) -> UMaterialInstanceDynamic* { UMaterialInterface* M = DK::Material(N); return M ? UMaterialInstanceDynamic::Create(M, this) : nullptr; };
+	if (F->capa) Capa->SetMaterial(0, DK::Material(TEXT("M_Capa")));
 	if (F->espada)
 	{
-		Rastro->Cor = Luz; Rastro->SetMaterial(0, Mat(TEXT("M_Rastro")));
+		const FLinearColor Luz = DK::CorLuz(F->corRaio); Rastro->Cor = Luz; Rastro->SetMaterial(0, Mat(TEXT("M_Rastro")));
 		MatAco = Mat(TEXT("M_Aco")); if (MatAco) { MatAco->SetVectorParameterValue("Cor", Luz); Espada->SetMaterial(FMath::Max(0, Espada->GetMaterialIndex("M_Espada_Aco")), MatAco); }
 	}
-	MatAura = Mat(TEXT("M_Casca"));
-	if (MatAura) { MatAura->SetVectorParameterValue("Cor", DK::CorLuz(F->cor)); Aura->SetMaterial(0, MatAura); }
-	if (UMaterialInstanceDynamic* M = Mat(TEXT("M_Poeira"))) { M->SetVectorParameterValue("Cor", FLinearColor(0.45f, 0.8f, 1.f)); M->SetScalarParameterValue("Forca", 0.42f); Gelo->SetMaterial(0, M); }
-	LuzRaio->SetLightColor(Luz);
+	Gelo->SetStaticMesh(DK::Forma(TEXT("SM_Gelo"))); Gelo->SetMaterial(0, DK::Material(TEXT("M_Gelo"))); Gelo->SetRelativeScale3D(FVector(0.72, 0.62, 1.12) * Escala); Gelo->SetRelativeLocation(FVector(0, 0, F->altura * 52));
 	Reiniciar();
 }
 
-void ADKLutador::Reiniciar() { Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; bCorrendo = false; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
+void ADKLutador::Reiniciar() { Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; bCorrendo = false; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
 
 /* ---------- quadro a quadro ---------- */
 void ADKLutador::Mostrar(float Dt, float DtLuta, float Entre)
@@ -161,20 +134,43 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Entre)
 	Malha->SetRelativeLocationAndRotation(Centro - Giro.RotateVector(Centro) + Treme, Giro * FRotator(0.f, -90.f, 0.f).Quaternion());
 	if (L->cfg.capa) Capa->Atualizar(Malha, DtLuta);
 	if (L->cfg.espada) Rastro->Passo(Lamina(BaseDaLamina), Lamina(PontaDaLamina), bFora && bRisca, DtLuta);
-	Raio(); BolaDeFogo(DtLuta);
-
-	AuraAgora += (static_cast<float>(L->aura) - AuraAgora) * DK::Amort(10.f, Dt);
-	Aura->SetVisibility(AuraAgora > 0.05f);
-	if (AuraAgora > 0.05f)
-	{
-		const float Pulsa = 1.f + FMath::Sin(Relogio * 38.f) * 0.05f;
-		Aura->SetWorldLocation(GetActorLocation() + FVector(0, 0, 95)); Aura->SetWorldScale3D(FVector(1.15f, 1.15f, 2.35f) * Pulsa);
-		if (MatAura) MatAura->SetScalarParameterValue("Forca", AuraAgora * 2.8f);
-	}
 	Gelo->SetVisibility(L->estado == dk::Est::congelado);
-	if (L->estado == dk::Est::congelado) { Gelo->SetWorldLocation(GetActorLocation() + FVector(0, 0, 92)); Gelo->SetWorldScale3D(FVector(1.25f, 1.25f, 2.2f)); }
-	if (L->estado == dk::Est::sopro && T > 0.32 && L->sopro && Efeitos && DtLuta > 0.f)
-		if (FMath::FRand() < 0.6f) Efeitos->Puff(Olho(0), (DK::Dir(L->sopro->dir) + FMath::VRand() * 0.16f) * 1500.f, FLinearColor(0.75f, 0.93f, 1.f), 0.12f, 1.0f, 0.35f, 0.25f);
+	if (Efeitos) Energia(Dt, DtLuta);
+}
+
+void ADKLutador::Energia(float Dt, float DtLuta)
+{
+	using dk::Est;
+	const V3 Pes = Metros(GetActorLocation()), Meio = Pes + V3(0, 0, L->cfg.altura * 0.6); const FLinearColor Cor = DK::Cor(L->cfg.cor), CorR = DK::Cor(L->cfg.corRaio); ADKEfeitos& Fx = *Efeitos;
+	Raio(DtLuta);
+
+	AuraAgora += (static_cast<float>(L->aura) - AuraAgora) * DK::Amort(12.f, DtLuta);
+	if (DtLuta > 0.f) { const V3 V = V3::Dist(Antes, Pes) < 5.f ? ((Antes - Pes) / DtLuta).GetClampedToMaxSize(34.f) * 0.055f : V3::ZeroVector; Puxa += (V - Puxa) * DK::Amort(10.f, DtLuta); Antes = Pes; }
+	if (AuraAgora > 0.02f) Fx.Aura(Pes, Escala, Relogio, AuraAgora, Puxa, Cor);
+
+	if (L->estado == Est::especial && T < 0.8 && !L->noAr()) for (int32 i = Vezes(0.6f, DtLuta); i > 0; i--) { Fx.Po(Pes, 0.5f); Fx.Pedra(Pes, 1, 1.4f, 5.f); }
+	if (L->estado == Est::bola)
+	{
+		const V3 O = Metros(DK::Lugar(L->bocaKi())); const float C = FMath::Min(1.f, static_cast<float>(T) / 0.7f);
+		if (L->cfg.fogo) // bola de fogo gigante crescendo acima da cabeça; o tamanho é o mesmo do projétil
+		{
+			const float R = 0.3f + (0.5f + C) * 0.5f * FMath::Min(1.f, static_cast<float>(T) / 0.18f); static const FLinearColor Claro = DK::Cor("#ffc23d");
+			Fx.Bola(O, R * (1.f + FMath::Sin(T * 40) * 0.025f)); Fx.Labareda(O, R, V3::ZeroVector, Vezes(3.f, DtLuta));
+			for (int32 i = Vezes(0.5f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal() * (R + 1.6f); Fx.Brilho(O + D, D * -3.4f, Claro, 0.3f, 0.3f); }
+			if (C > 0.95f) L->jogo.tremor = FMath::Max(L->jogo.tremor, 0.1);
+		}
+		else for (int32 i = Vezes(1.f, DtLuta); i > 0; i--) Fx.Brilho(O, V3::ZeroVector, CorR, 0.5f + C * 1.6f, 0.06f);
+	}
+	if (L->estado == Est::sopro && T > 0.32 && L->sopro)
+	{
+		static const FLinearColor Claro = DK::Cor("#e9fbff"), Azul = DK::Cor("#a9e4ff"); const V3 Boca = Metros(Olho(0)) - V3(0, 0, 0.09f), D(DK::Dir(L->sopro->dir)); ADKEfeitos::FPontoOp O; O.Cresce = 3; O.Alfa = 0.55f; O.Freio = 1;
+		for (int32 i = Vezes(7.f, DtLuta); i > 0; i--)
+		{
+			const V3 V = (Solto() * 0.275f + D).GetSafeNormal() * Ale(18, 32); const FLinearColor& C = i % 2 ? Claro : Azul; const float Tam = Ale(0.16f, 0.36f), Vida = Ale(0.34f, 0.59f);
+			if (i % 3) Fx.Poeira(Boca, V, C, Tam, Vida, O); else Fx.Brilho(Boca, V, C, Tam, Vida, O);
+		}
+	}
+	if (L->estado == Est::arremessado && L->vel.tam() > 14) { ADKEfeitos::FPontoOp O; O.Alfa = 0.5f; O.Cresce = 0.8f; for (int32 i = Vezes(0.8f, DtLuta); i > 0; i--) Fx.Poeira(Meio, V3(0, 0, 0.4f), Branco, 0.3f, 0.35f, O); }
 }
 
 /** som de pousar pela altura; teletransporte (rápido demais) e tombo não contam */
@@ -318,19 +314,9 @@ void ADKLutador::UsarEspada(float DtLuta)
 	if (MatAco) MatAco->SetScalarParameterValue("Forca", Carga * 4.f);
 	if (L->raio && Efeitos && DtLuta > 0.f && FMath::FRand() < 0.35f) // eletricidade na lâmina e ao longo do raio
 	{
-		const FLinearColor C = DK::CorLuz(L->cfg.corRaio); const FVector P = Lamina(PontaDaLamina); Efeitos->Soltar(dk::Fx::Relampago, Lamina(BaseDaLamina), P, C, 0.02f, 0.08f);
+		const FLinearColor C = DK::Cor(L->cfg.corRaio); const FVector P = Lamina(PontaDaLamina); Efeitos->Soltar(dk::Fx::Relampago, Lamina(BaseDaLamina), P, C, 0.02f, 0.08f);
 		if (L->raio->fogo && L->raio->comp > 3) { const FVector D = DK::Dir(L->raio->dir) * FMath::Min(L->raio->comp, 40.0) * 100.0; const double U = FMath::FRand() * 0.8; Efeitos->Soltar(dk::Fx::Relampago, P + D * U, P + D * (U + 0.2), C, 0.06f, 0.12f); }
 	}
-}
-
-/** bola de fogo gigante crescendo acima da cabeça; o tamanho é o mesmo do projétil */
-void ADKLutador::BolaDeFogo(float DtLuta)
-{
-	const bool bTem = L->cfg.fogo && L->estado == dk::Est::bola; Fogo->SetVisibility(bTem);
-	if (!bTem) return;
-	const dk::V O = L->bocaKi(); const float R = 0.3f + (0.5f + FMath::Min(1.f, static_cast<float>(T) / 0.7f)) * 0.5f * FMath::Min(1.f, static_cast<float>(T) / 0.18f);
-	const FVector Onde = DK::Lugar(O); Fogo->SetWorldLocation(Onde); Fogo->SetWorldScale3D(FVector(R * 2.f * (1.f + FMath::Sin(Relogio * 40.f) * 0.025f)));
-	if (Efeitos && DtLuta > 0.f) Efeitos->Labareda(Onde, R, FVector::ZeroVector, 2);
 }
 
 FVector ADKLutador::BocaDoRaio() const
@@ -340,39 +326,23 @@ FVector ADKLutador::BocaDoRaio() const
 	return L->cfg.duasMaos ? (Osso("RightHand") + Osso("LeftHand")) * 0.5 : Osso("RightHand");
 }
 
-/** raio forte (I) ou laser (K segurado). Dos olhos saem dois feixes finos que se encontram na ponta; das mãos e da espada, um só, grosso, com um halo em volta */
-void ADKLutador::Raio()
+/** raio forte (I) ou laser (K segurado), conforme verRaio() de src/lutador.js. Dos olhos saem dois feixes finos que se encontram na ponta; das mãos e da espada, um só, grosso */
+void ADKLutador::Raio(float DtLuta)
 {
-	const dk::FeixeE* R = L->laser ? L->laser.get() : L->raio.get();
-	const bool bTem = R != nullptr, bSaiu = bTem && R->fogo && R->comp > 0.01;
-	for (UStaticMeshComponent* F : Feixes) F->SetVisibility(bSaiu);
-	Brilho->SetVisibility(bTem && (bSaiu || L->cfg.olhos)); Boca->SetVisibility(bTem && !L->cfg.olhos); LuzRaio->SetVisibility(bTem);
-	if (!bTem) return;
-	const FVector Meio = BocaDoRaio(), Fim = bSaiu ? DK::Lugar(R->orig) + DK::Dir(R->dir) * R->comp * 100.0 : Meio;
-	float Raio = L->laser ? 1.3f : 0.5f + static_cast<float>(T);
-	if (bSaiu && !L->laser) Raio = 3.f * FMath::Min(1.0, R->t * 9.0) * FMath::Clamp((R->dur - R->t) * 6.0, 0.05, 1.0);
-	const float Treme = 1.f + FMath::Sin(Relogio * 90.f) * 0.12f;
-	if (!L->cfg.olhos)
+	const dk::FeixeE* R = L->laser ? L->laser.get() : L->raio.get(); if (!R) return;
+	const FLinearColor Cor = DK::Cor(L->cfg.corRaio); const V3 Dir(DK::Dir(R->dir)), Meio = Metros(BocaDoRaio()); float Comp = 0.f, Larg, Tempo = R->t;
+	if (L->laser) { if (R->t < 0.12) Larg = 0.35f; else { Comp = R->comp; Larg = 0.5f * FMath::Min(1.0, L->cargaL * 9 + 0.15); } } // afina quando está acabando
+	else if (R->choque) { Comp = R->comp; Larg = 0.62f; Tempo += T; }
+	else if (R->fogo) { Comp = R->comp; Larg = 0.62f * FMath::Min(1.0, R->t * 9) * FMath::Clamp((R->dur - R->t) * 6, 0.05, 1.0); }
+	else
 	{
-		const float Larg = !bSaiu ? 5.f + 30.f * FMath::Min(1.0, T / FMath::Max(L->jogo.R.raioCarga, 0.01)) : 62.f * (R->choque ? 1.f : FMath::Min(1.0, R->t * 9.0) * FMath::Clamp((R->dur - R->t) * 6.0, 0.05, 1.0)), G = Larg * (1.f + FMath::Sin(Relogio * 60.f) * 0.05f) / 50.f;
-		Boca->SetWorldLocation(Meio); Boca->SetWorldScale3D(FVector(G * (bSaiu ? 0.75f : 0.6f)));
-		const FVector Ate = Fim - Meio;
-		if (bSaiu) for (int32 i = 0; i < 2; i++) { const float X = G * (i ? 1.15f : 0.5f); Feixes[i]->SetWorldLocationAndRotation(Meio + Ate * 0.5f, FRotationMatrix::MakeFromZ(Ate).ToQuat()); Feixes[i]->SetWorldScale3D(FVector(X, X, Ate.Size() / 100.f)); }
-		Brilho->SetWorldLocation(Fim); Brilho->SetWorldScale3D(FVector(G * 1.1f));
-		LuzRaio->SetWorldLocation(bSaiu ? Meio + Ate.GetSafeNormal() * FMath::Min(Ate.Size() * 0.5, 500.0) : Meio + GetActorForwardVector() * 20.f);
-		LuzRaio->SetIntensity(Larg * (DK::Preta(L->cfg.corRaio) ? 250.f : 400.f) * (bSaiu ? 1.f : 0.3f));
-		return;
+		Larg = 0.05f + 0.3f * FMath::Min(1.0, T / FMath::Max(L->jogo.R.raioCarga, 0.01)); Tempo = T;
+		for (int32 i = Vezes(0.7f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal(); Efeitos->Brilho(Meio + D * 1.6f, D * -6.f, Cor, 0.16f, 0.26f); }
 	}
-	for (int32 i = 0; i < Feixes.Num(); i++)
-	{
-		const FVector O = Olho(i ? 1 : -1), Ate = Fim - O;
-		Feixes[i]->SetWorldLocationAndRotation(O + Ate * 0.5f, FRotationMatrix::MakeFromZ(Ate).ToQuat());
-		Feixes[i]->SetWorldScale3D(FVector(Raio * Treme / 50.f, Raio * Treme / 50.f, Ate.Size() / 100.f));
-	}
-	Brilho->SetWorldLocation(Fim);
-	Brilho->SetWorldScale3D(FVector((bSaiu ? Raio * 7.f : Raio * 3.f) * Treme / 50.f));
-	LuzRaio->SetWorldLocation(bSaiu ? Fim - DK::Dir(R->dir) * 60.f : Fim + GetActorForwardVector() * 20.f);
-	LuzRaio->SetIntensity(Raio * (bSaiu ? 25000.f : 4000.f));
+	const V3 Fim = Metros(DK::Lugar(R->orig)) + Dir * FMath::Max(Comp, 1.f); const float Sorteio = L->lado * 0.37f;
+	if (L->cfg.olhos) for (int32 i = 0; i < 2; i++) { const V3 O = Metros(Olho(i ? -1 : 1)), D = Fim - O; Efeitos->Raio(O, D, Comp > 0 ? D.Size() : 0.f, Larg * (Comp > 0 ? 0.1f : 0.075f), Tempo + i, Cor, Sorteio + i * 0.5f, 14.f * Larg / 0.62f); }
+	else { const V3 D = Fim - Meio; Efeitos->Raio(Meio, Comp > 0 ? D : Dir, Comp > 0 ? D.Size() : 0.f, Larg, Tempo, Cor, Sorteio); }
+	if (L->laser && R->solo && Comp > 0) for (int32 i = Vezes(1.f / 6.f, DtLuta); i > 0; i--) Efeitos->Pedra(Fim, 1, 0.5f, 6.f);
 }
 
 UAnimSequence* ADKLutador::Anim(const FString& Nome)

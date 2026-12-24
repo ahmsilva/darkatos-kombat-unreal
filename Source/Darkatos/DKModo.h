@@ -4,9 +4,9 @@
 #include "DKModo.generated.h"
 
 class ACameraActor;
+class ADKArena;
 class ADKEfeitos;
 class ADKLutador;
-class AStaticMeshActor;
 class UDKSom;
 struct FDKCamera;
 namespace dk { class Partida; struct Saida; }
@@ -35,6 +35,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKLutador> Jogador;
 	UPROPERTY() TObjectPtr<ADKLutador> Rival;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
+	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 
 	bool bPronto = false, bMostraQuadros = false, bMostraAjuda = true;
@@ -44,17 +45,13 @@ public:
 	FAviso Avisos[2], Letreiro;
 	int32 Combo[2] = { 0, 0 }; float TempoCombo[2] = { 0.f, 0.f };
 private:
-	void MontarArena();
-	void MontarPedras();
 	void LerComandos();
 	void Atalhos();
-	void Pedras();
 	TSharedPtr<dk::Saida> Liga;
 	TSharedPtr<FDKCamera> Cam;
 	TArray<bool> Apertadas;
 	float Quieto = 0.f;
 	int32 RoundVisto = -1;
 	UPROPERTY() TObjectPtr<ACameraActor> Olho;
-	UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> Rochas;
 	UPROPERTY() TArray<TObjectPtr<UObject>> Guardados; // animações e sons já na memória: nada engasga no meio da luta
 };

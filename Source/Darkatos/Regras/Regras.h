@@ -157,7 +157,7 @@ private:
 };
 
 /* ---------- o que a luta pede para a tela e o som ---------- */
-enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, GeloQuebra, Romper, OlhosGolpe, FogoGolpe };
+enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana };
 struct Saida
 {
 	virtual ~Saida() = default;

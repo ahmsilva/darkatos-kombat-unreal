@@ -1,4 +1,5 @@
 #include "DKModo.h"
+#include "DKArena.h"
 #include "DKCamera.h"
 #include "DKEfeitos.h"
 #include "DKLutador.h"
@@ -11,24 +12,13 @@
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
-#include "Components/SkyLightComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
-#include "Engine/ExponentialHeightFog.h"
 #include "Engine/GameViewportClient.h"
-#include "Engine/SkyLight.h"
-#include "Engine/StaticMesh.h"
-#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
-#include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -62,7 +52,7 @@ namespace
 		virtual double duracaoNarrador(const std::string& E) override { return Modo->Som->DuracaoNarrador(DK::Texto(E)); }
 		virtual void aviso(int Quem, const std::string& T) override { Modo->Avisos[Quem] = { DK::Texto(T), 1.5f }; }
 		virtual void letreiro(const std::string& T, double S) override { Modo->Letreiro = { DK::Texto(T), static_cast<float>(S) }; }
-		virtual void efeito(dk::Fx F, const dk::V& Onde, const dk::V& Ate, const std::string& Cor, double Tam, double Outro) override { Modo->Efeitos->Soltar(F, DK::Lugar(Onde), DK::Lugar(Ate), DK::CorLuz(Cor), Tam, Outro); }
+		virtual void efeito(dk::Fx F, const dk::V& Onde, const dk::V& Ate, const std::string& Cor, double Tam, double Outro) override { Modo->Efeitos->Soltar(F, DK::Lugar(Onde), DK::Lugar(Ate), DK::Cor(Cor), Tam, Outro); }
 	};
 }
 
@@ -73,60 +63,12 @@ ADKModo::ADKModo()
 	DefaultPawnClass = nullptr;
 }
 
-void ADKModo::MontarArena()
-{
-	UWorld* W = GetWorld();
-	ADirectionalLight* Sol = W->SpawnActor<ADirectionalLight>(FVector(0, 0, 1000), FRotator(-38.f, 35.f, 0.f));
-	Sol->SetMobility(EComponentMobility::Movable);
-	if (UDirectionalLightComponent* L = Cast<UDirectionalLightComponent>(Sol->GetLightComponent())) { L->SetIntensity(5.f); L->SetLightColor(FLinearColor(1.f, 0.93f, 0.8f)); L->SetAtmosphereSunLight(true); }
-	W->SpawnActor<ASkyAtmosphere>();
-	ASkyLight* Ceu = W->SpawnActor<ASkyLight>();
-	Ceu->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Ceu->GetLightComponent()->SetRealTimeCaptureEnabled(true);
-	W->SpawnActor<AExponentialHeightFog>()->GetComponent()->SetFogDensity(0.008f);
-
-	UStaticMesh* Plano = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-	UStaticMesh* Pedra = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UMaterialInterface* Chao = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Chao.M_Chao"));
-	UMaterialInterface* Rocha = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Rocha.M_Rocha"));
-	auto Peca = [W](UStaticMesh* M, UMaterialInterface* Mat, const FVector& Onde, const FRotator& Giro, const FVector& Escala)
-	{
-		AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(Onde, Giro);
-		A->SetMobility(EComponentMobility::Movable);
-		A->GetStaticMeshComponent()->SetStaticMesh(M);
-		if (Mat) A->GetStaticMeshComponent()->SetMaterial(0, Mat);
-		A->SetActorScale3D(Escala);
-	};
-	Peca(Plano, Chao, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1200.f, 1200.f, 1.f));
-	FRandomStream R(77); // a arena nasce igual em toda luta
-	for (int32 i = 0; i < 26; i++) // rochedos em volta, fora da área de luta
-	{
-		const float Ang = i / 26.f * UE_TWO_PI + R.FRandRange(-0.08f, 0.08f), Raio = R.FRandRange(9800.f, 17000.f), Alt = R.FRandRange(14.f, 42.f), Larg = R.FRandRange(9.f, 22.f);
-		Peca(Pedra, Rocha, FVector(FMath::Cos(Ang) * Raio, FMath::Sin(Ang) * Raio, Alt * 45.f), FRotator(R.FRandRange(-5.f, 5.f), R.FRandRange(0.f, 360.f), R.FRandRange(-5.f, 5.f)), FVector(Larg, Larg * R.FRandRange(0.7f, 1.2f), Alt));
-	}
-}
-
-/** as pedras da área de luta, nos lugares e tamanhos das regras; as que quebram somem */
-void ADKModo::MontarPedras()
-{
-	UStaticMesh* Forma = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")); UMaterialInterface* Rocha = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Rocha.M_Rocha"));
-	for (const dk::Pedra& P : Luta->pedras)
-	{
-		AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(FVector(P.x, P.z, P.h * 0.5) * 100.0, FRotator(0.f, P.x * 31.f, 0.f));
-		A->SetMobility(EComponentMobility::Movable);
-		A->GetStaticMeshComponent()->SetStaticMesh(Forma);
-		if (Rocha) A->GetStaticMeshComponent()->SetMaterial(0, Rocha);
-		A->SetActorScale3D(FVector(P.r * 2, P.r * 2, P.h));
-		Rochas.Add(A);
-	}
-}
-
 void ADKModo::StartPlay()
 {
 	Super::StartPlay(); // depois disto, quem nasce já recebe BeginPlay na hora
 	const dk::Dados* D = DK::Dados();
 	if (!D) return;
-	TArray<FString> Pastas = { TEXT("/Game/Sons") };
+	TArray<FString> Pastas = { TEXT("/Game/Sons"), TEXT("/Game/Arena"), TEXT("/Game/Materiais") };
 	for (const dk::Ficha& F : D->fichas) Pastas.Add(TEXT("/Game/") + DK::Texto(F.id).Left(1).ToUpper() + DK::Texto(F.id).Mid(1));
 	for (const FString& Pasta : Pastas)
 	{
@@ -135,9 +77,9 @@ void ADKModo::StartPlay()
 		for (UObject* O : Achados) Guardados.Add(O);
 	}
 	DKQualidade::Iniciar();
-	MontarArena();
+	Arena = GetWorld()->SpawnActor<ADKArena>();
 	Som = NewObject<UDKSom>(this); Som->Preparar(this);
-	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>();
+	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>(); Efeitos->Arena = Arena;
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
 	Olho = GetWorld()->SpawnActor<ACameraActor>();
@@ -147,7 +89,7 @@ void ADKModo::StartPlay()
 	FString Eu = TEXT("dedos"), Outro = TEXT("marcao"); FParse::Value(FCommandLine::Get(), TEXT("DKEu="), Eu); FParse::Value(FCommandLine::Get(), TEXT("DKRival="), Outro);
 	Escalar(D->ficha(DK::Simples(Eu)) ? Eu : TEXT("dedos"), D->ficha(DK::Simples(Outro)) ? Outro : TEXT("marcao"));
 	if (!Luta) return;
-	MontarPedras();
+	Arena->Montar(*Luta);
 #if WITH_EDITOR
 	FAssetCompilingManager::Get().FinishAllCompilation(); // no editor, espera animações e materiais ficarem prontos
 #endif
@@ -233,22 +175,6 @@ void ADKModo::Atalhos()
 	if (Luta->fase == dk::Fase::fim && (Bateu(EKeys::Enter) || Bateu(EKeys::Gamepad_FaceButton_Bottom) || Bateu(EKeys::Gamepad_Special_Right))) Comecar();
 }
 
-void ADKModo::Pedras()
-{
-	const FVector C = Cam->Lugar, A = Jogador->GetActorLocation() + FVector(0, 0, 100);
-	for (int32 i = 0; i < Rochas.Num(); i++)
-	{
-		const dk::Pedra& P = Luta->pedras[i]; bool bVe = P.viva;
-		if (bVe) // pedra entre a câmera e o lutador some, para não tapar a luta
-		{
-			const FVector Meio(P.x * 100, P.z * 100, 0), Perto = FMath::ClosestPointOnSegment(Meio, FVector(C.X, C.Y, 0), FVector(A.X, A.Y, 0));
-			const double L = FVector::Dist2D(C, A), U = L > 1 ? FVector::Dist2D(C, Perto) / L : 0, Alt = FMath::Lerp(C.Z, A.Z, U);
-			bVe = !(FVector::Dist2D(Perto, Meio) < P.r * 100 + 20 && Alt < P.h * 100 + 20 && FVector::Dist2D(A, Meio) > P.r * 100);
-		}
-		Rochas[i]->SetActorHiddenInGame(!bVe);
-	}
-}
-
 void ADKModo::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -272,7 +198,7 @@ void ADKModo::Tick(float Dt)
 	const double Antes = Luta->gelo;
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) Luta->quadro(Dt);
-	if (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cam->Soltar(); Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); } }
+	if (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cam->Soltar(); Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Arena->Reiniciar(); } }
 	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
 	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre);
 
@@ -280,8 +206,9 @@ void ADKModo::Tick(float Dt)
 	Cam->Atualizar(*Luta, Dt, Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0);
 	Olho->SetActorLocationAndRotation(Cam->Lugar, Cam->Giro); Olho->GetCameraComponent()->SetFieldOfView(Cam->Abertura);
 	const float DtFx = Antes > 0 ? Dt * 0.3f : DtLuta;
-	Luta->tremor *= FMath::Exp(-DtFx * 6.0); Efeitos->Atualizar(DtFx); Efeitos->Tiros(*Luta); Efeitos->Clarao *= FMath::Exp(-Dt * 5.f);
-	Pedras(); Som->Tick();
+	Luta->tremor *= FMath::Exp(-DtFx * 6.0); Efeitos->Clarao *= FMath::Exp(-Dt * 5.f);
+	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) Efeitos->Aquecer(Cam->Lugar, Cam->Giro.Vector()); Efeitos->Atualizar(DtFx);
+	Arena->Atualizar(*Luta, Cam->Lugar, DK::Lugar(Luta->fase == dk::Fase::ko ? Luta->vencedor->alvo->pos : Luta->a.pos)); Som->Tick();
 
 	TempoAviso -= Dt; Letreiro.Tempo -= Dt;
 	for (int32 i = 0; i < 2; i++)

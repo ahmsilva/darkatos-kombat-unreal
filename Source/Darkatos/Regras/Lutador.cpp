@@ -265,7 +265,7 @@ double Lutador::mover(double dt, const Comandos& it)
 }
 
 /** partículas do ki em volta do corpo; f = 0 a 1 */
-void Lutador::emanar(double f) { if (!noAr() && jogo.ale() < f * 0.2) fx(Fx::Po, pos, 0.4 * f); }
+void Lutador::emanar(double f) { if (!noAr()) jogo.ale(); fx(Fx::Emana, pos, f); }
 void Lutador::romper(bool anel) { jogo.saida.tocar("barreira"); if (anel) { fx(Fx::Onda, meio(), 4.5, 0.35, "#ffffff"); if (pos.y < 2) fx(Fx::Po, pos, 2); } }
 
 /** golpe com números trocados na hora: carregado, perseguição, investida */
