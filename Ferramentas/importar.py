@@ -1,7 +1,7 @@
-"""Leva o Dedos, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
+"""Leva os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha materiais, dedos ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha materiais, dedos, marcao, boris ou sons depois do nome do script, dentro das aspas.
 """
 import glob
 import json
@@ -40,34 +40,48 @@ def mover(de, para):
         erros.append(f'não consegui mover {de} para {para}')
 
 
-def dedos():
-    glb = os.path.join(FONTE, 'Modelos', 'SK_Dedos.glb')
-    with open(glb, 'rb') as f:
+def lutador(quem):
+    """modelo e animações de Fonte/Modelos/SK_<quem>.glb, feito por Ferramentas/animar"""
+    pasta = '/Game/' + quem
+    with open(os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb'), 'rb') as f:
         n = struct.unpack('<I', f.read(20)[12:16])[0]
-        nomes = [a['name'] for a in json.loads(f.read(n))['animations']]
-    if E.does_directory_exist('/Game/Dedos'):
-        E.delete_directory('/Game/Dedos')
-    importar([glb], '/Game/Dedos/Bruto')
+        glb = json.loads(f.read(n))
+    nomes = [a['name'] for a in glb['animations']]
+    if E.does_directory_exist(pasta):
+        E.delete_directory(pasta)
+    importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
     achadas = {}
-    for c in E.list_assets('/Game/Dedos/Bruto', recursive=True):
+    for c in E.list_assets(pasta + '/Bruto', recursive=True):
         c = c.split('.')[0]
         o = E.load_asset(c)
         if isinstance(o, unreal.SkeletalMesh):
-            mover(c, '/Game/Dedos/SK_Dedos')
+            mover(c, f'{pasta}/SK_{quem}')
         elif isinstance(o, unreal.AnimSequence):
             curto = c.rsplit('/', 1)[1]
             # o importador cola o nome do arquivo na frente: SK_DedosAr_Jab. Tem de bater inteiro, senão Ar_Jab vira Jab
-            nome = curto.removeprefix('SK_Dedos').lstrip('_')
+            nome = curto.removeprefix('SK_' + quem).lstrip('_')
             if nome in nomes:
                 achadas[nome] = c
     for nome, c in achadas.items():
-        mover(c, '/Game/Dedos/Anim/' + nome)
+        mover(c, f'{pasta}/Anim/{nome}')
     faltam = sorted(set(nomes) - set(achadas))
     if faltam:
-        erros.append('animações que não entraram: ' + ', '.join(faltam))
-    if not E.does_asset_exist('/Game/Dedos/SK_Dedos'):
-        erros.append('o modelo não entrou')
-    unreal.log(f'Dedos: {len(achadas)} de {len(nomes)} animações')
+        erros.append(f'{quem}: animações que não entraram: ' + ', '.join(faltam))
+    if not E.does_asset_exist(f'{pasta}/SK_{quem}'):
+        erros.append(f'{quem}: o modelo não entrou')
+    if any(n['name'] == 'Bainha' for n in glb['nodes']):
+        guarda = E.load_asset(pasta + '/Anim/Guarda')
+        for osso in ('EspadaMao', 'Bainha'):
+            if not unreal.AnimationLibrary.does_bone_name_exist(guarda, osso):
+                erros.append(f'{quem}: falta o osso {osso}')
+        for peca in ('SM_Espada', 'SM_Bainha'):
+            importar([os.path.join(FONTE, 'Modelos', peca + '.glb')], f'{pasta}/{peca}_Bruto')
+            for c in E.list_assets(f'{pasta}/{peca}_Bruto', recursive=True):
+                if isinstance(E.load_asset(c.split('.')[0]), unreal.StaticMesh):
+                    mover(c.split('.')[0], f'{pasta}/{peca}')
+            if not E.does_asset_exist(f'{pasta}/{peca}'):
+                erros.append(f'{quem}: {peca} não entrou')
+    unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
 
 
 def material(nome, montar, dois_lados=False, energia=False, poeira=False):
@@ -159,7 +173,33 @@ def poeira(m):
     MEL.connect_material_property(vezes(m, um, parametro(m, 'Forca', 0.5, 200), -250, 200), '', unreal.MaterialProperty.MP_OPACITY)
 
 
-partes = sys.argv[1:] or ['materiais', 'dedos', 'sons']
+def treva(m):
+    """energia preta do Marcão: miolo escuro que tapa o que está atrás, com a beirada acesa"""
+    f = borda(m, 2.0, 400)
+    v = vezes(m, vezes(m, cor_parametro(m, (0.2, 0.08, 0.62, 1)), parametro(m, 'Forca', 14.0, 200), -400, 0), f, -150, 0)
+    MEL.connect_material_property(v, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(parametro(m, 'Tapa', 0.96, 600), '', unreal.MaterialProperty.MP_OPACITY)
+
+
+def rastro(m):
+    """fita que a lâmina deixa no ar: a cor e o quanto já sumiu vêm de cada vértice"""
+    v = vezes(m, MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -700, 0), parametro(m, 'Forca', 7.0, 200), -400, 0)
+    MEL.connect_material_property(v, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+
+def aco(m):
+    """lâmina do Boris: metal que acende com a cor do ki"""
+    for nome, valor, y in ((unreal.MaterialProperty.MP_METALLIC, 0.95, 500), (unreal.MaterialProperty.MP_ROUGHNESS, 0.2, 600)):
+        c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, y)
+        c.set_editor_property('r', valor)
+        MEL.connect_material_property(c, '', nome)
+    a = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 700)
+    a.set_editor_property('constant', unreal.LinearColor(0.74, 0.79, 0.91, 1))
+    MEL.connect_material_property(a, '', unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(vezes(m, cor_parametro(m, (0.2, 0.03, 1, 1)), parametro(m, 'Forca', 0.0, 200), -300, 0), '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+
+partes = sys.argv[1:] or ['materiais', 'dedos', 'marcao', 'boris', 'sons']
 if 'materiais' in partes:
     material('M_Capa', liso((0.024, 0.026, 0.042, 1), 0.82), dois_lados=True)
     material('M_Chao', liso((0.17, 0.12, 0.07, 1), 0.95))
@@ -167,10 +207,18 @@ if 'materiais' in partes:
     material('M_Energia', energia, energia=True)
     material('M_Casca', casca, energia=True)
     material('M_Poeira', poeira, poeira=True)
-if 'dedos' in partes:
-    dedos()
+    material('M_Treva', treva, poeira=True)
+    material('M_Rastro', rastro, dois_lados=True, energia=True)
+    material('M_Aco', aco)
+for quem in ('Dedos', 'Marcao', 'Boris'):
+    if quem.lower() in partes:
+        lutador(quem)
 if 'sons' in partes:
-    importar(sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav'))), '/Game/Sons')
+    # só os que faltam: importar de novo muda o arquivo mesmo com o som igual. Para trocar um som, apague antes o de Content/Sons
+    todos = sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav')))
+    novos = [s for s in todos if not E.does_asset_exist('/Game/Sons/' + os.path.splitext(os.path.basename(s))[0])]
+    if novos:
+        importar(novos, '/Game/Sons')
 E.save_directory('/Game', only_if_is_dirty=True, recursive=True)
 for e in erros:
     unreal.log_error('IMPORTAR: ' + e)

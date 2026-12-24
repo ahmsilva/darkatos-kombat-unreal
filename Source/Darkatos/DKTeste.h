@@ -4,7 +4,7 @@
 #include "DKTeste.generated.h"
 
 class ADKModo;
-namespace dk { struct Comandos; }
+namespace dk { struct Comandos; enum class Est; }
 
 /** Joga sozinho e confere se as regras chegam certas à tela. Ligado com -DKTeste na linha de comando; fotos em Saved/Teste.
     As fotos travam a tela: para conferir regras use também -usefixedtimestep -fps=60; para medir velocidade, -DKSemFotos.
@@ -28,10 +28,12 @@ private:
 		TFunction<FString()> Confere; // vazio quando deu certo
 	};
 	void Montar();
+	void MontarNovos(TFunction<void(double, double)> Perto, TFunction<bool(const TCHAR*, dk::Est)> Viu, TFunction<float()> Tirou, TFunction<FString(bool, const FString&)> Junta);
 	void Anotar(const FString& Linha);
 	void Aperta(const struct FKey& Tecla, bool bDesce);
 	TArray<FPasso> Passos;
 	FString Relatorio, Vistos;
+	int32 Grupo = 0, Montado = -1, UltimoGrupo = 2; // 0 Dedos, 1 Marcão contra Boris, 2 Boris contra Marcão
 	int32 Atual = -1, Falhas = 0, Foto = 0, Quadros = 0, MaxSeguidos = 0, Tecla = 0;
 	float T = 0.f, Espera = 1.f, Ritmo = 0.f, PiorQuadro = 0.f, VidaAntes = 0.f, MaxAltura = 0.f, MaxVel = 0.f;
 	double Soma = 0.0, Relogio = 0.0;

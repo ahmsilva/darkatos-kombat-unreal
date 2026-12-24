@@ -110,7 +110,7 @@ void Partida::simular(double dt)
 	Comandos cmd[2];
 	for (int i = 0; i < 2; i++)
 	{
-		const bool gente = !op.demo && (i == 0 || op.dois); Comandos h; if (gente) { h = entradas[i].ler(); if (travaEntrada && i == 0) h = travado; }
+		const bool gente = !op.demo && (i == 0 || op.dois); Comandos h; if (gente) { h = entradas[i].ler(); if (travaEntrada && i == 0) { h = travado; travado.soltaApertos(); } }
 		if (fase != Fase::luta) continue;
 		cmd[i] = gente ? h : ia[i]->pensar(dt, *l[i]);
 	}
@@ -124,14 +124,19 @@ void Partida::simular(double dt)
 		Projetil p = projeteis[i]; Lutador& o = *p.de->alvo; p.t += dt; bool fim = p.t > 2.2;
 		for (int k = 0; k < 2 && !fim; k++)
 		{
-			p.pos.soma(p.vel, dt / 2); auto estoura = [&] { saida.efeito(Fx::Explosao, p.pos, {}, p.de->cfg.corRaio, (p.fogo ? 2.2 : 1.4) + p.bola, 0); saida.tocar("blast_forte"); if (p.fogo) tremor = std::fmax(tremor, 0.6); };
+			p.pos.soma(p.vel, dt / 2); const std::string cor = p.fogo ? "#ff7a1a" : p.de->cfg.corRaio;
+			auto estoura = [&]
+			{
+				saida.efeito(Fx::Explosao, p.pos, {}, cor, (p.fogo ? 2.2 : 1.4) + p.bola, 0); saida.tocar("blast_forte"); if (!p.fogo) return;
+				saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 1.6, 0); saida.efeito(Fx::Onda, p.pos, {}, "#ffc23d", 6, 0.4); tremor = std::fmax(tremor, 0.6); if (p.pos.y < 2.5) saida.efeito(Fx::Marca, V(p.pos.x, 0, p.pos.z), {}, "#2a1a12", 2.4, 0);
+			};
 			if ((o.meio() - p.pos).tam() < 0.95 + p.bola * 0.45)
 			{
 				Pancada h; h.dir = p.vel; h.dir.normaliza(); h.de = p.de;
 				if (p.bola) { h.dano = R.bolaDano * (0.6 + p.bola * 0.6) * p.de->cfg.energia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = (p.dano >= 0 ? p.dano : R.rajadaDano) * p.de->cfg.energia; h.tipo = Tipo::rajada; }
 				const Deu r = o.receber(h); if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); }
 			}
-			else if (p.pos.y < 0.1 || pedraEm(p.pos, 0)) { if (p.bola) estoura(); saida.efeito(Fx::Impacto, p.pos, {}, p.de->cfg.corRaio, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true; }
+			else if (p.pos.y < 0.1 || pedraEm(p.pos, 0)) { if (p.bola) estoura(); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true; }
 		}
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;
 	}

@@ -62,7 +62,7 @@ namespace
 		virtual double duracaoNarrador(const std::string& E) override { return Modo->Som->DuracaoNarrador(DK::Texto(E)); }
 		virtual void aviso(int Quem, const std::string& T) override { Modo->Avisos[Quem] = { DK::Texto(T), 1.5f }; }
 		virtual void letreiro(const std::string& T, double S) override { Modo->Letreiro = { DK::Texto(T), static_cast<float>(S) }; }
-		virtual void efeito(dk::Fx F, const dk::V& Onde, const dk::V& Ate, const std::string& Cor, double Tam, double Outro) override { Modo->Efeitos->Soltar(F, DK::Lugar(Onde), DK::Lugar(Ate), DK::Cor(Cor), Tam, Outro); }
+		virtual void efeito(dk::Fx F, const dk::V& Onde, const dk::V& Ate, const std::string& Cor, double Tam, double Outro) override { Modo->Efeitos->Soltar(F, DK::Lugar(Onde), DK::Lugar(Ate), DK::CorLuz(Cor), Tam, Outro); }
 	};
 }
 
@@ -126,7 +126,9 @@ void ADKModo::StartPlay()
 	Super::StartPlay(); // depois disto, quem nasce já recebe BeginPlay na hora
 	const dk::Dados* D = DK::Dados();
 	if (!D) return;
-	for (const TCHAR* Pasta : { TEXT("/Game/Dedos/Anim"), TEXT("/Game/Sons") })
+	TArray<FString> Pastas = { TEXT("/Game/Sons") };
+	for (const dk::Ficha& F : D->fichas) Pastas.Add(TEXT("/Game/") + DK::Texto(F.id).Left(1).ToUpper() + DK::Texto(F.id).Mid(1));
+	for (const FString& Pasta : Pastas)
 	{
 		TArray<UObject*> Achados;
 		EngineUtils::FindOrLoadAssetsByPath(Pasta, Achados, EngineUtils::ATL_Regular);
@@ -141,23 +143,15 @@ void ADKModo::StartPlay()
 	Olho = GetWorld()->SpawnActor<ACameraActor>();
 	Olho->GetCameraComponent()->SetConstraintAspectRatio(false);
 	Cam = MakeShared<FDKCamera>(); Liga = MakeShared<FLiga>(this);
-	dk::Opcoes Op; FString Nivel = TEXT("normal"); FParse::Value(FCommandLine::Get(), TEXT("DKNivel="), Nivel);
-	if (D->nivel(DK::Simples(Nivel))) Op.nivel = DK::Simples(Nivel);
-	Op.demo = FParse::Param(FCommandLine::Get(), TEXT("DKDemo"));
-	Luta = MakeShared<dk::Partida>(*D, Op, Jogador->Corpo(), Rival->Corpo(), *Liga);
-	ADKLutador* Ls[] = { Jogador, Rival };
-	for (int32 i = 0; i < 2; i++)
-	{
-		Ls[i]->L = Luta->l[i]; Ls[i]->Efeitos = Efeitos; Ls[i]->Som = Som; Ls[i]->Vestir(DK::Texto(Luta->l[i]->cfg.id));
-		Ls[i]->Malha->AddTickPrerequisiteActor(this); // primeiro as regras, depois a animação do mesmo quadro
-	}
-	Apertadas.Init(false, Teclas().Num());
+	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) { Q->Efeitos = Efeitos; Q->Som = Som; Q->Malha->AddTickPrerequisiteActor(this); } // primeiro as regras, depois a animação do mesmo quadro
+	FString Eu = TEXT("dedos"), Outro = TEXT("marcao"); FParse::Value(FCommandLine::Get(), TEXT("DKEu="), Eu); FParse::Value(FCommandLine::Get(), TEXT("DKRival="), Outro);
+	Escalar(D->ficha(DK::Simples(Eu)) ? Eu : TEXT("dedos"), D->ficha(DK::Simples(Outro)) ? Outro : TEXT("marcao"));
+	if (!Luta) return;
 	MontarPedras();
 #if WITH_EDITOR
 	FAssetCompilingManager::Get().FinishAllCompilation(); // no editor, espera animações e materiais ficarem prontos
 #endif
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->bAutoManageActiveCameraTarget = false; PC->SetViewTarget(Olho); }
-	Preparar();
 	if (FParse::Param(FCommandLine::Get(), TEXT("DKTeste"))) GetWorld()->SpawnActor<ADKTeste>()->Modo = this;
 	if (FParse::Param(FCommandLine::Get(), TEXT("DKMedir"))) GetWorld()->SpawnActor<ADKMedir>()->Modo = this;
 }
@@ -174,6 +168,24 @@ void ADKModo::Comecar()
 {
 	Avisos[0] = Avisos[1] = Letreiro = FAviso(); Combo[0] = Combo[1] = 0;
 	Som->Calar(); Luta->comecar(); RoundVisto = -1;
+}
+
+void ADKModo::Escalar(const FString& Eu, const FString& Outro)
+{
+	const dk::Dados* D = DK::Dados(); dk::Opcoes Op;
+	if (!D->ficha(DK::Simples(Eu)) || !D->ficha(DK::Simples(Outro))) return;
+	if (Luta) Op = Luta->op;
+	else
+	{
+		FString Nivel; if (FParse::Value(FCommandLine::Get(), TEXT("DKNivel="), Nivel) && D->nivel(DK::Simples(Nivel))) Op.nivel = DK::Simples(Nivel);
+		Op.demo = FParse::Param(FCommandLine::Get(), TEXT("DKDemo"));
+	}
+	Op.p1 = DK::Simples(Eu); Op.p2 = DK::Simples(Outro);
+	Som->Calar(); Efeitos->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset();
+	Luta = MakeShared<dk::Partida>(*D, Op, Jogador->Corpo(), Rival->Corpo(), *Liga);
+	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Eu); Rival->Vestir(Outro);
+	Apertadas.Init(false, Teclas().Num());
+	Preparar();
 }
 
 void ADKModo::MudarNivel(const FString& Qual) { if (DK::Dados()->nivel(DK::Simples(Qual))) { Luta->op.nivel = DK::Simples(Qual); Comecar(); } }
@@ -211,6 +223,13 @@ void ADKModo::Atalhos()
 	if (Bateu(EKeys::F3)) bMostraQuadros = !bMostraQuadros;
 	if (Bateu(EKeys::F4)) { DKQualidade::Usar((DKQualidade::Atual() + 1) % 4, true); TempoAviso = 3.f; Preparar(); }
 	if (Bateu(EKeys::F5)) Comecar();
+	const bool bEu = Bateu(EKeys::F6);
+	if (bEu || Bateu(EKeys::F7)) // provisório, até a tela de escolha
+	{
+		const std::vector<dk::Ficha>& F = DK::Dados()->fichas; std::string Quem[2] = { Luta->op.p1, Luta->op.p2 }; std::string& Q = Quem[bEu ? 0 : 1]; size_t i = 0;
+		while (i < F.size() && F[i].id != Q) i++;
+		Q = F[(i + 1) % F.size()].id; TempoAviso = 4.f; Escalar(DK::Texto(Quem[0]), DK::Texto(Quem[1])); return;
+	}
 	if (Luta->fase == dk::Fase::fim && (Bateu(EKeys::Enter) || Bateu(EKeys::Gamepad_FaceButton_Bottom) || Bateu(EKeys::Gamepad_Special_Right))) Comecar();
 }
 

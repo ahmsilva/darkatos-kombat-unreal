@@ -28,6 +28,8 @@ public:
 	void Preparar();
 	/** muda a dificuldade do rival; Qual: treino, facil, normal ou dificil */
 	void MudarNivel(const FString& Qual);
+	/** troca os dois lutadores e começa outra luta; Eu e Outro: id de personagens.json */
+	void Escalar(const FString& Eu, const FString& Outro);
 
 	TSharedPtr<dk::Partida> Luta;
 	UPROPERTY() TObjectPtr<ADKLutador> Jogador;

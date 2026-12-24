@@ -3,6 +3,7 @@
 #include "DKModo.h"
 #include "DKPonte.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
@@ -27,6 +28,45 @@ void ADKTeste::Anotar(const FString& Linha)
 /** pelo mesmo caminho de uma tecla de verdade */
 void ADKTeste::Aperta(const FKey& Qual, bool bDesce) { GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs::CreateSimulated(Qual, bDesce ? IE_Pressed : IE_Released, bDesce ? 1.f : 0.f)); }
 
+namespace
+{
+	/** olha se a cor do corpo e da espada chegaram: sem material próprio o Unreal usa o xadrez cinza */
+	bool Vestido(const ADKLutador* Q) { return Q->Malha->GetSkeletalMeshAsset() && Q->Malha->GetSkeletalMeshAsset()->GetName() == TEXT("SK_") + DK::Texto(Q->L->cfg.id).Left(1).ToUpper() + DK::Texto(Q->L->cfg.id).Mid(1); }
+}
+
+/** golpes que só Marcão e Boris têm */
+void ADKTeste::MontarNovos(TFunction<void(double, double)> Perto, TFunction<bool(const TCHAR*, dk::Est)> Viu, TFunction<float()> Tirou, TFunction<FString(bool, const FString&)> Junta)
+{
+	using dk::Est;
+	dk::Partida* P = Modo->Luta.Get(); dk::Lutador *J = &P->a, *R = &P->b; const bool bMarcao = Grupo == 1;
+	auto Dano = [=](const TCHAR* Quem) { return FString::Printf(TEXT("%s: dano %.0f "), Quem, Tirou()); };
+	auto Seq = [this](const char* S, dk::Comandos& C, bool b) { if (!b) return; const int32 N = std::strlen(S); if (Tecla >= N) return; if (S[Tecla++] == 's') C.socoP = C.soco = true; else C.chuteP = C.chute = true; };
+
+	Passos.Add({ TEXT("Vestidos"), 3.4f, { 0.8f, 3.0f }, [=] { Perto(12, 0); }, nullptr, [=, this] { return Junta(Vestido(Modo->Jogador) && Vestido(Modo->Rival) && J->estado == Est::livre, TEXT("modelo errado ou saiu do lugar")); } });
+	Passos.Add({ TEXT("De_Perto"), 0.6f, { 0.4f }, [=] { Perto(2.6, 0); }, nullptr, [=] { return FString(); } });
+	Passos.Add({ TEXT("Combo_S"), 2.8f, { 0.2f, 0.5f, 0.75f, 1.0f, 1.3f, 1.6f }, [=] { Perto(2.4, 0); }, [Seq](dk::Comandos& C, bool b) { Seq("sssssssssssssss", C, b); }, [=, this] { return Junta(MaxSeguidos >= 4, FString::Printf(TEXT("%d golpes, %s"), MaxSeguidos, *Vistos)); } });
+	Passos.Add({ TEXT("Combo_C"), 2.8f, { 0.3f, 0.7f, 1.1f, 1.5f }, [=] { Perto(2.4, 0); }, [Seq](dk::Comandos& C, bool b) { Seq("ccccccccccccccc", C, b); }, [=, this] { return Junta(MaxSeguidos >= 3, FString::Printf(TEXT("%d golpes, %s"), MaxSeguidos, *Vistos)); } });
+	Passos.Add({ TEXT("Combo_No_Ar"), 2.4f, { 0.3f, 0.7f, 1.1f }, [=] { Perto(2.4, 9); }, [Seq](dk::Comandos& C, bool b) { Seq("sssssssssssssss", C, b); }, [=, this] { return Junta(MaxSeguidos >= 3, FString::Printf(TEXT("%d golpes, %s"), MaxSeguidos, *Vistos)); } });
+	Passos.Add({ TEXT("Dash_No_Chao"), 1.2f, { 0.3f, 0.6f }, [=] { Perto(60, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.dash = true; C.dashP = bPrimeiro; C.z = 1; }, [=, this] { return Junta(MaxVel > 30, FString::Printf(TEXT("velocidade %.0f m/s"), MaxVel)); } });
+	Passos.Add({ TEXT("Rajadas"), 1.6f, { 0.32f, 0.6f }, [=] { Perto(14, 0); J->ki = 100; }, [](dk::Comandos& C, bool b) { C.kiP = b; }, [=] { return Junta(Tirou() > 20, Dano(TEXT("rajadas"))); } });
+	if (bMarcao)
+	{
+		Passos.Add({ TEXT("Metralha"), 2.6f, { 0.7f, 1.2f }, [=] { Perto(14, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.kiP = bPrimeiro; C.ki = T < 2.f; }, [=, this] { return Junta(Viu(TEXT("J"), Est::metralha) && Tirou() > 40, Dano(TEXT("metralha")) + Vistos); } });
+		Passos.Add({ TEXT("Agarrao"), 2.8f, { 0.12f, 0.45f, 0.75f, 1.0f, 1.25f, 1.45f }, [=] { Perto(6, 0); }, [this](dk::Comandos& C, bool) { C.esp2P = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::agarrando) && Viu(TEXT("R"), Est::preso) && Viu(TEXT("R"), Est::arremessado) && Tirou() > 70, Dano(TEXT("agarrao")) + Vistos); } });
+	}
+	else
+	{
+		Passos.Add({ TEXT("Bola_De_Fogo"), 2.6f, { 0.6f, 1.0f, 1.25f, 1.5f }, [=] { Perto(22, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.kiP = bPrimeiro; C.ki = T < 1.1f; }, [=, this] { return Junta(Viu(TEXT("J"), Est::bola) && Viu(TEXT("R"), Est::arremessado) && Tirou() > 50, Dano(TEXT("bola")) + Vistos); } });
+		Passos.Add({ TEXT("Passo_Do_Trovao"), 2.6f, { 0.2f, 0.42f, 0.55f, 0.7f, 1.0f }, [=] { Perto(12, 0); }, [this](dk::Comandos& C, bool) { C.esp2P = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::trovao) && Tirou() > 70, Dano(TEXT("trovao")) + Vistos); } });
+		Passos.Add({ TEXT("Estocadas"), 2.4f, { 0.2f, 0.4f, 0.6f, 0.9f, 1.2f }, [=] { Perto(2.4, 0); }, [Seq](dk::Comandos& C, bool b) { if (b && !C.z) C.z = 1; Seq("sssssssssssss", C, b); C.z = 1; }, [=, this] { return Junta(MaxSeguidos >= 3, FString::Printf(TEXT("%d golpes, %s"), MaxSeguidos, *Vistos)); } });
+	}
+	Passos.Add({ TEXT("Raio"), 3.2f, { 0.6f, 1.1f, 1.5f, 2.2f }, [=] { Perto(20, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.raioP = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::raio) && Tirou() > 100, Dano(TEXT("raio"))); } });
+	Passos.Add({ TEXT("Disputa_De_Raios"), 4.0f, { 1.3f, 2.2f }, [=] { Perto(24, 0); J->ki = R->ki = 100; R->soltarRaio(); }, [this](dk::Comandos& C, bool b) { C.raioP = bPrimeiro; C.socoP = b && T > 1.f; }, [=, this] { return Junta(Vistos.Contains(TEXT("disputa")) && Tirou() > 60, Dano(TEXT("disputa")) + Vistos); } });
+	Passos.Add({ TEXT("Especial"), 5.0f, { 0.5f, 1.4f, 2.4f }, [=] { Perto(9, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.ultP = bPrimeiro; }, [=, this] { return Junta(Viu(TEXT("J"), Est::cine) && Tirou() > 200, Dano(TEXT("especial")) + Vistos); } });
+	Passos.Add({ TEXT("Luta_De_Verdade"), 14.0f, { 3.f, 6.f, 9.f, 12.f }, [=, this] { Modo->Luta->op.demo = true; Modo->MudarNivel(TEXT("dificil")); }, nullptr, [=, this] { return Junta(J->stats.dano + R->stats.dano > 0 && Viu(TEXT("J"), Est::ataque) && Viu(TEXT("R"), Est::ataque), FString::Printf(TEXT("danos %.0f e %.0f, %s"), J->stats.dano, R->stats.dano, *Vistos)); } });
+	Passos.Add({ TEXT("Vitoria"), 8.0f, { 3.0f, 5.0f }, [=, this] { Modo->Luta->op.demo = false; Modo->MudarNivel(TEXT("facil")); P->fase = dk::Fase::luta; Perto(1.6, 0); J->muda(Est::livre); R->muda(Est::atingido); R->atordoado = 1; R->vida = 5; }, [](dk::Comandos& C, bool b) { C.socoP = b; }, [=, this] { return Junta(Viu(TEXT("J"), Est::vitoria) && P->vit[0] == 1, FString::Printf(TEXT("vitorias %d, %s"), P->vit[0], *Vistos)); } });
+}
+
 void ADKTeste::Montar()
 {
 	using dk::Est;
@@ -40,6 +80,7 @@ void ADKTeste::Montar()
 	auto Tirou = [=] { return static_cast<float>(J->stats.dano); }; // pela vida não dá: no treino ela enche de volta
 	auto Junta = [](bool bOk, const FString& Se) { return bOk ? FString() : Se; };
 
+	if (Grupo) { MontarNovos(Perto, Viu, Tirou, Junta); return; }
 	Passos.Add({ TEXT("Guarda"), 1.2f, { 1.0f }, [=] { Perto(4, 0); }, nullptr, [=] { return Junta(J->estado == Est::livre, TEXT("saiu do estado livre sozinho")); } });
 	Passos.Add({ TEXT("Teclado"), 0.8f, {}, [=] { Perto(1.6, 0); }, [this](dk::Comandos&, bool) { if (Tecla == 0) { Modo->Luta->travaEntrada = false; Aperta(EKeys::J, true); Tecla = 1; } else if (Tecla == 1 && T > 0.1f) { Aperta(EKeys::J, false); Tecla = 2; } },
 		[=, this] { return Junta(Viu(TEXT("J"), Est::ataque) && Tirou() > 10, TEXT("a tecla J não virou soco")); } });
@@ -68,13 +109,19 @@ void ADKTeste::Tick(float Dt)
 	dk::Partida& P = *Modo->Luta;
 	if (Atual < 0)
 	{
+		if (Montado != Grupo) // cada grupo joga com uma dupla
+		{
+			if (Montado < 0) { FParse::Value(FCommandLine::Get(), TEXT("DKGrupo="), Grupo); if (Grupo > 0 || FParse::Param(FCommandLine::Get(), TEXT("DKSoUm"))) UltimoGrupo = Grupo; }
+			Montado = Grupo; static const TCHAR* Dupla[][2] = { { TEXT("dedos"), TEXT("dedos") }, { TEXT("marcao"), TEXT("boris") }, { TEXT("boris"), TEXT("marcao") } };
+			Grupo = FMath::Clamp(Grupo, 0, 2); Modo->Luta->op.demo = false; Modo->Escalar(Dupla[Grupo][0], Dupla[Grupo][1]); return;
+		}
 		if ((Espera -= Dt) > 0.f) return; // espera as texturas aparecerem
-		Montar();
+		Passos.Reset(); Montar();
 		Anotar(FString::Printf(TEXT("preparo %.0f s, %d efeitos"), Modo->TempoPreparo, Modo->MaisFaltam));
 		bSemFotos = FParse::Param(FCommandLine::Get(), TEXT("DKSemFotos"));
 		Relogio = FPlatformTime::Seconds();
-		FString So; // -DKPasso=Combo roda um passo só
-		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) Passos.RemoveAll([&So](const FPasso& X) { return X.Nome != So; });
+		FString So; // -DKPasso=Combo+Raio roda só esses
+		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) { TArray<FString> Nomes; So.ParseIntoArray(Nomes, TEXT("+")); Passos.RemoveAll([&Nomes](const FPasso& X) { return !Nomes.Contains(X.Nome); }); }
 		P.op.nivel = "treino"; Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
 	else
@@ -86,18 +133,20 @@ void ADKTeste::Tick(float Dt)
 		for (const dk::Lutador* L : P.l) { const FString S = FString::Printf(TEXT(" %s:%s "), L->lado ? TEXT("R") : TEXT("J"), UTF8_TO_TCHAR(dk::nome(L->estado))); if (!Vistos.Contains(S)) Vistos += S; }
 		if (P.choque.ativo && !Vistos.Contains(TEXT("disputa"))) Vistos += TEXT(" disputa ");
 		const FPasso& X = Passos[Atual];
-		if (!bSemFotos && Foto < X.Fotos.Num() && T >= X.Fotos[Foto]) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Teste") / FString::Printf(TEXT("%02d_%s_%d.png"), Atual, *X.Nome, Foto++), true, false);
+		if (!bSemFotos && Foto < X.Fotos.Num() && T >= X.Fotos[Foto]) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Teste") / FString::Printf(TEXT("%02d_%s_%d.png"), Grupo * 20 + Atual, *X.Nome, Foto++), true, false);
 		if (T < X.Dura)
 		{
 			const bool bHora = Ritmo >= 0.12f; if (bHora) Ritmo = 0.f;
-			P.travado = dk::Comandos(); if (X.Joga) X.Joga(P.travado, bHora);
+			const dk::Comandos Antes = P.travado; P.travado = dk::Comandos(); if (X.Joga) X.Joga(P.travado, bHora);
+			P.travado.juntaApertos(Antes);
 			return;
 		}
 		const FString Erro = X.Confere();
 		Falhas += !Erro.IsEmpty();
 		Anotar(FString::Printf(TEXT("%s %s %s"), *X.Nome, Erro.IsEmpty() ? TEXT("ok") : TEXT("FALHOU"), *Erro));
 	}
-	if (++Atual >= Passos.Num())
+	if (++Atual >= Passos.Num() && Grupo < UltimoGrupo) { Grupo++; Atual = -1; Espera = 0.5f; return; }
+	if (Atual >= Passos.Num())
 	{
 		const int32 SemAnim = Modo->Jogador->AnimsFaltando + Modo->Rival->AnimsFaltando;
 		if (SemAnim) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d animacoes"), SemAnim)); }

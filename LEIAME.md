@@ -1,14 +1,14 @@
 # Darkatos Kombat no Unreal
 
-Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Na tela, por enquanto, só o Dedos.
+Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. Ainda provisórios: arena, efeitos, cenas dos especiais, menus e modos.
 
-**Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
+**Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. São três grupos (0 Dedos, 1 Marcão, 2 Boris): `-DKGrupo=1 -DKSoUm` roda um só e `-DKPasso=Combo_S+Raio` escolhe os passos. Para abrir com uma dupla, `-DKEu=boris -DKRival=marcao`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
 
 ## Preparar
 
 1. Unreal Engine 5.9, pelo Epic Games Launcher.
 2. No Visual Studio Installer: "Desenvolvimento para desktop com C++" e "Desenvolvimento de jogos com C++".
-3. `powershell -ExecutionPolicy Bypass -File Ferramentas\montar.ps1` compila e importa o Dedos.
+3. `powershell -ExecutionPolicy Bypass -File Ferramentas\montar.ps1` compila e importa os três lutadores, os sons e os materiais.
 4. Para jogar em tela cheia, abra `Jogar.bat` (Alt+F4 fecha). Para editar, abra `Darkatos.uproject` e aperte Play.
 
 ## Comandos
@@ -19,11 +19,11 @@ Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da lut
 | Subir / descer | Espaço / C | LB / LT |
 | Passo e voo rápido | Shift | A |
 | Soco / chute (segurar carrega) | J / N | X / B |
-| Rajada (segurar: laser) | K | Y |
+| Rajada (segurar: laser do Dedos, metralha do Marcão, bola de fogo do Boris) | K | Y |
 | Defesa; na hora do golpe, contra-ataque | L | RB |
 | Carregar ki | U | RT |
 | Raio | I | RT + Y |
-| Habilidade | O | RT + X |
+| Habilidade (Sopro Congelante, Agarrão, Passo do Trovão) | O | RT + X |
 | Especial, com o ki cheio | P | RT + B |
 | Perseguição voando | U + Shift | RT + A |
 | Investida (some e ataca) | J + Shift juntos | X + A juntos |
@@ -31,7 +31,8 @@ Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da lut
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Olhar em volta | – | Analógico direito |
 | Lutar de novo | Enter | A |
-| Ajuda, rival, quadros por segundo, qualidade, recomeçar | F1 a F5 | View muda o rival |
+| Ajuda, dificuldade, quadros por segundo, qualidade, recomeçar | F1 a F5 | View muda a dificuldade |
+| Trocar seu lutador / o rival (até a tela de escolha) | F6 / F7 | – |
 
 Os combos estão em `Content/Dados/golpes.json`, em `estilos`.
 
@@ -47,10 +48,10 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 |---|---|
 | `Content/Dados/*.json` | Números das regras, golpes, combos, níveis do rival, personagens e sons |
 | `Source/Darkatos/Regras/` | As regras, traduzidas arquivo por arquivo de `src/`, sem nada do Unreal |
-| `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe a animação de cada estado, raio e aura |
+| `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe a animação de cada estado, raio, espada, bola de fogo e aura |
 | `Source/Darkatos/DKModo.cpp` | Liga as regras à tela: arena, comandos, atalhos |
 | `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp`, `DKEfeitos.cpp`, `DKSom.cpp` | Câmera, placar, efeitos provisórios, sons e falas |
-| `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp` | Passagem entre animações e pano da capa |
+| `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Passagem entre animações, pano da capa e fita da lâmina |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
 | `Source/Darkatos/DKTeste.cpp`, `DKMedir.cpp` | Teste automático e medidor de desempenho |
 | `Fonte/` | Modelo, texturas, sons e vozes originais, antes de importar |
@@ -63,7 +64,7 @@ Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar
 
 ## Animações
 
-As 102 animações de `Fonte/Modelos/SK_Dedos.glb` são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/Dedos/Anim`.
+As animações de `Fonte/Modelos/SK_*.glb` (102 do Dedos, 100 do Marcão, 107 do Boris) são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica em cada quadro; a espada sai de `espada.mjs` e as texturas de `texturas.py`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/<Lutador>/Anim`.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`.
 

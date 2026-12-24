@@ -51,7 +51,7 @@ void ADKMedir::Tick(float Dt)
 	}
 	dk::Partida& P = *Modo->Luta;
 	for (dk::Lutador* L : P.l) if (P.fase == dk::Fase::luta) { L->vida = P.R.vida; L->ki = P.R.ki; } // luta sem fim, com raios o tempo todo
-	P.tempo = 99; P.travado = dk::Comandos();
+	P.tempo = 99; const dk::Comandos Pedidos = P.travado; P.travado = dk::Comandos(); P.travado.juntaApertos(Pedidos);
 	const float Ciclo = FMath::Fmod(T, 3.5f);
 	if (Ciclo < 1.8f) P.travado.socoP = FMath::Fmod(T, 0.12f) < Dt; else P.travado.raioP = Ciclo - 1.8f < Dt * 2.f;
 	T += Dt;

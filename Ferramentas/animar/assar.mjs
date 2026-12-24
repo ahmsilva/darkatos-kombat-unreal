@@ -1,10 +1,11 @@
-// Roda as poses e golpes do jogo original quadro a quadro e grava tudo como animação comum dentro do .glb do Dedos.
-// Uso: JOGO=<pasta do jogo> node assar.mjs <modelo com as texturas certas .glb> <saida.glb>
+// Roda as poses e golpes do jogo original quadro a quadro e grava tudo como animação comum dentro do .glb do lutador.
+// Uso: JOGO=<pasta do jogo> node assar.mjs <dedos|marcao|boris> <modelo com as texturas certas .glb> <saida.glb>
+// Quem tem espada ganha dois ossos a mais: EspadaMao (lugar dela na mão) e Bainha (na cintura).
 import { JOGO } from './gancho.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const do_jogo = (f) => import(pathToFileURL(JOGO + '/' + f).href);
 const T = await import('three'), { Corpo, duracao } = await do_jogo('src/modelo.js'), { Lutador, INVESTIDA } = await do_jogo('src/lutador.js'), { TODOS } = await do_jogo('src/golpes.js'), { PERSONAGENS } = await do_jogo('src/personagens.js');
-const [, , ENTRA, SAI] = process.argv, FPS = 60, H = 1 / FPS;
+const [, , QUEM, ENTRA, SAI] = process.argv, FPS = 60, H = 1 / FPS;
 
 /* ---- glb ---- */
 const lerGlb = (f) => { const b = fs.readFileSync(f), n = b.readUInt32LE(12); return { j: JSON.parse(b.subarray(20, 20 + n)), bin: b.subarray(28 + n, 28 + n + b.readUInt32LE(20 + n)) }; };
@@ -16,30 +17,43 @@ if (G.animations?.length) { // tira as animações de uma gravação anterior, q
 }
 // cópia sem texturas, só para o esqueleto abrir no Node
 const leve = structuredClone(G); leve.materials = [{ name: 'x' }]; delete leve.textures; delete leve.images; for (const m of leve.meshes) for (const p of m.primitives) p.material = 0;
-const tmp = path.join(os.tmpdir(), 'dedos-esqueleto.glb'); gravarGlb(tmp, leve, bin);
+const tmp = path.join(os.tmpdir(), QUEM + '-esqueleto.glb'); gravarGlb(tmp, leve, bin);
 
 /* ---- lutador sem tela ---- */
-const cfg = { ...PERSONAGENS.find((p) => p.id === 'dedos'), modelo: pathToFileURL(tmp).href, capa: null };
+const cfg = { ...PERSONAGENS.find((p) => p.id === QUEM), modelo: pathToFileURL(tmp).href, capa: null };
+const pod = cfg.poderes, EXTRAS = cfg.espada ? [['EspadaMao', 'RightHand'], ['Bainha', 'Hips']] : [], nada = new Proxy(() => {}, { get: () => nada, apply: () => nada });
+/** lugar da espada na mão e da bainha em relação aos ossos do modelo */
+function extras(c) {
+  if (!EXTRAS.length) return []; c.raiz.updateMatrixWorld(true); const mao = new T.Object3D(); mao.position.set(0, -0.055, 0.012); mao.rotation.x = c.espada.fioAtual * Math.PI / 180; mao.updateMatrix();
+  return [c.ancora('handR').matrixWorld.clone().multiply(mao.matrix), c.espada.b.matrixWorld].map((m, i) => { const p = new T.Vector3(), q = new T.Quaternion(); c.glb.ossos[i ? 'hips' : 'handR'].matrixWorld.clone().invert().multiply(m).decompose(p, q, new T.Vector3()); return { p, q }; });
+}
 async function novo() {
   const c = await new Corpo(cfg).montar(); if (!c.glb?.rig) throw new Error('o esqueleto não abriu: ' + c.aviso);
   const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), l = Object.create(Lutador.prototype);
-  Object.assign(l, { cfg, corpo: c, pod: cfg.poderes, jogo: { gelo: 0, l: [] }, pos: V(), vel: V(), dir: V(0, 0, 1), d3: V(0, 0, 1), mexe: V(), dist: 3, vida: 1000, t: 0, tRajada: 9, estado: 'livre', golpe: null, aprox: 0, tPouso: 9, alvo: { t: 0 } }); return l;
+  Object.assign(l, { cfg, corpo: c, pod, corR: cfg.corRaio || cfg.cor, rastro: { passo() {} }, jogo: { gelo: 0, l: [], fx: nada }, pos: V(), vel: V(), dir: V(0, 0, 1), d3: V(0, 0, 1), mexe: V(), dist: 3, vida: 1000, t: 0, tRajada: 9, estado: 'livre', golpe: null, aprox: 0, tPouso: 9, alvo: { t: 0 } }); return l;
+}
+if (EXTRAS.length && !G.nodes.some((n) => n.name === 'Bainha')) {
+  const l = await novo(); l.desenhar(0, 0); l.desenhar(H, 0); const E = extras(l.corpo), pele = G.skins[0], pai = new Map(G.nodes.flatMap((n, i) => (n.children || []).map((f) => [f, i])));
+  const mundo = (i) => { const n = G.nodes[i], m = new T.Matrix4().compose(new T.Vector3(...(n.translation || [0, 0, 0])), new T.Quaternion(...(n.rotation || [0, 0, 0, 1])), new T.Vector3(...(n.scale || [1, 1, 1]))); return pai.has(i) ? mundo(pai.get(i)).multiply(m) : m; };
+  const ac = G.accessors[pele.inverseBindMatrices], vi = G.bufferViews[ac.bufferView], o = (vi.byteOffset || 0) + (ac.byteOffset || 0), partes = [bin.subarray(0, G.buffers[0].byteLength), Buffer.alloc((4 - G.buffers[0].byteLength % 4) % 4), bin.subarray(o, o + ac.count * 64)], ini = partes[0].length + partes[1].length;
+  EXTRAS.forEach(([nome, dono], k) => { const d = G.nodes.findIndex((n) => n.name === dono), i = G.nodes.push({ name: nome, translation: E[k].p.toArray(), rotation: E[k].q.toArray() }) - 1; (G.nodes[d].children ||= []).push(i); pai.set(i, d); pele.joints.push(i); partes.push(Buffer.from(Float32Array.from(mundo(i).invert().elements).buffer)); });
+  pele.inverseBindMatrices = G.accessors.push({ bufferView: G.bufferViews.push({ buffer: 0, byteOffset: ini, byteLength: pele.joints.length * 64 }) - 1, componentType: 5126, count: pele.joints.length, type: 'MAT4' }) - 1; bin = Buffer.concat(partes); G.buffers = [{ byteLength: bin.length }];
 }
 const OSSOS = new Map(G.nodes.map((n, i) => [n.name, i])), clipes = [];
-/** aquece `antes` segundos e grava `dur`; passo(l, t, h) muda o estado a cada quadro */
-async function gravar(nome, dur, { ini, antes = 1, passo, laco = false, extra = {} }) {
+/** aquece `antes` segundos e grava `dur`; passo(l, t, h) muda o estado a cada quadro; vinha(l) = estado antes de começar */
+async function gravar(nome, dur, { ini, antes = 1, passo, laco = false, extra = {}, vinha }) {
   const l = await novo(), n = Math.round(dur * FPS), h = dur / n, ossos = l.corpo.glb.rig.lista.filter((x) => OSSOS.has(x.o.name) && x.o.isBone), hips = l.corpo.glb.rig.hips; let tempo = 0;
-  l.pos.y = extra.ar ? 6 : 0; const nA = Math.round(antes / h); if (laco) ini?.(l);
+  l.pos.y = extra.ar ? 6 : 0; const nA = Math.round(antes / h); if (laco) ini?.(l); else vinha?.(l);
   for (let i = -nA; i < 0; i++) { tempo = i * h; if (laco) passo?.(l, tempo, h); l.t += h; l.desenhar(h, tempo); }
   if (!laco) { l.t = 0; ini?.(l); }
-  const q = ossos.map(() => []), p = [];
+  const q = ossos.map(() => []), p = [], ex = EXTRAS.map(() => ({ q: [], p: [] })); const igual = (a, v) => { const u = v.length - 4; if (u >= 0 && a[0] * v[u] + a[1] * v[u + 1] + a[2] * v[u + 2] + a[3] * v[u + 3] < 0) for (let z = 0; z < 4; z++) a[z] = -a[z]; v.push(...a); };
   for (let i = 0; i <= n; i++) { // o quadro 0 já é a pose de saída
     if (i || !laco) { if (i) { tempo += h; l.t += h; } passo?.(l, tempo, h); l.desenhar(i ? h : 0, tempo); }
-    ossos.forEach((x, k) => { const a = x.o.quaternion.toArray(), v = q[k], u = v.length - 4; if (u >= 0 && a[0] * v[u] + a[1] * v[u + 1] + a[2] * v[u + 2] + a[3] * v[u + 3] < 0) for (let z = 0; z < 4; z++) a[z] = -a[z]; v.push(...a); }); p.push(...hips.position.toArray());
+    ossos.forEach((x, k) => igual(x.o.quaternion.toArray(), q[k])); p.push(...hips.position.toArray()); extras(l.corpo).forEach((e, k) => { igual(e.q.toArray(), ex[k].q); ex[k].p.push(...e.p.toArray()); });
   }
   let salto = 0; if (laco) ossos.forEach((x, k) => { const v = q[k], e = v.length - 4, d = Math.abs(v[0] * v[e] + v[1] * v[e + 1] + v[2] * v[e + 2] + v[3] * v[e + 3]); salto = Math.max(salto, 2 * Math.acos(Math.min(1, d)) * 57.3); for (let z = 0; z < 4; z++) v[e + z] = v[z]; });
-  if ([...p, ...q.flat()].some((x) => !Number.isFinite(x))) throw new Error('número inválido em ' + nome);
-  clipes.push({ nome, dur, n: n + 1, ossos: ossos.map((x) => OSSOS.get(x.o.name)), q, p, hips: OSSOS.get(hips.name), laco, salto });
+  if ([...p, ...q.flat(), ...ex.flatMap((e) => [...e.p, ...e.q])].some((x) => !Number.isFinite(x))) throw new Error('número inválido em ' + nome);
+  clipes.push({ nome, dur, n: n + 1, ossos: ossos.map((x) => OSSOS.get(x.o.name)), q, p, hips: OSSOS.get(hips.name), ex, laco, salto });
 }
 const anda = (v) => (l, t, h) => { l.mexe.set(v[0], v[1], v[2]); l.vel.set(-v[0], v[1], v[2]); l.pos.x -= v[0] * h; l.pos.z += v[2] * h; };
 const livre = (l) => { l.estado = 'livre'; }, est = (e, mais) => (l) => { l.estado = e; l.t = 0; Object.assign(l, mais); };
@@ -47,7 +61,9 @@ const PI2 = Math.PI * 2;
 
 /* ---- movimento ---- */
 await gravar('Guarda', PI2 / 1.7, { laco: true, antes: 2, ini: livre });
-await gravar('Pose_Heroi', PI2 / 1.7, { laco: true, antes: 2, ini: (l) => { l.dist = 12; } });
+if (pod.heroi) await gravar('Pose_Heroi', PI2 / 1.7, { laco: true, antes: 2, ini: (l) => { l.dist = 12; } });
+if (cfg.repouso || cfg.postura) { const d = cfg.postura ? duracao(cfg.postura) : PI2 / 1.7; await gravar('Repouso', d, { laco: true, antes: Math.ceil(3 / d) * d, ini: (l) => { l.dist = 12; } }); }
+if (cfg.repouso) await gravar('Vitoria', 2, { ini: (l) => { l.estado = 'vitoria'; } });
 // andar em cada direção: D e E são direita e esquerda, o número é o ângulo do quadril
 for (const [nome, v, clipe, frente] of [['Trote', 7.3, 'Jog_Fwd_Loop', 1], ['Trote_Tras', 7.3, 'Jog_Fwd_Loop', -1], ['Corrida', 13, 'Sprint_Loop', 1]]) for (const g of [0, 40, 80, -40, -80]) {
   if (frente < 0 && Math.abs(g) === 80) continue;
@@ -58,11 +74,20 @@ const ar = { ar: true };
 await gravar('Voo_Parado', PI2 / 2.4, { laco: true, antes: 2.7, ini: livre, extra: ar });
 for (const [n, v] of [['Frente', [0, 0, 13]], ['Tras', [0, 0, -13]], ['Direita', [13, 0, 0]], ['Esquerda', [-13, 0, 0]], ['Sobe', [0, 13, 0]], ['Desce', [0, -13, 0]]]) await gravar('Voo_' + n, PI2 / 2.4, { laco: true, antes: 2.7, ini: livre, extra: ar, passo: (l) => { l.mexe.set(...v); } });
 for (const [n, v] of [['Rapido', [0, 0, 40]], ['Rapido_Tras', [0, 0, -40]], ['Rapido_Direita', [40, 0, 0]], ['Rapido_Esquerda', [-40, 0, 0]]]) await gravar('Voo_' + n, PI2 / 0.9, { laco: true, antes: 7, ini: livre, extra: ar, passo: (l) => { l.dashing = true; l.mexe.set(...v); } });
+// quem não voa em pose de herói corre pelo chão deitado, e aí o corpo encosta no chão
+if (!pod.heroi) for (const [n, v] of [['', [0, 0, 40]], ['_Tras', [0, 0, -40]], ['_Direita', [40, 0, 0]], ['_Esquerda', [-40, 0, 0]]]) await gravar('Chao_Rapido' + n, PI2 / 0.9, { laco: true, antes: 7, ini: livre, passo: (l) => { l.dashing = true; l.mexe.set(...v); } });
+if (!pod.olhos) for (const no of [false, true]) for (const [n, m, g] of [['Rajada_D', true, false], ['Rajada_E', false, false], ...(pod.fogo ? [['Lanca_Fogo', true, true]] : [])]) await gravar((no ? 'Ar_' : '') + n, 0.3, { laco: true, ini: livre, extra: { ar: no }, passo: (l) => { Object.assign(l, { tRajada: 0, maoAlt: m, grande: g }); } });
+if (pod.fogo) await gravar('Junta_Fogo', 0.5, { laco: true, ini: est('bola') });
+if (pod.trovao) {
+  const g = (fase) => (l) => { l.estado = 'trovao'; l.golpeT = { fase, t: 0, dir: new T.Vector3(0, 0, 1) }; };
+  await gravar('Trovao_Prepara', 0.4, { ini: g(0) }); await gravar('Trovao_Corre', 0.3, { laco: true, ini: g(1) }); await gravar('Trovao_Corta', 0.6, { vinha: g(1), antes: 0.4, ini: g(2), passo: (l) => { l.golpeT.t = l.t; } });
+}
+if (pod.agarrao) { await gravar('Agarra', 0.6, { ini: est('agarrar') }); await gravar('Agarrando', 1.35, { antes: 0.4, vinha: est('agarrar'), ini: est('agarrando') }); }
 for (const [n, a] of [['Alta', 1], ['Baixa', -1]]) await gravar('Defesa_' + n, 1, { laco: true, ini: est('defesa', { altGuarda: a }) });
 await gravar('Percepcao', PI2, { laco: true, ini: est('percepcao') });
 await gravar('Segura', PI2 / 70 * 4, { laco: true, ini: est('segurando') });
 const parado = (e, t) => ({ laco: true, ini: est(e), passo: (l) => { l.t = t; } });
-await gravar('Inspira', 0.32, { ini: est('sopro') }); await gravar('Sopra', 0.5, parado('sopro', 0.6));
+if (pod.sopro) { await gravar('Inspira', 0.32, { ini: est('sopro') }); await gravar('Sopra', 0.5, parado('sopro', 0.6)); }
 await gravar('Especial_Carga', PI2 / 60 * 4, parado('especial', 0.4));
 await gravar('Preso', PI2 / 11, { ...parado('preso', 0.5), extra: ar });
 await gravar('Defesa', 1, { laco: true, ini: est('defesa', { altGuarda: 0 }) });
@@ -71,9 +96,9 @@ await gravar('Raio_Carga', PI2 / 6, { laco: true, antes: 1.05, ini: est('raio', 
 await gravar('Raio_Fogo', PI2 / 6, { laco: true, antes: 1.05, ini: est('raio', { raio: { fase: 'fogo', dir: new T.Vector3(0, 0, 1) } }) });
 
 /* ---- golpes: no chão e no ar, com o nome que têm em golpes.json ---- */
-const { estilos: { dedos: E } } = JSON.parse(fs.readFileSync(new URL('../../Content/Dados/golpes.json', import.meta.url))), VOLTA = 0.28, usados = new Set();
+const { estilos: { [cfg.golpes]: E } } = JSON.parse(fs.readFileSync(new URL('../../Content/Dados/golpes.json', import.meta.url))), VOLTA = 0.28, usados = new Set();
 const catar = (x) => { if (typeof x === 'string') { if (TODOS[x]) usados.add(x); } else if (x) for (const k in x) if (!['nome', 'cmd', 'nomes'].includes(k)) catar(x[k]); }; catar(E);
-for (const [id, g] of [...[...usados].map((k) => [k, TODOS[k]]), ['investida', INVESTIDA]])
+for (const [id, g] of [...[...usados].map((k) => [k, TODOS[k]]), ...(pod.investida ? [['investida', INVESTIDA]] : [])])
   for (const no of [false, true]) await gravar((no ? 'Ar_' : 'Golpe_') + id, g.dur + VOLTA, { antes: 1.5, extra: { ar: no }, ini: (l) => { l.estado = 'ataque'; l.golpe = g; l.golpeNovo = true; }, passo: (l) => { if (l.estado === 'ataque' && l.t >= g.dur) livre(l); } });
 
 /* ---- quem apanha ---- */
@@ -87,6 +112,6 @@ await gravar('Levanta', 0.95, { ini: est('caido'), antes: 0.1, passo: () => {} }
 
 /* ---- grava ---- */
 const partes = [bin, Buffer.alloc((4 - bin.length % 4) % 4)]; let fim = bin.length + partes[1].length; G.animations = []; const conta = (vals, tipo, lim) => { const b = Buffer.from(Float32Array.from(vals).buffer), v = G.bufferViews.push({ buffer: 0, byteOffset: fim, byteLength: b.length }) - 1; partes.push(b); fim += b.length; return G.accessors.push({ bufferView: v, componentType: 5126, count: vals.length / { SCALAR: 1, VEC3: 3, VEC4: 4 }[tipo], type: tipo, ...(lim ? { min: [vals[0]], max: [vals.at(-1)] } : {}) }) - 1; };
-for (const c of clipes) { const a = { name: c.nome, samplers: [], channels: [] }, input = conta(Array.from({ length: c.n }, (_, i) => i * c.dur / (c.n - 1)), 'SCALAR', true), poe = (node, path, out) => { a.samplers.push({ input, output: out, interpolation: 'LINEAR' }); a.channels.push({ sampler: a.samplers.length - 1, target: { node, path } }); }; c.ossos.forEach((o, k) => poe(o, 'rotation', conta(c.q[k], 'VEC4'))); poe(c.hips, 'translation', conta(c.p, 'VEC3')); G.animations.push(a); }
+for (const c of clipes) { const a = { name: c.nome, samplers: [], channels: [] }, input = conta(Array.from({ length: c.n }, (_, i) => i * c.dur / (c.n - 1)), 'SCALAR', true), poe = (node, path, out) => { a.samplers.push({ input, output: out, interpolation: 'LINEAR' }); a.channels.push({ sampler: a.samplers.length - 1, target: { node, path } }); }; c.ossos.forEach((o, k) => poe(o, 'rotation', conta(c.q[k], 'VEC4'))); poe(c.hips, 'translation', conta(c.p, 'VEC3')); EXTRAS.forEach(([nome], k) => { poe(OSSOS.get(nome), 'rotation', conta(c.ex[k].q, 'VEC4')); poe(OSSOS.get(nome), 'translation', conta(c.ex[k].p, 'VEC3')); }); G.animations.push(a); }
 G.buffers = [{ byteLength: fim }]; gravarGlb(SAI, G, Buffer.concat(partes));
 console.log(clipes.length, 'animações;', (fs.statSync(SAI).size / 1e6).toFixed(1), 'MB'); console.log('emenda dos laços (graus):', clipes.filter((c) => c.laco).map((c) => c.nome + ' ' + c.salto.toFixed(1)).join(', ')); process.exit(0);

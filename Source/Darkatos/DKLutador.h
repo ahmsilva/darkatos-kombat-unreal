@@ -6,6 +6,7 @@
 class ADKEfeitos;
 class UAnimSequence;
 class UDKCapa;
+class UDKRastro;
 class UDKSom;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -29,6 +30,9 @@ public:
 	dk::Corpo* Corpo();
 	FVector Osso(FName Nome) const;
 	FVector Olho(int32 Lado) const;
+	/** um ponto da lâmina; Longe em centímetros a partir do meio do cabo */
+	FVector Lamina(float Longe) const;
+	static constexpr float PontaDaLamina = 85.5f, BaseDaLamina = 23.5f;
 
 	dk::Lutador* L = nullptr;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
@@ -39,6 +43,9 @@ public:
 private:
 	void Pose(float DtLuta);
 	void Raio();
+	void UsarEspada(float DtLuta);
+	void BolaDeFogo(float DtLuta);
+	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
 	UAnimSequence* Anim(const FString& Nome);
 	void Tocar(const FString& Nome, float Mistura = 0.1f, float Ritmo = 1.f, bool bMesmoPasso = false);
@@ -47,6 +54,12 @@ private:
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Feixes;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Brilho;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Boca;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Fogo;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
+	UPROPERTY() TObjectPtr<UDKRastro> Rastro;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Aura;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzRaio;
@@ -57,7 +70,9 @@ private:
 	FVector Vindo = FVector::ZeroVector; // posição mostrada, em metros das regras
 	double T = 0.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, Relogio = 0.f;
-	int32 ReacaoVista = 0, GuardaVista = 0, BatidaCena = 0;
+	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
+	int32 ReacaoVista = 0, GuardaVista = 0, BatidaCena = 0, SocoVisto = 0;
+	bool bFora = false, bRisca = false;
 	bool bRecua = false, bPique = false, bCorrendo = false;
 	const void* GolpeVisto = nullptr;
 };

@@ -14,6 +14,9 @@ namespace DK
 	inline std::string Simples(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 	/** "#ff2414" vira cor linear */
 	FLinearColor Cor(const std::string& Hex);
+	/** energia preta (a do Marcão): não dá para somar luz preta, então o brilho em volta é roxo e o miolo usa M_Treva */
+	inline bool Preta(const std::string& Hex) { const FLinearColor C = Cor(Hex); return C.R + C.G + C.B < 0.03f; }
+	inline FLinearColor CorLuz(const std::string& Hex) { return Preta(Hex) ? FLinearColor(0.2f, 0.08f, 0.62f) : Cor(Hex); }
 	/** amortecimento que não depende da taxa de quadros */
 	inline float Amort(float K, float Dt) { return 1.f - FMath::Exp(-K * Dt); }
 	/** números de Content/Dados, lidos uma vez; nulo se houver erro (sai no log) */

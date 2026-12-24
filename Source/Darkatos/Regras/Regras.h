@@ -93,10 +93,10 @@ struct Estilo
 
 struct Ficha // um personagem
 {
-	std::string id, nome, raio, golpes, cor, corRaio, especial, cena;
+	std::string id, nome, raio, golpes, cor, corRaio, corUI, especial, cena, postura, repouso;
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
-	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false;
+	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
 	double resistencia = 0, danoEspecial = 0;
 	std::string sopro, agarrao, trovao;
 };
@@ -129,6 +129,9 @@ struct Comandos
 	bool soco = false, chute = false, ki = false, defesa = false, dash = false, raio = false, esp2 = false, percep = false, vinga = false, dragao = false, sumir = false, ult = false;
 	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false;
 	double dirAtaque() const { return temZs ? zs : z; }
+	/** soma os apertos que as regras ainda não leram: com mais de 60 quadros por segundo há quadro sem passo */
+	void juntaApertos(const Comandos& v) { socoP |= v.socoP; chuteP |= v.chuteP; kiP |= v.kiP; defesaP |= v.defesaP; dashP |= v.dashP; raioP |= v.raioP; esp2P |= v.esp2P; percepP |= v.percepP; vingaP |= v.vingaP; dragaoP |= v.dragaoP; sumirP |= v.sumirP; ultP |= v.ultP; burstP |= v.burstP; }
+	void soltaApertos() { socoP = chuteP = kiP = defesaP = dashP = raioP = esp2P = percepP = vingaP = dragaoP = sumirP = ultP = burstP = false; }
 };
 
 struct Controle { bool ligado = false; bool b[16] = {}; double eixo[4] = {}; };

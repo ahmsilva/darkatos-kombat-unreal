@@ -13,6 +13,7 @@
    "cor": "#9fc4ff",
    "corRaio": "#ff2414",
    "espada": false,
+   "capa": true,
    "poderes": {
     "olhos": true,
     "heroi": true,
@@ -40,6 +41,7 @@
    "corRaio": "#08070c",
    "corUI": "#ff2a2a",
    "espada": false,
+   "capa": false,
    "postura": "Idle_FoldArms_Loop",
    "poderes": {
     "duasMaos": true,
@@ -65,6 +67,7 @@
    "cor": "#8a3cff",
    "corRaio": "#7a2bff",
    "espada": true,
+   "capa": false,
    "repouso": "maoNaEspada",
    "poderes": {
     "fogo": true,

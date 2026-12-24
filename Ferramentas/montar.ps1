@@ -1,4 +1,4 @@
-# Compila o jogo e importa o Dedos. Feche o editor antes. Uso: powershell -ExecutionPolicy Bypass -File Ferramentas\montar.ps1 [-SoCompilar]
+# Compila o jogo e importa lutadores, sons e materiais. Feche o editor antes. Uso: powershell -ExecutionPolicy Bypass -File Ferramentas\montar.ps1 [-SoCompilar]
 param([switch]$SoCompilar)
 $projeto = Join-Path (Split-Path $PSScriptRoot -Parent) 'Darkatos.uproject'
 $versao = (Get-Content $projeto -Raw | ConvertFrom-Json).EngineAssociation
@@ -10,4 +10,4 @@ if (-not $ue) { Write-Host "Instale o Unreal Engine $versao pelo Epic Games Laun
 if ($LASTEXITCODE) { Write-Host 'A compilacao falhou.'; exit $LASTEXITCODE }
 if ($SoCompilar) { exit 0 }
 $script = (Join-Path $PSScriptRoot 'importar.py') -replace '\\', '/'
-& "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $projeto -run=pythonscript "-script=$script" -AllowCommandletRendering -unattended -nosplash -stdout -FullStdOutLogOutput | Select-String 'IMPORTAR:|Dedos:|LogPython: Error'
+& "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $projeto -run=pythonscript "-script=$script" -AllowCommandletRendering -unattended -nosplash -stdout -FullStdOutLogOutput | Select-String 'IMPORTAR:|Lutador |LogPython: Error'

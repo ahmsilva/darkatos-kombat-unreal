@@ -69,7 +69,7 @@ void ADKPlacar::DrawHUD()
 	{
 		const float W = L * 0.4f, X = L * 0.3f, Y = A * 0.8f;
 		DrawRect(Fundo, X - 4 * E, Y - 4 * E, W + 8 * E, 32 * E);
-		DrawRect(DK::Cor(P.b.cfg.cor), X, Y, W, 24 * E); DrawRect(DK::Cor(P.a.cfg.corRaio), X, Y, W * P.choque.pos, 24 * E);
+		DrawRect(DK::Cor(P.b.cfg.corUI), X, Y, W, 24 * E); DrawRect(DK::Cor(P.a.cfg.corUI), X, Y, W * P.choque.pos, 24 * E);
 		Texto(TEXT("DISPUTA! Aperte soco sem parar"), L * 0.5f, Y - 52 * E, 38 * E, Ouro, 0.5f);
 	}
 	if (P.a.estado == dk::Est::preso) Texto(TEXT("Aperte soco sem parar para escapar"), L * 0.5f, A * 0.78f, 32 * E, Ouro, 0.5f);
@@ -80,15 +80,16 @@ void ADKPlacar::DrawHUD()
 	{
 		Texto(P.vencedor == &P.a ? TEXT("VITÓRIA") : TEXT("DERROTA"), L * 0.5f, A * 0.3f, 130 * E, P.vencedor == &P.a ? Ouro : FLinearColor(1.f, 0.2f, 0.12f), 0.5f);
 		for (int32 i = 0; i < 2; i++) { const auto& S = P.l[i]->stats; Texto(FString::Printf(TEXT("%s: %d golpes, %.0f de dano, maior combo %d"), *DK::Texto(P.l[i]->cfg.nome), S.golpes, S.dano, S.maiorCombo), L * 0.5f, A * (0.46f + i * 0.04f), 30 * E, Branco, 0.5f); }
-		Texto(TEXT("Enter luta de novo   F2 muda o rival"), L * 0.5f, A * 0.56f, 30 * E, Ouro, 0.5f);
+		Texto(TEXT("Enter luta de novo   F2 dificuldade   F6 seu lutador   F7 rival"), L * 0.5f, A * 0.56f, 30 * E, Ouro, 0.5f);
 	}
 	const FString Nivel = DK::Texto(DK::Dados()->nivel(P.op.nivel)->nome);
-	if (M->TempoAviso > 0.f) Texto(FString::Printf(TEXT("Rival: %s   Qualidade: %s"), *Nivel, DKQualidade::Nome(DKQualidade::Atual())), L * 0.5f, 170 * E, 34 * E, Branco, 0.5f);
+	if (M->TempoAviso > 0.f) Texto(FString::Printf(TEXT("Dificuldade: %s   Qualidade: %s"), *Nivel, DKQualidade::Nome(DKQualidade::Atual())), L * 0.5f, 170 * E, 34 * E, Branco, 0.5f);
 	if (M->bMostraQuadros) Texto(FString::Printf(TEXT("%.0f quadros por segundo"), M->Quadros), L * 0.5f, 130 * E, 26 * E, FLinearColor(0.6f, 1.f, 0.6f), 0.5f);
 	if (P.fase == dk::Fase::fim || P.cena) return;
-	const TCHAR* Ajuda[] = {
-		TEXT("WASD mover   Espaço / C subir e descer   Shift passo e voo rápido   J soco   N chute   L defesa   U carregar ki   K rajada (segure: laser)"),
-		TEXT("I raio   O habilidade   H percepção   F vingança   P especial (ki cheio)   L na hora do golpe: contra-ataque   U + Shift: perseguição"),
-		TEXT("Combos: misture J e N e use W ou S junto   F1 esconde esta ajuda   F2 rival   F3 quadros por segundo   F4 qualidade   F5 recomeça") };
+	const dk::Ficha& Eu = P.a.cfg; const std::string& Poder = !Eu.sopro.empty() ? Eu.sopro : !Eu.agarrao.empty() ? Eu.agarrao : Eu.trovao;
+	const FString Ajuda[] = {
+		FString::Printf(TEXT("WASD mover   Espaço / C subir e descer   Shift passo e voo rápido   J soco   N chute   L defesa   U carregar ki   K rajada (segure: %s)"), Eu.olhos ? TEXT("laser") : Eu.fogo ? TEXT("bola de fogo gigante") : TEXT("várias seguidas")),
+		FString::Printf(TEXT("I raio   O %s   H percepção   F vingança   P especial (ki cheio)   L na hora do golpe: contra-ataque   U + Shift: perseguição"), *DK::Texto(Poder)),
+		TEXT("Combos: misture J e N e use W ou S junto   F1 esconde a ajuda   F2 dificuldade   F3 quadros por segundo   F4 qualidade   F5 recomeça   F6 seu lutador   F7 rival") };
 	if (M->bMostraAjuda) for (int32 i = 0; i < 3; i++) Texto(Ajuda[i], Margem, A - (112 - i * 32) * E, 24 * E, i == 2 ? Ouro : FLinearColor(1, 1, 1, 0.92f));
 }
