@@ -54,6 +54,7 @@ void ADKEnsaio::Montar()
 	/* quem apanha */
 	Trechos.Add({ TEXT("Apanha"), 0.0f, 1.2f, 18, -90, 330, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "sssssss"); }, true });
 	Trechos.Add({ TEXT("Cai_E_Levanta"), 3.6f, 7.2f, 24, -80, 380, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "ssssssssssssssss"); }, true });
+	Trechos.Add({ TEXT("Tomba"), 0.05f, 2.0f, 24, -80, 420, [=] { Perto(6, 0)(); R->pos.y = 3; R->muda(dk::Est::arremessado); R->quicou = true; R->vel.set(0, -16, -12); }, nullptr, true });
 	Trechos.Add({ TEXT("Bloqueia"), 0.0f, 1.2f, 12, -70, 330, [=] { Perto(2.2, 0)(); R->muda(Est::defesa); }, [=](Comandos& C) { if (R->estado == Est::livre) R->muda(Est::defesa); Toca(C, "sssssss"); }, true });
 	/* energia */
 	Trechos.Add({ TEXT("Ki"), 0.1f, 2.0f, 12, 30, 330, [=] { Perto(20, 0)(); J->ki = 0; }, [this](Comandos& C) { if (T > 0.2f && T < 1.6f) C.carregar = true; } });
