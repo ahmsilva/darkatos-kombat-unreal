@@ -12,6 +12,10 @@ namespace dk { class Partida; enum class Fx; }
 /** cor da borda, cor do miolo quente e se é energia preta */
 struct FDKPaleta { FVector3f Cor, Quente; bool bPreto = false; explicit FDKPaleta(const FLinearColor& C = FLinearColor::White); };
 
+/* fora da classe: o compilador do Linux não aceita usá-los como valor padrão lá dentro */
+struct FDKPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1, Turb = 0; };
+struct FDKFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
+
 /** Todos os efeitos da luta, traduzidos de src/efeitos.js, energia.js e fogo.js. Por dentro as contas são em metros, com Z para cima; quem chama de fora usa centímetros. */
 UCLASS()
 class ADKEfeitos : public AActor
@@ -21,8 +25,7 @@ public:
 	using V3 = FVector3f;
 	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem }; // os números são os de filme.hlsl; o 5 é a poeira
 	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0; FLinearColor Luz = FLinearColor::Black; float Acende = 0; }; // Luz e Acende: Terra e Nuvem clareadas por baixo
-	struct FPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1, Turb = 0; };
-	struct FFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
+	using FPontoOp = FDKPontoOp; using FFagulhaOp = FDKFagulhaOp;
 
 	ADKEfeitos();
 	virtual void BeginPlay() override;

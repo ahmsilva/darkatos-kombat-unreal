@@ -2,10 +2,12 @@
 #include "HAL/PlatformTime.h"
 #include "HAL/RunnableThread.h"
 #include "Misc/ScopeLock.h"
+#if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <hidsdi.h>
 #include <cfgmgr32.h>
 #include "Windows/HideWindowsPlatformTypes.h"
+#endif
 
 namespace
 {
@@ -15,6 +17,7 @@ namespace
 	void Cruz(int32 H, dk::Controle& C) { C.b[12] = H == 7 || H == 0 || H == 1; C.b[15] = H >= 1 && H <= 3; C.b[13] = H >= 3 && H <= 5; C.b[14] = H >= 5 && H <= 7; }
 }
 
+#if PLATFORM_WINDOWS
 struct FDKControlesHid::FLigado
 {
 	FDKAparelho A; FString Caminho; HANDLE H = INVALID_HANDLE_VALUE; OVERLAPPED O = {}; PHIDP_PREPARSED_DATA Dados = nullptr;
@@ -93,6 +96,16 @@ void FDKControlesHid::Procurar()
 	for (auto It = Ignorados.CreateIterator(); It; ++It) if (!Presentes.Contains(*It)) It.RemoveCurrent();
 }
 
+#else
+/* fora do Windows os controles, de qualquer marca, vêm do próprio Unreal: ver FDKEntrada::DoUnreal. Aqui a lista fica vazia */
+struct FDKControlesHid::FLigado {};
+FDKControlesHid::FDKControlesHid() {}
+FDKControlesHid::~FDKControlesHid() {}
+void FDKControlesHid::Stop() {}
+uint32 FDKControlesHid::Run() { return 0; }
+TArray<FDKAparelho> FDKControlesHid::Agora() { return {}; }
+#endif
+
 bool FDKControlesHid::LerSony(const uint8* R, int32 Lidos, int32 Tam, uint16 Produto, dk::Controle& C)
 {
 	const bool bCinco = Produto == 0x0CE6 || Produto == 0x0DF2; if (Lidos < 10) return false;
@@ -107,6 +120,7 @@ bool FDKControlesHid::LerSony(const uint8* R, int32 Lidos, int32 Tam, uint16 Pro
 	C = N; return true;
 }
 
+#if PLATFORM_WINDOWS
 bool FDKControlesHid::Entender(FLigado& A, int32 Lidos)
 {
 	const uint16 P = A.Produto; if (A.Marca == Sony && (P == 0x0CE6 || P == 0x0DF2 || P == 0x05C4 || P == 0x09CC || P == 0x0BA0)) return LerSony(A.Pacote.GetData(), Lidos, A.Caps.InputReportByteLength, P, A.A.C);
@@ -118,3 +132,4 @@ bool FDKControlesHid::Entender(FLigado& A, int32 Lidos)
 	if (const HIDP_VALUE_CAPS* V = A.Valor(HID_USAGE_GENERIC_HATSWITCH)) if (ULONG H = 0; HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC, 0, HID_USAGE_GENERIC_HATSWITCH, &H, A.Dados, reinterpret_cast<PCHAR>(A.Pacote.GetData()), Lidos) == HIDP_STATUS_SUCCESS) { const int32 K = int32(H) - V->LogicalMin; Cruz(V->LogicalMax - V->LogicalMin == 3 && K >= 0 && K < 4 ? K * 2 : K, N); }
 	A.A.C = N; return true;
 }
+#endif
