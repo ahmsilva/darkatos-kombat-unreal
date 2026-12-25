@@ -107,7 +107,7 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 	const float W = Pi.Larg, Cx = W / 2; ADKPalco* Palco = Modo->Palco; const std::vector<dk::Ficha>& F = DK::Dados()->fichas; const bool bInicio = Etapa < 0;
 	if (bInicio)
 	{
-		if (Palco) { Pi.Foto(Palco->Noite, 0, 0, W, 1080); for (int32 i = 0; i < 2; i++) if (Palco->LFoto[i] > 0 && Palco->Fotos[i]) Pi.Foto(Palco->Fotos[i], Palco->XFoto[i], 0, Palco->LFoto[i], 1080); }
+		if (Palco) { Pi.Foto(Palco->Noite, 0, 0, W, 1080); for (int32 i = 0; i < 2; i++) if (Palco->LFoto[i] > 0 && Palco->Fotos[i]) Pi.Foto(Palco->Fotos[i], Palco->XFoto[i], 0, Palco->LFoto[i], 1080, FBox2f(FVector2f(0.001f), FVector2f(0.999f))); /* sem a folga, a borda pega a cor do lado oposto e sai um risco */ }
 	}
 	else
 	{
