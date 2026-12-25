@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "DKMovimento.h"
 #include "DKLutador.generated.h"
 
 class ADKEfeitos;
@@ -41,6 +42,7 @@ public:
 	int32 AnimsFaltando = 0; // para o teste automático
 
 private:
+	/** escolhe o movimento do estado de agora e entrega a pose pronta ao esqueleto */
 	void Pose(float DtLuta);
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);
@@ -51,8 +53,6 @@ private:
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
 	UAnimSequence* Anim(const FString& Nome);
-	void Tocar(const FString& Nome, float Mistura = 0.1f, float Ritmo = 1.f, bool bMesmoPasso = false);
-	void Marcar(const FString& Nome, float Tempo, float Mistura = 0.05f, bool bDoZero = false);
 
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
@@ -69,6 +69,8 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false;
-	bool bRecua = false, bPique = false, bCorrendo = false;
+	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
+	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo");
+	bool bDorE = false, bMaoVista = false, bPousoForte = false;
 	const void* GolpeVisto = nullptr;
 };

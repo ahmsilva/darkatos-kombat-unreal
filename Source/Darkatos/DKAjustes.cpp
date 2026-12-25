@@ -7,7 +7,7 @@
 
 namespace { const TCHAR* Secao = TEXT("Darkatos"); FString Arquivo() { return FDKAjustes::Teste() ? FConfigCacheIni::NormalizeConfigIniPath(FPaths::ProjectSavedDir() / TEXT("Teste/ajustes.ini")) : GGameUserSettingsIni; } }
 
-bool FDKAjustes::Teste() { static const bool b = FParse::Param(FCommandLine::Get(), TEXT("DKTeste")) || FParse::Param(FCommandLine::Get(), TEXT("DKMedir")); return b; }
+bool FDKAjustes::Teste() { static const bool b = FParse::Param(FCommandLine::Get(), TEXT("DKTeste")) || FParse::Param(FCommandLine::Get(), TEXT("DKMedir")) || FCString::Stristr(FCommandLine::Get(), TEXT("-DKEnsaio=")); return b; }
 
 void FDKAjustes::Abrir()
 {

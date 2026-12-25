@@ -1,0 +1,55 @@
+#pragma once
+// Pose feita à mão: uma lista curta de ângulos com sentido para gente (quanto o braço sobe, quanto o cotovelo dobra), e não de ossos.
+// Assim dá para misturar, exagerar, espelhar e pôr molas em qualquer movimento sem escolher um clipe vencedor.
+#include "CoreMinimal.h"
+#include "BoneIndices.h"
+
+class USkeletalMesh;
+struct FCompactPose;
+
+/** ângulos em graus, distâncias em centímetros. Frente positivo inclina ou leva para a frente; Gira e Lado positivos vão para a direita do lutador. */
+namespace dkp
+{
+	enum : int32
+	{
+		QuadrilX, QuadrilY, QuadrilZ, QuadrilFrente, QuadrilGira, QuadrilLado, QuadrilTorce, // lugar (direita, frente, cima) e giro do corpo inteiro; Torce roda no próprio eixo: deitado no ar, é a inclinação da curva
+		TroncoFrente, TroncoGira, TroncoLado, CabecaFrente, CabecaGira, CabecaLado, Fio, // Fio: inclinação da espada na mão
+		// de cada lado, primeiro a direita
+		OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, MaoTorce, MaoDobra, // Torce positivo é para dentro
+		CoxaFrente, CoxaAbre, CoxaTorce, Joelho, Pe, // Torce positivo é para fora; Pe positivo estica a ponta
+		Planta, PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta, // Planta 1: o pé fica num lugar do chão e a perna se vira; 0: valem os ângulos da coxa
+		FimLado
+	};
+	constexpr int32 PorLado = FimLado - OmbroSobe, Total = OmbroSobe + PorLado * 2;
+	inline constexpr int32 D(int32 Qual) { return Qual; }
+	inline constexpr int32 E(int32 Qual) { return Qual + PorLado; }
+}
+
+struct FDKPose
+{
+	float V[dkp::Total] = {};
+	float& operator[](int32 i) { return V[i]; }
+	float operator[](int32 i) const { return V[i]; }
+	void Soma(const FDKPose& O, float K) { for (int32 i = 0; i < dkp::Total; i++) V[i] += O.V[i] * K; }
+	void Rumo(const FDKPose& O, float K) { for (int32 i = 0; i < dkp::Total; i++) V[i] += (O.V[i] - V[i]) * K; }
+	FDKPose Espelho() const;
+	/** cotovelo e joelho não dobram ao contrário */
+	void Limita();
+};
+
+/** passa a FDKPose para os ossos de um modelo. Os nossos esqueletos têm os nomes do Mixamo e estão com os braços em A na pose de repouso */
+class FDKEsqueleto
+{
+public:
+	void Ler(const USkeletalMesh* Modelo);
+	bool Valido() const { return bValido; }
+	/** Piso: altura do chão no espaço do modelo; o corpo sobe o que for preciso para não atravessar */
+	void Aplicar(const FDKPose& P, float Piso, FCompactPose& Saida) const;
+private:
+	enum EOsso { Quadril, Coluna, Coluna1, Coluna2, Pescoco, Cabeca, OmbroD, BracoD, AnteD, MaoD, CoxaD, PernaD, PeD, DedoD, OmbroE, BracoE, AnteE, MaoE, CoxaE, PernaE, PeE, DedoE, EspadaMao, Quantos };
+	int32 Indice[Quantos], Pai[Quantos];
+	FTransform Ref[Quantos]; // no espaço do modelo
+	FQuat Alinha[Quantos]; // leva o osso da pose de repouso para "reto para baixo"
+	FQuat RefRaiz = FQuat::Identity; FVector RefRaizPos = FVector::ZeroVector;
+	bool bValido = false;
+};

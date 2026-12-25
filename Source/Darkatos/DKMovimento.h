@@ -1,0 +1,83 @@
+#pragma once
+// O movimento feito à mão: junta as poses de Content/Dados/movimentos.json, as passadas capturadas e as molas do voo numa pose só por quadro.
+// Não há troca seca de clipe: toda passagem herda a posição e a velocidade de antes, e o voo é uma mistura contínua das poses conforme
+// a velocidade, a aceleração e a curva.
+#include "CoreMinimal.h"
+#include "DKPose.h"
+
+struct FDKChave { float T = 0.f; FDKPose P; };
+/** poses no tempo, em segundos. Livre: o caminho está todo escrito, sem passar do ponto sozinho */
+struct FDKSequencia
+{
+	TArray<FDKChave> Chaves; TArray<FDKPose> Rampa; // a inclinação da curva em cada chave
+	void Fechar();
+	/** o quadril vai na frente, a mão e o pé chegam por último */
+	FDKPose Em(float T) const;
+};
+
+/** o que está no disco, lido uma vez */
+struct FDKAcervo
+{
+	static const FDKAcervo& Pegar();
+	const FDKPose& Pose(const FString& Nome) const;
+	const FDKSequencia* Seq(const FString& Nome) const { return Seqs.Find(Nome); }
+	const FDKSequencia* Golpe(const FString& Id) const { return Golpes.Find(Id); }
+	/** um quadro da passada; Fase de 0 a 1. Lado: 0 frente, 1 frente-direita ... 7 frente-esquerda */
+	FDKPose Passada(int32 Tipo, int32 Lado, float Fase) const;
+	enum { Andando, Trotando, Correndo };
+	float Avanco(int32 Tipo, int32 Lado) const { return Passos[Tipo][Lado].Avanca; }
+	int32 Faltando = 0;
+private:
+	struct FPassada { float Avanca = 300.f; TArray<FDKPose> Quadros; };
+	mutable TMap<FString, FDKPose> Poses; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8];
+	void Ler();
+};
+
+/** o que o corpo está fazendo neste quadro, em metros e no referencial do lutador (X direita, Y frente, Z cima) */
+struct FDKSituacao
+{
+	FVector Vel = FVector::ZeroVector; double RumoMundo = 0.0; // para onde vai no mundo, em graus: mede a curva
+	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false;
+	float Altura = 0.f; FTransform Ator; // sem escala
+	float Escala = 1.f;
+};
+
+class FDKMovimento
+{
+public:
+	void Vestir(const FString& Id);
+	void Reiniciar();
+	/** mede velocidade, aceleração e curva e anda com as molas do voo e a passada. Uma vez por quadro, antes de escolher */
+	void Passo(float Dt, const FDKSituacao& S);
+	/** o alvo deste quadro. Chave nova ou bDeNovo: a passagem herda o movimento de antes e some em cerca de Meia segundos */
+	void Mostra(const FString& Chave, const FDKPose& Alvo, float Meia = 0.05f, bool bDeNovo = false);
+	/** fecha a pose: pés no chão, passagem e limites */
+	const FDKPose& Fim(float Dt, bool bNoChao);
+	/** voltou de um clipe: não há de onde herdar */
+	void Esquece() { bTem = false; }
+	const FDKPose& Voo() const { return PoseVoo; }
+	FDKPose Chao(const FDKPose& Parado) const;
+	float Andando() const { return Anda; }
+	/** ruído de gente viva: respiração e balanço */
+	void Vida(FDKPose& P, float Quanto) const;
+	/** tira as pernas do chão para um golpe ou uma pose no ar */
+	void PernasNoAr(FDKPose& P) const;
+	/** troca só da cintura para cima */
+	static void Tronco(FDKPose& P, const FDKPose& De, float K);
+	const FDKPose& Pose(const TCHAR* Nome) const { return FDKAcervo::Pegar().Pose(Nome); }
+	/** poses com o nome do lutador no fim: guarda_dedos */
+	const FDKPose& Minha(const TCHAR* Nome) const { return FDKAcervo::Pegar().Pose(FString(Nome) + TEXT("_") + Quem); }
+	FVector Acel = FVector::ZeroVector;
+private:
+	void Voar(float Dt); void Andar(float Dt); void Pes(float Dt, FDKPose& P, bool bNoChao);
+	FString Quem; FDKSituacao S; float Tempo = 0.f;
+	// voo
+	FDKPose PoseVoo, VelVoo; FVector VelAntes = FVector::ZeroVector, VelMacia = FVector::ZeroVector;
+	float Cruza = 0.f, TRapido = 0.f, Freio = 0.f, Arranca = 9.f, Turbo = 0.f, Curva = 0.f, Azimute = 0.f, Esquiva = 0.f, Mexido = 0.f; double RumoAntes = 0.0; bool bEraRapido = false; FVector DirEsquiva = FVector::ZeroVector;
+	// chão
+	float PesoLado[8] = {}, Fase = 0.f, Anda = 0.f, Corre = 0.f, Trota = 0.f, Estica = 1.f; FVector RumoChao = FVector(0, 1, 0);
+	// passagem
+	FString Atual; FDKPose Alvo, Saida, SaidaAntes, Resto, RestoVel; float MeiaVida = 0.05f; bool bTem = false, bTroca = false;
+	// pés: cada um fica preso no mundo até o corpo se afastar; aí dá um passo
+	struct FPe { FVector Lugar = FVector::ZeroVector, De = FVector::ZeroVector, Sobra = FVector::ZeroVector; float Giro = 0.f, GiroDe = 0.f, Ponta = 0.f, T = -1.f, Dura = 0.15f; bool bPreso = false; } Pisa[2];
+};

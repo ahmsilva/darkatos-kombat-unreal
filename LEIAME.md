@@ -53,7 +53,10 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 |---|---|
 | `Content/Dados/*.json` | Números das regras, golpes, combos, níveis do rival, personagens e sons |
 | `Source/Darkatos/Regras/` | As regras, traduzidas arquivo por arquivo de `src/`, sem nada do Unreal |
-| `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe a animação de cada estado, o que cada poder pede aos efeitos, espada |
+| `Content/Dados/movimentos.json` | As poses, os golpes e as sequências feitos à mão, em ângulos |
+| `Source/Darkatos/DKMovimento.cpp` | O movimento: molas do voo, passadas, pés presos no chão e passagem entre poses |
+| `Source/Darkatos/DKPose.cpp` | Leva a pose para os ossos do modelo |
+| `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe o movimento de cada estado, o que cada poder pede aos efeitos, espada |
 | `Source/Darkatos/DKModo.cpp` | Liga as regras à tela: comandos, atalhos, a ordem de cada quadro |
 | `Source/Darkatos/DKArena.cpp` | Céu, sol, neblina, chão, mar, montanhas, pedras, capim, marcas no chão e a imagem final |
 | `Source/Darkatos/DKEfeitos.cpp` | Todos os efeitos: partículas, fogo, fagulhas, relâmpagos, ondas, lascas e luzes |
@@ -69,9 +72,9 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp` | Câmera e placar |
 | `Source/Darkatos/Regras/Torre.cpp` | As três torres e o chefão |
 | `Content/Fontes/` | As letras do jogo e as licenças delas |
-| `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Passagem entre animações, pano da capa e fita da lâmina |
+| `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Mostra a pose à mão ou o clipe da cena, pano da capa e fita da lâmina |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
-| `Source/Darkatos/DKTeste.cpp`, `DKTesteMenus.cpp`, `DKMedir.cpp` | Teste automático e medidor de desempenho |
+| `Source/Darkatos/DKTeste.cpp`, `DKTesteMenus.cpp`, `DKEnsaio.cpp`, `DKMedir.cpp` | Teste automático, ensaio dos movimentos e medidor de desempenho |
 | `Fonte/` | Modelos, arena, texturas, sons, vozes e músicas originais, antes de importar |
 
 Para medir a 1440p em qualquer monitor, abra o pacote com `-DKMedir -DKCaso=1 -DKSoUm -windowed -resx=2560 -resy=1440 -ForceRes` (caso 1 = Alta). Medida logo depois da Épica, a Alta sai mais baixa do que é. Para gravar o som do teste dos menus, use `-DKGravar` sem `-nosound`: sai em `Saved/BouncedWavFiles/som.wav`.
@@ -82,9 +85,18 @@ Para medir a 1440p em qualquer monitor, abra o pacote com `-DKMedir -DKCaso=1 -D
 
 Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar.mjs Content/Dados`. Depois que o original for aposentado, edite direto.
 
-## Animações
+## Movimentos
 
-As animações de `Fonte/Modelos/SK_*.glb` (110 do Dedos, 108 do Marcão, 115 do Boris) são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica em cada quadro; a espada sai de `espada.mjs` e as texturas de `texturas.py`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/<Lutador>/Anim`.
+Na luta nada é clipe gravado. Uma pose é uma lista curta de ângulos (quanto o braço sobe, quanto o joelho dobra), escrita à mão em `Content/Dados/movimentos.json`; a primeira linha dele explica cada letra. A cada quadro `DKMovimento` mistura as poses e `DKPose` as leva aos ossos dos três lutadores.
+
+- **Voo:** a pose sai da velocidade, da aceleração e da curva, com uma mola por ângulo: o quadril responde primeiro, braços e pernas chegam depois. Há pairar, seis direções, arrancada (encolhe e estica), cruzeiro, turbo, freada e procura do chão. No voo rápido a cabeça vai na frente e o corpo se inclina para dentro da curva.
+- **Chão:** as passadas (andar, trotar e correr, oito direções) vêm de `Content/Dados/passadas.json`, tirado das animações que acompanham o Unreal por `Ferramentas/animar/capturas.py` e `capturas.mjs`. Parado, cada pé fica preso no lugar e só muda dando um passo.
+- **Golpes:** em `golpes`, o tempo 1 é o impacto e 2 é o fim, com os números de `golpes.json`; mudou lá, o movimento acompanha. O quanto passa do ponto e a volta à guarda saem sozinhos.
+- **Trocas:** todo movimento novo herda a posição e a velocidade do anterior.
+
+Para mudar um movimento basta editar o JSON e abrir o jogo, sem compilar nem importar. Para julgar, `-game -DKEnsaio=Cruzeiro+Socos -DKEu=dedos -usefixedtimestep -fps=60` (ou `Tudo`) joga trechos curtos, fotografa em `Saved/Ensaio` e escreve no log o maior pulo de um osso e o quanto o pé desliza. Os nomes estão em `DKEnsaio.cpp`.
+
+Os especiais e os finais continuam gravados, em `Fonte/Modelos/SK_*.glb`, a 60 quadros por segundo, por `Ferramentas/animar/assar.mjs` (os outros clipes de lá são os do jogo do navegador e não são mais usados na luta). O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica; a espada sai de `espada.mjs` e as texturas de `texturas.py`.
 
 O mapa de relevo dos lutadores já vem no sentido que o Unreal usa, e o importador o inverte por engano. A parte `relevo` do `importar.py` desfaz isso e roda sozinha quando um lutador é importado; sem ela o rosto fica com emendas duras na luz.
 

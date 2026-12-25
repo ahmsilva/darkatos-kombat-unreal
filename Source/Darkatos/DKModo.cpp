@@ -12,6 +12,7 @@
 #include "DKPonte.h"
 #include "DKQualidade.h"
 #include "DKSom.h"
+#include "DKEnsaio.h"
 #include "DKTelas.h"
 #include "DKTeste.h"
 #include "AssetCompilingManager.h"
@@ -122,6 +123,7 @@ void ADKModo::StartPlay()
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->bAutoManageActiveCameraTarget = false; PC->SetViewTarget(Olhos[0]); PC->SetInputMode(FInputModeGameAndUI().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false)); }
 	if (UGameViewportClient* V = GetWorld()->GetGameViewport()) { V->SetForceDisableSplitscreen(true); V->AddViewportWidgetContent(SAssignNew(Telas->Folha, SDKFolha, Telas.ToWeakPtr()), 10); }
 	if (FParse::Param(Linha, TEXT("DKTeste"))) GetWorld()->SpawnActor<ADKTeste>()->Modo = this;
+	if (FString So; FParse::Value(Linha, TEXT("DKEnsaio="), So)) GetWorld()->SpawnActor<ADKEnsaio>()->Modo = this;
 	if (FParse::Param(Linha, TEXT("DKMedir"))) GetWorld()->SpawnActor<ADKMedir>()->Modo = this;
 }
 

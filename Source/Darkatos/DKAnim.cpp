@@ -7,6 +7,7 @@
 void UDKAnim::Tocar(UAnimSequence* Anim, bool bLaco, float Mistura, float Ritmo, bool bMesmoPasso)
 {
 	if (!Anim) return;
+	bMao = false;
 	if (Camadas.Num() && Camadas.Last().Anim == Anim && bLaco && Camadas.Last().bLaco) { Camadas.Last().Ritmo = Ritmo; return; }
 	FDKCamada C;
 	C.Anim = Anim; C.bLaco = bLaco; C.Ritmo = Ritmo; C.Mistura = FMath::Max(Mistura, 0.001f); C.Peso = Camadas.Num() && Mistura > 0.f ? 0.f : 1.f;
@@ -42,14 +43,15 @@ void UDKAnim::NativeUpdateAnimation(float Dt)
 void FDKAnimProxy::PreUpdate(UAnimInstance* Dono, float Dt)
 {
 	FAnimInstanceProxy::PreUpdate(Dono, Dt);
-	Camadas = CastChecked<UDKAnim>(Dono)->Camadas;
+	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; bMao = A->bMao; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
 }
 
 bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
 {
 	Saida.ResetToRefPose();
 	bool bPrimeira = true;
-	for (const FDKCamada& C : Camadas)
+	if (bMao && Esqueleto.Valido()) Esqueleto.Aplicar(Mao, Piso, Saida.Pose);
+	else for (const FDKCamada& C : Camadas)
 	{
 		if (!C.Anim) continue;
 		FPoseContext Nova(this);
@@ -64,5 +66,15 @@ bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
 		FAnimationRuntime::BlendTwoPosesTogether(DadosAntes, DadosNova, 1.f - P, DadosMistura);
 		Saida = Mistura;
 	}
+	// troca entre clipe e pose à mão: a diferença para o que estava na tela some em 0,18 s
+	const int32 N = Saida.Pose.GetNumBones(); if (Ultima.Num() != N) { Ultima.SetNum(N); Resto.SetNum(N); Passou = 9.f; for (int32 i = 0; i < N; i++) Ultima[i] = Saida.Pose[FCompactPoseBoneIndex(i)]; bMaoAntes = bMao; }
+	if (bMao != bMaoAntes) { bMaoAntes = bMao; Passou = 0.f; for (int32 i = 0; i < N; i++) { const FTransform& A = Saida.Pose[FCompactPoseBoneIndex(i)]; Resto[i] = FTransform(Ultima[i].GetRotation() * A.GetRotation().Inverse(), Ultima[i].GetLocation() - A.GetLocation()); } }
+	else Passou += Dt;
+	if (Passou < 0.18f)
+	{
+		const float U = Passou / 0.18f, K = 1.f - U * U * (3.f - 2.f * U);
+		for (int32 i = 0; i < N; i++) { FTransform& A = Saida.Pose[FCompactPoseBoneIndex(i)]; A.SetRotation((FQuat::Slerp(FQuat::Identity, Resto[i].GetRotation(), K) * A.GetRotation()).GetNormalized()); A.AddToTranslation(Resto[i].GetLocation() * K); }
+	}
+	for (int32 i = 0; i < N; i++) Ultima[i] = Saida.Pose[FCompactPoseBoneIndex(i)];
 	return true;
 }

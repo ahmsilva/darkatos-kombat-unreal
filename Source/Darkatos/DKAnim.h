@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "DKPose.h"
 #include "DKAnim.generated.h"
 
 class UAnimSequence;
@@ -28,9 +29,12 @@ struct FDKAnimProxy : public FAnimInstanceProxy
 	virtual void PreUpdate(UAnimInstance* Dono, float Dt) override;
 	virtual bool Evaluate(FPoseContext& Saida) override;
 	TArray<FDKCamada> Camadas;
+private:
+	FDKPose Mao; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f;
+	TArray<FTransform> Ultima, Resto; // a pose que estava na tela, para passar de clipe para pose à mão sem pulo
 };
 
-/** Toca animações por código, com passagem suave entre elas. Para usar motion matching depois, troque só esta classe. */
+/** Mostra no esqueleto a pose feita à mão (DKMovimento) ou, nas cenas, um clipe gravado, com passagem suave entre eles. */
 UCLASS()
 class UDKAnim : public UAnimInstance
 {
@@ -40,7 +44,12 @@ public:
 	void Tocar(UAnimSequence* Anim, bool bLaco, float Mistura = 0.1f, float Ritmo = 1.f, bool bMesmoPasso = false);
 	/** Mostra a animação num instante exato: o golpe acompanha o relógio das regras. bDoZero: começa de novo mesmo que já seja ela */
 	void Marcar(UAnimSequence* Anim, float Tempo, float Mistura = 0.05f, bool bDoZero = false);
+	/** a pose deste quadro, feita por DKMovimento; vale até o próximo Tocar ou Marcar. Piso: altura do chão no espaço do modelo */
+	void Mostrar(const FDKPose& Pose, float AlturaDoPiso) { Mao = Pose; Piso = AlturaDoPiso; bMao = true; Camadas.Reset(); }
+	/** depois de trocar o modelo */
+	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); }
 	virtual void NativeUpdateAnimation(float Dt) override;
+	FDKPose Mao; FDKEsqueleto Esqueleto; bool bMao = false; float Piso = 0.f;
 	UPROPERTY() TArray<FDKCamada> Camadas;
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FDKAnimProxy(this); }
