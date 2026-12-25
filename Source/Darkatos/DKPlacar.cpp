@@ -97,7 +97,7 @@ void FDKPlacar::Alvo(FDKPincel& P, const ADKModo& M, int32 i) const
 void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 {
 	const dk::Partida& L = *M.Luta; const dk::Ficha& F = L.a.cfg; const std::string& Poder = !F.sopro.empty() ? F.sopro : !F.agarrao.empty() ? F.agarrao : F.trovao; const FString Hab = DK::Texto(Poder).ToLower();
-	const bool bPad = M.Entrada->bControle, bPS = M.Entrada->Pads[M.Entrada->PadUsado].bPlaystation, bC = L.entradas[0].classico; const FString D = bC ? TEXT("LB") : TEXT("RB"), G = bC ? TEXT("LT") : TEXT("RT");
+	const bool bPad = M.Entrada->bControle, bPS = M.Entrada->EmUso().bPlaystation, bC = L.entradas[0].classico; const FString D = bC ? TEXT("LB") : TEXT("RB"), G = bC ? TEXT("LT") : TEXT("RT");
 	using FPar = TPair<FString, FString>; TArray<FPar> T;
 	if (bPad) T = { FPar(TEXT("X"), TEXT("soco")), FPar(TEXT("B"), TEXT("chute")), FPar(TEXT("Y"), TEXT("ki")), FPar(TEXT("A"), TEXT("passo")), FPar(D, TEXT("defesa")), FPar(TEXT("L3"), TEXT("percepção")), FPar(G, TEXT("carregar")), FPar(G + TEXT("+Y"), TEXT("raio")), FPar(G + TEXT("+X"), Hab), FPar(TEXT("X+A"), TEXT("investida")), FPar(G + TEXT("+B"), TEXT("ESPECIAL")), FPar(TEXT("⧉"), TEXT("recomeça")) };
 	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("R"), TEXT("recomeça")) };

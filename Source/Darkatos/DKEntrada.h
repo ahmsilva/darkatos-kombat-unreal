@@ -8,7 +8,7 @@ enum class EDKAcao : uint8 { Nada, Ok, Volta, Menu, NivelMenos, NivelMais, Ajuda
 
 /** uma tecla que desceu ou subiu, com o nome do lugar dela no teclado, igual ao do navegador ("KeyJ", "Numpad1") */
 struct FDKTecla { std::string Codigo; bool bDesce = true, bRepete = false, bAtalho = false; }; // bAtalho: com Ctrl, Alt ou Windows
-struct FDKPad { dk::Controle C, Antes; EDKAcao Vista = EDKAcao::Nada; bool bPlaystation = false; };
+struct FDKPad { dk::Controle C, Antes; EDKAcao Vista = EDKAcao::Nada; bool bPlaystation = false; FString Nome; int32 Fonte = -1; }; // Fonte: de 0 a 3, XInput; de 100 em diante, FDKControlesHid; -1, vazio
 
 class FDKEntrada : public IInputProcessor, public TSharedFromThis<FDKEntrada>
 {
@@ -33,16 +33,20 @@ public:
 	/** o n-ésimo controle ligado, ou -1 */
 	int32 Lugar(int32 N) const { for (int32 i = 0; i < MaxPads; i++) if (Pads[i].C.ligado && N-- == 0) return i; return -1; }
 
+	/** o controle em uso, ou o primeiro ligado; as telas desenham os botões da marca dele */
+	const FDKPad& EmUso() const { const int32 P = Pads[PadUsado].C.ligado ? PadUsado : Lugar(0); return Pads[P < 0 ? PadUsado : P]; }
+
 	TArray<FDKTecla> Teclas; // as deste quadro, em ordem
 	FDKPad Pads[MaxPads];
 	FVector2D Mouse = FVector2D(-1, -1); // na tela, em pixels
 	bool bMouseMexeu = false, bClicou = false, bSoltou = false, bMouseBaixo = false; float Roda = 0.f;
 	bool bControle = false; int32 PadUsado = 0; // aparelho em uso: muda os botões desenhados
 	bool bMudouAparelho = false, bPerdeuFoco = false, bMudouPads = false;
+	FString Aviso; double AvisoEm = -99.0; // "DualSense conectado", por uns segundos
 
 	/** os testes apertam por aqui, no mesmo caminho das teclas de verdade */
 	void Tecla(const std::string& Codigo, bool bDesce, bool bRepete = false, bool bAtalho = false);
-	dk::Controle Falso; bool bFalso = false; // controle de mentira, no primeiro lugar
+	dk::Controle Falso; bool bFalso = false, bFalsoPS = false; // controle de mentira, no primeiro lugar
 	bool bSoTeste = false; // teste automático: ignora o mouse e os controles de verdade
 
 	/* IInputProcessor */
@@ -58,7 +62,7 @@ public:
 	virtual const TCHAR* GetDebugName() const override { return TEXT("Darkatos"); }
 private:
 	void Foco(bool bTem);
-	TUniquePtr<class FDKTeclado> Teclado;
+	TUniquePtr<class FDKTeclado> Teclado; TUniquePtr<class FDKControlesHid> Hid;
 	FDelegateHandle OuveFoco;
 	double UltimoPad = -9.0; bool bOuvindo = false; float Procura = 0.f;
 };

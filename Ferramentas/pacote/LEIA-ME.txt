@@ -4,6 +4,6 @@
 2. Dois cliques em Darkatos.exe para jogar. Alt+F4 fecha.
 3. Dois cliques em "Medir desempenho.bat" para medir o seu PC. No fim abre um texto: mande para quem te passou o jogo.
 
-Na primeira vez o jogo escolhe a qualidade gráfica sozinho. Para mudar, vá em Opções no menu ou aperte F4. F3 mostra os quadros por segundo e M desliga o som nos menus. Os comandos estão em Controles e na pausa (Esc).
+Na primeira vez o jogo escolhe a qualidade gráfica sozinho. Para mudar, vá em Opções no menu ou aperte F4. F3 mostra os quadros por segundo e M desliga o som nos menus. Os comandos estão em Controles e na pausa (Esc). Controles de Xbox e de PlayStation funcionam por cabo ou Bluetooth: é só ligar.
 O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura digital.
 Precisa de Windows 10 ou 11 de 64 bits e de uma placa de vídeo com DirectX 12.

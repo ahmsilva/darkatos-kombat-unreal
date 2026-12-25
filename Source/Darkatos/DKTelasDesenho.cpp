@@ -51,7 +51,7 @@ namespace
 }
 
 bool FDKTelas::VendoPad() const { return VerPad < 0 ? E->bControle : VerPad == 1; }
-bool FDKTelas::MarcaPS() const { return E->Pads[E->PadUsado].bPlaystation; }
+bool FDKTelas::MarcaPS() const { const bool bDele = !bMenu && Modo->bPausado && Modo->Luta->op.dois && PadDe[CombosDe] >= 0; return (bDele ? E->Pads[PadDe[CombosDe]] : E->EmUso()).bPlaystation; } // na pausa de dois, a do controle de quem pausou
 
 /* ===== um item ===== */
 void FDKTelas::Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J)
@@ -262,7 +262,7 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 			if (Modo->bPausado && Modo->Luta->op.dois) { float x2 = Rotulo(TEXT("Combos de:")); for (int32 i = 0; i < 2; i++) x2 += Miudo(12 + i, x2, FString::Printf(TEXT("J%d %s"), i + 1, *DK::Texto(Modo->Luta->l[i]->cfg.nome)), CombosDe == i, [this, i] { CombosDe = i; VerPad = PadDe[i] >= 0 ? 1 : 0; }) + 10; Y += 46; }
 			float x2 = Rotulo(TEXT("Mostrar botões de:")); x2 += Miudo(14, x2, TEXT("Teclado"), !VendoPad(), [this] { VerPad = 0; }) + 10; Miudo(15, x2, Marca2, VendoPad(), [this] { VerPad = 1; }); Y += 46; Y += Combos(P, X, Y) - 8;
 		}
-		else { float x2 = Rotulo(TEXT("Controle:")); auto Usa = [this](bool b) { Aj.bClassico = b; Aj.Guardar(); for (dk::Entrada& En : Modo->Luta->entradas) En.classico = b; }; x2 += Miudo(16, x2, TEXT("Padrão"), !Aj.bClassico, [Usa] { Usa(false); }) + 10; Miudo(17, x2, TEXT("Clássico"), Aj.bClassico, [Usa] { Usa(true); }); Y += 46; Y += Comandos(P, X, Y, Wi); }
+		else { float x2 = Rotulo(TEXT("Controle:")); auto Usa = [this](bool b) { Aj.bClassico = b; Aj.Guardar(); for (dk::Entrada& En : Modo->Luta->entradas) En.classico = b; }; x2 += Miudo(16, x2, TEXT("Padrão"), !Aj.bClassico, [Usa] { Usa(false); }) + 10; Miudo(17, x2, TEXT("Clássico"), Aj.bClassico, [Usa] { Usa(true); }); if (P) { FString S; for (const FDKPad& Q : E->Pads) if (Q.C.ligado) S += (S.IsEmpty() ? TEXT("") : TEXT(", ")) + Q.Nome; FDKLetra D = Letra(EDKFonte::BarlowForte, 18, Tinta); D.Lado = 1; P->Texto(S.IsEmpty() ? TEXT("Nenhum controle ligado") : TEXT("Ligado: ") + S, X + Wi, Y + 19, D); } Y += 46; Y += Comandos(P, X, Y, Wi); }
 		TArray<FBt> B = { { 20, TEXT("Continuar"), false, [this] { Continuar(); } } }; if (Modo->bPausado) { B.Add({ 21, TEXT("Opções"), true, [this] { AbrirOpcoes(); } }); B.Add({ 22, bLutaDaTorre ? TEXT("Voltar à torre") : TEXT("Menu principal"), true, [this] { SairDaLuta(); } }); } Fila(B, 20);
 	}
 	return Y + Py - Topo;
@@ -290,5 +290,6 @@ void FDKTelas::Desenha(FDKPincel& Pi)
 		Placar.Desenha(Pi, *Modo); if (!Modo->bPausado) Placar.Cena(Pi, *Modo);
 	}
 	if (bPainel) DesenhaJanela(Pi, EDKJanela::Painel); if (bFim) DesenhaJanela(Pi, EDKJanela::Fim); if (!bMenu && Modo->bPausado) Placar.Cena(Pi, *Modo); if (bOpcoes) DesenhaJanela(Pi, EDKJanela::Opcoes);
+	if (const float R = 3.f - float(FPlatformTime::Seconds() - E->AvisoEm); R > 0 && !E->Aviso.IsEmpty()) { const float Op = FMath::Min(1.f, R * 3), W = Pi.Mede(E->Aviso, Letra(EDKFonte::BarlowForte, 24, Branco)) + 56, X = Pi.Larg / 2 - W / 2, Alto = bMenu || Modo->bPausado ? 24 : 150; Pi.Redondo(X, Alto, W, 48, FVector4f(24, 24, 24, 24), Tinta.Com(0.9f * Op)); Pi.Texto(E->Aviso, Pi.Larg / 2, Alto + 24, Letra(EDKFonte::BarlowForte, 24, Branco.Com(Op), 0.5f)); }
 	if (Modo->bMostraQuadros) { FDKLetra L = Letra(EDKFonte::BarlowForte, 24, "#99ff99", 0.5f, 4); Pi.Texto(FString::Printf(TEXT("%.0f quadros por segundo"), Modo->Quadros), Pi.Larg / 2, 118, L); }
 }

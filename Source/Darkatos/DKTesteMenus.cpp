@@ -1,5 +1,8 @@
 // O teste dos menus, dos modos e da torre: aperta as teclas como um jogador e olha onde o jogo foi parar.
 #include "DKTeste.h"
+#include "DKControleHid.h"
+#include "Algo/Count.h"
+#include "HAL/PlatformProcess.h"
 #include "DKModo.h"
 #include "DKPonte.h"
 #include "DKSom.h"
@@ -61,7 +64,14 @@ void ADKTeste::MontarMenus()
 	Faz([M] { M->Entrada->bClicou = true; }, 0.05f); Faz([M] { M->Entrada->bSoltou = true; }); Ve(TEXT("Mouse_clica"), [T] { return T->Etapa == 0 && T->Treino(); }); Faz([T] { T->AbrirMenu(-1); });
 	/* controle: menu, luta, pausa ao cair e volta ao ligar */
 	auto Botao = [=](int32 b) { Faz([M, b] { M->Entrada->Falso.b[b] = true; }, 0.12f); Faz([M, b] { M->Entrada->Falso.b[b] = false; }, 0.15f); };
-	Faz([M] { M->Entrada->bFalso = true; M->Entrada->Falso = dk::Controle(); M->Entrada->Falso.ligado = true; }); Botao(13); Ve(TEXT("Controle_no_menu"), [T, M] { return T->Foco(EDKJanela::Menu) == 1 && M->Entrada->bControle; }); Foto(TEXT("Menu_Controle"), 0.3f); Botao(0); Botao(0); Botao(0); Ve(TEXT("Controle_dois"), [T] { return T->Etapa == 2 && T->Controles == TEXT("tc"); }); Foto(TEXT("Controle_Opcoes"), 0.3f);
+	Faz([M] { M->Entrada->bFalso = true; M->Entrada->Falso = dk::Controle(); M->Entrada->Falso.ligado = true; }); Botao(13); Ve(TEXT("Controle_no_menu"), [T, M] { return T->Foco(EDKJanela::Menu) == 1 && M->Entrada->bControle; }); Foto(TEXT("Menu_Controle"), 0.3f);
+	/* a marca do controle troca os botões das telas; os pacotes são os que cada aparelho manda */
+	Faz([M] { M->Entrada->bFalsoPS = true; }); Botao(3); Ve(TEXT("PlayStation_nas_telas"), [T] { return T->bPainel && T->MarcaPS(); }); Foto(TEXT("Controles_PS"), 0.3f); Faz([T] { T->bAbaCombos = !T->bAbaCombos; }); Foto(TEXT("Controles_PS_2"), 0.3f); Faz([M] { M->Entrada->bFalsoPS = false; }); Ve(TEXT("Xbox_nas_telas"), [T] { return T->bPainel && !T->MarcaPS(); }); Foto(TEXT("Controles_Xbox_2"), 0.3f); Faz([T] { T->bAbaCombos = !T->bAbaCombos; }); Foto(TEXT("Controles_Xbox"), 0.3f); Botao(1); Faz([T] { T->AbrirMenu(-1); }); Botao(13);
+	Ve(TEXT("Pacote_DualSense_cabo"), [] { uint8 R[64] = { 0x01, 255, 128, 127, 0, 200, 0, 9, 0x20 | 2, 0x21 }; dk::Controle C; return FDKControlesHid::LerSony(R, 64, 64, 0x0CE6, C) && C.eixo[0] == 1 && C.eixo[1] == 0 && C.eixo[2] == 0 && C.eixo[3] == -1 && C.b[0] && !C.b[1] && !C.b[2] && !C.b[3] && C.b[15] && !C.b[12] && C.b[4] && C.b[6] && !C.b[7] && C.b[9]; });
+	Ve(TEXT("Pacote_DualSense_sem_fio"), [] { uint8 R[78] = { 0x31, 0, 128, 0, 128, 128, 0, 255, 9, 0x80 | 8, 0x42 }; dk::Controle C, S; uint8 Q[78] = { 0x01, 128, 128, 128, 128, 0x40 | 0, 0x80, 0, 0, 255 }; return FDKControlesHid::LerSony(R, 78, 78, 0x0CE6, C) && C.eixo[1] == -1 && C.b[3] && !C.b[12] && C.b[5] && C.b[7] && C.b[10] && FDKControlesHid::LerSony(Q, 78, 78, 0x0CE6, S) && S.b[1] && S.b[12] && S.b[11] && S.b[7]; });
+	Ve(TEXT("Pacote_DualShock_4"), [] { uint8 R[64] = { 0x01, 0, 128, 128, 128, 0x10 | 4, 0x10, 0, 90, 0 }; dk::Controle C, S; uint8 Q[78] = { 0x11, 0xC0, 0, 128, 128, 128, 255, 0x80 | 6, 0x02, 0, 0, 200 }; return FDKControlesHid::LerSony(R, 64, 64, 0x09CC, C) && C.eixo[0] == -1 && C.b[2] && C.b[13] && C.b[8] && C.b[6] && FDKControlesHid::LerSony(Q, 78, 547, 0x05C4, S) && S.eixo[3] == 1 && S.b[3] && S.b[14] && S.b[5] && S.b[7]; });
+	Faz([] { FDKControlesHid H; FPlatformProcess::Sleep(1.6f); for (const FDKAparelho& A : H.Agora()) UE_LOG(LogTemp, Display, TEXT("TESTE: controle ligado neste PC: %s, PlayStation %d, ligado %d, alavancas %.2f %.2f %.2f %.2f, botoes %d"), *A.Nome, A.bPlaystation, A.C.ligado, A.C.eixo[0], A.C.eixo[1], A.C.eixo[2], A.C.eixo[3], int32(Algo::CountIf(A.C.b, [](bool b) { return b; }))); });
+	Botao(0); Botao(0); Botao(0); Ve(TEXT("Controle_dois"), [T] { return T->Etapa == 2 && T->Controles == TEXT("tc"); }); Foto(TEXT("Controle_Opcoes"), 0.3f);
 	Botao(0); Ve(TEXT("Controle_conversa"), [T, M] { return !T->bMenu && M->Luta->quemFala >= 0; }, 5.f); Espera(0.3f); Botao(2); Ve(TEXT("Controle_luta"), Fase(dk::Fase::luta), 8.f); Faz([M] { M->Luta->a.pos.set(0, 0, 9); M->Luta->b.pos.set(0, 0, -9); M->Luta->a.guardar(); M->Luta->b.guardar(); M->Entrada->Falso.eixo[1] = -1; }, 0.4f); Ve(TEXT("Controle_move_o_J2"), [M] { return M->Luta->b.pos.z > -8 && M->Luta->a.pos.z > 8.5; }); 
 	Faz([M] { M->Entrada->Falso = dk::Controle(); }); Ve(TEXT("Controle_caiu"), [T, M] { return M->bPausado && T->TituloPainel == TEXT("Controle desconectado"); }); Foto(TEXT("Controle_Caiu"), 0.2f); Faz([M] { M->Entrada->Falso.ligado = true; }); Botao(1); Ve(TEXT("Controle_volta"), [M] { return !M->bPausado; });
 	Botao(9); Ve(TEXT("Controle_pausa"), [T, M] { return M->bPausado && T->CombosDe == 1; }); Foto(TEXT("Controle_Pausa"), 0.2f); Botao(9); Ve(TEXT("Controle_continua"), [M] { return !M->bPausado; });

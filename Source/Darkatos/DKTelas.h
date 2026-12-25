@@ -55,6 +55,7 @@ public:
 	int32 P[2] = { 0, 1 }; FString Controles = TEXT("tt"); bool bControlesNaMao = false;
 	int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
 	bool bAbaCombos = false; int32 CombosDe = 0, VerPad = -1; // VerPad: -1 o aparelho em uso, 0 teclado, 1 controle
+	bool MarcaPS() const; // as telas mostram os botões do PlayStation
 	FString TituloPainel, TituloFim, TextoFim, BotaoFim;
 	TArray<FDKItem> Itens(EDKJanela J);
 	int32& Foco(EDKJanela J) { return Focos[int32(J)]; }
@@ -103,7 +104,7 @@ private:
 	void Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J);
 	void DesenhaMenu(FDKPincel& Pi); void DesenhaTorre(FDKPincel& Pi); void DesenhaEspera(FDKPincel& Pi); void DesenhaJanela(FDKPincel& Pi, EDKJanela J);
 	float Combos(FDKPincel* P, float X, float Y); float Comandos(FDKPincel* P, float X, float Y, float W);
-	bool VendoPad() const; bool MarcaPS() const; int32 DonoDoTeclado() const;
+	bool VendoPad() const; int32 DonoDoTeclado() const;
 	struct FMedida { float X, W, Topo, H, K; }; FMedida Medida(EDKJanela J);
 
 	ADKModo* Modo; TSharedPtr<FDKEntrada> E; bool bPeloMouse = false, bPorPad = false;

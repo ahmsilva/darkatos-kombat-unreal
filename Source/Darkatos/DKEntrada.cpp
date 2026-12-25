@@ -1,4 +1,5 @@
 #include "DKEntrada.h"
+#include "DKControleHid.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
@@ -30,6 +31,17 @@ namespace
 		static const FLeXInput F = [] { void* D = nullptr; for (const TCHAR* N : { TEXT("xinput1_4.dll"), TEXT("xinput9_1_0.dll") }) if (!D) D = FPlatformProcess::GetDllHandle(N); return D ? reinterpret_cast<FLeXInput>(FPlatformProcess::GetDllExport(D, TEXT("XInputGetState"))) : nullptr; }();
 		return F;
 	}
+	bool LerXbox(int32 Qual, dk::Controle& N)
+	{
+		XINPUT_STATE S; FMemory::Memzero(S); if (!XInput() || XInput()(Qual, &S) != ERROR_SUCCESS) return false;
+		N = dk::Controle(); N.ligado = true; const XINPUT_GAMEPAD& G = S.Gamepad; static const WORD Mapa[16] = { XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y, XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, 0, 0, XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB, XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT };
+		for (int32 k = 0; k < 16; k++) N.b[k] = Mapa[k] && (G.wButtons & Mapa[k]);
+		N.b[6] = G.bLeftTrigger > 76; N.b[7] = G.bRightTrigger > 76; // 0,3 do curso
+		auto Eixo = [](SHORT V) { return FMath::Clamp(V / 32767.0, -1.0, 1.0); };
+		N.eixo[0] = Eixo(G.sThumbLX); N.eixo[1] = -Eixo(G.sThumbLY); N.eixo[2] = Eixo(G.sThumbRX); N.eixo[3] = -Eixo(G.sThumbRY); // para cima é negativo, como no navegador
+		return true;
+	}
+	bool Algum(const FDKPad* Pads, int32 Fonte) { for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (Pads[i].Fonte == Fonte) return true; return false; }
 	EDKAcao Pedido(const dk::Controle& C)
 	{
 		if (!C.ligado) return EDKAcao::Nada;
@@ -78,6 +90,7 @@ void FDKEntrada::Ouvir()
 
 void FDKEntrada::Parar()
 {
+	Hid.Reset();
 	if (!bOuvindo || !FSlateApplication::IsInitialized()) return;
 	bOuvindo = false; FSlateApplication& A = FSlateApplication::Get();
 	if (Teclado) if (const TSharedPtr<GenericApplication> W = A.GetPlatformApplication()) static_cast<FWindowsApplication*>(W.Get())->RemoveMessageHandler(*Teclado);
@@ -96,27 +109,37 @@ void FDKEntrada::Ler(float Dt, bool bTodos, const bool (&Usados)[MaxPads])
 {
 	const bool bNaFrente = !FSlateApplication::IsInitialized() || FSlateApplication::Get().IsActive();
 	Procura -= Dt; const bool bProcura = Procura <= 0.f; if (bProcura) Procura = 1.f; // perguntar por um controle desligado é lento: só uma vez por segundo
+	const bool bDeVerdade = !bFalso && !bSoTeste; if (bDeVerdade && !Hid) Hid = MakeUnique<FDKControlesHid>();
+	const TArray<FDKAparelho> Outros = bDeVerdade ? Hid->Agora() : TArray<FDKAparelho>();
+	/* cada controle fica no mesmo lugar enquanto estiver ligado; um novo pega o primeiro vazio */
+	dk::Controle Lido[MaxPads];
 	for (int32 i = 0; i < MaxPads; i++)
 	{
-		FDKPad& P = Pads[i]; P.Antes = P.C; const bool bTinha = P.C.ligado; dk::Controle N;
-		if (bFalso && i == 0) N = Falso;
-		else if (!bFalso && !bSoTeste && XInput() && (bTinha || bProcura))
+		FDKPad& P = Pads[i]; bool bTem = false;
+		if (bFalso && i == 0) { Lido[0] = Falso; bTem = Falso.ligado; P.Fonte = -1; P.bPlaystation = bFalsoPS; P.Nome = bFalsoPS ? TEXT("DualSense") : TEXT("Controle de Xbox"); }
+		else if (bDeVerdade && P.Fonte >= 100) { if (const FDKAparelho* A = Outros.FindByPredicate([&P](const FDKAparelho& Q) { return Q.Id == P.Fonte; })) { Lido[i] = A->C; bTem = A->C.ligado; } }
+		else if (bDeVerdade && P.Fonte >= 0) bTem = LerXbox(P.Fonte, Lido[i]);
+		if (!bTem) P.Fonte = -1;
+	}
+	auto Ocupar = [&](int32 Fonte, const dk::Controle& C, const FString& Nome, bool bPS)
+	{
+		for (const FDKPad& P : Pads) if (P.Fonte == Fonte) return;
+		for (int32 i = 0; i < MaxPads; i++) if (FDKPad& P = Pads[i]; P.Fonte < 0) { P.Fonte = Fonte; P.Nome = Nome; P.bPlaystation = bPS; Lido[i] = C; return; }
+	};
+	if (bDeVerdade)
+	{
+		if (bProcura) for (int32 k = 0; k < 4; k++) if (dk::Controle C; !Algum(Pads, k) && LerXbox(k, C)) Ocupar(k, C, TEXT("Controle de Xbox"), false);
+		for (const FDKAparelho& A : Outros) if (A.C.ligado) Ocupar(A.Id, A.C, A.Nome, A.bPlaystation);
+	}
+	for (int32 i = 0; i < MaxPads; i++)
+	{
+		FDKPad& P = Pads[i]; P.Antes = P.C; const bool bTinha = P.C.ligado; dk::Controle N = Lido[i]; if (!bNaFrente && bDeVerdade) { N = dk::Controle(); N.ligado = Lido[i].ligado; }
+		P.C = N;
+		if (N.ligado != bTinha)
 		{
-			XINPUT_STATE S; FMemory::Memzero(S);
-			if (XInput()(i, &S) == ERROR_SUCCESS)
-			{
-				N.ligado = true;
-				if (bNaFrente)
-				{
-					const XINPUT_GAMEPAD& G = S.Gamepad; static const WORD Mapa[16] = { XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y, XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER, 0, 0, XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB, XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT };
-					for (int32 k = 0; k < 16; k++) N.b[k] = Mapa[k] && (G.wButtons & Mapa[k]);
-					N.b[6] = G.bLeftTrigger > 76; N.b[7] = G.bRightTrigger > 76; // 0,3 do curso
-					auto Eixo = [](SHORT V) { return FMath::Clamp(V / 32767.0, -1.0, 1.0); };
-					N.eixo[0] = Eixo(G.sThumbLX); N.eixo[1] = -Eixo(G.sThumbLY); N.eixo[2] = Eixo(G.sThumbRX); N.eixo[3] = -Eixo(G.sThumbRY); // para cima é negativo, como no navegador
-				}
-			}
+			bMudouPads = true; Aviso = P.Nome + (N.ligado ? TEXT(" conectado") : TEXT(" desconectado")); AvisoEm = FPlatformTime::Seconds();
+			if (N.ligado && (bTodos || Usados[i]) && (PadUsado == i || !Pads[PadUsado].C.ligado)) { PadUsado = i; bControle = bMudouAparelho = true; } // ligou o controle: as telas já mostram os botões dele
 		}
-		P.C = N; if (N.ligado != bTinha) bMudouPads = true;
 		if (!N.ligado || !(bTodos || Usados[i])) continue;
 		bool bMexe = false; for (bool b : N.b) bMexe |= b; for (double e : N.eixo) bMexe |= FMath::Abs(e) > 0.5;
 		if (bMexe) { UltimoPad = FPlatformTime::Seconds(); if (!bControle || PadUsado != i) bMudouAparelho = true; bControle = true; PadUsado = i; }
