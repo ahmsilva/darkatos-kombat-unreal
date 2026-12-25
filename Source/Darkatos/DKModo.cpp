@@ -145,6 +145,7 @@ void ADKModo::Montar(const dk::Opcoes& Op)
 	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Arena->Reiniciar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
 	Luta = MakeShared<dk::Partida>(*DK::Dados(), Op, Jogador->Corpo(), Rival->Corpo(), *Liga, false);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
+	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) ADKBoneco::EnsombrarLutador(Q, Q->Malha, !Q->L->cfg.sombra.empty());
 	for (dk::Entrada& E : Luta->entradas) E.classico = Telas->Aj.bClassico;
 }
 void ADKModo::Parar() { dk::Opcoes Op = Luta->op; Op.dois = Op.chefe = Op.demo = false; Op.bate = -1; Op.couro = 1; Montar(Op); }
@@ -235,7 +236,11 @@ void ADKModo::Lutar(float Dt, float Real)
 	}
 	const float DtFx = Antes > 0 ? Dt * 0.3f : DtLuta; const FDKCamera& C0 = *Cams[0];
 	Luta->tremor *= FMath::Exp(-DtFx * 6.0); Efeitos->Clarao *= FMath::Exp(-FMath::Min(Dt, 0.05f) * 5.f);
-	Cena->Mostrar(Luta->cena.get(), Luta->entre); Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Atualizar(DtFx);
+	Cena->Mostrar(Luta->cena.get(), Luta->entre); if (const FVector P = C0.Lugar; !Luta->b.cfg.sombra.empty() && !(Luta->cena && !Luta->cena->visivel[1])) for (int32 l : { 1, -1 }) // os olhos do chefão, em brasa quando estão de frente para a câmera
+	{
+		const FVector O = Rival->Olho(l), D = P - O; if (FVector::DotProduct(D, Rival->GetActorForwardVector()) > 0) Efeitos->Ponto(FVector3f((O + D * FMath::Min(0.3, 9.0 / FMath::Max(D.Size(), 1.0))) / 100), DK::Cor(Luta->b.cfg.corRaio), 0.16f);
+	}
+	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Atualizar(DtFx);
 	Arena->Luz(Luta->cena.get()); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N)); Som->Reger(*this); Som->Tick(Real);
 	if (Telas) Telas->Placar.Passo(*this, bPausado ? 0.f : Dt);
 }

@@ -64,7 +64,7 @@ FDKTintas::FDKTintas()
 	for (int32 i = 0; i < 4; i++)
 	{
 		const FString A = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fontes") / Arquivos[i]);
-		if (IFileManager::Get().FileExists(*A)) Fontes[i] = MakeShared<FCompositeFont>(FName(Arquivos[i]), A, EFontHinting::Default, EFontLoadingPolicy::LazyLoad); else bFontes = false;
+		if (IFileManager::Get().FileExists(*A)) Fontes[i] = MakeShared<FCompositeFont>(FName(Arquivos[i]), A, EFontHinting::None, EFontLoadingPolicy::LazyLoad); else bFontes = false;
 	}
 	UE_LOG(LogTemp, Display, TEXT("Darkatos: letras das telas: %s"), bFontes ? TEXT("as quatro abertas") : TEXT("faltou alguma, usando a do Unreal"));
 	Tinta = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Tinta.M_Tinta"))); Riscos = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Riscos.M_Riscos")));
@@ -254,6 +254,7 @@ float FDKPincel::Mede(const FString& S, const FDKLetra& L)
 {
 	if (S.IsEmpty()) return 0.f; const TSharedRef<FSlateFontMeasure> M = FSlateApplication::Get().GetRenderer()->GetFontMeasureService(); const FSlateFontInfo F = Letra(L, 0.f, FLinearColor::Black);
 	FString Limpo; float W = 0.f; for (TCHAR C : S) if (EhSimbolo(C)) W += L.Tam * (C == TEXT('∞') ? 0.8f : 0.62f); else Limpo += C;
+	if (Limpo.EndsWith(TEXT(" "))) return W + float(M->Measure(Limpo + TEXT("|"), F).X - M->Measure(TEXT("|"), F).X) * 0.5f; // o Unreal não conta os espaços do fim
 	return W + (Limpo.IsEmpty() ? 0.f : float(M->Measure(Limpo, F).X) * 0.5f);
 }
 void FDKPincel::Escreve(const FString& S, float X, float Yc, const FDKLetra& T)

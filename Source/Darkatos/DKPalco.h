@@ -30,6 +30,8 @@ public:
 	FString Quem; float Altura = 1.8f; bool bSombra = false;
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Malha;
 	/** o chefão da torre: pinta de sombra o corpo, a capa e a espada */
+	/** o mesmo, no lutador de verdade: o chefão é escuro com a beirada em brasa */
+	static void EnsombrarLutador(const AActor* Quem, USkeletalMeshComponent* M, bool bLiga);
 	static void Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha);
 private:
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;

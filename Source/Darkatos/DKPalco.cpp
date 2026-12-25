@@ -41,6 +41,11 @@ ADKBoneco::ADKBoneco()
 }
 TArray<UPrimitiveComponent*> ADKBoneco::Pecas() const { return { Malha.Get(), Capa.Get(), Bainha.Get(), Espada.Get() }; }
 
+void ADKBoneco::EnsombrarLutador(const AActor* Quem, USkeletalMeshComponent* M, bool bLiga)
+{
+	UStaticMeshComponent* P[2] = { nullptr, nullptr }; TInlineComponentArray<UStaticMeshComponent*> L(Quem); for (UStaticMeshComponent* C : L) if (C->GetFName() == "Espada") P[0] = C; else if (C->GetFName() == "Bainha") P[1] = C;
+	if (UDKCapa* C = Quem->FindComponentByClass<UDKCapa>(); C && P[0] && P[1]) Ensombrar(bLiga, M, C, P[0], P[1]);
+}
 void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha)
 {
 	UMaterialInterface* M = bLiga ? DK::Material(TEXT("M_Sombra")) : nullptr;
@@ -72,7 +77,7 @@ ADKPalco::ADKPalco()
 	RootComponent = CreateDefaultSubobject<USceneComponent>("Meio");
 	Camera = CreateDefaultSubobject<USceneCaptureComponent2D>("Camera"); Camera->SetupAttachment(RootComponent);
 	Camera->bCaptureEveryFrame = Camera->bCaptureOnMovement = false; Camera->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR; Camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList; Camera->bUseCustomProjectionMatrix = true;
-	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable); Sol->SetVisibility(false);
+	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable); Sol->SetVisibility(false); Sol->SetLightSourceAngle(0.f); // sombra de beirada dura: a macia precisa de muitos quadros para não granular, e aqui cada foto é um quadro só
 	Contraluz = CreateDefaultSubobject<UPointLightComponent>("Contraluz"); Contraluz->SetupAttachment(RootComponent); Contraluz->SetMobility(EComponentMobility::Movable); Contraluz->SetVisibility(false);
 	Contraluz->IntensityUnits = ELightUnits::Candelas; Contraluz->SetAttenuationRadius(1200.f); Contraluz->SetCastShadows(false);
 	for (ULightComponent* L : { static_cast<ULightComponent*>(Sol.Get()), static_cast<ULightComponent*>(Contraluz.Get()) }) { L->LightingChannels.bChannel0 = false; L->LightingChannels.bChannel1 = true; }
@@ -124,7 +129,7 @@ bool ADKPalco::Retratar()
 	const FString Chave = Fila[0], Id = Chave.StartsWith(TEXT("darkatos_")) ? Chave.Mid(9) : Chave; ADKBoneco* B = Bonecos[0]; const dk::Ficha* F = DK::Dados()->ficha(DK::Simples(Id)); bVitrine = false; Mostrando[0].Reset();
 	if (Espera == 0) { B->Vestir(Id == Chave ? *F : dk::chefao(*F)); B->SetActorLocation(No(0, 0, 0)); Virar(B, 0, 1); if (Id == TEXT("dedos")) B->Pose(TEXT("Pose_Heroi")); else B->Pose(TEXT("Repouso"), 0.f); }
 	B->Mostrar(1.f / 60); if (++Espera < 12) return true;
-	const FVector H = B->Cabeca() + FVector(0, 0, 7); FTiro T; T.Fov = 20.f; T.X0 = -1.25f; T.X1 = 1.25f; T.Olho = H + Vai(0.35, 0.05, 1.35); T.SolAlvo = H; T.SolDe = H + Vai(2, 3, 4); T.Sol = 2.4f; T.Ceu = 1.7f;
+	const FVector H = B->Cabeca() + FVector(0, 0, 7); FTiro T; T.Fov = 20.f; T.X0 = -1.25f; T.X1 = 1.25f; T.Olho = H + Vai(0.35, 0.05, 1.35); T.SolAlvo = H; T.SolDe = H + Vai(2, 3, 4); T.Sol = 2.1f; T.Ceu = 1.f;
 	UTextureRenderTarget2D* R = Tela(480, 384); Camera->SetWorldLocationAndRotation(T.Olho, (H - T.Olho).Rotation()); Tirar(B, R, T); Retratos.Add(Chave, R);
 	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
 	Fila.RemoveAt(0); Espera = 0; return true;
@@ -150,7 +155,7 @@ void ADKPalco::Preparar(int32 i, float Larg, float Escala)
 {
 	FVector2D T(1920, 1080); if (const UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(T);
 	// a foto é maior que o lugar dela na tela: encolher alisa as beiradas
-	const float K = (DKQualidade::Atual() == 0 ? 1.f : T.Y > 1200 ? 1.5f : 2.f) * Escala; const int32 A = FMath::Clamp(FMath::RoundToInt(T.Y * K / 8) * 8, 256, 2880), L = FMath::Clamp(FMath::RoundToInt(A * Larg / 1080 / 8) * 8, 64, 4096);
+	const float K = (DKQualidade::Atual() == 0 ? 1.5f : T.Y > 1200 ? 1.5f : 2.f) * Escala; const int32 A = FMath::Clamp(FMath::RoundToInt(T.Y * K / 8) * 8, 256, 2880), L = FMath::Clamp(FMath::RoundToInt(A * Larg / 1080 / 8) * 8, 64, 4096);
 	if (!Alvos[i]) Alvos[i] = Tela(L, A); else if (Alvos[i]->SizeX != L || Alvos[i]->SizeY != A) Alvos[i]->ResizeTarget(L, A);
 	Fotos[i]->SetTextureParameterValue("Foto", Alvos[i]); LFoto[i] = Larg;
 }
@@ -171,8 +176,9 @@ void ADKPalco::Vitrine(float Dt, float Larg)
 	if (bEmPe) { LFoto[1] = 0; return; }
 	{
 		FTiro T; const FVector C = Bonecos[1]->Cabeca(); const double e = F1->altura / 1.8; T.Olho = C + Vai(0, 0.045 * e, 0.93 * e); T.SolAlvo = C; T.SolDe = C + Vai(-13, 9, 12); T.Sol = 2.7f * Luz; T.Ceu = 0.05f + 0.42f * Luz; T.Contra = C + Vai(-0.6, 0.35, -0.5); T.CorContra = Beira(F1); T.ForcaContra = 3.5f * Luz;
+		Sol->SetCastShadows(false); // tão de perto, a sombra do nariz sai serrilhada
 		const float Meio = 0.9f * Larg, E = 1000.f, D = Larg - Meio; T.X0 = -E / 540; T.X1 = D / 540; XFoto[1] = Meio - E + (Vem + Sai) * 0.5f * Larg; Preparar(1, E + D, 0.75f);
-		Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[1], Alvos[1], T);
+		Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[1], Alvos[1], T); Sol->SetCastShadows(true);
 	}
 }
 

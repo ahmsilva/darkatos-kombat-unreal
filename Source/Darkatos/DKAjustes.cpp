@@ -12,7 +12,8 @@ bool FDKAjustes::Teste() { static const bool b = FParse::Param(FCommandLine::Get
 void FDKAjustes::Abrir()
 {
 	const dk::Dados* D = DK::Dados(); if (!D) return;
-	const FString A = Arquivo(); FString S; int32 N = 0; float F = 0.f;
+	const FString A = Arquivo(); if (Teste() && !GConfig->FindConfigFile(A)) GConfig->Add(A, FConfigFile()); // o Unreal não grava em arquivo que não conhece
+	FString S; int32 N = 0; float F = 0.f;
 	for (int32 i = 0; i < 2; i++) if (GConfig->GetString(Secao, *FString::Printf(TEXT("Lutador%d"), i + 1), S, A) && D->ficha(DK::Simples(S))) P[i] = S;
 	if (GConfig->GetString(Secao, TEXT("Nivel"), S, A) && D->nivel(DK::Simples(S))) Nivel = S;
 	if (GConfig->GetString(Secao, TEXT("NivelLuta"), S, A) && D->nivel(DK::Simples(S)) && S != TEXT("treino")) NivelLuta = S;
