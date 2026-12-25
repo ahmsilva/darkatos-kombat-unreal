@@ -21,7 +21,7 @@ USoundSubmix* UDKSom::Mesa(const TCHAR* Nome, USoundSubmix* Mae, bool bAperto, f
 	if (bAperto)
 	{
 		USubmixEffectDynamicsProcessorPreset* P = NewObject<USubmixEffectDynamicsProcessorPreset>(M); FSubmixEffectDynamicsProcessorSettings C; C.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor; C.PeakMode = ESubmixEffectDynamicsPeakMode::Peak;
-		C.ThresholdDb = Limiar + Joelho / 2; C.KneeBandwidthDb = Joelho; C.Ratio = Razao; C.AttackTimeMsec = Ataque; C.ReleaseTimeMsec = Solta; C.OutputGainDb = Ganho; P->SetSettings(C); M->SubmixEffectChain.Add(P); // no navegador o joelho começa no limiar; aqui fica em volta dele
+		C.ThresholdDb = Limiar + Joelho / 2; C.KneeBandwidthDb = Joelho; C.Ratio = Razao; C.AttackTimeMsec = Ataque; C.ReleaseTimeMsec = Solta; C.LookAheadMsec = 6.f; C.OutputGainDb = Ganho; P->SetSettings(C); M->SubmixEffectChain.Add(P); // no navegador o joelho começa no limiar; aqui fica em volta dele
 	}
 	if (Freq > 0.f) { USubmixEffectSubmixEQPreset* P = NewObject<USubmixEffectSubmixEQPreset>(M); FSubmixEffectSubmixEQSettings C; FSubmixEffectEQBand B; B.bEnabled = true; B.Frequency = Freq; B.Bandwidth = Banda; B.GainDb = Corte; C.EQBands.Add(B); P->SetSettings(C); M->SubmixEffectChain.Add(P); }
 	A->RegisterSoundSubmix(M, true); return M;
