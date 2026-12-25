@@ -1,1 +1,3 @@
-float r = length(UV), w = 0.03 + onda * 0.07, k = (1 - K.sv(0, w, abs(r - onda))) * (0.6 + 0.6 * E.n3(float3(E.rumo(UV) * 9, 1))); Alfa = saturate(k * (1 - K.sv(0.45, 1, onda)) * step(0.001, onda)); return E.tela(lerp(float3(1, 0.45, 0.12), float3(1, 0.95, 0.8), saturate(k))) * 2.4 * Alfa;
+// onda de choque que varre o espaço no plano da explosão: um fio claro na frente e um rastro de poeira em brasa atrás
+float r = length(UV), g = E.n3(float3(E.rumo(UV) * 9, 1)), f = E.n3(float3(E.rumo(UV) * 34, r * 5)), x = onda - r + (g - 0.5) * 0.02, fio = exp(-abs(x) / (0.006 + 0.012 * onda)), cauda = step(0, x) * exp(-x / (0.05 + 0.1 * onda)) * (0.15 + 0.85 * f * f), some = (1 - K.sv(0.45, 1, onda)) * step(0.001, onda);
+Alfa = saturate(cauda * 0.35) * some; return (float3(1, 0.72, 0.42) * fio * (0.4 + 0.9 * g) * 1.6 + float3(1, 0.24, 0.05) * cauda * 0.8) * some;

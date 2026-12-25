@@ -8,4 +8,6 @@ if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o 
 	float w = K.rn(e + T * 0.2) * 0.55 + K.rn(e * 2.3 - T * 0.3) * 0.3 + K.rn(e * 5) * 0.15;
 	float3 z = lerp(float3(0.02, 0.012, 0.05), float3(0.17, 0.09, 0.34), K.sv(0.35, 0.75, w)); z += float3(0.55, 0.3, 1) * K.sv(0.93, 1, y) * 0.7 * step(0.45, w); z = lerp(z, float3(0.32, 0.14, 0.55), (1 - K.sv(0, 0.12, y)) * 0.6); c = lerp(c, z, Tempestade);
 }
+if (Brasa > 0 && View.RenderingReflectionCaptureMask < 0.5) // o chão aberto tinge o céu de baixo para cima; a cor da luz do céu quem muda é DKArena
+	c = lerp(c, (CorBrasa + 0.07) * (0.16 + 0.95 * dot(c, float3(0.3, 0.5, 0.2))), Brasa * lerp(0.85, 0.5, K.sv(0, 0.6, v.y)));
 return c;

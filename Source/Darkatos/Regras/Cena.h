@@ -43,6 +43,18 @@ struct Fera
 	static Fera entre(const Fera& x, const Fera& y, double u);
 };
 
+/** O chão que um especial abre: cratera quando a e b estão juntos, vala quando estão separados. Metros. A Cena decide; DKRuina.cpp mostra */
+struct Ruina
+{
+	bool viva = false; V a, b, tomba; std::string cor = "#ff3a0a";              // tomba: quanto o fundo sai de baixo da boca (poço inclinado)
+	double semente = 0, corte = 0, piso = 1, fundo = 0, raso = 1, regiao = 0;   // raio da boca, raio do fundo, fundura, quanto a vala já tem na ponta a, raio do chão partido em placas
+	double calor = 0, racha = 0, acende = 0, arranca = 0, ergue = 0;            // brasa de 0 a 1, alcance das rachaduras, luz delas, placas da beira levantadas, altura das que flutuam
+	double queima = 0, queimado = 0, fecha = 0, vidro = 0, eletrico = 0;        // raio e força da queimada, 0 aberto e 1 assentado, rocha virando vidro, raios nas fendas
+	/** fundura de agora: o chão sobe de volta enquanto a ruína assenta */
+	double fundura() const;
+	static Ruina entre(const Ruina& x, const Ruina& y, double u);
+};
+
 /** o espaço das cenas finais, bem longe da arena */
 enum class Espaco { nenhum, terra, lua, sol, noite };
 
@@ -67,6 +79,9 @@ public:
 	bool visivel[2] = { true, true };
 	double nublado = 0, tNublado = 0;
 	bool ceu = true, luzPropria = false; double sol = 2.6, luzCeu = 1.5;                               // luzPropria: a cena manda na luz em vez do céu
+	/** luz que sobe do chão aberto: DKArena tinge com ela a névoa, o céu e a sombra. forca de 0 a 1 */
+	struct { double forca = 0; V onde; std::string cor = "#ff3a0a"; } brasa;
+	Ruina ruina, ruinaAntes;
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
 	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
@@ -128,6 +143,17 @@ private:
 	void brilho(const V& p, const V& vel, const std::string& cor, double tam, double vida) { jogo.saida.brilho(p, vel, cor, tam, vida); }
 	void poeira(const V& p, const V& vel, const char* cor, double tam, double vida, double cresce, double alfa) { jogo.saida.poeira(p, vel, cor, tam, vida, cresce, alfa); }
 	void faiscarFera(int n);
+	/* chão aberto. Pedidos repetidos no mesmo lugar prolongam o efeito, mas estouram de novo: nunca a cada passo */
+	void abre(const V& p, const V& q, const char* cor, double regiao);
+	void assenta(double x) { ruina.fecha = x; ruina.calor = std::fmin(ruina.calor, 1 - x); ruina.acende = std::fmin(ruina.acende, 1 - x * 0.85); brasa.forca = std::fmin(brasa.forca, 1 - x); }
+	V epicentro() const { V p = ruina.viva && qual != flash ? ruina.b : v.pos; p.y = 0; return p; }
+	/** quem estava no buraco sai voando de de até ate, puxado para o ponto topo no meio do caminho; u de 0 a 1 */
+	void voa(double u, const V& topo);
+	void geiser(const V& p, double alt, double boca, const std::string& cor) { jogo.saida.efeito(Fx::Geiser, p, {}, cor, alt, boca); }
+	void detritos(const V& p, const V& ate_, const std::string& cor, double tam, int quantos) { jogo.saida.efeito(Fx::Detritos, p, ate_, cor, tam, quantos); }
+	void brasas(const V& p, const std::string& cor, double raio, int quantas) { jogo.saida.efeito(Fx::Brasas, p, {}, cor, raio, quantas); }
+	void fumaceira(const V& p, double raio, double dura, const char* cor = "#4a3a30") { jogo.saida.efeito(Fx::Fumaceira, p, {}, cor, raio, dura); }
+	void poRasteiro(const V& p, double raio, double dura, const char* cor = "#b0906b") { jogo.saida.efeito(Fx::PoRasteiro, p, {}, cor, raio, dura); }
 	/* roteiros: ini_ e passo_ de cada cena */
 	void iniTempestade(); void passoTempestade(double k, double dt);
 	void iniAco(); void passoAco(double k, double dt);
@@ -145,7 +171,7 @@ private:
 	double vozEm = -1; bool temVoz = true;
 	V p0, alto, casa, chao, de, ate, d3, va, a1, alvoRaio, rOrig, rDir;
 	int n = -1, ang = -99, ang2 = -99, longeE = -1, passoF = 0;
-	double tick = 0, y0 = 0, luz = 0;
+	double tick = 0, tickR = 0, y0 = 0, luz = 0; int vez = 0;
 	bool som = false, berrou = false, bateu = false, foi = false, caiu = false, vira = false, forte = false, guardou = false, apagou = false;
 	std::vector<Alvo> pedras;
 };

@@ -165,7 +165,14 @@ private:
 };
 
 /* ---------- o que a luta pede para a tela e o som ---------- */
-enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana };
+enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana,
+	/* destruição do cenário, só nas cenas; tamanhos em metros, `tamanho` e `outro` são os dois últimos números de Saida::efeito */
+	Geiser,      // coluna que jorra do chão; tamanho = altura, outro = raio da boca
+	Detritos,    // blocos grandes arrancados do chão; tamanho = lado médio do bloco, outro = quantos; `ate` = para onde voam (igual a `onde`: para todo lado)
+	Brasas,      // brasas e cinza subindo devagar; tamanho = raio da área, outro = quantas
+	Fumaceira,   // coluna de fumaça que fica no ar; tamanho = raio, outro = segundos
+	PoRasteiro   // anel de poeira que corre pelo chão; tamanho = raio final, outro = segundos
+};
 struct Saida
 {
 	virtual ~Saida() = default;

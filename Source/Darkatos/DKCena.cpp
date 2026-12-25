@@ -22,7 +22,7 @@ ADKCena::ADKCena()
 	for (int32 i = 0; i < NPecas; i++) { UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Peca%d"), i)); Preparar(C); Pecas.Add(C); }
 	auto Poe = [this](int32 i, double Tam, double Z = 0, int32 Ordem = 0) { Pecas[i]->SetRelativeScale3D(FVector(Tam)); Pecas[i]->SetRelativeLocation(DK::Lugar({ 0, 0, Z })); Pecas[i]->SetTranslucentSortPriority(Ordem); };
 	using dk::Cena;
-	Poe(Estrelas, RCeu); Poe(Terra, Cena::RT); Poe(Cascalho, Cena::RT); Poe(Halo, Cena::RT * 1.5, -8, -2); Poe(FogoTerra, Cena::RT * 4, 0, 3); Poe(Anel, Cena::RT * 7, 0, 4); Pecas[Anel]->SetRelativeRotation(Encaixe(dk::Eixos::de({}, -1.25, 0.22)).GetRotation());
+	Poe(Estrelas, RCeu); Poe(Terra, Cena::RT); Poe(Cascalho, Cena::RT); Poe(Halo, Cena::RT * 3, -8, -2); Poe(FogoTerra, Cena::RT * 4, 0, 3); Poe(Anel, Cena::RT * 7, 0, 4); Pecas[Anel]->SetRelativeRotation(Encaixe(dk::Eixos::de({}, -1.25, 0.22)).GetRotation());
 	Poe(Lua, Cena::RL); Poe(ClaraoLua, Cena::RL * 4, -Cena::RL, -2); Poe(Sol, Cena::RS); Poe(Coroa, Cena::RS * 3, -4, -2);
 	Pecas[Terra]->SetBoundsScale(6.f); Pecas[Cascalho]->SetBoundsScale(6.f);
 	Corpo = CreateDefaultSubobject<UProceduralMeshComponent>("Dragao"); Preparar(Corpo); Corpo->SetUsingAbsoluteLocation(true); Corpo->SetUsingAbsoluteRotation(true); Corpo->SetUsingAbsoluteScale(true);
@@ -89,7 +89,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre)
 {
 	using dk::Espaco;
 	const Espaco E = C ? C->espaco : Espaco::nenhum; const bool bTerra = E == Espaco::terra, bLua = C && E != Espaco::nenhum && C->astro.lua, bSol = C && E != Espaco::nenhum && C->astro.sol;
-	const bool bVe[NPecas] = { E != Espaco::nenhum, bTerra, bTerra && C->terra.ex > 0, bTerra && C->terra.ex <= 0.001, bTerra && C->terra.fogo > 0.002, bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua, bLua && C->astro.clarao, bSol, bSol };
+	const bool bVe[NPecas] = { E != Espaco::nenhum, bTerra, bTerra && (C->terra.ex > 0 || C->terra.racha > 0.05), bTerra && C->terra.ex <= 0.001, bTerra && C->terra.ex > 0, bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua, bLua && C->astro.clarao, bSol, bSol };
 	for (int32 i = 0; i < NPecas; i++) if (Pecas[i]->IsVisible() != bVe[i]) Pecas[i]->SetVisibility(bVe[i]);
 	const bool bFera = C && C->fera.visivel; if (Corpo->IsVisible() != bFera) Corpo->SetVisibility(bFera);
 	if (!C) return;
@@ -100,9 +100,11 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre)
 		Numero(Estrelas, "t", bTerra ? C->terra.t : C->astro.t); Numero(Estrelas, "brilho", bTerra ? 1 : C->astro.brilho);
 		if (bTerra)
 		{
-			const auto& T = C->terra; for (int32 i : { Terra, FogoTerra }) Numero(i, "t", T.t - Falta);
-			for (int32 i : { Terra, Halo }) { Numero(i, "racha", T.racha); Numero(i, "ex", T.ex); }
-			Numero(Terra, "giro", T.giro); Numero(Cascalho, "ex", T.ex); Numero(FogoTerra, "fogo", T.fogo); Numero(FogoTerra, "raioF", T.raioF); Numero(Anel, "onda", T.onda);
+			const auto& T = C->terra; const double Ex = T.ex > 0 ? FMath::Max(T.ex - Falta, 0.002) : 0; // segundos desde a explosão
+			for (int32 i : { Terra, Cascalho, FogoTerra }) { Numero(i, "t", T.t - Falta); Numero(i, "fogo", T.fogo); }
+			for (int32 i : { Terra, Cascalho, Halo }) { Numero(i, "racha", T.racha); Numero(i, "ex", Ex); }
+			for (int32 i : { Terra, Cascalho }) Numero(i, "giro", T.giro);
+			Numero(FogoTerra, "ex", Ex); Numero(FogoTerra, "raioF", T.raioF); Numero(Anel, "onda", T.onda);
 		}
 		Numero(Lua, "giro", C->astro.giro); for (int32 i : { Sol, Coroa }) { Numero(i, "t", C->astro.t - Falta); Numero(i, "apaga", C->astro.apaga); }
 		Numero(Sol, "furo", C->astro.furo); if (Mats[Sol]) Mats[Sol]->SetVectorParameterValue("alvo", FLinearColor(C->astro.alvo.x, C->astro.alvo.y, C->astro.alvo.z));

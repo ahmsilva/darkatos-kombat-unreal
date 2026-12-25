@@ -5,11 +5,13 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
@@ -21,6 +23,7 @@ namespace
 {
 	constexpr float ForcaSol = 2.6f, ForcaCeu = 1.25f;
 	FLinearColor Hex(const char* H) { return DK::Cor(H); }
+	const char* const CorDoChao = "#8a8468"; // a luz que volta do chão
 }
 
 ADKArena::ADKArena()
@@ -37,10 +40,19 @@ ADKArena::ADKArena()
 
 	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable);
 	Sol->SetRelativeRotation(FVector(-45, -35, -60).Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(Hex("#fff1d0"));
+	Sol->LightSourceAngle = 1.5f; // sol um pouco maior que o de verdade: a sombra nasce firme no pé e amacia com a distância (uns 10 cm de borda a 4 m)
+	Sol->ContactShadowLength = 12.f; Sol->ContactShadowLengthInWS = true; Sol->ContactShadowCastingIntensity = 0.5f; Sol->ContactShadowNonCastingIntensity = 0.35f; // contato fino sob pés e pedras; o segundo número é do capim, que não projeta sombra comum
+	Sol->VolumetricScatteringIntensity = 2.2f; // raios de sol entre as pedras
 	LuzCeu = CreateDefaultSubobject<USkyLightComponent>("LuzCeu"); LuzCeu->SetupAttachment(RootComponent); LuzCeu->SetMobility(EComponentMobility::Movable); LuzCeu->bRealTimeCapture = true; LuzCeu->SetIntensity(ForcaCeu);
-	LuzCeu->bLowerHemisphereIsBlack = true; LuzCeu->LowerHemisphereColor = Hex("#8a8468"); // a luz que volta do chão
+	LuzCeu->bLowerHemisphereIsBlack = true; LuzCeu->LowerHemisphereColor = Hex(CorDoChao);
 	Nevoa = CreateDefaultSubobject<UExponentialHeightFogComponent>("Nevoa"); Nevoa->SetupAttachment(RootComponent);
 	Nevoa->SetFogDensity(0.046f); Nevoa->SetFogHeightFalloff(0.001f); Nevoa->SetStartDistance(14000.f); Nevoa->SetFogCutoffDistance(86000.f); Nevoa->SetFogInscatteringColor(Hex("#a9bccf")); Nevoa->SetDirectionalInscatteringColor(FLinearColor::Black);
+	// a volumétrica para em 80 m: assim ela nunca passa dos 140 m onde a de cima começa, e o fundo continua como foi calibrado. Quase tudo que se vê dela vem da Bruma
+	Nevoa->SetVolumetricFog(true); Nevoa->SetVolumetricFogDistance(8000.f); Nevoa->SetVolumetricFogExtinctionScale(0.1f); Nevoa->SetVolumetricFogScatteringDistribution(0.35f); Nevoa->SetVolumetricFogAlbedo(FColor(222, 230, 240));
+	Bruma = Peca(TEXT("Bruma"), false); Bruma->SetReceivesDecals(false); Bruma->bAffectDistanceFieldLighting = false; Bruma->bAffectDynamicIndirectLighting = false;
+	Bruma->SetRelativeLocation(FVector(0, 0, 1000)); Bruma->SetRelativeScale3D(FVector(280, 280, 32)); // de 6 m abaixo do chão a 26 m de altura
+	LuzBrasa = CreateDefaultSubobject<UPointLightComponent>("LuzBrasa"); LuzBrasa->SetupAttachment(RootComponent); LuzBrasa->SetMobility(EComponentMobility::Movable); LuzBrasa->SetCastShadows(false); LuzBrasa->SetIntensityUnits(ELightUnits::Candelas); LuzBrasa->SetIntensity(0.f);
+	LuzBrasa->SetAttenuationRadius(2800.f); LuzBrasa->SetSourceRadius(80.f); LuzBrasa->SetSpecularScale(0.3f); LuzBrasa->SetVolumetricScatteringIntensity(1.5f); LuzBrasa->SetVisibility(false);
 	Imagem = CreateDefaultSubobject<UPostProcessComponent>("Imagem"); Imagem->SetupAttachment(RootComponent); Imagem->bUnbound = true;
 	FPostProcessSettings& S = Imagem->Settings;
 	S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureBias = S.bOverride_AutoExposureApplyPhysicalCameraExposure = true; S.AutoExposureMethod = AEM_Manual; S.AutoExposureBias = 0.f; S.AutoExposureApplyPhysicalCameraExposure = false;
@@ -53,7 +65,8 @@ void ADKArena::BeginPlay()
 	auto Vestir = [this](UStaticMeshComponent* C, UStaticMesh* M, const TCHAR* Mat) { UMaterialInterface* X = DK::Material(Mat); Faltando += !M + !X; C->SetStaticMesh(M); C->SetMaterial(0, X); };
 	Vestir(Ceu, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")), TEXT("M_Ceu")); MatCeu = Ceu->CreateDynamicMaterialInstance(0);
 	Vestir(Mar, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), TEXT("M_Mar"));
-	Vestir(Chao, DK::Forma(TEXT("SM_Chao")), TEXT("M_Chao")); Vestir(Montanhas, DK::Forma(TEXT("SM_Montanhas")), TEXT("M_Montanhas")); Vestir(Capim, DK::Forma(TEXT("SM_Tufo")), TEXT("M_Capim"));
+	Vestir(Chao, DK::Forma(TEXT("SM_Chao")), TEXT("M_Chao")); MatChao = Chao->CreateDynamicMaterialInstance(0); Vestir(Montanhas, DK::Forma(TEXT("SM_Montanhas")), TEXT("M_Montanhas")); Vestir(Capim, DK::Forma(TEXT("SM_Tufo")), TEXT("M_Capim"));
+	if (DK::Material(TEXT("M_Nevoa"))) { Vestir(Bruma, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), TEXT("M_Nevoa")); MatBruma = Bruma->CreateDynamicMaterialInstance(0); } else Faltando++; // sem o material a caixa apareceria inteira: fica sem forma
 	if (UMaterialInterface* M = DK::Material(TEXT("M_Imagem"))) Imagem->Settings.AddBlendable(M, 1.f); else Faltando++;
 
 	FString Texto; TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* L = nullptr; // sete números por tufo: x, z, giro, tamanho e cor
@@ -78,7 +91,7 @@ void ADKArena::Montar(const dk::Partida& P)
 	}
 }
 
-void ADKArena::Reiniciar() { Tempestade(0.f); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
+void ADKArena::Reiniciar() { Agora = FEstado(); Acender(true); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
 
 void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 {
@@ -114,25 +127,38 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 	}
 }
 
-void ADKArena::Tempestade(float K)
+void ADKArena::Tempestade(float K) { Agora.Escuro = K; Acender(); }
+
+/** junta tempestade, luz da cena e brasa. Com tudo em zero, cada valor é exatamente o do construtor */
+void ADKArena::Acender(bool bForcar)
 {
-	if (K == Escuro) return; Escuro = K;
-	if (MatCeu) MatCeu->SetScalarParameterValue("Tempestade", K);
-	Sol->SetIntensity(ForcaSol * (1 - 0.654f * K)); ClaraoCeu(1 - 0.467f * K); Sol->SetLightColor(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K)); Nevoa->SetFogInscatteringColor(FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K));
+	if (Agora == Aceso && !bForcar) return; Aceso = Agora;
+	const float K = Agora.Escuro, B = Agora.Brasa; const FLinearColor Quente = FMath::Lerp(FLinearColor::White, Agora.Cor, 0.7f);
+	Sol->SetIntensity(ForcaSol * (Agora.bPropria ? Agora.Sol : 1 - 0.654f * K) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K), Quente, 0.5f * B));
+	ClaraoCeu(Agora.bPropria ? Agora.Ceu : 1 - 0.467f * K); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, Quente, 0.75f * B)); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(Hex(CorDoChao), Agora.Cor * 0.6f, 0.6f * B));
+	Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bNoite ? Hex("#07040f") : FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K), Agora.Cor * 0.55f, 0.6f * B));
+	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
+	if (MatBruma) { MatBruma->SetScalarParameterValue("Tempestade", K); MatBruma->SetScalarParameterValue("Fogo", B); MatBruma->SetVectorParameterValue("CorFogo", Agora.Cor); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
+	const bool bBrasa = B > 0.f; if (LuzBrasa->IsVisible() != bBrasa) LuzBrasa->SetVisibility(bBrasa);
+	if (bBrasa) { LuzBrasa->SetWorldLocation(Agora.Onde + FVector(0, 0, 300)); LuzBrasa->SetLightColor(Agora.Cor); }
 }
 
 /** a luz que vem do céu; a cor dela não muda na tempestade (M_Ceu mostra o céu de dia para quem mede a luz) */
 void ADKArena::ClaraoCeu(float X) { LuzCeu->SetIntensity(ForcaCeu * X); }
 
-void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) ClaraoCeu(X / 1.5f); else { const float K = Escuro; Escuro = -1.f; Tempestade(K); } }
+void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
 
 void ADKArena::Luz(const dk::Cena* C)
 {
-	if (bLuzPropria && !(C && C->luzPropria)) { bLuzPropria = false; Escuro = -1.f; }
-	Tempestade(C ? C->nublado : 0.f);
-	if (C && C->luzPropria) { bLuzPropria = true; Sol->SetIntensity(ForcaSol * C->sol / 2.6); ClaraoCeu(C->luzCeu / 1.5); }
-	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum;
-	if (E == dk::Espaco::noite) Nevoa->SetFogInscatteringColor(Hex("#07040f"));
-	const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
-	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) Nevoa->SetVisibility(bNevoa); // no espaço não há névoa
+	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol;
+	Agora.Escuro = C ? C->nublado : 0.f; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
+	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }
+	const float Alvo = C && !bFora ? FMath::Clamp(float(C->brasa.forca), 0.f, 1.f) : 0.f; const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
+	if (Alvo > 0.f) { Agora.Cor = DK::Cor(C->brasa.cor); Agora.Onde = DK::Lugar(C->brasa.onde); Agora.Onde.Z = FMath::Max(Agora.Onde.Z, 0.0); }
+	Agora.Brasa += (Alvo - Agora.Brasa) * (1 - FMath::Exp(-Dt / (Alvo > Agora.Brasa ? 0.12f : 0.35f))); // acende depressa e esfria devagar, mesmo se a força pular
+	if (bFora || FMath::Abs(Alvo - Agora.Brasa) < 0.004f) Agora.Brasa = Alvo;
+	Acender();
+	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
+	if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
+	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
 }

@@ -1,6 +1,9 @@
-// Contas das cenas finais, traduzidas de src/terra.js e src/astros.js. Os lugares são os do original: x para o lado, y para cima, z para a câmera.
+// Contas das cenas finais. O sol, a coroa e as estrelas vieram de src/astros.js; a Terra e a lua foram refeitas aqui. Os lugares são os do original: x para o lado, y para cima, z para a câmera.
 struct FEspaco
 {
+	/** de onde vem o sol que ilumina a Terra */
+	float3 sol() { return normalize(float3(-0.62, 0.48, 0.62)); }
+	float sv(float a, float b, float x) { float t = saturate((x - a) / (b - a)); return t * t * (3 - 2 * t); } // cópia da de comum.hlsl: uma estrutura não enxerga a outra
 	float h3(float3 p) { return frac(sin(dot(p, float3(41.3, 289.1, 97.7))) * 43758.5); }
 	float n3(float3 p) { float3 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); float2 e = float2(0, 1); return lerp(lerp(lerp(h3(i), h3(i + e.yxx), f.x), lerp(h3(i + e.xyx), h3(i + e.yyx), f.x), f.y), lerp(lerp(h3(i + e.xxy), h3(i + e.yxy), f.x), lerp(h3(i + e.xyy), h3(i + e.yyy), f.x), f.y), f.z); }
 	float fb(float3 p) { return n3(p) * 0.55 + n3(p * 2.1) * 0.3 + n3(p * 4.3) * 0.15; }
@@ -9,5 +12,27 @@ struct FEspaco
 	float3 gira(float3 v, float3 k, float a) { return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1 - cos(a)); }
 	float2 mapa(float3 q) { return float2(atan2(q.x, q.z) / 6.28318 + 0.5, 0.5 - asin(clamp(q.y, -1, 1)) / 3.14159); }
 	float2 rumo(float2 q) { return normalize(q + 1e-4); }
+	/** calor de 0 a 1, em luz: apagado, vermelho, laranja e quase branco */
+	float3 calor(float h) { h = saturate(h); float3 x = lerp(float3(1, 0.06, 0.006), float3(1, 0.4, 0.07), sv(0.28, 0.72, h)); x = lerp(x, float3(1, 0.84, 0.58), sv(0.72, 1, h)); return x * (exp2(h * 4.4) - 1) * 0.42; }
+	/** para que lado estão o leste e o norte num ponto q do astro; x traz a inclinação do mapa de relevo */
+	float3 relevo(float3 q, float2 x) { x = x * 2 - 1; float3 leste = normalize(float3(q.z, 0, -q.x) + float3(1e-5, 0, 0)); return normalize(q * sqrt(saturate(1 - dot(x, x))) + leste * x.x + cross(q, leste) * x.y); }
+	/** distância, em ângulo, até onde a visão de calor saiu: o Brasil. É dali que a Terra racha e explode */
+	float frente(float3 q) { return acos(clamp(dot(q, float3(-0.735913, -0.139173, 0.662619)), -1, 1)); }
+	/** segundos desde que a explosão chegou a este lado do planeta */
+	float hora(float3 q, float ex) { return max(0, ex - 0.1 * frente(q)); }
+	/** onde está, agora, um ponto da Terra partida. P e sP = meio da placa e a sorte dela; S e sS = do pedaço. As placas saem inteiras e se desfazem no caminho. n gira junto */
+	float3 anda(float3 p, float3 P, float sP, float3 S, float sS, float racha, float ex, inout float3 n)
+	{
+		float r = length(P); float3 dP = P / r, dS = normalize(S), h = float3(frac(sS * 17.3), frac(sS * 41.7), frac(sS * 73.1)) - 0.5, kP = normalize(cross(dP, float3(0.3, 0.9, 0.2) + sP)), kS = normalize(h + 0.01);
+		float e = hora(dP, ex), g = 1 - exp(-e * 1.9), solta = max(0, e - 0.12 - 0.4 * sS), gs = 1 - exp(-solta * 1.1), foi = sv(0, 0.5, racha * 3.6 - frente(dP)) * racha * racha * step(0.86, r);
+		float aP = foi * 0.09 * (sP - 0.5) + g * (0.2 + 0.9 * frac(sP * 5.7)) + e * 0.03, aS = gs * (0.5 + 2.8 * frac(sS * 7.3)) + solta * 0.1 * (sS + 0.2);
+		float3 x = gira(p - S, kS, aS) + (S - P) * (1 + gs * (0.6 + 1.3 * sS)) + (dS * (sS - 0.25) + h * 0.8) * gs * 0.55; n = gira(n, kS, aS);
+		x = gira(x, kP, aP); n = gira(n, kP, aP);
+		return x + P + dP * (foi * (0.008 + 0.045 * sP) + g * (0.4 + 0.95 * sP) * (0.3 + 0.95 * r) + e * 0.018);
+	}
+#if !VERTEXSHADER
+	/** foto da rocha pelos três lados, para as paredes não esticarem */
+	float3 rocha(Texture2D f, SamplerState s, float3 q, float3 w) { return f.Sample(s, q.yz).rgb * w.x + f.Sample(s, q.xz).rgb * w.y + f.Sample(s, q.xy).rgb * w.z; }
+#endif
 };
 FEspaco E;

@@ -58,12 +58,14 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKPose.cpp` | Leva a pose para os ossos do modelo |
 | `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe o movimento de cada estado, o que cada poder pede aos efeitos, espada |
 | `Source/Darkatos/DKModo.cpp` | Liga as regras à tela: comandos, atalhos, a ordem de cada quadro |
-| `Source/Darkatos/DKArena.cpp` | Céu, sol, neblina, chão, mar, montanhas, pedras, capim, marcas no chão e a imagem final |
+| `Source/Darkatos/DKArena.cpp` | Céu, sol, névoa volumétrica, luz da brasa, chão, mar, montanhas, pedras, capim, marcas no chão e a imagem final |
 | `Source/Darkatos/DKEfeitos.cpp` | Todos os efeitos: partículas, fogo, fagulhas, relâmpagos, ondas, lascas e luzes |
 | `Source/Darkatos/Regras/Cena.cpp`, `Fera.cpp` | Os especiais e os finais: tempos, câmera, golpes e o movimento do dragão |
 | `Source/Darkatos/DKCena.cpp` | Mostra o dragão, a Terra, a lua, o sol e as estrelas |
+| `Source/Darkatos/DKRuina.cpp` | O chão que os especiais abrem: cratera, vala, placas partidas e rachaduras. Quem decide é `dk::Ruina`, em `Cena.cpp`; a forma está em `materiais/ruina.hlsl` |
+| `Ferramentas/cenas/` | `terra.mjs` parte a Terra em pedaços, `astros.py` faz as fotos da Terra e da lua a partir dos mapas da NASA e `exportar.mjs` tira o dragão do original. O movimento dos pedaços está em `materiais/espaco.hlsl` |
 | `Source/Darkatos/DKLote.cpp` | Desenha centenas de peças de efeito de uma vez, para uma ou mais câmeras |
-| `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` ou, para o dragão e o espaço, com `cenas` |
+| `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` (e `novos`, se pôs textura ou modelo novo em `Fonte/Arena`) ou, para o dragão e o espaço, com `cenas` |
 | `Source/Darkatos/DKTelas.cpp`, `DKTelasDesenho.cpp` | Menus, pausa, resultado e torre: o que cada comando faz e, no segundo, o desenho |
 | `Source/Darkatos/DKPincel.cpp`, `DKBotoes.cpp` | O pincel das telas (formas, letras, símbolos e botões), numa folha de 1080 de altura que acompanha a janela |
 | `Source/Darkatos/DKPalco.cpp` | Os lutadores em 3D do menu e da escolha, e os retratos |
@@ -82,7 +84,7 @@ Para medir a 1440p em qualquer monitor, abra o pacote com `-DKMedir -DKCaso=1 -D
 
 ## Mexeu nas regras?
 
-`powershell -ExecutionPolicy Bypass -File Ferramentas\comparar\comparar.ps1 -Jogo <pasta do darkatos-kombat>` joga centenas de lutas iguais no jogo do navegador e no porte e aponta o primeiro quadro diferente. Enquanto os dois jogos existirem, regra nova entra nos dois ou a comparação acusa.
+`powershell -ExecutionPolicy Bypass -File Ferramentas\comparar\comparar.ps1 -Jogo <pasta do darkatos-kombat>` joga centenas de lutas iguais no jogo do navegador e no porte e aponta o primeiro quadro diferente. Os três especiais e seus finais agora são só deste jogo (destruição do cenário), então neles a diferença é esperada. Enquanto os dois jogos existirem, regra nova entra nos dois ou a comparação acusa.
 
 Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar.mjs Content/Dados`. Depois que o original for aposentado, edite direto.
 
@@ -113,7 +115,7 @@ Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Ce
 
 `JOGO=<pasta do original> node Ferramentas/arena/exportar.mjs <pasta deste projeto>` tira do jogo do navegador o chão, as montanhas, as 24 pedras, o capim e as texturas, nos mesmos lugares e tamanhos, e grava em `Fonte/Arena`. `Ferramentas/importar.py` leva para o Unreal.
 
-`JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o que só aparece nas cenas: o dragão (`Content/Dados/fera.bin`), a Terra em pedaços, a lua e o sol.
+`JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o dragão das cenas (`Content/Dados/fera.bin`). A Terra em pedaços e as pedras dela: `node Ferramentas/cenas/terra.mjs Fonte/Arena`. Depois, `importar.py cenas`.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`, os das músicas em `Fonte/Musicas/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
 

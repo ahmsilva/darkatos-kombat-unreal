@@ -1,10 +1,10 @@
-// Tira do jogo do navegador o que só aparece nas cenas: o dragão, a Terra em pedaços, o cascalho e as fotos da Terra e da lua.
+// Tira do jogo do navegador o dragão das cenas, e faz a bola e a placa dos astros.
 // Uso: JOGO=<pasta do jogo> node exportar.mjs <pasta do projeto do Unreal>
 import { JOGO } from '../animar/gancho.mjs';
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url'; import { gravador } from '../arena/glb.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { gravador } from '../arena/glb.mjs';
 const do_jogo = (f) => import(pathToFileURL(JOGO + f).href), T = await import('three'), RAIZ = process.argv[2], SAI = path.join(RAIZ, 'Fonte/Arena'), grava = gravador(SAI);
 let s = 77; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; // sempre os mesmos pedaços
-const { Fera } = await do_jogo('/src/fera.js'), { Terra } = await do_jogo('/src/terra.js');
+const { Fera } = await do_jogo('/src/fera.js');
 
 /* ---- dragão: um arquivo só, com cada ponto preso à sua peça; quem move as peças é o Regras/Fera.cpp. O tubo do corpo é feito no jogo ---- */
 {
@@ -19,14 +19,8 @@ const { Fera } = await do_jogo('/src/fera.js'), { Terra } = await do_jogo('/src/
   console.log('dragão', grupos.length, 'peças,', G.length, 'pontos,', I.length / 3, 'triângulos');
 }
 
-/* ---- Terra: cada ponto sabe o meio do seu pedaço (x, y, z), a sorte dele, se é parede de dentro e se está na borda ---- */
+/* ---- bola e placa, usadas pelos astros. A Terra em pedaços e o cascalho saem de terra.mjs; as fotos da Terra e da lua, de astros.py ---- */
 {
-  const t = new Terra(new T.Scene()), g = t.bola.geometry, a = g.attributes, n = a.position.count, par = (f) => Float32Array.from({ length: n * 2 }, (_, i) => f(i >> 1)[i & 1]); a.normal = new T.Float32BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3);
-  console.log('Terra', grava('SM_Terra', g, [par((i) => [a.sem.getX(i), a.sem.getY(i)]), par((i) => [a.sem.getZ(i), a.sem.getW(i)]), par((i) => [a.dentro.getX(i), a.borda.getX(i)])]), 'triângulos');
-  // cascalho: um quadradinho por ponto, que o material vira para a câmera
-  const pt = t.po.geometry.attributes, k = pt.position.count, P = [], N = [], U = [], Q = [], I = []; for (let i = 0; i < k; i++) { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(pt.position.getX(i) + x * 0.02, pt.position.getY(i) + y * 0.02, pt.position.getZ(i)); N.push(0, 0, 1); U.push(x, y); Q.push(pt.q.getX(i), 0); } I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
-  const c = new T.BufferGeometry(); c.setAttribute('position', new T.Float32BufferAttribute(P, 3)); c.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); c.setIndex(I); console.log('cascalho', grava('SM_Cascalho', c, [U, Q]) / 2, 'pedaços');
   console.log('bola', grava('SM_Bola', new T.SphereGeometry(1, 96, 64))); const pl = new T.PlaneGeometry(2, 2); console.log('placa', grava('SM_Placa', pl, [Float32Array.from(pl.attributes.uv.array, (x) => x * 2 - 1)]));
 }
-for (const [de, para] of [['planeta', 'T_Planeta'], ['lua', 'T_Lua']]) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${JOGO}/texturas/${de}.webp`, '-pix_fmt', 'rgb24', path.join(SAI, para + '.png')]);
 process.exit(0);

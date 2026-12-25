@@ -19,9 +19,9 @@ class ADKEfeitos : public AActor
 	GENERATED_BODY()
 public:
 	using V3 = FVector3f;
-	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca };
-	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0; };
-	struct FPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1; };
+	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem }; // os números são os de filme.hlsl; o 5 é a poeira
+	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0; FLinearColor Luz = FLinearColor::Black; float Acende = 0; }; // Luz e Acende: Terra e Nuvem clareadas por baixo
+	struct FPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1, Turb = 0; };
 	struct FFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
 
 	ADKEfeitos();
@@ -39,13 +39,24 @@ public:
 	void Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg);
 	/** risco de lâmina; Ang em radianos */
 	void Corte(const V3& P, const FLinearColor& Cor, float Ang, float Tam, float Dura);
-	/** as pedrinhas soltas somem em Resta segundos */
-	void LascasSomem(float Resta) { for (FLasca& L : Lascas) L.Vida = FMath::Min(L.Vida, Resta); }
+	/** as pedras soltas somem em Resta segundos */
+	void LascasSomem(float Resta) { for (TArray<FLasca>* Q : { &Lascas, &Blocos }) for (FLasca& L : *Q) L.Vida = FMath::Min(L.Vida, Resta); }
 	void Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
 	void Impacto(const V3& P, const FLinearColor& Cor, float Forca);
 	void Explodir(const V3& P, FLinearColor Cor, float R);
 	void Po(const V3& P, float F);
-	void Pedra(const V3& P, int32 N, float Esp, float Forca);
+	/** Calor = cor vezes força do que ainda arde nas frestas; zero = pedra fria */
+	void Pedra(const V3& P, int32 N, float Esp, float Forca, const V3& Calor = V3::ZeroVector);
+	/* destruição do cenário. Cor viva ou preta = lava ou energia, que ilumina o resto; cor apagada = só terra */
+	/** coluna que jorra do chão até a altura Alt, por uma boca de raio Raio */
+	void Geiser(const V3& P, const FLinearColor& Cor, float Alt, float Raio);
+	/** blocos grandes, que quicam e assentam; Ate igual a P = para todo lado */
+	void Detritos(const V3& P, const V3& Ate, const FLinearColor& Cor, float Lado, int32 N);
+	void Brasas(const V3& P, const FLinearColor& Cor, float Raio, int32 N);
+	void Fumaceira(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
+	void PoRasteiro(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
+	/** altura do chão num ponto (x, y), tudo em metros: quem abre um buraco avisa aqui, e as pedras e gotas caem nele. Vazio = chão plano em zero */
+	TFunction<float(float, float)> Piso;
 	/** labaredas soltas em volta de um ponto; Vel é o movimento da bola e o fogo fica para trás */
 	void Labareda(const V3& P, float Raio, const V3& Vel, int32 N);
 	/** energia que sai do corpo enquanto carrega; F de 0 a 1 */
@@ -72,23 +83,32 @@ public:
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 private:
-	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; };
-	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase; int32 Tipo; bool bFixo; };
+	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };
+	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira; int32 Tipo; bool bFixo; };
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
 	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; };
 	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; };
 	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
-	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; float E = 0, Vida = 0; bool bRastro = false; };
+	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; };
 	struct FLuz { V3 P, Cor; float Forca, Alcance, Dura, T = 0; };
-	void AndaLascas(float Dt);
+	/** efeito que continua soltando peças sozinho; A e B são os dois números do pedido */
+	struct FFonte { dk::Fx Qual; V3 P; FLinearColor Cor; float A, B, Dura, T = 0; float Sobra[5] = {}; };
+	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
+	void PoeFonte(dk::Fx Qual, const V3& P, const FLinearColor& Cor, float A, float B, float Dura);
+	void AndaFontes(float Dt);
+	void Fumo(const FFonte& F);
+	void Brasa(const FFonte& F);
+	void Dados(const FLasca& D, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, int32 i);
+	void AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt);
 	void Clareia(float Dt);
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
-	TArray<FLasca> Lascas; int32 VezLasca = 0; bool bHaLascas = false;
+	TArray<FLasca> Lascas, Blocos; int32 VezLasca = 0, VezBloco = 0; bool bHaLascas = false, bHaBlocos = false; TArray<FFonte> Fontes;
 	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora;
 	float Relogio = 0.f;
 	enum ELote { LSombra, LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, NLotes };
 	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rochas;
-	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 330;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grandes;
+	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 330, MaxBlocos = 120, MaxFontes = 10;
 };

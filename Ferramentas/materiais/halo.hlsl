@@ -1,1 +1,3 @@
-float r = length(UV) * 1.5; Alfa = (1 - K.sv(0.98, 1.17, r)) * 0.6 * step(ex, 0.001); return E.tela(lerp(float3(0.3, 0.65, 1), float3(1, 0.35, 0.1), racha)) * Alfa;
+// o ar em volta da Terra, visto de lado: some rápido com a altura, brilha onde bate sol e avermelha quando ela racha
+float3 o = (WSDemote(Olho) - WSDemote(Centro)).xzy / 6000, d = normalize((WSDemote(Lugar) - WSDemote(Centro)).xzy / 6000 - o), m = o - d * dot(o, d); float b = length(m), a = exp(-max(0, b - 1) / 0.022) * step(ex, 0.001) * K.sv(0.99, 1, b), luz = K.sv(-0.45, 0.55, dot(m / b, E.sol()));
+Alfa = a * 0.35 * luz; return lerp(float3(0.16, 0.42, 1), float3(1, 0.24, 0.05), racha * 0.85) * a * (0.05 + 0.95 * luz) * 1.1;

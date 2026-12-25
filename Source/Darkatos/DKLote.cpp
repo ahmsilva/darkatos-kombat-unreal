@@ -50,11 +50,11 @@ namespace
 				const float Raio = FMath::Min(P.Tam, 0.6f * FMath::Max(Z, 30.f)) * 0.5f; const V2 U[7] = { V2(0, 0), V2(N[0], 5), V2(0, N[1]), V2(P.P.Z * 0.01f, P.Tam * 0.01f), V2(Z * 0.01f, 0) };
 				Placa(P.P, Dir * Raio, Cima * Raio, 0.f, Cor, U); return;
 			}
-			case ETipo::Filme: // N = avanço, giro, alfa, tipo, brilho, idade
+			case ETipo::Filme: // N = avanço, giro, alfa, tipo, brilho, idade, espelho, dentro de um buraco
 			{
 				if (Z < 5.f) return;
 				const float S = FMath::Sin(N[1]), C = FMath::Cos(N[1]), R = P.Tam * 0.5f; const V3 X = (Dir * C + Cima * S) * R, Y = (Cima * C - Dir * S) * R;
-				FDynamicMeshVertex V(P.P); V.Color = Cor; const V2 U[8] = { V2(0, 0), V2(N[0], N[1]), V2(N[2], N[3]), V2(N[4], N[5]), V2(0, P.Tam * 0.01f), V2(Z * 0.01f, H.X), V2(H.Y, H.Z) };
+				FDynamicMeshVertex V(P.P); V.Color = Cor; const V2 U[8] = { V2(0, 0), V2(N[0], N[1]), V2(N[2], N[3]), V2(N[4], N[5]), V2(0, P.Tam * 0.01f), V2(Z * 0.01f, H.X), V2(H.Y, H.Z), V2(N[6], N[7]) };
 				for (int32 i = 0; i < 8; i++) V.TextureCoordinate[i] = U[i];
 				int32 I[4]; const float K[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
 				for (int32 i = 0; i < 4; i++) { V.Position = P.P + X * K[i][0] + Y * K[i][1]; V.TextureCoordinate[0] = V2(K[i][0] * 0.5f + 0.5f, K[i][1] * 0.5f + 0.5f); V.TextureCoordinate[4].X = V.Position.Z * 0.01f; I[i] = B.AddVertex(V); }

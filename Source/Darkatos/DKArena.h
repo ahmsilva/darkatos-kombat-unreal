@@ -8,6 +8,7 @@ class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UPointLightComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
@@ -31,10 +32,12 @@ public:
 	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
-	/** as cenas mandam no céu, na luz e na névoa; C nula: volta ao dia */
+	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
 	void Luz(const dk::Cena* C);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
 	void LuzDoPalco(float X);
+	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChao;
 	int32 Faltando = 0; // peças do cenário que não vieram, para o teste automático
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
@@ -45,10 +48,22 @@ private:
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sol;
 	UPROPERTY() TObjectPtr<USkyLightComponent> LuzCeu;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Nevoa;
+	/** caixa sobre a ilha que enche a névoa volumétrica com os bancos baixos (Ferramentas/materiais/nevoa.hlsl) */
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bruma;
+	UPROPERTY() TObjectPtr<UPointLightComponent> LuzBrasa;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Imagem;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marcas;
-	int32 VezMarca = 0; float Escuro = 0.f; bool bLuzPropria = false;
+	int32 VezMarca = 0;
+	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
+	struct FEstado
+	{
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector;
+		bool operator==(const FEstado&) const = default;
+	};
+	FEstado Agora, Aceso;
+	void Acender(bool bForcar = false);
 	void ClaraoCeu(float X);
 };
