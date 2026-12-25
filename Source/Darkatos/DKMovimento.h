@@ -58,6 +58,8 @@ public:
 	const FDKPose& Voo() const { return PoseVoo; }
 	FDKPose Chao(const FDKPose& Parado) const;
 	float Andando() const { return Anda; }
+	/** para as mãos: quanto do voo é rápido e quanto é turbo, de 0 a 1, e a velocidade já sem trancos */
+	float Rapido() const { return Cruza; } float NoTurbo() const { return Turbo; } const FVector& VelDoVoo() const { return VelMacia; }
 	/** ruído de gente viva: respiração e balanço */
 	void Vida(FDKPose& P, float Quanto) const;
 	/** tira as pernas do chão para um golpe ou uma pose no ar */

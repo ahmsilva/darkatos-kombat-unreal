@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "DKMaos.h"
 #include "DKPose.h"
 #include "DKAnim.generated.h"
 
@@ -30,6 +31,7 @@ struct FDKAnimProxy : public FAnimInstanceProxy
 	virtual bool Evaluate(FPoseContext& Saida) override;
 	TArray<FDKCamada> Camadas;
 private:
+	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false;
 	FDKPose Mao; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f;
 	TArray<FTransform> Ultima, Resto; // a pose que estava na tela, para passar de clipe para pose à mão sem pulo
 };
@@ -46,10 +48,13 @@ public:
 	void Marcar(UAnimSequence* Anim, float Tempo, float Mistura = 0.05f, bool bDoZero = false);
 	/** a pose deste quadro, feita por DKMovimento; vale até o próximo Tocar ou Marcar. Piso: altura do chão no espaço do modelo */
 	void Mostrar(const FDKPose& Pose, float AlturaDoPiso) { Mao = Pose; Piso = AlturaDoPiso; bMao = true; Camadas.Reset(); }
+	/** os dedos deste quadro, por cima da pose ou do clipe. Quem não chama isto (as telas do menu) mostra os dedos gravados no clipe */
+	void MostrarMaos(const FDKMao& Direita, const FDKMao& Esquerda) { Maos[0] = Direita; Maos[1] = Esquerda; bMaos = Dedos.Tem(); }
 	/** depois de trocar o modelo */
-	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); }
+	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); Dedos.Ler(Modelo); bMaos = false; }
 	virtual void NativeUpdateAnimation(float Dt) override;
 	FDKPose Mao; FDKEsqueleto Esqueleto; bool bMao = false; float Piso = 0.f;
+	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false;
 	UPROPERTY() TArray<FDKCamada> Camadas;
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FDKAnimProxy(this); }
