@@ -27,11 +27,14 @@ public:
 	/** mancha de terra revirada no chão; Onde em centímetros, Raio em metros */
 	void Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor);
 	/** some com as pedras quebradas e com as que ficam entre a câmera e o lutador; o céu acompanha quem luta */
-	void Atualizar(const dk::Partida& P, const FVector& Camera, const FVector& Foco);
+	struct FVista { FVector Camera, Foco; class APlayerController* PC = nullptr; };
+	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
 	/** as cenas mandam no céu, na luz e na névoa; C nula: volta ao dia */
 	void Luz(const dk::Cena* C);
+	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
+	void LuzDoPalco(float X);
 	int32 Faltando = 0; // peças do cenário que não vieram, para o teste automático
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;

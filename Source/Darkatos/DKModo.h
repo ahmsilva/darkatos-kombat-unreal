@@ -8,11 +8,15 @@ class ADKArena;
 class ADKCena;
 class ADKEfeitos;
 class ADKLutador;
+class ADKPalco;
+class FDKEntrada;
+class FDKTelas;
+class SWidget;
 class UDKSom;
 struct FDKCamera;
-namespace dk { class Partida; struct Saida; }
+namespace dk { class Partida; struct Opcoes; struct Saida; }
 
-/** Liga as regras (pasta Regras) à tela: monta a arena, lê os comandos, avança a luta e mostra o resultado */
+/** Liga as regras (pasta Regras) à tela: monta a arena, lê os comandos, avança a luta e mostra o resultado. Os menus ficam em DKTelas. */
 UCLASS()
 class ADKModo : public AGameModeBase
 {
@@ -25,35 +29,44 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Motivo) override;
 	/** começa uma luta nova, do primeiro round */
 	void Comecar();
-	/** espera o Unreal preparar os efeitos visuais antes de lutar */
-	void Preparar();
-	/** muda a dificuldade do rival; Qual: treino, facil, normal ou dificil */
+	/** o que fazer quando os efeitos ficarem prontos */
+	enum class EDepois : uint8 { Luta, Menu, Continua };
+	/** espera o Unreal preparar os efeitos visuais */
+	void Preparar(EDepois Entao = EDepois::Luta);
+	/** muda a dificuldade do rival e recomeça; Qual: treino, facil, normal ou dificil */
 	void MudarNivel(const FString& Qual);
 	/** troca os dois lutadores e começa outra luta; Eu e Outro: id de personagens.json */
 	void Escalar(const FString& Eu, const FString& Outro);
+	/** veste os dois e deixa a luta pronta, sem começar */
+	void Montar(const dk::Opcoes& Op);
+	/** volta ao menu: some com a luta que estava na tela */
+	void Parar();
+	void MudarQualidade(int32 Nivel);
+	void TelaCheia();
 
 	TSharedPtr<dk::Partida> Luta;
+	TSharedPtr<FDKEntrada> Entrada;
+	TSharedPtr<FDKTelas> Telas;
+	TSharedPtr<FDKCamera> Cams[2]; // a segunda só anda com a tela dividida
 	UPROPERTY() TObjectPtr<ADKLutador> Jogador;
 	UPROPERTY() TObjectPtr<ADKLutador> Rival;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKCena> Cena;
+	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 
-	bool bPronto = false, bMostraQuadros = false, bMostraAjuda = true;
+	bool bPronto = false, bMostraQuadros = false, bPausado = false, bDividida = false;
 	int32 MaisFaltam = 0;
-	float TempoPreparo = 0.f, Quadros = 60.f, TempoAviso = 0.f; // TempoAviso: mostra qualidade e nível depois de trocar
-	struct FAviso { FString Texto; float Tempo = 0.f; };
-	FAviso Avisos[2], Letreiro;
-	int32 Combo[2] = { 0, 0 }; float TempoCombo[2] = { 0.f, 0.f };
+	float TempoPreparo = 0.f, Quadros = 60.f;
 private:
 	void LerComandos();
 	void Atalhos();
+	void Lutar(float Dt, float Real);
+	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
-	TSharedPtr<FDKCamera> Cam;
-	TArray<bool> Apertadas;
-	float Quieto = 0.f;
+	float Quieto = 0.f; EDepois Depois = EDepois::Menu; bool bRetratou = false;
 	int32 RoundVisto = -1;
-	UPROPERTY() TObjectPtr<ACameraActor> Olho;
+	UPROPERTY() TObjectPtr<ACameraActor> Olhos[2];
 	UPROPERTY() TArray<TObjectPtr<UObject>> Guardados; // animações e sons já na memória: nada engasga no meio da luta
 };

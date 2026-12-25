@@ -1,0 +1,113 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "DKAjustes.h"
+#include "DKEntrada.h"
+#include "DKPlacar.h"
+#include "Regras/Torre.h"
+
+class ADKModo;
+class SWidget;
+struct FDKLetra;
+
+/** de cima para baixo, quem recebe os comandos é a primeira que estiver aberta */
+enum class EDKJanela : uint8 { Opcoes, Painel, Fim, Torre, Menu, Nenhuma };
+enum class EDKEstilo : uint8 { Lista, Celula, Opcao, Comecar, Rodape, Padrao, Leve, Miudo, Barra, Carta, Torre, TorrePrincipal };
+
+/** algo que se pode escolher na tela, com o lugar em pontos da folha de 1080 */
+struct FDKItem
+{
+	int32 Id = 0; float X = 0, Y = 0, W = 0, H = 0; EDKEstilo Estilo = EDKEstilo::Padrao; FString Texto;
+	TFunction<void()> Ok; TFunction<void(int32)> Lado;
+	bool bLigado = false, bGira = false, bForaDoFoco = false; // bGira: faz o som de mudar valor; bForaDoFoco: só o mouse alcança
+	float Escala = 1.f; // o painel inteiro encolhe em telas estreitas
+	bool Tem(const FVector2D& P, float Larg) const { const FVector2D Q(Larg / 2 + (P.X - Larg / 2) / Escala, 540 + (P.Y - 540) / Escala); return Q.X >= X && Q.X < X + W && Q.Y >= Y && Q.Y < Y + H; }
+};
+
+/** Menus, pausa, resultado e torre: o que está aberto, o que está escolhido e o que cada comando faz. Traduzido de src/main.js e src/torre.js; o desenho fica em DKTelasDesenho.cpp. */
+class FDKTelas
+{
+public:
+	explicit FDKTelas(ADKModo* M);
+	/** uma vez por quadro, com tempo de verdade */
+	void Passo(float Dt);
+	void Desenha(FDKPincel& Pi);
+
+	/* chamado pelo modo de jogo */
+	void AbrirMenu(int32 Qual);
+	void AbrirTorre(int32 Tela, bool bSubiu = false);
+	void Encerrar();
+	void Pausar(bool bSim, int32 Quem = 0, bool bCaiu = false);
+	bool NoMenu() const { return bMenu; }
+	/** quem está na vez de ser mostrado no palco */
+	EDKJanela Janela() const;
+	void Acao(EDKAcao A, bool bPad);
+	/** a luta que as escolhas atuais pedem */
+	dk::Opcoes Pedido() const;
+	/** liga teclado e controles a cada jogador */
+	void LigarEntradas();
+
+	FDKAjustes Aj; FDKPlacar Placar;
+	/* estado, aberto para os testes */
+	int32 Etapa = -1, Cur = 0; // -1 menu, 0 primeiro lutador, 1 segundo, 2 opções da luta, 3 VS
+	bool bMenu = true, bPainel = false, bOpcoes = false, bFim = false, bDois = false, bEscolhaTorre = false, bLutaDaTorre = false;
+	int32 TelaTorre = 0; // 1 escolher a torre, 2 a subida
+	dk::Subida Subida; bool bFotoChefe = false;
+	int32 P[2] = { 0, 1 }; FString Controles = TEXT("tt"); bool bControlesNaMao = false;
+	int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
+	bool bAbaCombos = false; int32 CombosDe = 0, VerPad = -1; // VerPad: -1 o aparelho em uso, 0 teclado, 1 controle
+	FString TituloPainel, TituloFim, TextoFim, BotaoFim;
+	TArray<FDKItem> Itens(EDKJanela J);
+	int32& Foco(EDKJanela J) { return Focos[int32(J)]; }
+	void Ativar(int32 Id);
+	float LargFolha() const { return Larg; }
+	TSharedPtr<SWidget> Folha;
+	FString Nome(int32 i) const; int32 Elenco() const; bool Treino() const { return Aj.Nivel == TEXT("treino"); }
+	void Palco(float Dt);
+	/** com o cursor no volume da música, ela toca de amostra; na linha da música de fundo, só a de fundo */
+	bool ProvandoMusica() const { return bOpcoes && Focos[int32(EDKJanela::Opcoes)] == 43; }
+	bool ProvandoFundo() const { return Etapa == 2 && Focos[int32(EDKJanela::Menu)] == 203; }
+private:
+	/** quem aparece no lado i da tela de escolha; Elenco() é o sorteio */
+	int32 MostraNoLado(int32 i) const { return i == 0 ? (Etapa == 0 ? Cur : P[0]) : Etapa == 1 ? Cur : P[1]; }
+	/** no VS os dois lutadores já são os da luta: o chefão não está na lista */
+	bool LutaMontada() const { return Etapa == 3; }
+	void Som(const TCHAR* N);
+	void Focar(EDKJanela J, int32 Id, bool bSom);
+	void AbrirModo(bool bDoisJogadores, bool bTorre, bool bTreino);
+	void IrEtapa(int32 E);
+	void Apontar(int32 i);
+	void Confirmar();
+	void Voltar();
+	void MudarNivel(int32 D);
+	void MostrarVS(const dk::Opcoes& Op);
+	void AbrirPainel(const FString& Titulo, bool bCombos);
+	void FecharPainel();
+	void Continuar();
+	void SairDaLuta();
+	void AbrirOpcoes();
+	void MexerVolume(int32 i, float V);
+	void ListarControles();
+	void PadsMudaram();
+	void ComecarLuta();
+	void Revanche();
+	void VoltarDaTorre();
+	void EscolherTorre(const FString& Id);
+	void LutarNaTorre();
+	void AndarFoco(EDKAcao A);
+	void Ordem(int32 D);
+	void MenuInicial(TArray<FDKItem>& L); void Grade(TArray<FDKItem>& L); void OpcoesDaLuta(TArray<FDKItem>& L); void Rodape(TArray<FDKItem>& L);
+	void ItensTorre(TArray<FDKItem>& L);
+
+	/* desenho: as janelas claras medem e desenham pela mesma conta; P nulo só mede */
+	float Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Y);
+	void Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J);
+	void DesenhaMenu(FDKPincel& Pi); void DesenhaTorre(FDKPincel& Pi); void DesenhaEspera(FDKPincel& Pi); void DesenhaJanela(FDKPincel& Pi, EDKJanela J);
+	float Combos(FDKPincel* P, float X, float Y); float Comandos(FDKPincel* P, float X, float Y, float W);
+	bool VendoPad() const; bool MarcaPS() const; int32 DonoDoTeclado() const;
+	struct FMedida { float X, W, Topo, H, K; }; FMedida Medida(EDKJanela J);
+
+	ADKModo* Modo; TSharedPtr<FDKEntrada> E; bool bPeloMouse = false, bPorPad = false;
+	int32 Focos[6] = { 0, 0, 0, 0, 0, -1 }; int32 Sobre = -1, Apertado = -1; float Larg = 1920.f; FVector2D Rato = FVector2D(-1, -1);
+	float TempoVS = 0.f, AlfaMoldura = 1.f, AlfaFaixa[2] = { 1, 1 }, Marca = 0.f, MarcaDe = 0.f, MarcaT = 1.f, Relogio = 0.f, TSobe = 9.f, Ergue[3] = { 0, 0, 0 }, Sobe = 0.f; bool bSomSobe = false, bVaiSubir = false;
+	float YBotoes = 600.f; // alto da fileira de botões da subida, conforme o texto acima dela
+};

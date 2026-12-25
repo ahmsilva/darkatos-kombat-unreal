@@ -3,7 +3,10 @@
 #include "UObject/Object.h"
 #include "DKSom.generated.h"
 
+class ADKModo;
 class UAudioComponent;
+class USoundSubmix;
+namespace dk { class Cena; }
 class USoundBase;
 
 /** Sons, falas e narrador, com as regras de src/som.js: quando repete, quem interrompe quem */
@@ -26,7 +29,21 @@ public:
 	void CalarVozes();
 	/** efeitos bem baixos por um tempo, para o narrador aparecer */
 	void Abafar(float Segundos) { FimAbafado = Agora() + Segundos; }
-	void Tick();
+	/** os quatro volumes das Opções: geral, efeitos, vozes e música, de 0 a 1 */
+	void Volumes(const float (&V)[4]) { for (int32 i = 0; i < 4; i++) Vol[i] = V[i]; }
+	void Mudo() { bMudo = !bMudo; }
+	bool EstaMudo() const { return bMudo; }
+	/** a gravação com exatamente este nome, sem cair na fala comum; a da conversa antes da luta */
+	float DuracaoExata(const FString& Quem, const FString& Evento);
+	bool FalarExata(const FString& Quem, const FString& Evento);
+	void Tick(float Dt);
+	/** escolhe a música do momento, uma vez por quadro, também na pausa e nos menus */
+	void Reger(const ADKModo& M);
+	/** luta nova: esquece a música que tocava */
+	void NovaLuta() { MusicaEsp.Reset(); CineMusica = nullptr; bBatida = false; }
+	/** a música no ar e o nível pedido, para os testes; vazio: silêncio */
+	const FString& NoAr() const { return Ativa; }
+	float NivelNoAr() const { const FFaixa* F = Faixas.Find(Ativa); return F ? F->Alvo : 0.f; }
 	void Calar();
 private:
 	struct FRegra { float Chance = 1.f; int32 Prio = 2; float Espera = 0.f; };
@@ -35,7 +52,22 @@ private:
 	TArray<USoundBase*> Versoes(const FString& Nome);
 	bool Dizer(const FString& Quem, const FString& Evento, const FRegra& R);
 	double Agora() const;
-	float Volume() const { return FMath::Lerp(0.25f, 1.f, FMath::Clamp(static_cast<float>(Agora() - FimAbafado) / 0.6f, 0.f, 1.f)); }
+	float Abafado() const { return FMath::Lerp(0.25f, 1.f, FMath::Clamp(static_cast<float>(Agora() - FimAbafado) / 0.6f, 0.f, 1.f)); }
+	struct FFaixa { float Nivel = 0.f, Alvo = 0.f, Tau = 0.35f; double Calada = 0.0; bool bParada = true, bUmaVez = false, bAcabou = false; float Onde = 0.f, Dura = 0.f; };
+	/** põe esta música no ar; vazio: nenhuma. Continua: volta de onde parou. Devolve false se era de uma vez só e acabou */
+	bool Musica(const FString& Nome, float Nivel = 1.f, bool bContinua = false, bool bDeNovo = false, bool bUmaVez = false);
+	void Adiantar(float Segundos);
+	void Buscar(const FString& Nome, float Segundos);
+	bool TemMusica(const FString& Nome);
+	USoundSubmix* Mesa(const TCHAR* Nome, USoundSubmix* Mae, bool bAperto, float Limiar, float Joelho, float Razao, float Ataque, float Solta, float Ganho, float Freq = 0.f, float Banda = 2.f, float Corte = 0.f);
+	void AbrirEspaco(float Segundos, float Espera) { EspacoDe = Agora() + Espera; EspacoAte = EspacoDe + Segundos; }
+	float Vol[4] = { 0.7f, 1.f, 1.f, 0.7f }; bool bMudo = false, bPausaSom = false;
+	double EspacoDe = -9.0, EspacoAte = -9.0; float Espaco = 1.f; // a voz abre espaço na música
+	TMap<FString, FFaixa> Faixas; FString Ativa, MusicaEsp, Provando; const dk::Cena* CineMusica = nullptr; bool bBatida = false; double FimCena = 0.0;
+	struct FEspera { FString Quem; double Quando; }; TArray<FEspera> Emendas; // falas que esperam a anterior acabar
+	UPROPERTY() TObjectPtr<USoundSubmix> MesaGeral; UPROPERTY() TObjectPtr<USoundSubmix> MesaEfeitos; UPROPERTY() TObjectPtr<USoundSubmix> MesaVozes; UPROPERTY() TObjectPtr<USoundSubmix> MesaMusica;
+	UPROPERTY() TMap<FString, TObjectPtr<USoundSubmix>> Mesas; // uma por música: cada uma é apertada antes de ter o volume mudado
+	UPROPERTY() TMap<FString, TObjectPtr<UAudioComponent>> Musicos;
 	double FimAbafado = -9.0;
 	TMap<FString, int32> Sons, Ultimo;
 	TMap<FString, float> Lacos;

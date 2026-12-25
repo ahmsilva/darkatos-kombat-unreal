@@ -9,6 +9,6 @@ public class Darkatos : ModuleRules
 		CppCompileWarningSettings.ShadowVariableWarningLevel = WarningLevel.Off; // a pasta Regras segue os nomes curtos do original
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "RenderCore", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "RenderCore", "RHI", "Slate", "SlateCore", "ApplicationCore", "AudioMixer" });
 	}
 }

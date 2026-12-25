@@ -1,17 +1,31 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "GameFramework/HUD.h"
-#include "DKPlacar.generated.h"
 
-/** Vida, ki, habilidades, relógio, rounds, combos e avisos na tela */
-UCLASS()
-class ADKPlacar : public AHUD
+class ADKModo;
+class FDKPincel;
+
+/** Vida, ki, habilidades, relógio, rounds, combos, avisos e legendas na tela. Traduzido de index.html, style.css e hud() de src/main.js. */
+class FDKPlacar
 {
-	GENERATED_BODY()
 public:
-	virtual void DrawHUD() override;
+	/** mensagem no meio da tela, com a idade em segundos: ela chega grande, para e some */
+	struct FRecado { FString Texto; float Dura = 1.1f, Idade = 99.f; int32 Lado = 0; bool Vale() const { return Idade < Dura; } };
+	FRecado Aviso, Letreiro;
+	void Avisar(int32 Lado, const FString& T) { Aviso = { T, 1.1f, 0.f, Lado }; }
+	void Anunciar(const FString& T, float S) { Letreiro = { T, S, 0.f, 0 }; }
+	/** luta nova: some com tudo o que é passageiro */
+	void Zerar();
+	/** Dt: tempo de verdade; parado enquanto o jogo está pausado */
+	void Passo(const ADKModo& M, float Dt);
+	/** linhas de velocidade, divisória e clarão: por baixo de tudo */
+	void Fundo(FDKPincel& P, const ADKModo& M) const;
+	void Desenha(FDKPincel& P, const ADKModo& M) const;
+	/** faixas pretas, legenda e cartão do final: por cima das janelas */
+	void Cena(FDKPincel& P, const ADKModo& M) const;
+	int32 Combo[2] = { 0, 0 };
 private:
-	/** Lado: 0 começa em X, 0,5 fica centrado em X, 1 termina em X */
-	void Texto(const FString& S, float X, float Y, float Tam, const FLinearColor& Cor, float Lado = 0.f);
-	float Faixa = 0.f, TCartao = 0.f; int32 CartaoVisto = 0; // cenas: quanto as faixas pretas já entraram e há quanto tempo o cartão mudou
+	float VeCombo[2] = { 0, 0 }, Corre[2] = { 0, 0 }, Faixa = 0.f, TCartao = 0.f; int32 CartaoVisto = 0;
+	void Painel(FDKPincel& P, const ADKModo& M, int32 i) const;
+	void Alvo(FDKPincel& P, const ADKModo& M, int32 i) const;
+	void Dica(FDKPincel& P, const ADKModo& M) const;
 };

@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), dedos, marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, marcao, boris ou sons depois do nome do script, dentro das aspas.
 """
 import glob
 import json
@@ -357,6 +357,26 @@ def materiais_das_cenas():
     hlsl('M_Coroa', ['espaco', 'coroa'], [], cobre, [], dict(t=0.0, apaga=0.0), uvs=1, **luz)
 
 
+def materiais_das_telas():
+    tela = dict(material_domain=unreal.MaterialDomain.MD_UI, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+    cobre = [('Alfa', 1, PROP.MP_OPACITY)]
+
+    def foto(m):
+        x = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -1200, 0)
+        x.set_editor_property('parameter_name', 'Foto')
+        x.set_editor_property('texture', E.load_asset('/Game/Arena/T_Ruido'))
+        x.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        return x
+    hlsl('M_Tinta', ['tinta'], [], cobre, uvs=2, **tela)
+    hlsl('M_Riscos', ['riscos'], [], cobre, uvs=2, **tela)
+    hlsl('M_Noite', ['noite'], [], cobre, [], dict(Tempo=0.0, Asp=1.78, Raio=0.0), dict(Pe=(0.47, 0.13, 1, 1), Cor=(0.1, 0.1, 0.8, 1)), uvs=2, **tela)
+    hlsl('M_Palco', ['palco'], [], cobre, [], dict(Cinza=0.0), uvs=2, extra={'Foto': foto}, **tela)
+    # o chefão da torre: por cima do corpo de qualquer lutador, e um pano só dele
+    fogo = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+    m, _ = hlsl('M_Sombra', ['sombra'], ['Face', 'Olhar'], cobre, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, used_with_skeletal_mesh=True, **fogo)
+    hlsl('M_Capa_Sombra', ['sombra'], ['Face', 'Olhar'], [('Alfa', 1, PROP.MP_AMBIENT_OCCLUSION)], **fogo)
+
+
 def parametro(m, nome, padrao, y):
     p = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, y)
     p.set_editor_property('parameter_name', nome)
@@ -417,6 +437,8 @@ if 'materiais' in partes or 'efeitos' in partes:
     materiais_dos_efeitos()
 if 'materiais' in partes or 'cenas' in partes:
     materiais_das_cenas()
+if 'materiais' in partes or 'telas' in partes:
+    materiais_das_telas()
 for quem in ('Dedos', 'Marcao', 'Boris'):
     if quem.lower() in partes:
         lutador(quem)
@@ -426,6 +448,16 @@ if 'sons' in partes:
     novos = [s for s in todos if not E.does_asset_exist('/Game/Sons/' + os.path.splitext(os.path.basename(s))[0])]
     if novos:
         importar(novos, '/Game/Sons')
+if 'musicas' in partes:
+    # tocadas do disco, aos poucos: são onze minutos de som
+    todas = sorted(glob.glob(os.path.join(FONTE, 'Musicas', '*.ogg')))
+    novas = [s for s in todas if not E.does_asset_exist('/Game/Musicas/' + os.path.splitext(os.path.basename(s))[0])]
+    if novas:
+        importar(novas, '/Game/Musicas')
+    for s in novas:
+        som = E.load_asset('/Game/Musicas/' + os.path.splitext(os.path.basename(s))[0])
+        som.set_editor_property('looping', 'especial_' not in s)
+        som.set_editor_property('virtualization_mode', unreal.VirtualizationMode.PLAY_WHEN_SILENT)
 E.save_directory('/Game', only_if_is_dirty=True, recursive=True)
 for e in erros:
     unreal.log_error('IMPORTAR: ' + e)

@@ -1,0 +1,194 @@
+#include "DKPalco.h"
+#include "DKArena.h"
+#include "DKCapa.h"
+#include "DKPonte.h"
+#include "Animation/AnimSequence.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "DKQualidade.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	const FVector Base(0, 0, 60000); // bem acima da arena
+	float Lim(float X) { return FMath::Clamp(X, 0.f, 1.f); }
+	float Suave(float X) { X = Lim(X); return X * X * (3 - 2 * X); }
+	/** posição das regras (metros, Y para cima) no palco */
+	FVector No(double X, double Y, double Z) { return Base + FVector(X, Z, Y) * 100.0; }
+	FVector Vai(double X, double Y, double Z) { return FVector(X, Z, Y) * 100.0; }
+	const dk::Ficha* Ficha(int32 i) { const dk::Dados* D = DK::Dados(); return D && i >= 0 && i < int32(D->fichas.size()) ? &D->fichas[i] : nullptr; }
+	void Virar(AActor* A, double X, double Z) { A->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Z, X)), 0.f)); }
+}
+
+/* ===== boneco ===== */
+ADKBoneco::ADKBoneco()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>("Pes");
+	Malha = CreateDefaultSubobject<USkeletalMeshComponent>("Malha"); Malha->SetupAttachment(RootComponent); Malha->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	Malha->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; Malha->BoundsScale = 2.f; Malha->bForceMipStreaming = true;
+	Capa = CreateDefaultSubobject<UDKCapa>("Capa"); Capa->SetupAttachment(RootComponent);
+	Bainha = CreateDefaultSubobject<UStaticMeshComponent>("Bainha"); Bainha->SetupAttachment(Malha, "Bainha");
+	Espada = CreateDefaultSubobject<UStaticMeshComponent>("Espada"); Espada->SetupAttachment(Malha, "Bainha");
+	for (UPrimitiveComponent* P : Pecas()) { P->SetCollisionEnabled(ECollisionEnabled::NoCollision); P->LightingChannels.bChannel0 = false; P->LightingChannels.bChannel1 = true; P->SetReceivesDecals(false); }
+}
+TArray<UPrimitiveComponent*> ADKBoneco::Pecas() const { return { Malha.Get(), Capa.Get(), Bainha.Get(), Espada.Get() }; }
+
+void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha)
+{
+	UMaterialInterface* M = bLiga ? DK::Material(TEXT("M_Sombra")) : nullptr;
+	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : TEXT("M_Capa")));
+}
+
+void ADKBoneco::Vestir(const dk::Ficha& F)
+{
+	const FString Id = DK::Texto(F.modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1); Pasta = TEXT("/Game/") + Nome; Quem = DK::Texto(F.id) + TEXT("_") + Id; Altura = F.altura; bSombra = !F.sombra.empty();
+	if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome))) Malha->SetSkeletalMeshAsset(M);
+	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa);
+	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
+	Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada"))); Ensombrar(bSombra, Malha, Capa, Espada, Bainha);
+}
+
+void ADKBoneco::Pose(const FString& Nome, float Parada)
+{
+	UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/Anim/%s.%s"), *Pasta, *Nome, *Nome));
+	if (!A) { UE_LOG(LogTemp, Error, TEXT("Falta a animação %s/%s"), *Pasta, *Nome); return; }
+	Malha->PlayAnimation(A, true); if (Parada >= 0.f) { Malha->SetPosition(Parada, false); Malha->Stop(); }
+	Malha->TickAnimation(0.f, false); Malha->RefreshBoneTransforms();
+}
+void ADKBoneco::Mostrar(float Dt) { if (Capa->IsVisible()) Capa->Atualizar(Malha, Dt); }
+FVector ADKBoneco::Cabeca() const { return Malha->GetSocketLocation("Head"); }
+
+/* ===== palco ===== */
+ADKPalco::ADKPalco()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>("Meio");
+	Camera = CreateDefaultSubobject<USceneCaptureComponent2D>("Camera"); Camera->SetupAttachment(RootComponent);
+	Camera->bCaptureEveryFrame = Camera->bCaptureOnMovement = false; Camera->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR; Camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList; Camera->bUseCustomProjectionMatrix = true;
+	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable); Sol->SetVisibility(false);
+	Contraluz = CreateDefaultSubobject<UPointLightComponent>("Contraluz"); Contraluz->SetupAttachment(RootComponent); Contraluz->SetMobility(EComponentMobility::Movable); Contraluz->SetVisibility(false);
+	Contraluz->IntensityUnits = ELightUnits::Candelas; Contraluz->SetAttenuationRadius(1200.f); Contraluz->SetCastShadows(false);
+	for (ULightComponent* L : { static_cast<ULightComponent*>(Sol.Get()), static_cast<ULightComponent*>(Contraluz.Get()) }) { L->LightingChannels.bChannel0 = false; L->LightingChannels.bChannel1 = true; }
+}
+
+void ADKPalco::BeginPlay()
+{
+	Super::BeginPlay();
+	FEngineShowFlags& F = Camera->ShowFlags; F.SetFog(false); F.SetAtmosphere(false); F.SetMotionBlur(false); F.SetBloom(false); F.SetLumenGlobalIllumination(false); F.SetLumenReflections(false); F.SetAmbientOcclusion(false); F.SetTemporalAA(false); F.SetDecals(false); F.SetVolumetricFog(false);
+	for (int32 i = 0; i < 2; i++)
+	{
+		Bonecos[i] = GetWorld()->SpawnActor<ADKBoneco>(No(i * 12, 0, 0), FRotator::ZeroRotator); Fotos[i] = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this);
+	}
+	Noite = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Noite")), this);
+}
+void ADKPalco::EndPlay(const EEndPlayReason::Type M) { if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->bDisableWorldRendering = false; Super::EndPlay(M); }
+
+UTextureRenderTarget2D* ADKPalco::Tela(int32 L, int32 A)
+{
+	UTextureRenderTarget2D* R = NewObject<UTextureRenderTarget2D>(this); R->RenderTargetFormat = RTF_RGBA16f; R->ClearColor = FLinearColor(0, 0, 0, 1); R->bAutoGenerateMips = false; R->InitAutoFormat(L, A); R->UpdateResourceImmediate(true); return R;
+}
+
+/** acende as luzes desta foto, enquadra e fotografa na hora. X0 e X1: o que aparece dos lados, em meias alturas da tela */
+void ADKPalco::Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T)
+{
+	Sol->SetVisibility(true); Sol->SetIntensity(T.Sol); Sol->SetWorldRotation((T.SolAlvo - T.SolDe).Rotation());
+	Contraluz->SetVisibility(T.ForcaContra > 0.f); Contraluz->SetIntensity(T.ForcaContra); Contraluz->SetLightColor(T.CorContra, false); Contraluz->SetWorldLocation(T.Contra);
+	if (Arena) Arena->LuzDoPalco(T.Ceu);
+	Camera->ShowOnlyComponents.Reset(); for (UPrimitiveComponent* P : B->Pecas()) Camera->ShowOnlyComponents.Add(P);
+	const double t = FMath::Tan(FMath::DegreesToRadians(T.Fov / 2.0)), L = T.X0 * t, R = T.X1 * t;
+	Camera->CustomProjectionMatrix = FMatrix(FPlane(2 / (R - L), 0, 0, 0), FPlane(0, 1 / t, 0, 0), FPlane(-(R + L) / (R - L), 0, 0, 1), FPlane(0, 0, 5, 0));
+	Camera->TextureTarget = Alvo; Camera->CaptureScene(); Tirou++; bAceso = true;
+}
+
+void ADKPalco::Fechar()
+{
+	if (!bAceso) return; bAceso = false; Sol->SetVisibility(false); Contraluz->SetVisibility(false); if (Arena) Arena->LuzDoPalco(-1.f);
+	for (ADKBoneco* B : Bonecos) B->SetActorHiddenInGame(false);
+}
+
+/* ===== retratos ===== */
+void ADKPalco::PedirRetratos() { for (const dk::Ficha& F : DK::Dados()->fichas) { Fila.Add(DK::Texto(F.id)); Fila.Add(TEXT("darkatos_") + DK::Texto(F.id)); } Espera = 0; }
+UMaterialInstanceDynamic* ADKPalco::Retrato(const FString& Chave, bool bApagado) const { const TObjectPtr<UMaterialInstanceDynamic>* M = MatRetratos.Find(bApagado ? Chave + TEXT("!") : Chave); return M ? M->Get() : nullptr; }
+
+/** um por vez: veste, espera a pose e as texturas assentarem e fotografa. Devolve true enquanto faltar algum */
+bool ADKPalco::Retratar()
+{
+	if (Fila.IsEmpty()) return false;
+	const FString Chave = Fila[0], Id = Chave.StartsWith(TEXT("darkatos_")) ? Chave.Mid(9) : Chave; ADKBoneco* B = Bonecos[0]; const dk::Ficha* F = DK::Dados()->ficha(DK::Simples(Id)); bVitrine = false; Mostrando[0].Reset();
+	if (Espera == 0) { B->Vestir(Id == Chave ? *F : dk::chefao(*F)); B->SetActorLocation(No(0, 0, 0)); Virar(B, 0, 1); if (Id == TEXT("dedos")) B->Pose(TEXT("Pose_Heroi")); else B->Pose(TEXT("Repouso"), 0.f); }
+	B->Mostrar(1.f / 60); if (++Espera < 12) return true;
+	const FVector H = B->Cabeca() + FVector(0, 0, 7); FTiro T; T.Fov = 20.f; T.X0 = -1.25f; T.X1 = 1.25f; T.Olho = H + Vai(0.35, 0.05, 1.35); T.SolAlvo = H; T.SolDe = H + Vai(2, 3, 4); T.Sol = 2.4f; T.Ceu = 1.7f;
+	UTextureRenderTarget2D* R = Tela(480, 384); Camera->SetWorldLocationAndRotation(T.Olho, (H - T.Olho).Rotation()); Tirar(B, R, T); Retratos.Add(Chave, R);
+	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
+	Fila.RemoveAt(0); Espera = 0; return true;
+}
+
+void ADKPalco::PoseDeMenu(ADKBoneco* B) { B->Pose(B->Quem.EndsWith(TEXT("dedos")) ? TEXT("Pose_Heroi") : TEXT("Repouso")); }
+
+/* ===== menu principal ===== */
+void ADKPalco::VestirDupla()
+{
+	for (int32 i = 0; i < 2; i++) { if (const dk::Ficha* F = Ficha(Dupla[i])) Bonecos[i]->Vestir(*F); Bonecos[i]->SetActorLocation(No(i * 12, 0, 0)); Mostrando[i].Reset(); }
+	Bonecos[0]->Pose(TEXT("Guarda")); PoseDeMenu(Bonecos[1]); Virar(Bonecos[0], 0.12, 1); Virar(Bonecos[1], -0.42, 1);
+	if (const dk::Ficha* F = Ficha(Dupla[0])) CorNoite = FMath::Lerp(DK::Cor(F->corMenu), DK::Cor("#5f7dff"), 0.45f);
+}
+void ADKPalco::NovaDupla(bool bRaio)
+{
+	const int32 N = DK::Dados()->fichas.size(); TArray<FIntPoint> Pares;
+	for (int32 i = 0; i < N; i++) for (int32 j = 0; j < N; j++) if (i != j && i != Dupla[0] && j != Dupla[1]) Pares.Add(FIntPoint(i, j));
+	if (Pares.Num()) { const FIntPoint P = Pares[FMath::RandHelper(Pares.Num())]; Dupla[0] = P.X; Dupla[1] = P.Y; }
+	TempoDupla = 0.f; if (bRaio) Raio = 1.f; bVitrine = false;
+}
+void ADKPalco::Preparar(int32 i, float Larg, float Escala)
+{
+	FVector2D T(1920, 1080); if (const UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(T);
+	// a foto é maior que o lugar dela na tela: encolher alisa as beiradas
+	const float K = (DKQualidade::Atual() == 0 ? 1.f : T.Y > 1200 ? 1.5f : 2.f) * Escala; const int32 A = FMath::Clamp(FMath::RoundToInt(T.Y * K / 8) * 8, 256, 2880), L = FMath::Clamp(FMath::RoundToInt(A * Larg / 1080 / 8) * 8, 64, 4096);
+	if (!Alvos[i]) Alvos[i] = Tela(L, A); else if (Alvos[i]->SizeX != L || Alvos[i]->SizeY != A) Alvos[i]->ResizeTarget(L, A);
+	Fotos[i]->SetTextureParameterValue("Foto", Alvos[i]); LFoto[i] = Larg;
+}
+void ADKPalco::Vitrine(float Dt, float Larg)
+{
+	Relogio += Dt; TempoDupla += Dt; Raio *= FMath::Exp(-3.2f * Dt); if (TempoDupla > 9.f) NovaDupla(true);
+	if (!bVitrine) { bVitrine = true; VestirDupla(); }
+	const float t = TempoDupla, Luz = Suave((t - 0.12f) / 0.7f) * Suave((9 - t) / 0.55f), Vem = FMath::Cube(1 - Lim(t / 0.75f)), Sai = FMath::Cube(Lim((t - 9 + 0.55f) / 0.55f)); const bool bEmPe = Larg / 1080.f < 1.15f; const float Xc = bEmPe ? 0.62f : 0.47f;
+	const dk::Ficha *F0 = Ficha(Dupla[0]), *F1 = Ficha(Dupla[1]); if (!F0 || !F1) return;
+	Noite->SetScalarParameterValue("Tempo", Relogio); Noite->SetScalarParameterValue("Asp", Larg / 1080.f); Noite->SetScalarParameterValue("Raio", Raio); Noite->SetVectorParameterValue("Pe", FLinearColor(Xc, 0.13f, 1, 1)); Noite->SetVectorParameterValue("Cor", CorNoite);
+	auto Beira = [](const dk::Ficha* F) { return FMath::Lerp(DK::Cor(F->corRaio), DK::Cor("#a9c4ff"), 0.35f); };
+	for (ADKBoneco* B : Bonecos) B->Mostrar(Dt);
+	{
+		FTiro T; const double Alto = 1.8 / 0.67; T.Olho = No(0, 0.37 * Alto, Alto / (2 * FMath::Tan(FMath::DegreesToRadians(11.0)))); T.SolAlvo = No(0, 1, 0); T.SolDe = No(-9, 13, 12); T.Sol = 2.5f * Luz; T.Ceu = 0.04f + 0.5f * Luz + 0.2f * Raio;
+		T.Contra = No(0.7, F0->altura + 0.1, -0.8); T.CorContra = Beira(F0); T.ForcaContra = 4 * Luz + 5 * Raio; T.X0 = -0.9f; T.X1 = 0.9f; XFoto[0] = Xc * Larg - 486; Preparar(0, 972, 1.f);
+		Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[0], Alvos[0], T);
+	}
+	if (bEmPe) { LFoto[1] = 0; return; }
+	{
+		FTiro T; const FVector C = Bonecos[1]->Cabeca(); const double e = F1->altura / 1.8; T.Olho = C + Vai(0, 0.045 * e, 0.93 * e); T.SolAlvo = C; T.SolDe = C + Vai(-13, 9, 12); T.Sol = 2.7f * Luz; T.Ceu = 0.05f + 0.42f * Luz; T.Contra = C + Vai(-0.6, 0.35, -0.5); T.CorContra = Beira(F1); T.ForcaContra = 3.5f * Luz;
+		const float Meio = 0.9f * Larg, E = 1000.f, D = Larg - Meio; T.X0 = -E / 540; T.X1 = D / 540; XFoto[1] = Meio - E + (Vem + Sai) * 0.5f * Larg; Preparar(1, E + D, 0.75f);
+		Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[1], Alvos[1], T);
+	}
+}
+
+/* ===== escolha ===== */
+void ADKPalco::Bustos(float Dt, float Larg, const FBusto (&B)[2])
+{
+	bVitrine = false;
+	for (int32 i = 0; i < 2; i++)
+	{
+		const dk::Ficha* F = B[i].F; const float s = i ? 1.f : -1.f; LFoto[i] = 0.f;
+		if (F) { const FString Q = DK::Texto(F->id) + TEXT("_") + DK::Texto(F->modelo); if (Mostrando[i] != Q) { Troca[i] += Dt; if (Mostrando[i].IsEmpty() || Troca[i] >= 0.09f) { Mostrando[i] = Q; Troca[i] = 0.f; Entrada[i] = 1.f; Bonecos[i]->Vestir(*F); PoseDeMenu(Bonecos[i]); Bonecos[i]->SetActorLocation(No(4 * s, 0, 0)); Virar(Bonecos[i], -0.62 * s, 1); } } else Troca[i] = 0.f; }
+		if (Mostrando[i].IsEmpty()) continue;
+		Entrada[i] *= FMath::Exp(-9.f * Dt); Bonecos[i]->Mostrar(Dt);
+		const double e = Bonecos[i]->Altura / 1.8; const FVector C = Bonecos[i]->Cabeca(); const double Px = 4 * s, Cy = (C.Z - Base.Z) / 100, x = Px + s * Entrada[i] * 0.9, y0 = Cy - 0.03 * e, d = 2.15 * e, k = B[i].Luz;
+		FTiro T; T.Olho = No(x, y0 - 0.03, d); T.SolAlvo = C; T.SolDe = C + Vai(-14 * s, 11, 13); T.Sol = 2.9f * k; T.Ceu = 0.55f * k + 0.05f; T.Contra = No(Px + 0.75 * s, Cy + 0.35, -0.55);
+		T.CorContra = Bonecos[i]->bSombra ? DK::Cor("#ff2a08") : F ? DK::Cor(F->corRaio) : FLinearColor::White; T.ForcaContra = B[i].bSorteio ? 1.5f : 5.f * k; const float E = FMath::Max(960.f, Larg * 0.5f); T.X0 = -E / 1080; T.X1 = E / 1080;
+		Preparar(i, E, 1.f); Camera->SetWorldLocationAndRotation(T.Olho, (No(x, y0, 0) - T.Olho).Rotation()); Tirar(Bonecos[i], Alvos[i], T);
+	}
+}

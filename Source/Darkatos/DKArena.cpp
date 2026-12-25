@@ -10,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -92,17 +93,21 @@ void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 	D->DecalSize = FVector(60.f, Raio * 115.f, Raio * 92.f); D->SetSortOrder(VezMarca); D->SetWorldLocationAndRotation(FVector(Onde.X, Onde.Y, 0), FRotator(-90.f, FMath::FRandRange(0.f, 360.f), 0.f)); D->SetVisibility(true); D->MarkRenderStateDirty();
 }
 
-void ADKArena::Atualizar(const dk::Partida& P, const FVector& Camera, const FVector& Foco)
+void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 {
+	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco; for (const FVista& V : Vistas) if (V.PC) V.PC->HiddenPrimitiveComponents.Reset();
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
-	const FVector2D C(Camera), D = FVector2D(Foco) - C; const double L2 = FMath::Max(D.SizeSquared(), 1.0);
 	for (int32 i = 0; i < Pedras.Num(); i++)
 	{
 		const dk::Pedra& Q = P.pedras[i]; bool bVe = Q.viva;
 		if (bVe)
 		{
-			const FVector2D M(Q.x * 100, Q.z * 100); const double T = FMath::Clamp(FVector2D::DotProduct(M - C, D) / L2, 0.0, 1.0);
-			bVe = !(FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(Camera.Z, Foco.Z, T) < Q.h * 100 + 80) && !(P.cena && P.cena->tampa(Q));
+			const FVector2D M(Q.x * 100, Q.z * 100); bVe = !(P.cena && P.cena->tampa(Q));
+			for (const FVista& V : Vistas) // o que fica entre a câmera e o lutador some; na tela dividida, só na metade dele
+			{
+				const FVector2D C(V.Camera), D = FVector2D(V.Foco) - C; const double T = FMath::Clamp(FVector2D::DotProduct(M - C, D) / FMath::Max(D.SizeSquared(), 1.0), 0.0, 1.0);
+				if (FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(V.Camera.Z, V.Foco.Z, T) < Q.h * 100 + 80) { if (bDuas && V.PC) V.PC->HiddenPrimitiveComponents.Add(Pedras[i]); else bVe = false; }
+			}
 			if (const FVector L = Pedras[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) Pedras[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
 		}
 		if (Pedras[i]->IsVisible() != bVe) Pedras[i]->SetVisibility(bVe);
@@ -118,6 +123,8 @@ void ADKArena::Tempestade(float K)
 
 /** a luz que vem do céu; a cor dela não muda na tempestade (M_Ceu mostra o céu de dia para quem mede a luz) */
 void ADKArena::ClaraoCeu(float X) { LuzCeu->SetIntensity(ForcaCeu * X); }
+
+void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) ClaraoCeu(X / 1.5f); else { const float K = Escuro; Escuro = -1.f; Tempestade(K); } }
 
 void ADKArena::Luz(const dk::Cena* C)
 {

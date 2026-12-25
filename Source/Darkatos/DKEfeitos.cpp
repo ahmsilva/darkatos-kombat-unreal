@@ -335,7 +335,7 @@ void ADKEfeitos::Atualizar(float Dt)
 void ADKEfeitos::Limpar()
 {
 	Pontos.Reset(); Filmes.Reset(); Fagulhas.Reset(); Fios.Reset(); Ondas.Reset(); Cortes.Reset(); Rapidas.Reset(); Fixas.Reset(); Agora.Reset(); Raios.Reset(); Tortos.Reset(); Auras.Reset(); Bolas.Reset();
-	for (FLasca& D : Lascas) D.Vida = 0; Clarao = 0.f;
+	for (FLasca& D : Lascas) D.Vida = 0;
 }
 
 void ADKEfeitos::Aquecer(const FVector& Olho, const FVector& Frente)

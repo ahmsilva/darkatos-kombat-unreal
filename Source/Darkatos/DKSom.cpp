@@ -1,4 +1,5 @@
 #include "DKSom.h"
+#include "AudioDevice.h"
 #include "Components/AudioComponent.h"
 #include "Dom/JsonObject.h"
 #include "Kismet/GameplayStatics.h"
@@ -7,13 +8,17 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Sound/SoundSubmix.h"
 #include "Sound/SoundWave.h"
 
-namespace { constexpr float VolEfeito = 0.55f, VolVoz = 1.1f; }
+/* volumes da mesa de som do original (MIX, em src/som.js); o que o navegador soma sozinho em cada compressor está em Mesa() */
+namespace { constexpr float MixGeral = 0.6f, MixEfeitos = 0.62f, MixVozes = 1.1f, MixMusica = 2.3f, GanhoVoz = 1.9f, GanhoUltimate = 3.f; }
 
 void UDKSom::Preparar(UObject* Mundo)
 {
 	Onde = Mundo;
+	MesaGeral = Mesa(TEXT("Geral"), nullptr, true, -6, 6, 14, 2, 150, 2.19f); MesaEfeitos = Mesa(TEXT("Efeitos"), MesaGeral, true, -18, 12, 3, 8, 200, 4.8f, 900, 2.19f, -4);
+	MesaVozes = Mesa(TEXT("Vozes"), MesaGeral, false, 0, 0, 1, 1, 1, 0); MesaMusica = Mesa(TEXT("Musica"), MesaGeral, false, 0, 0, 1, 1, 1, 0, 50, 2.6f, -3);
 	FString S; TSharedPtr<FJsonObject> J;
 	if (!FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Dados/sons.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(S), J) || !J) { UE_LOG(LogTemp, Error, TEXT("Não consegui ler sons.json")); return; }
 	for (const auto& P : J->GetObjectField(TEXT("sons"))->Values) Sons.Add(FString(P.Key), static_cast<int32>(P.Value->AsNumber()));
@@ -34,6 +39,7 @@ USoundBase* UDKSom::Abrir(const FString& Nome)
 	if (const TObjectPtr<USoundBase>* A = Abertos.Find(Nome)) return *A;
 	const FString Pacote = TEXT("/Game/Sons/") + Nome;
 	USoundBase* S = FPackageName::DoesPackageExist(Pacote) ? LoadObject<USoundBase>(nullptr, *(Pacote + TEXT(".") + Nome)) : nullptr;
+	if (USoundWave* W = Cast<USoundWave>(S)) { const bool bFala = Nome.StartsWith(TEXT("narrador_")) || Nome.StartsWith(TEXT("dedos_")) || Nome.StartsWith(TEXT("marcao_")) || Nome.StartsWith(TEXT("boris_")); W->SoundSubmixObject = (bFala ? MesaVozes : MesaEfeitos).Get(); }
 	Abertos.Add(Nome, S);
 	return S;
 }
@@ -48,7 +54,7 @@ TArray<USoundBase*> UDKSom::Versoes(const FString& Nome)
 
 void UDKSom::Tocar(const FString& Nome)
 {
-	const double T = Agora();
+	if (bMudo) return; const double T = Agora();
 	if (const float* Dura = Lacos.Find(Nome)) // som contínuo: segue enquanto for pedido
 	{
 		FimLaco.Add(Nome, T + *Dura);
@@ -57,36 +63,51 @@ void UDKSom::Tocar(const FString& Nome)
 		USoundBase* S = Abrir(Nome + TEXT("_laco"));
 		if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true;
 		if (C) C->Stop();
-		C = S ? UGameplayStatics::CreateSound2D(Onde, S, VolEfeito * Volume(), 1.f, 0.f, nullptr, false, false) : nullptr;
+		C = S ? UGameplayStatics::CreateSound2D(Onde, S, 1.f, 1.f, 0.f, nullptr, false, false) : nullptr;
 		if (C) C->FadeIn(0.05f, 1.f, S->GetDuration() < 100.f ? FMath::FRand() * S->GetDuration() : 0.f);
 		return;
 	}
 	const int32* Quantos = Sons.Find(Nome);
 	if (!Quantos || T - Quando.FindOrAdd(Nome, -9.0) < 0.04) return; // dois iguais no mesmo instante só somam volume
+	if (Nome == TEXT("menu") && T - FMath::Max(Quando.FindRef(TEXT("volta")), Quando.FindRef(TEXT("escolhe"))) < 0.1 && (Quando.Contains(TEXT("volta")) || Quando.Contains(TEXT("escolhe")))) return; // o foco que muda sozinho depois de confirmar ou voltar
 	Quando[Nome] = T;
 	int32 i = FMath::RandRange(0, *Quantos - 1);
 	int32& U = Ultimo.FindOrAdd(Nome, -1);
 	if (*Quantos > 1 && i == U) i = (i + 1) % *Quantos;
 	U = i;
-	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, VolEfeito * Volume(), Nome == TEXT("gongo") ? 1.f : FMath::FRandRange(0.95f, 1.05f));
+	const bool bFixo = Nome == TEXT("menu") || Nome == TEXT("escolhe") || Nome == TEXT("volta") || Nome == TEXT("gongo") || Nome.StartsWith(TEXT("flash_")) || Nome.StartsWith(TEXT("tempestade_")) || Nome.StartsWith(TEXT("astro_"));
+	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, 1.f, bFixo ? 1.f : FMath::FRandRange(0.95f, 1.05f));
 }
 
-void UDKSom::Tick()
+void UDKSom::Tick(float Dt)
 {
 	const double T = Agora();
 	for (auto& P : Tocando) if (P.Value && P.Value->IsPlaying() && P.Value->GetPlayState() != EAudioComponentPlayState::FadingOut && T > FimLaco.FindRef(P.Key)) P.Value->FadeOut(0.15f, 0.f);
+	for (int32 i = Emendas.Num() - 1; i >= 0; i--) if (T >= Emendas[i].Quando) { if (UAudioComponent* C = Boca.FindRef(Emendas[i].Quem)) C->Play(); Emendas.RemoveAt(i); }
+	/* música: sobe e desce pela mesma curva do navegador; a que saiu do ar para, guardando o lugar, depois de sumir */
+	const bool bFala = T >= EspacoDe && T < EspacoAte; if (T >= EspacoDe) Espaco += ((bFala ? 0.7f : 1.f) - Espaco) * (1.f - FMath::Exp(-Dt / (bFala ? 0.08f : 0.3f)));
+	for (auto& P : Faixas)
+	{
+		FFaixa& F = P.Value; if (F.bParada) continue; F.Nivel += (F.Alvo - F.Nivel) * (1.f - FMath::Exp(-Dt / F.Tau)); F.Onde += Dt; UAudioComponent* C = Musicos.FindRef(P.Key);
+		if (F.bUmaVez && F.Onde >= F.Dura) { F.bAcabou = F.bParada = true; F.Nivel = 0.f; } else if (!F.bUmaVez && F.Dura > 0.f) F.Onde = FMath::Fmod(F.Onde, F.Dura);
+		if (P.Key != Ativa && T > F.Calada) { F.bParada = true; if (C) C->Stop(); }
+	}
+	FAudioDevice* A = Onde && Onde->GetWorld() ? Onde->GetWorld()->GetAudioDeviceRaw() : nullptr; if (!A || !MesaGeral) return;
+	A->SetSubmixOutputVolume(MesaGeral, bMudo ? 0.f : MixGeral * Vol[0]); A->SetSubmixOutputVolume(MesaEfeitos, MixEfeitos * Vol[1] * Abafado()); A->SetSubmixOutputVolume(MesaVozes, MixVozes * Vol[2]); A->SetSubmixOutputVolume(MesaMusica, MixMusica * Vol[3] * Espaco);
+	for (const auto& P : Faixas) if (USoundSubmix* M = Mesas.FindRef(P.Key)) A->SetSubmixOutputVolume(M, P.Value.bParada ? 0.f : P.Value.Nivel);
 }
 
 void UDKSom::Calar()
 {
 	for (auto& P : Tocando) if (P.Value) P.Value->Stop();
-	FimAbafado = -9.0; CalarVozes();
+	FimAbafado = -9.0; CalarVozes(); NovaLuta();
 }
 
 void UDKSom::CalarVozes()
 {
 	for (auto& P : Boca) if (P.Value) P.Value->Stop();
 	for (auto& P : Vozes) P.Value.Fim = -1.0;
+	Emendas.Reset(); AbrirEspaco(0.f, 0.f);
 }
 
 float UDKSom::DuracaoFala(const FString& Quem, const FString& Rival, const FString& Evento)
@@ -103,7 +124,7 @@ float UDKSom::RestaFala(const FString& Quem) const { const FVoz* V = Vozes.Find(
 bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R)
 {
 	const TArray<USoundBase*> L = Versoes(Quem + TEXT("_") + Evento);
-	if (!L.Num()) return false;
+	if (!L.Num() || bMudo) return false;
 	FVoz& V = Vozes.FindOrAdd(Quem); const double T = Agora(); const bool bFalando = T < V.Fim;
 	if (bFalando && R.Prio <= V.Prio && !(R.Prio == V.Prio && R.Prio >= 3)) return false;
 	if (T - (V.Ultima.Contains(Evento) ? V.Ultima[Evento] : -99.0) < R.Espera || FMath::FRand() > R.Chance) return false;
@@ -113,11 +134,11 @@ bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R)
 	V.Ultima.Add(Evento, T);
 	int32& Vez = V.Vez.FindOrAdd(Evento, FMath::RandRange(0, L.Num() - 1)); Vez = (Vez + 1) % L.Num();
 	TObjectPtr<UAudioComponent>& C = Boca.FindOrAdd(Quem);
-	if (Emenda <= 0.0 && C) C->Stop();
-	C = UGameplayStatics::CreateSound2D(Onde, L[Vez], VolVoz, 1.f, 0.f, nullptr, false, false);
-	if (Emenda > 0.0 && Onde && C) { FTimerHandle H; TWeakObjectPtr<UAudioComponent> W = C; Onde->GetWorld()->GetTimerManager().SetTimer(H, FTimerDelegate::CreateLambda([W] { if (W.IsValid()) W->Play(); }), static_cast<float>(Emenda), false); }
+	if (Emenda <= 0.0 && C) C->Stop(); Emendas.RemoveAll([&Quem](const FEspera& X) { return X.Quem == Quem; });
+	C = UGameplayStatics::CreateSound2D(Onde, L[Vez], Evento == TEXT("ultimate") ? GanhoUltimate : GanhoVoz, 1.f, 0.f, nullptr, false, false);
+	if (Emenda > 0.0 && C) Emendas.Add({ Quem, T + Emenda });
 	else if (C) C->Play();
-	V.Evento = Evento; V.Prio = R.Prio; V.Fim = T + Emenda + L[Vez]->GetDuration();
+	AbrirEspaco(L[Vez]->GetDuration(), Emenda); V.Evento = Evento; V.Prio = R.Prio; V.Fim = T + Emenda + L[Vez]->GetDuration();
 	return true;
 }
 
@@ -134,9 +155,12 @@ bool UDKSom::Falar(const FString& Quem, const FString& Rival, const FString& Eve
 
 void UDKSom::Narrar(const FString& Evento)
 {
-	FRegra R; R.Prio = 3;
+	FRegra R; R.Prio = 5; if (const TMap<FString, FRegra>* F = Falas.Find(TEXT("narrador"))) if (const FRegra* X = F->Find(Evento)) R = *X;
 	Dizer(TEXT("narrador"), Evento, R);
 }
+
+float UDKSom::DuracaoExata(const FString& Quem, const FString& Evento) { float D = 0.f; for (const USoundBase* S : Versoes(Quem + TEXT("_") + Evento)) D = FMath::Max(D, S->GetDuration()); return D; }
+bool UDKSom::FalarExata(const FString& Quem, const FString& Evento) { const TMap<FString, FRegra>* F = Falas.Find(Quem); const FRegra* R = F ? F->Find(Evento) : nullptr; return R && Dizer(Quem, Evento, *R); }
 
 float UDKSom::DuracaoNarrador(const FString& Evento)
 {

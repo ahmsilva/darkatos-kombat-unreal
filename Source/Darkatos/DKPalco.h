@@ -1,0 +1,90 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DKPalco.generated.h"
+
+class ADKArena;
+class UDirectionalLightComponent;
+class UDKCapa;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class USceneCaptureComponent2D;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+class UTextureRenderTarget2D;
+namespace dk { struct Ficha; }
+
+/** Um lutador parado para os menus e os retratos: só o corpo, a capa e a espada, sem regras de luta */
+UCLASS()
+class ADKBoneco : public AActor
+{
+	GENERATED_BODY()
+public:
+	ADKBoneco();
+	void Vestir(const dk::Ficha& F);
+	/** toca uma animação em laço; Parada: congela neste segundo */
+	void Pose(const FString& Nome, float Parada = -1.f);
+	void Mostrar(float Dt);
+	FVector Cabeca() const;
+	TArray<UPrimitiveComponent*> Pecas() const;
+	FString Quem; float Altura = 1.8f; bool bSombra = false;
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Malha;
+	/** o chefão da torre: pinta de sombra o corpo, a capa e a espada */
+	static void Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha);
+private:
+	UPROPERTY() TObjectPtr<UDKCapa> Capa;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
+	FString Pasta;
+};
+
+/** Palco dos menus, longe da arena: fotografa os lutadores com luz própria, para as telas desenharem por cima do fundo. Traduzido de src/vitrine.js e de retratar() em src/main.js. */
+UCLASS()
+class ADKPalco : public AActor
+{
+	GENERATED_BODY()
+public:
+	ADKPalco();
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type M) override;
+	UPROPERTY() TObjectPtr<ADKArena> Arena;
+
+	/* retratos: 480 x 384, um por lutador e mais o de cada um como chefão ("dedos", "darkatos_dedos") */
+	void PedirRetratos();
+	bool Retratar(); // uma vez por quadro, até devolver false
+	bool RetratosProntos() const { return Fila.IsEmpty(); }
+	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
+
+	/* menu principal */
+	void NovaDupla(bool bRaio);
+	void Vitrine(float Dt, float Larg);
+	/** os dois bustos: o que cada lado mostra e quanta luz recebe; Sorteio: só a silhueta */
+	struct FBusto { const dk::Ficha* F = nullptr; float Luz = 1.f; bool bSorteio = false; };
+	void Bustos(float Dt, float Larg, const FBusto (&B)[2]);
+	/** sai do menu: apaga as luzes e devolve o céu à arena */
+	void Fechar();
+
+	/* o que as telas desenham, em pontos da folha de 1080 */
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fotos[2];
+	float XFoto[2] = { 0, 0 }, LFoto[2] = { 1, 1 };
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Noite;
+	int32 Dupla[2] = { 1, 2 }; float Relogio = 0.f; int32 Tirou = 0;
+private:
+	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; };
+	void Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T);
+	void Preparar(int32 i, float Larg, float Escala);
+	void PoseDeMenu(ADKBoneco* B);
+	void VestirDupla();
+	UTextureRenderTarget2D* Tela(int32 L, int32 A);
+	UPROPERTY() TObjectPtr<ADKBoneco> Bonecos[2];
+	UPROPERTY() TObjectPtr<USceneCaptureComponent2D> Camera;
+	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sol;
+	UPROPERTY() TObjectPtr<UPointLightComponent> Contraluz;
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Alvos[2];
+	UPROPERTY() TMap<FString, TObjectPtr<UTextureRenderTarget2D>> Retratos;
+	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatRetratos;
+	TArray<FString> Fila; int32 Espera = 0;
+	FString Mostrando[2]; float Entrada[2] = { 0, 0 }, Troca[2] = { 0, 0 };
+	float TempoDupla = 0.f, Raio = 0.f; bool bAceso = false, bVitrine = false;
+	FLinearColor CorNoite = FLinearColor::Black;
+};

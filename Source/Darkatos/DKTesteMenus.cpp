@@ -1,0 +1,74 @@
+// O teste dos menus, dos modos e da torre: aperta as teclas como um jogador e olha onde o jogo foi parar.
+#include "DKTeste.h"
+#include "DKModo.h"
+#include "DKPonte.h"
+#include "DKSom.h"
+#include "DKTelas.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+void ADKTeste::MontarMenus()
+{
+	FDKTelas* T = Modo->Telas.Get(); ADKModo* M = Modo; Toques.Reset(); Toque = 0; T->Aj = FDKAjustes(); T->P[0] = 0; T->P[1] = 1; T->Subida = dk::Subida(); T->bControlesNaMao = false;
+	auto Espera = [this](float S) { Toques.Add({ FString(), S }); };
+	auto Aperta = [this, M](const char* C, float S = 0.2f) { const std::string K = C; Toques.Add({ FString(), 0.05f, [M, K] { M->Entrada->Tecla(K, true); } }); Toques.Add({ FString(), S, [M, K] { M->Entrada->Tecla(K, false); } }); };
+	auto Foto = [this](const TCHAR* N, float Antes = 0.f) { if (Antes > 0) Toques.Add({ FString(), Antes }); const FString F = N; Toques.Add({ FString(), 0.15f, [this, F] { if (!bSemFotos) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Teste") / (TEXT("60_") + F + TEXT(".png")), true, false); } }); };
+	auto Ve = [this](const TCHAR* N, TFunction<bool()> C, float Ate = 0.f) { FToque X{ N, Ate }; X.Confere = C; Toques.Add(X); };
+	auto Faz = [this](TFunction<void()> F, float S = 0.1f) { Toques.Add({ FString(), S, F }); };
+	auto Fase = [M](dk::Fase F) { return [M, F] { return M->Luta->fase == F; }; };
+
+	/* menu principal */
+	Faz([T] { T->AbrirMenu(-1); }, 1.6f); Ve(TEXT("Menu_abre"), [T, M] { return T->bMenu && T->Etapa == -1 && T->Foco(EDKJanela::Menu) == 0 && M->Som->NoAr().IsEmpty(); }); Foto(TEXT("Menu"));
+	Aperta("ArrowUp"); Ve(TEXT("Menu_da_a_volta"), [T] { return T->Foco(EDKJanela::Menu) == 5; }); Aperta("Enter"); Ve(TEXT("Opcoes_abre"), [T] { return T->bOpcoes; }); Foto(TEXT("Opcoes"), 0.2f);
+	Aperta("ArrowLeft"); Ve(TEXT("Volume_desce"), [T] { return FMath::IsNearlyEqual(T->Aj.Vol[0], 0.65f); }); Aperta("ArrowRight"); Aperta("ArrowDown"); Aperta("ArrowDown"); Aperta("ArrowDown"); Ve(TEXT("Musica_de_amostra"), [M] { return M->Som->NoAr() == TEXT("marcao"); }, 0.5f);
+	Aperta("Escape"); Ve(TEXT("Opcoes_fecha"), [T] { return !T->bOpcoes && T->Etapa == -1; }); Aperta("ArrowUp"); Aperta("Enter"); Ve(TEXT("Controles_abre"), [T] { return T->bPainel && !T->bAbaCombos; }); Foto(TEXT("Comandos"), 0.2f); Aperta("Escape"); Ve(TEXT("Controles_fecha"), [T] { return !T->bPainel; });
+	/* lutar */
+	Faz([T] { T->Foco(EDKJanela::Menu) = 0; }); Aperta("Enter"); Ve(TEXT("Escolha_abre"), [T, M] { return T->Etapa == 0 && T->Cur == 0 && M->Som->NoAr() == TEXT("escolha_dedos"); }, 0.5f); Foto(TEXT("Escolha_1"), 1.2f);
+	Aperta("KeyE"); Ve(TEXT("Dificuldade_sobe"), [T] { return T->Aj.Nivel == TEXT("dificil"); }); Aperta("KeyQ"); Aperta("ArrowRight"); Aperta("ArrowRight"); Ve(TEXT("Cursor_no_Boris"), [T, M] { return T->Cur == 2 && M->Som->NoAr() == TEXT("escolha_boris"); }, 0.5f);
+	Aperta("Escape"); Ve(TEXT("Escolha_volta"), [T] { return T->Etapa == -1; }); Aperta("Enter"); Aperta("Enter"); Ve(TEXT("Escolha_do_rival"), [T] { return T->Etapa == 1 && T->P[0] == 0; }); Aperta("ArrowRight", 0.6f); Foto(TEXT("Escolha_2"), 1.2f); Faz([T] { T->Cur = T->Elenco(); }); Foto(TEXT("Escolha_Sorteio"), 0.8f);
+	Faz([T] { T->Cur = 1; }); Aperta("Enter"); Ve(TEXT("Opcoes_da_luta"), [T] { return T->Etapa == 2 && T->Foco(EDKJanela::Menu) == 210; }); Foto(TEXT("Opcoes_Da_Luta"), 0.8f); Faz([T] { T->Foco(EDKJanela::Menu) = 201; }); Aperta("ArrowRight"); Ve(TEXT("Rounds_muda"), [T] { return T->Aj.Rounds == 5; }); Aperta("ArrowLeft");
+	Faz([T] { T->Foco(EDKJanela::Menu) = 210; }); Aperta("Enter"); Ve(TEXT("VS_abre"), [T] { return T->Etapa == 3 && T->bMenu; }); Foto(TEXT("VS"), 1.0f);
+	Ve(TEXT("Conversa"), [T, M] { return !T->bMenu && M->Luta->fase == dk::Fase::intro && M->Luta->quemFala == 0 && !M->Luta->legenda.empty(); }, 4.f); Foto(TEXT("Conversa"), 0.8f); Ve(TEXT("Musica_da_entrada"), [M] { return M->Som->NoAr() == TEXT("escolha_dedos"); });
+	Aperta("KeyJ"); Ve(TEXT("Conversa_pula"), [M] { return M->Luta->quemFala < 0; }); Foto(TEXT("Prontos"), 0.3f); Ve(TEXT("Luta_comeca"), Fase(dk::Fase::luta), 6.f); Foto(TEXT("Luta"), 1.0f);
+	/* pausa */
+	Aperta("Escape"); Ve(TEXT("Pausa"), [T, M] { return M->bPausado && T->bPainel && T->bAbaCombos; }); Faz([this, M] { VidaAntes = M->Luta->tempo; }, 0.5f); Ve(TEXT("Pausa_para_o_relogio"), [this, M] { return FMath::IsNearlyEqual(VidaAntes, float(M->Luta->tempo)); }); Foto(TEXT("Pausa"));
+	Faz([T] { T->Ativar(21); }); Ve(TEXT("Pausa_opcoes"), [T] { return T->bOpcoes; }); Aperta("Escape"); Aperta("Escape"); Ve(TEXT("Continua"), [T, M] { return !M->bPausado && !T->bPainel; });
+	/* resultado */
+	Faz([M] { M->Luta->travaEntrada = true; M->Luta->vit[0] = 1; M->Luta->b.vida = 0; M->Luta->nocaute(&M->Luta->b, &M->Luta->a); }); Ve(TEXT("Resultado"), [T] { return T->bFim && T->TituloFim == TEXT("Você venceu!"); }, 9.f); Foto(TEXT("Resultado"), 0.6f);
+	Aperta("Enter"); Ve(TEXT("Revanche"), [T, M] { return !T->bFim && !T->bMenu && M->Luta->round == 1 && M->Luta->vit[0] == 0; }); Aperta("Escape"); Faz([T] { T->Ativar(22); }); Ve(TEXT("Pausa_volta_ao_menu"), [T, M] { return T->bMenu && T->Etapa == -1 && !M->bPausado; });
+	/* treino: R recomeça */
+	Faz([T] { T->Foco(EDKJanela::Menu) = 3; }); Aperta("Enter"); Ve(TEXT("Treino"), [T] { return T->Etapa == 0 && T->Treino(); }); Aperta("Enter"); Faz([T] { T->Cur = 2; }); Aperta("Enter"); Ve(TEXT("Treino_pula_as_opcoes"), [T] { return T->Etapa == 3; }); Ve(TEXT("Treino_luta"), [T, M] { return !T->bMenu && M->Luta->treino; }, 4.f); Aperta("KeyJ"); Ve(TEXT("Treino_comeca"), Fase(dk::Fase::luta), 8.f); Foto(TEXT("Treino"), 0.5f);
+	Aperta("KeyR", 0.1f); Ve(TEXT("Treino_recomeca"), Fase(dk::Fase::intro)); Faz([T] { T->AbrirMenu(-1); }); 
+	/* dois jogadores no teclado, com a tela dividida */
+	Faz([T] { T->Foco(EDKJanela::Menu) = 1; }); Aperta("Enter"); Ve(TEXT("Dois"), [T] { return T->bDois && !T->Treino(); }); Aperta("Enter"); Faz([T] { T->Cur = 1; }); Aperta("Enter"); Ve(TEXT("Dois_opcoes"), [T] { return T->Etapa == 2 && T->Controles == TEXT("tt"); }); Foto(TEXT("Dois_Opcoes"), 0.6f); Aperta("Enter"); Ve(TEXT("Dois_luta"), [T] { return !T->bMenu; }, 4.f); Aperta("KeyJ"); Ve(TEXT("Dois_comeca"), Fase(dk::Fase::luta), 8.f);
+	Ve(TEXT("Tela_dividida"), [M] { return M->bDividida; }, 0.5f); Foto(TEXT("Dois"), 0.8f); Faz([M] { M->Luta->a.pos.set(0, 0, 1); M->Luta->b.pos.set(0, 0, -1); M->Luta->a.guardar(); M->Luta->b.guardar(); }); Aperta("Numpad1", 0.02f); Ve(TEXT("J2_no_teclado_numerico"), [M] { return M->Luta->b.estado == dk::Est::ataque; }, 0.3f); Foto(TEXT("Dois_Perto"), 0.2f);
+	Faz([M] { M->Luta->travaEntrada = true; M->Luta->iniciarCena(&M->Luta->b, &M->Luta->a); }); Ve(TEXT("Cena_usa_a_tela_toda"), [M] { return !M->bDividida; }, 0.5f); Faz([T] { T->AbrirMenu(-1); });
+	/* torre */
+	Faz([T] { T->Foco(EDKJanela::Menu) = 2; }); Aperta("Enter"); Ve(TEXT("Torre_lutador"), [T] { return T->Etapa == 0 && T->bEscolhaTorre; }); Aperta("Enter"); Ve(TEXT("Torre_escolha"), [T] { return T->TelaTorre == 1; }); Foto(TEXT("Torre_Escolha"), 0.6f); Faz([T] { T->Foco(EDKJanela::Torre) = 60; }); Aperta("Enter"); Ve(TEXT("Torre_subida"), [T] { return T->TelaTorre == 2 && T->Subida.ativa() && T->Subida.andar == 0; }); Foto(TEXT("Torre_Subida"), 0.5f);
+	Aperta("Enter"); Ve(TEXT("Torre_VS"), [T] { return T->Etapa == 3 && !T->TelaTorre; }); Ve(TEXT("Torre_luta"), [T, M] { return !T->bMenu && T->bLutaDaTorre && M->Luta->l[1]->cfg.id == T->Subida.rivais[0]; }, 4.f);
+	auto Vence = [=](bool bEu) { Aperta("KeyJ"); Ve(TEXT("Torre_comeca"), Fase(dk::Fase::luta), 9.f); Faz([M, bEu] { dk::Partida& L = *M->Luta; L.travaEntrada = true; const int32 q = bEu ? 0 : 1; L.vit[q] = L.vitAlvo - 1; L.l[1 - q]->vida = 0; L.nocaute(L.l[1 - q], L.l[q]); }); Ve(TEXT("Torre_resultado"), [T] { return T->bFim; }, 9.f); };
+	Vence(true); Ve(TEXT("Torre_andar_vencido"), [T] { return T->TituloFim == TEXT("Andar 1 vencido!") && T->BotaoFim == TEXT("Subir") && !T->Aj.Torre.IsEmpty(); }); Foto(TEXT("Torre_Resultado"), 0.4f); Aperta("Enter"); Ve(TEXT("Torre_sobe"), [T] { return T->TelaTorre == 2 && T->Subida.andar == 1; }); Foto(TEXT("Torre_Andar_2"), 1.8f);
+	Faz([T] { T->Subida.andar = T->Subida.total() - 1; T->AbrirTorre(2); }); Ve(TEXT("Torre_chefao"), [T] { return T->Subida.noChefe(); }); Foto(TEXT("Torre_Chefao"), 0.4f); Aperta("Enter"); Foto(TEXT("VS_Chefao"), 1.0f); Ve(TEXT("Chefao_luta"), [T, M] { return !T->bMenu && !M->Luta->b.cfg.sombra.empty(); }, 4.f); Foto(TEXT("Chefao_Conversa"), 0.8f);
+	Vence(false); Ve(TEXT("Torre_caiu"), [T] { return T->TituloFim == TEXT("Você caiu") && T->Subida.quedas == 1 && T->Subida.noChefe(); }); Aperta("Enter"); Aperta("KeyJ"); Ve(TEXT("Chefao_comeca"), Fase(dk::Fase::luta), 9.f); Foto(TEXT("Chefao"), 0.8f); Vence(true); Ve(TEXT("Chefao_vencido"), [T] { return T->TituloFim == TEXT("Você venceu o chefão!") && T->BotaoFim == TEXT("Chegar ao topo"); }); Aperta("Enter"); Ve(TEXT("Torre_topo"), [T] { return T->TelaTorre == 2 && T->Subida.venceu(); }); Foto(TEXT("Torre_Topo"), 1.8f);
+	Aperta("Escape"); Ve(TEXT("Torre_sai"), [T] { return !T->TelaTorre && T->bMenu; }); Faz([T] { T->AbrirMenu(-1); });
+	/* o que foi escolhido fica guardado */
+	Ve(TEXT("Ajustes_guardados"), [T] { T->Aj.Rounds = 1; T->Aj.Vol[3] = 0.25f; T->Aj.Guardar(); FDKAjustes N; N.Abrir(); return N.Rounds == 1 && FMath::IsNearlyEqual(N.Vol[3], 0.25f) && N.P[0] == T->Aj.P[0]; });
+}
+
+/** devolve true quando acabou */
+bool ADKTeste::PassoMenus(float Dt)
+{
+	T += Dt;
+	while (Toques.IsValidIndex(Toque))
+	{
+		FToque& X = Toques[Toque]; if (!X.bFeito) { X.bFeito = true; T = 0.f; if (X.Faz) X.Faz(); if (!X.Confere) return false; }
+		if (X.Confere)
+		{
+			const bool bOk = X.Confere(); if (!bOk && T < X.Dura) return false; Falhas += !bOk; const FDKTelas& Q = *Modo->Telas;
+			Anotar(FString::Printf(TEXT("%s %s"), *X.Nome, bOk ? TEXT("ok") : *FString::Printf(TEXT("FALHOU: etapa %d, torre %d, menu %d, fim %d, janela %d, foco %d, fase %d, musica %s"), Q.Etapa, Q.TelaTorre, int32(Q.bMenu), int32(Q.bFim), int32(Q.Janela()), Modo->Telas->Foco(Q.Janela()), int32(Modo->Luta->fase), *Modo->Som->NoAr())));
+		}
+		else if (T < X.Dura) return false;
+		Toque++;
+	}
+	return true;
+}

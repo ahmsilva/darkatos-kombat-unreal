@@ -1,6 +1,7 @@
 #include "DKTeste.h"
 #include "DKArena.h"
 #include "DKCena.h"
+#include "DKEntrada.h"
 #include "DKLutador.h"
 #include "DKModo.h"
 #include "DKPonte.h"
@@ -9,8 +10,6 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
-#include "InputCoreTypes.h"
-#include "InputKeyEventArgs.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -28,7 +27,7 @@ void ADKTeste::Anotar(const FString& Linha)
 }
 
 /** pelo mesmo caminho de uma tecla de verdade */
-void ADKTeste::Aperta(const FKey& Qual, bool bDesce) { GetWorld()->GetFirstPlayerController()->InputKey(FInputKeyEventArgs::CreateSimulated(Qual, bDesce ? IE_Pressed : IE_Released, bDesce ? 1.f : 0.f)); }
+void ADKTeste::Aperta(const char* Codigo, bool bDesce) { Modo->Entrada->Tecla(Codigo, bDesce); }
 
 namespace
 {
@@ -100,7 +99,7 @@ void ADKTeste::Montar()
 
 	if (Grupo) { MontarNovos(Perto, Viu, Tirou, Junta); return; }
 	Passos.Add({ TEXT("Guarda"), 1.2f, { 1.0f }, [=] { Perto(4, 0); }, nullptr, [=] { return Junta(J->estado == Est::livre, TEXT("saiu do estado livre sozinho")); } });
-	Passos.Add({ TEXT("Teclado"), 0.8f, {}, [=] { Perto(1.6, 0); }, [this](dk::Comandos&, bool) { if (Tecla == 0) { Modo->Luta->travaEntrada = false; Aperta(EKeys::J, true); Tecla = 1; } else if (Tecla == 1 && T > 0.1f) { Aperta(EKeys::J, false); Tecla = 2; } },
+	Passos.Add({ TEXT("Teclado"), 0.8f, {}, [=] { Perto(1.6, 0); }, [this](dk::Comandos&, bool) { if (Tecla == 0) { Modo->Luta->travaEntrada = false; Aperta("KeyJ", true); Tecla = 1; } else if (Tecla == 1 && T > 0.1f) { Aperta("KeyJ", false); Tecla = 2; } },
 		[=, this] { return Junta(Viu(TEXT("J"), Est::ataque) && Tirou() > 10, TEXT("a tecla J não virou soco")); } });
 	Passos.Add({ TEXT("Andar"), 1.0f, { 0.7f }, [=] { Perto(30, 0); }, [](dk::Comandos& C, bool) { C.z = 1; }, [=] { const double D = 15 - J->pos.z; return Junta(D > 7 && D < 15, FString::Printf(TEXT("andou %.1f m"), D)); } });
 	Passos.Add({ TEXT("Andar_De_Lado"), 1.0f, { 0.7f }, [=] { Perto(12, 0); }, [](dk::Comandos& C, bool) { C.x = 1; }, [=] { return Junta(J->pos.x > 5, FString::Printf(TEXT("a direita da tela deu x = %.1f"), J->pos.x)); } });
@@ -130,18 +129,20 @@ void ADKTeste::Tick(float Dt)
 		if (Montado != Grupo) // cada grupo joga com uma dupla
 		{
 			if (Montado < 0) { FParse::Value(FCommandLine::Get(), TEXT("DKGrupo="), Grupo); if (Grupo > 0 || FParse::Param(FCommandLine::Get(), TEXT("DKSoUm"))) UltimoGrupo = Grupo; }
-			Montado = Grupo; static const TCHAR* Dupla[][2] = { { TEXT("dedos"), TEXT("dedos") }, { TEXT("marcao"), TEXT("boris") }, { TEXT("boris"), TEXT("marcao") } };
-			Grupo = FMath::Clamp(Grupo, 0, 2); Modo->Luta->op.demo = false; Modo->Escalar(Dupla[Grupo][0], Dupla[Grupo][1]); return;
+			Montado = Grupo; static const TCHAR* Dupla[][2] = { { TEXT("dedos"), TEXT("dedos") }, { TEXT("marcao"), TEXT("boris") }, { TEXT("boris"), TEXT("marcao") }, { TEXT("dedos"), TEXT("marcao") } };
+			Grupo = FMath::Clamp(Grupo, 0, 3); Modo->Luta->op.demo = false; Modo->Escalar(Dupla[Grupo][0], Dupla[Grupo][1]); return;
 		}
 		if ((Espera -= Dt) > 0.f) return; // espera as texturas aparecerem
-		Passos.Reset(); Montar();
+		Passos.Reset(); if (Grupo == 3) MontarMenus(); else Montar();
 		Anotar(FString::Printf(TEXT("preparo %.0f s, %d efeitos"), Modo->TempoPreparo, Modo->MaisFaltam));
 		bSemFotos = FParse::Param(FCommandLine::Get(), TEXT("DKSemFotos"));
 		Relogio = FPlatformTime::Seconds();
 		FString So; // -DKPasso=Combo+Raio roda só esses
 		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) { TArray<FString> Nomes; So.ParseIntoArray(Nomes, TEXT("+")); Passos.RemoveAll([&Nomes](const FPasso& X) { return !Nomes.Contains(X.Nome); }); }
+		if (Grupo == 3) { Atual = 0; return; }
 		P.op.nivel = "treino"; Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
+	else if (Grupo == 3) { if (!PassoMenus(Dt)) return; Atual = Passos.Num(); }
 	else
 	{
 		T += Dt; Quadros++; Ritmo += Dt; bPrimeiro = T <= Dt * 1.5f;
@@ -176,6 +177,7 @@ void ADKTeste::Tick(float Dt)
 		SetActorTickEnabled(false);
 		return;
 	}
+	if (Grupo == 3) return;
 	T = MaxAltura = MaxVel = MaxTrecho = Ritmo = 0.f; Foto = MaxSeguidos = Tecla = 0; Vistos.Reset(); P.travado = dk::Comandos(); P.travaEntrada = true; P.projeteis.clear(); P.gelo = 0;
 	Passos[Atual].Comeca();
 	VidaAntes = P.b.vida;

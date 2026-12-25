@@ -1,0 +1,88 @@
+// A mesa de som e as músicas dos lutadores: src/som.js e a função reger de src/main.js.
+#include "AudioDevice.h"
+#include "Components/AudioComponent.h"
+#include "DKModo.h"
+#include "DKPonte.h"
+#include "DKSom.h"
+#include "DKTelas.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
+#include "Regras/Cena.h"
+#include "Sound/SoundSubmix.h"
+#include "Sound/SoundWave.h"
+#include "SubmixEffects/AudioMixerSubmixEffectDynamicsProcessor.h"
+#include "SubmixEffects/AudioMixerSubmixEffectEQ.h"
+
+/** um canal da mesa, com o compressor e o corte de frequência do navegador; tempos em milissegundos, o resto em dB */
+USoundSubmix* UDKSom::Mesa(const TCHAR* Nome, USoundSubmix* Mae, bool bAperto, float Limiar, float Joelho, float Razao, float Ataque, float Solta, float Ganho, float Freq, float Banda, float Corte)
+{
+	FAudioDevice* A = Onde && Onde->GetWorld() ? Onde->GetWorld()->GetAudioDeviceRaw() : nullptr; if (!A) return nullptr;
+	USoundSubmix* M = NewObject<USoundSubmix>(this, FName(FString(TEXT("Mesa")) + Nome)); if (Mae) { M->ParentSubmix = Mae; Mae->ChildSubmixes.AddUnique(M); }
+	if (bAperto)
+	{
+		USubmixEffectDynamicsProcessorPreset* P = NewObject<USubmixEffectDynamicsProcessorPreset>(M); FSubmixEffectDynamicsProcessorSettings C; C.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Compressor; C.PeakMode = ESubmixEffectDynamicsPeakMode::Peak;
+		C.ThresholdDb = Limiar + Joelho / 2; C.KneeBandwidthDb = Joelho; C.Ratio = Razao; C.AttackTimeMsec = Ataque; C.ReleaseTimeMsec = Solta; C.OutputGainDb = Ganho; P->SetSettings(C); M->SubmixEffectChain.Add(P); // no navegador o joelho começa no limiar; aqui fica em volta dele
+	}
+	if (Freq > 0.f) { USubmixEffectSubmixEQPreset* P = NewObject<USubmixEffectSubmixEQPreset>(M); FSubmixEffectSubmixEQSettings C; FSubmixEffectEQBand B; B.bEnabled = true; B.Frequency = Freq; B.Bandwidth = Banda; B.GainDb = Corte; C.EQBands.Add(B); P->SetSettings(C); M->SubmixEffectChain.Add(P); }
+	A->RegisterSoundSubmix(M, true); return M;
+}
+
+bool UDKSom::TemMusica(const FString& Nome) { return !Nome.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Musicas/") + Nome); }
+
+void UDKSom::Buscar(const FString& Nome, float Segundos)
+{
+	FFaixa& F = Faixas[Nome]; F.Onde = Segundos; F.bParada = F.bAcabou = false; if (UAudioComponent* C = Musicos.FindRef(Nome)) { C->Stop(); C->Play(Segundos); }
+}
+
+bool UDKSom::Musica(const FString& Nome, float Nivel, bool bContinua, bool bDeNovo, bool bUmaVez)
+{
+	if (Nome != Ativa) { if (FFaixa* F = Faixas.Find(Ativa)) { F->Alvo = 0.f; F->Tau = 0.25f; F->Calada = Agora() + 1.2; } Ativa.Reset(); }
+	if (Nome.IsEmpty()) return true;
+	if (Ativa.IsEmpty())
+	{
+		if (!Faixas.Contains(Nome))
+		{
+			USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Musicas/%s.%s"), *Nome, *Nome)); FFaixa& F = Faixas.Add(Nome); F.Dura = W ? W->Duration : 0.f; // GetDuration de um som em laço é infinito
+			if (W) { W->bLooping = !bUmaVez; W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; USoundSubmix* M = MesaMusica ? Mesa(*(TEXT("_") + Nome), MesaMusica, true, -34, 10, 3, 20, 400, 11.68f) : nullptr; if (M) { Mesas.Add(Nome, M); W->SoundSubmixObject = M; } if (UAudioComponent* C = UGameplayStatics::CreateSound2D(Onde, W, 1.f, 1.f, 0.f, nullptr, false, false)) { C->bIsUISound = true; Musicos.Add(Nome, C); } }
+		}
+		Ativa = Nome; Faixas[Nome].bUmaVez = bUmaVez; if (!bContinua) bDeNovo = true;
+	}
+	FFaixa& F = Faixas[Nome]; if (bDeNovo) Buscar(Nome, 0.f); else if (F.bUmaVez && F.bAcabou) return false; else if (F.bParada) Buscar(Nome, F.Onde);
+	F.Alvo = Nivel; F.Tau = 0.35f; return true;
+}
+
+void UDKSom::Adiantar(float S) { if (const FFaixa* F = Faixas.Find(Ativa)) if (F->Onde < S) Buscar(Ativa, S); }
+
+/** a primeira regra que servir vale */
+void UDKSom::Reger(const ADKModo& M)
+{
+	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f;
+	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
+	if (C && C->final && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
+	/* o especial do Dedos: entra com a cena, a virada cai na explosão, e some em dois segundos e meio depois dela */
+	bool bEntra = false; if (C) FimCena = L.t;
+	if (C && C != CineMusica && TemMusica(Dele(TEXT("especial"), C->a))) { CineMusica = C; bBatida = false; MusicaEsp = Dele(TEXT("especial"), C->a); bEntra = true; }
+	if (!MusicaEsp.IsEmpty() && !bMenu)
+	{
+		const float Some = 1.f - static_cast<float>(L.t - FimCena) / 2.5f;
+		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && (C->i >= 6 || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
+	}
+	MusicaEsp.Reset();
+	/* provando o volume da música nas Opções */
+	const FString Prova = T.ProvandoMusica() ? FString(TEXT("marcao")) : FString(); const bool bNova = Prova != Provando; Provando = Prova; if (TemMusica(Prova)) { Musica(Prova, 1.f, true, bNova); return; }
+	if (bMenu)
+	{
+		if (T.Etapa < 0 || T.ProvandoFundo()) { Musica(FString()); return; }
+		const auto& F = DK::Dados()->fichas; TArray<int32> Quem; if (T.Etapa == 0) Quem = { T.Cur }; else if (T.Etapa == 1) Quem = { T.Cur, T.P[0] }; else Quem = { T.P[1] };
+		for (int32 i : Quem) if (F.size() > size_t(i)) { const FString N = TEXT("escolha_") + DK::Texto(F[i].id); if (TemMusica(N)) { Musica(N); return; } }
+		Musica(FString()); return;
+	}
+	const bool bIntro = L.fase == dk::Fase::intro; const dk::Lutador* Dono = C ? &C->a : bIntro ? (L.quemFala >= 0 ? L.l[L.quemFala] : nullptr) : !L.empate && (bFim || (L.fase == dk::Fase::ko && L.tFase > 2)) ? L.vencedor : nullptr;
+	if (Dono)
+	{
+		if (bIntro && TemMusica(Dele(TEXT("entrada"), *Dono))) { Musica(Dele(TEXT("entrada"), *Dono), 0.6f * Pausa); return; }
+		if (Dono->cfg.sombra.empty() && TemMusica(DK::Texto(Dono->cfg.id))) { Musica(DK::Texto(Dono->cfg.id), M.bPausado ? 0.3f : C && !C->final ? 0.7f : 0.5f); return; } // o tema do Marcão
+		if (bIntro && TemMusica(Dele(TEXT("escolha"), *Dono))) { Musica(Dele(TEXT("escolha"), *Dono), 0.6f * Pausa); return; }
+	}
+	Musica(FString());
+}
