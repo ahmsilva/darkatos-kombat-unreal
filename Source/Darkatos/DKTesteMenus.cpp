@@ -6,6 +6,7 @@
 #include "DKTelas.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "Widgets/SWidget.h"
 
 void ADKTeste::MontarMenus()
 {
@@ -51,6 +52,19 @@ void ADKTeste::MontarMenus()
 	Faz([T] { T->Subida.andar = T->Subida.total() - 1; T->AbrirTorre(2); }); Ve(TEXT("Torre_chefao"), [T] { return T->Subida.noChefe(); }); Foto(TEXT("Torre_Chefao"), 0.4f); Aperta("Enter"); Foto(TEXT("VS_Chefao"), 1.0f); Ve(TEXT("Chefao_luta"), [T, M] { return !T->bMenu && !M->Luta->b.cfg.sombra.empty(); }, 4.f); Foto(TEXT("Chefao_Conversa"), 0.8f);
 	Vence(false); Ve(TEXT("Torre_caiu"), [T] { return T->TituloFim == TEXT("Você caiu") && T->Subida.quedas == 1 && T->Subida.noChefe(); }); Aperta("Enter"); Aperta("KeyJ"); Ve(TEXT("Chefao_comeca"), Fase(dk::Fase::luta), 9.f); Foto(TEXT("Chefao"), 0.8f); Vence(true); Ve(TEXT("Chefao_vencido"), [T] { return T->TituloFim == TEXT("Você venceu o chefão!") && T->BotaoFim == TEXT("Chegar ao topo"); }); Aperta("Enter"); Ve(TEXT("Torre_topo"), [T] { return T->TelaTorre == 2 && T->Subida.venceu(); }); Foto(TEXT("Torre_Topo"), 1.8f);
 	Aperta("Escape"); Ve(TEXT("Torre_sai"), [T] { return !T->TelaTorre && T->bMenu; }); Faz([T] { T->AbrirMenu(-1); });
+	/* mouse */
+	Faz([T, M] { const FDKItem I = T->Itens(EDKJanela::Menu)[3]; const FGeometry& G = T->Folha->GetTickSpaceGeometry(); const float E = G.GetLocalSize().Y / 1080; M->Entrada->Mouse = FVector2D(G.LocalToAbsolute(FVector2D((I.X + 20) * E, (I.Y + 20) * E))); M->Entrada->bMouseMexeu = true; }); Ve(TEXT("Mouse_aponta"), [T] { return T->Foco(EDKJanela::Menu) == 3; });
+	Faz([M] { M->Entrada->bClicou = true; }, 0.05f); Faz([M] { M->Entrada->bSoltou = true; }); Ve(TEXT("Mouse_clica"), [T] { return T->Etapa == 0 && T->Treino(); }); Faz([T] { T->AbrirMenu(-1); });
+	/* controle: menu, luta, pausa ao cair e volta ao ligar */
+	auto Botao = [=](int32 b) { Faz([M, b] { M->Entrada->Falso.b[b] = true; }, 0.12f); Faz([M, b] { M->Entrada->Falso.b[b] = false; }, 0.15f); };
+	Faz([M] { M->Entrada->bFalso = true; M->Entrada->Falso = dk::Controle(); M->Entrada->Falso.ligado = true; }); Botao(13); Ve(TEXT("Controle_no_menu"), [T, M] { return T->Foco(EDKJanela::Menu) == 1 && M->Entrada->bControle; }); Foto(TEXT("Menu_Controle"), 0.3f); Botao(0); Botao(0); Botao(0); Ve(TEXT("Controle_dois"), [T] { return T->Etapa == 2 && T->Controles == TEXT("tc"); }); Foto(TEXT("Controle_Opcoes"), 0.3f);
+	Botao(0); Ve(TEXT("Controle_conversa"), [T, M] { return !T->bMenu && M->Luta->quemFala >= 0; }, 5.f); Espera(0.3f); Botao(2); Ve(TEXT("Controle_luta"), Fase(dk::Fase::luta), 8.f); Faz([M] { M->Luta->a.pos.set(0, 0, 9); M->Luta->b.pos.set(0, 0, -9); M->Luta->a.guardar(); M->Luta->b.guardar(); M->Entrada->Falso.eixo[1] = -1; }, 0.4f); Ve(TEXT("Controle_move_o_J2"), [M] { return M->Luta->b.pos.z > -8 && M->Luta->a.pos.z > 8.5; }); 
+	Faz([M] { M->Entrada->Falso = dk::Controle(); }); Ve(TEXT("Controle_caiu"), [T, M] { return M->bPausado && T->TituloPainel == TEXT("Controle desconectado"); }); Foto(TEXT("Controle_Caiu"), 0.2f); Faz([M] { M->Entrada->Falso.ligado = true; }); Botao(1); Ve(TEXT("Controle_volta"), [M] { return !M->bPausado; });
+	Botao(9); Ve(TEXT("Controle_pausa"), [T, M] { return M->bPausado && T->CombosDe == 1; }); Foto(TEXT("Controle_Pausa"), 0.2f); Botao(9); Ve(TEXT("Controle_continua"), [M] { return !M->bPausado; });
+	Faz([M] { M->Entrada->bPerdeuFoco = true; }); Ve(TEXT("Alt_Tab_pausa"), [M] { return M->bPausado; }); Faz([T, M] { M->Entrada->bFalso = false; T->AbrirMenu(-1); });
+	/* a ordem da conversa e o Marcão calado contra ele mesmo */
+	Faz([T] { T->P[0] = 1; T->P[1] = 0; T->Etapa = 2; T->bDois = false; T->Ativar(210); }); Ve(TEXT("Dedos_fala_primeiro"), [M] { return M->Luta->quemFala == 1; }, 4.f); Ve(TEXT("Marcao_responde"), [M] { return M->Luta->quemFala == 0; }, 6.f); Faz([T] { T->AbrirMenu(-1); T->P[0] = T->P[1] = 1; T->Etapa = 2; T->Ativar(210); });
+	Ve(TEXT("Marcao_contra_ele"), [M] { return M->Luta->quemFala == 0 && !M->Luta->legenda.empty(); }, 4.f); Ve(TEXT("So_um_fala"), [M] { return M->Luta->quemFala < 0 && M->Luta->anunciou; }, 5.f); Faz([T] { T->AbrirMenu(-1); T->P[0] = 0; });
 	/* o que foi escolhido fica guardado */
 	Ve(TEXT("Ajustes_guardados"), [T] { T->Aj.Rounds = 1; T->Aj.Vol[3] = 0.25f; T->Aj.Guardar(); FDKAjustes N; N.Abrir(); return N.Rounds == 1 && FMath::IsNearlyEqual(N.Vol[3], 0.25f) && N.P[0] == T->Aj.P[0]; });
 }

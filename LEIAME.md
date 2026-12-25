@@ -1,8 +1,8 @@
 # Darkatos Kombat no Unreal
 
-Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. A arena e todos os efeitos (energia, fogo, explosões, poeira, pedras que quebram, ondas de choque) também são os do original, assim como os três especiais e as três cenas finais (Fim do Mundo, do Dedos; Último Pôr do Sol, do Marcão; Noite sem Lua, do Boris). Ainda provisórios: menus, modos e música.
+Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original tem. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. A arena e todos os efeitos (energia, fogo, explosões, poeira, pedras que quebram, ondas de choque) também são os do original, assim como os três especiais e as três cenas finais (Fim do Mundo, do Dedos; Último Pôr do Sol, do Marcão; Noite sem Lua, do Boris). Os menus, os modos (Lutar, 2 Jogadores com a tela dividida, Torre com o chefão e Treino), a conversa antes da luta, o placar e as músicas também são os do original, nos mesmos lugares, cores e textos.
 
-**Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. São três grupos (0 Dedos, 1 Marcão, 2 Boris): `-DKGrupo=1 -DKSoUm` roda um só e `-DKPasso=Combo_S+Raio` escolhe os passos. Para abrir com uma dupla, `-DKEu=boris -DKRival=marcao`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
+**Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. São quatro grupos (0 Dedos, 1 Marcão, 2 Boris, 3 menus, modos e torre): `-DKGrupo=1 -DKSoUm` roda um só e `-DKPasso=Combo_S+Raio` escolhe os passos. Os testes guardam as escolhas em `Saved/Teste/ajustes.ini`, sem mexer nas suas. Para abrir direto na luta com uma dupla, `-DKEu=boris -DKRival=marcao`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
 
 ## Preparar
 
@@ -30,9 +30,14 @@ Porte do jogo do navegador para o Unreal Engine 5.9, em etapas. As regras da lut
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Olhar em volta | – | Analógico direito |
-| Lutar de novo | Enter | A |
-| Ajuda, dificuldade, quadros por segundo, qualidade, recomeçar | F1 a F5 | View muda a dificuldade |
-| Trocar seu lutador / o rival (até a tela de escolha) | F6 / F7 | – |
+| Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
+| Recomeçar o Treino | R | View |
+| Nos menus: andar, escolher, voltar | Setas, Enter, Esc | Direcional, A, B |
+| Dificuldade, na tela de escolha | Q / E | LB / RB |
+| Tirar o som, fora da luta | M | – |
+| Quadros por segundo / qualidade da imagem | F3 / F4 | – |
+
+No modo 2 Jogadores dá para jogar com dois controles, um controle e o teclado, ou os dois no mesmo teclado; o jogador 2 usa as setas e o teclado numérico (a lista completa está em Controles, no menu). A qualidade da imagem e a tela cheia ficam em Opções.
 
 Os combos estão em `Content/Dados/golpes.json`, em `estilos`.
 
@@ -56,11 +61,18 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKCena.cpp` | Mostra o dragão, a Terra, a lua, o sol e as estrelas |
 | `Source/Darkatos/DKLote.cpp` | Desenha centenas de peças de efeito de uma vez, para uma ou mais câmeras |
 | `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` ou, para o dragão e o espaço, com `cenas` |
-| `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp`, `DKSom.cpp` | Câmera, placar, sons e falas |
+| `Source/Darkatos/DKTelas.cpp`, `DKTelasDesenho.cpp` | Menus, pausa, resultado e torre: o que cada comando faz e, no segundo, o desenho |
+| `Source/Darkatos/DKPincel.cpp`, `DKBotoes.cpp` | O pincel das telas (formas, letras, símbolos e botões), numa folha de 1080 de altura que acompanha a janela |
+| `Source/Darkatos/DKPalco.cpp` | Os lutadores em 3D do menu e da escolha, e os retratos |
+| `Source/Darkatos/DKEntrada.cpp`, `DKAjustes.cpp` | Teclado, mouse e controles; o que fica guardado de um dia para o outro |
+| `Source/Darkatos/DKSom.cpp`, `DKMusica.cpp` | Sons e falas; mesa de som e qual música toca em cada momento |
+| `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp` | Câmera e placar |
+| `Source/Darkatos/Regras/Torre.cpp` | As três torres e o chefão |
+| `Content/Fontes/` | As letras do jogo e as licenças delas |
 | `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Passagem entre animações, pano da capa e fita da lâmina |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
-| `Source/Darkatos/DKTeste.cpp`, `DKMedir.cpp` | Teste automático e medidor de desempenho |
-| `Fonte/` | Modelos, arena, texturas, sons e vozes originais, antes de importar |
+| `Source/Darkatos/DKTeste.cpp`, `DKTesteMenus.cpp`, `DKMedir.cpp` | Teste automático e medidor de desempenho |
+| `Fonte/` | Modelos, arena, texturas, sons, vozes e músicas originais, antes de importar |
 
 ## Mexeu nas regras?
 
@@ -80,7 +92,7 @@ Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Ce
 
 `JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o que só aparece nas cenas: o dragão (`Content/Dados/fera.bin`), a Terra em pedaços, a lua e o sol.
 
-Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
+Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`, os das músicas em `Fonte/Musicas/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
 
 ## Trabalho em grupo
 
