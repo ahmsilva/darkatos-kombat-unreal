@@ -283,9 +283,14 @@ void FDKMovimento::Andar(float Dt)
 {
 	const FDKAcervo& A = FDKAcervo::Pegar(); const FVector2D V(S.Vel.X, S.Vel.Y); const float R = V.Size();
 	Anda += (Suave(0.7f, 3.2f, R) - Anda) * DK::Amort(17.f, Dt); Corre += (Suave(6.5f, 9.5f, R) - Corre) * DK::Amort(10.f, Dt);
-	if (R > 0.8f) { RumoChao = FVector(V.X / R, V.Y / R, 0.f); }
+	Trota = Anda < 0.05f ? Suave(2.f, 5.f, R) : Trota + (Suave(2.f, 5.f, R) - Trota) * DK::Amort(11.f, Dt); // parar ou inverter não troca trote por passo num quadro só
+	if (R > 0.8f)
+	{
+		const FVector Novo(V.X / R, V.Y / R, 0.f); if (Anda > 0.02f && Atual == TEXT("chao") && (Novo | RumoChao) < 0.3f) { MeiaVida = 0.06f; bTroca = true; } // inverteu o rumo: troca de passada sem pulo
+		RumoChao = Novo;
+	}
 	float G = FMath::RadiansToDegrees(FMath::Atan2(RumoChao.X, RumoChao.Y)) / 45.f; if (G < 0.f) G += 8.f; const int32 a = FMath::FloorToInt32(G) % 8, b = (a + 1) % 8; const float u = G - FMath::FloorToFloat(G);
-	float Passada = 0.f; for (int32 i = 0; i < 8; i++) { const float Q = i == a ? 1.f - u : i == b ? u : 0.f; PesoLado[i] = Anda < 0.05f ? Q : PesoLado[i] + (Q - PesoLado[i]) * DK::Amort(13.f, Dt); Passada += PesoLado[i] * FMath::Lerp(A.Avanco(FDKAcervo::Andando, i), A.Avanco(FDKAcervo::Trotando, i), Suave(2.f, 5.f, R)); }
+	float Passada = 0.f; for (int32 i = 0; i < 8; i++) { const float Q = i == a ? 1.f - u : i == b ? u : 0.f; PesoLado[i] = Anda < 0.05f ? Q : PesoLado[i] + (Q - PesoLado[i]) * DK::Amort(13.f, Dt); Passada += PesoLado[i] * FMath::Lerp(A.Avanco(FDKAcervo::Andando, i), A.Avanco(FDKAcervo::Trotando, i), Trota); }
 	// mais depressa que a captura: metade vira passada maior, metade vira ritmo
 	const float Nat = FMath::Max(100.f, Passada) * S.Escala, Quer = R * 100.f / Nat; Estica = FMath::Clamp(FMath::Pow(Quer / 1.75f, 0.55f), 0.55f, 1.5f); Fase += Quer / Estica * Dt; Fase -= FMath::FloorToFloat(Fase);
 	if (Anda < 0.03f && R < 0.5f) Fase = 0.f;
@@ -295,7 +300,7 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado) const
 {
 	FDKPose P = Parado; Vida(P, 1.f);
 	if (Anda <= 0.001f) return P;
-	const FDKAcervo& A = FDKAcervo::Pegar(); const float R = FVector2D(S.Vel).Size(), Trota = Suave(2.f, 5.f, R); FDKPose C; float Soma = 0.f;
+	const FDKAcervo& A = FDKAcervo::Pegar(); const float R = FVector2D(S.Vel).Size(); FDKPose C; float Soma = 0.f;
 	for (int32 i = 0; i < 8; i++)
 	{
 		if (PesoLado[i] < 0.004f) continue;

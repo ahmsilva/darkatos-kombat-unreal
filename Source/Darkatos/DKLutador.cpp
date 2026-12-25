@@ -242,12 +242,14 @@ void ADKLutador::Pose(float DtLuta)
 			FDKPose Parado = X.Minha(TEXT("guarda")); Parado.Rumo(X.Minha(TEXT("repouso")), Descansa); P = X.Chao(Parado);
 			if (TPouso < 0.62f) if (const float K = (1.f - X.Andando()) * (1.f - FMath::SmoothStep(bPousoForte ? 0.34f : 0.16f, bPousoForte ? 0.62f : 0.5f, TPouso)); K > 0.f) P.Rumo(Seq(bPousoForte ? TEXT("pousa_forte") : TEXT("pousa"), TPouso), K);
 		}
+		const bool bPousoNovo = !bVoa && TPouso < PousoVisto; PousoVisto = TPouso; // o tombo do pouso entra suave mesmo se o voo acabou um quadro antes
+		const bool bTiroNovo = L->tRajada < TiroVisto && L->tRajada < 0.4; TiroVisto = static_cast<float>(L->tRajada); // cada tiro troca de braço: sai do braço anterior sem pulo
 		if (L->tRajada < 0.4) // tiro solto: só o tronco, as pernas seguem no que estavam fazendo
 		{
 			const float K = 1.f - FMath::SmoothStep(0.2f, 0.4f, static_cast<float>(L->tRajada)); FDKPose Q = L->cfg.olhos ? X.Pose(TEXT("olhos_fogo")) : Seq(L->cfg.fogo && L->grande ? TEXT("lanca") : TEXT("tiro"), L->tRajada);
 			if (!L->cfg.olhos && !L->maoAlt) Q = Q.Espelho(); FDKMovimento::Tronco(P, Q, L->cfg.olhos ? K * 0.6f : K); Mira = K;
 		}
-		X.Mostra(bVoa ? TEXT("voo") : TEXT("chao"), P, bVoa ? (S.bEsquiva ? 0.03f : 0.055f) : 0.06f);
+		X.Mostra(bVoa ? TEXT("voo") : TEXT("chao"), P, bTiroNovo ? 0.022f : bVoa ? (S.bEsquiva ? 0.03f : 0.055f) : 0.06f, bTiroNovo || bPousoNovo);
 		break;
 	}
 	case Est::ataque:

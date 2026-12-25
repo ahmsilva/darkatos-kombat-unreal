@@ -75,7 +75,7 @@ private:
 	FDKPose PoseVoo, VelVoo; FVector VelAntes = FVector::ZeroVector, VelMacia = FVector::ZeroVector;
 	float Cruza = 0.f, TRapido = 0.f, Freio = 0.f, Arranca = 9.f, Turbo = 0.f, Curva = 0.f, Azimute = 0.f, Esquiva = 0.f, Mexido = 0.f; double RumoAntes = 0.0; bool bEraRapido = false; FVector DirEsquiva = FVector::ZeroVector;
 	// chão
-	float PesoLado[8] = {}, Fase = 0.f, Anda = 0.f, Corre = 0.f, Estica = 1.f; FVector RumoChao = FVector(0, 1, 0);
+	float PesoLado[8] = {}, Fase = 0.f, Anda = 0.f, Corre = 0.f, Trota = 0.f, Estica = 1.f; FVector RumoChao = FVector(0, 1, 0);
 	// passagem
 	FString Atual; FDKPose Alvo, Saida, SaidaAntes, Resto, RestoVel; float MeiaVida = 0.05f; bool bTem = false, bTroca = false;
 	// pés: cada um fica preso no mundo até o corpo se afastar; aí dá um passo
