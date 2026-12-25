@@ -45,6 +45,8 @@ public:
 	const FString& NoAr() const { return Ativa; }
 	float NivelNoAr() const { const FFaixa* F = Faixas.Find(Ativa); return F ? F->Alvo : 0.f; }
 	void Calar();
+	/** para os testes: grava o que sai da mesa em Saved/BouncedWavFiles/som.wav, com as caixas de som mudas */
+	void Gravar(bool bLiga);
 private:
 	struct FRegra { float Chance = 1.f; int32 Prio = 2; float Espera = 0.f; };
 	struct FVoz { FString Evento; int32 Prio = -1; double Fim = -1.0; TMap<FString, double> Ultima; TMap<FString, int32> Vez; };

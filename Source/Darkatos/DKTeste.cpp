@@ -5,6 +5,7 @@
 #include "DKLutador.h"
 #include "DKModo.h"
 #include "DKPonte.h"
+#include "DKSom.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -139,10 +140,10 @@ void ADKTeste::Tick(float Dt)
 		Relogio = FPlatformTime::Seconds();
 		FString So; // -DKPasso=Combo+Raio roda só esses
 		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) { TArray<FString> Nomes; So.ParseIntoArray(Nomes, TEXT("+")); Passos.RemoveAll([&Nomes](const FPasso& X) { return !Nomes.Contains(X.Nome); }); }
-		if (Grupo == 3) { Atual = 0; return; }
+		if (Grupo == 3) { Atual = 0; if (FParse::Param(FCommandLine::Get(), TEXT("DKGravar"))) { Relogio = 0; Modo->Som->Gravar(true); } return; }
 		P.op.nivel = "treino"; Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
-	else if (Grupo == 3) { if (!PassoMenus(Dt)) return; Atual = Passos.Num(); }
+	else if (Grupo == 3) { if (!PassoMenus(Dt)) return; if (FParse::Param(FCommandLine::Get(), TEXT("DKGravar"))) Modo->Som->Gravar(false); Atual = Passos.Num(); }
 	else
 	{
 		T += Dt; Quadros++; Ritmo += Dt; bPrimeiro = T <= Dt * 1.5f;

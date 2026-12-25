@@ -86,3 +86,10 @@ void UDKSom::Reger(const ADKModo& M)
 	}
 	Musica(FString());
 }
+
+void UDKSom::Gravar(bool bLiga)
+{
+	FAudioDevice* A = Onde && Onde->GetWorld() ? Onde->GetWorld()->GetAudioDeviceRaw() : nullptr; if (!A || !MesaGeral) return;
+	if (!bLiga) { MesaGeral->StopRecordingOutput(Onde, EAudioRecordingExportType::WavFile, TEXT("som"), FString()); return; }
+	A->SetSubmixOutputVolume(&A->GetMainSubmixObject(), 0.f); MesaGeral->StartRecordingOutput(Onde, 120.f);
+}
