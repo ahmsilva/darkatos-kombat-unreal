@@ -84,6 +84,15 @@ def lutador(quem):
     unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
 
 
+def relevo(quem):
+    """o mapa de relevo dos lutadores já vem com o verde para baixo, como o Unreal usa; o importador supõe o contrário e inverte, e aí a luz quebra nas emendas do rosto"""
+    for c in E.list_assets(f'/Game/{quem}/Bruto', recursive=True):
+        o = E.load_asset(c.split('.')[0])
+        if isinstance(o, unreal.Texture2D) and o.get_name().endswith('_Normal') and o.get_editor_property('flip_green_channel'):
+            o.set_editor_property('flip_green_channel', False)
+            E.save_loaded_asset(o)
+
+
 def material(nome, montar, dois_lados=False, energia=False):
     c = '/Game/Materiais/' + nome
     if E.does_asset_exist(c):
@@ -442,6 +451,8 @@ if 'materiais' in partes or 'telas' in partes:
 for quem in ('Dedos', 'Marcao', 'Boris'):
     if quem.lower() in partes:
         lutador(quem)
+    if quem.lower() in partes or 'relevo' in partes:
+        relevo(quem)
 if 'sons' in partes:
     # só os que faltam: importar de novo muda o arquivo mesmo com o som igual. Para trocar um som, apague antes o de Content/Sons
     todos = sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav')))
