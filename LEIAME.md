@@ -74,6 +74,8 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKTeste.cpp`, `DKTesteMenus.cpp`, `DKMedir.cpp` | Teste automático e medidor de desempenho |
 | `Fonte/` | Modelos, arena, texturas, sons, vozes e músicas originais, antes de importar |
 
+Para medir a 1440p em qualquer monitor, abra o pacote com `-DKMedir -DKCaso=1 -DKSoUm -windowed -resx=2560 -resy=1440 -ForceRes` (caso 1 = Alta). Medida logo depois da Épica, a Alta sai mais baixa do que é. Para gravar o som do teste dos menus, use `-DKGravar` sem `-nosound`: sai em `Saved/BouncedWavFiles/som.wav`.
+
 ## Mexeu nas regras?
 
 `powershell -ExecutionPolicy Bypass -File Ferramentas\comparar\comparar.ps1 -Jogo <pasta do darkatos-kombat>` joga centenas de lutas iguais no jogo do navegador e no porte e aponta o primeiro quadro diferente. Enquanto os dois jogos existirem, regra nova entra nos dois ou a comparação acusa.
@@ -83,6 +85,8 @@ Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar
 ## Animações
 
 As animações de `Fonte/Modelos/SK_*.glb` (110 do Dedos, 108 do Marcão, 115 do Boris) são as do jogo do navegador, gravadas a 60 quadros por segundo por `Ferramentas/animar/assar.mjs`. O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica em cada quadro; a espada sai de `espada.mjs` e as texturas de `texturas.py`. Servem de ponto de partida: trocar uma por captura de movimento é importar outra com o mesmo nome em `/Game/<Lutador>/Anim`.
+
+O mapa de relevo dos lutadores já vem no sentido que o Unreal usa, e o importador o inverte por engano. A parte `relevo` do `importar.py` desfaz isso e roda sozinha quando um lutador é importado; sem ela o rosto fica com emendas duras na luz.
 
 Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Cena_<cena>_Final` para quem ataca, `Cena_Vitima_<cena>` e `Cena_Vitima_<cena>_Final` para quem apanha. O tempo delas é o da cena: se mudar a duração de uma parte em `Cena.cpp`, grave de novo.
 
