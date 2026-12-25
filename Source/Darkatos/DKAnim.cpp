@@ -44,6 +44,7 @@ void FDKAnimProxy::PreUpdate(UAnimInstance* Dono, float Dt)
 {
 	FAnimInstanceProxy::PreUpdate(Dono, Dt);
 	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; bMao = A->bMao; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
+	bMaos = A->bMaos; if (bMaos) { Dedos = A->Dedos; Maos[0] = A->Maos[0]; Maos[1] = A->Maos[1]; }
 }
 
 bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
@@ -76,5 +77,6 @@ bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
 		for (int32 i = 0; i < N; i++) { FTransform& A = Saida.Pose[FCompactPoseBoneIndex(i)]; A.SetRotation((FQuat::Slerp(FQuat::Identity, Resto[i].GetRotation(), K) * A.GetRotation()).GetNormalized()); A.AddToTranslation(Resto[i].GetLocation() * K); }
 	}
 	for (int32 i = 0; i < N; i++) Ultima[i] = Saida.Pose[FCompactPoseBoneIndex(i)];
+	if (bMaos) Dedos.Aplicar(Maos, Saida.Pose); // as molas dos dedos já fazem a passagem deles
 	return true;
 }

@@ -58,6 +58,7 @@ void ADKEnsaio::Montar()
 	Trechos.Add({ TEXT("Bloqueia"), 0.0f, 1.2f, 12, -70, 330, [=] { Perto(2.2, 0)(); R->muda(Est::defesa); }, [=](Comandos& C) { if (R->estado == Est::livre) R->muda(Est::defesa); Toca(C, "sssssss"); }, true });
 	/* energia */
 	Trechos.Add({ TEXT("Ki"), 0.1f, 2.0f, 12, 30, 330, [=] { Perto(20, 0)(); J->ki = 0; }, [this](Comandos& C) { if (T > 0.2f && T < 1.6f) C.carregar = true; } });
+	Trechos.Add({ TEXT("Raiva"), 0.12f, 0.9f, 12, 30, 330, Perto(24, 0), [this](Comandos& C) { C.ultP = T > 0.1f && T < 0.12f; } });
 	Trechos.Add({ TEXT("Raio"), 0.1f, 2.6f, 18, 60, 380, Perto(22, 0), [this](Comandos& C) { C.raioP = T > 0.1f && T < 0.12f; } });
 	Trechos.Add({ TEXT("Tiro_Segurado"), 0.1f, 2.2f, 18, 60, 380, Perto(16, 0), [this](Comandos& C) { C.kiP = T > 0.1f && T < 0.12f; C.ki = T > 0.1f && T < 1.7f; } });
 	Trechos.Add({ TEXT("Rajadas"), 0.1f, 1.3f, 12, 60, 330, Perto(16, 0), [this](Comandos& C) { if (Ritmo > 0.2f) { Ritmo = 0.f; C.kiP = true; } } });
@@ -108,6 +109,12 @@ void ADKEnsaio::Tick(float Dt)
 		const ADKLutador* Q = X.bRival ? Modo->Rival : Modo->Jogador; const FVector Aqui = Q->GetActorLocation() + FVector(0, 0, 95.f), Anda = (Aqui - Foco).Size() < 170.f ? Aqui - Foco : FVector::ZeroVector, Alvo = Aqui + Anda; // a imagem sai um quadro depois
 		const FVector Lado = FRotator(0.f, Olhar + X.Angulo, 0.f).Vector(); Foco = Aqui;
 		const FVector De = Alvo + Lado * X.Longe + FVector(0, 0, 25.f); Camera->SetActorLocationAndRotation(De, (Alvo - De).Rotation()); PC->SetViewTarget(Camera);
+		if (FString Osso; FParse::Value(FCommandLine::Get(), TEXT("DKPerto="), Osso)) // de perto: a câmera segue um osso, do lado de fora do corpo
+		{
+			float Longe = 62.f, Gira = 0.f; FParse::Value(FCommandLine::Get(), TEXT("DKLonge="), Longe); FParse::Value(FCommandLine::Get(), TEXT("DKGira="), Gira);
+			const FVector O = Q->Osso(*Osso) + Anda, Fora = FRotator(0.f, Olhar + (Osso.StartsWith(TEXT("Left")) ? -70.f : 70.f) + Gira, 0.f).Vector(), Onde = O + Fora * Longe + FVector(0, 0, Longe * 0.25f);
+			Camera->SetActorLocationAndRotation(Onde, (O - Onde).Rotation());
+		}
 		const float Hora = FMath::Lerp(X.De, X.Ate, Foto / FMath::Max(1.f, X.Fotos - 1.f));
 		if (Foto < X.Fotos && T >= Hora) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Ensaio") / FString::Printf(TEXT("%s_%s_%02d.png"), *Quem, *X.Nome, Foto++), false, false);
 		if (T < X.Ate + 0.15f) return;

@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "DKMaos.h"
 #include "DKMovimento.h"
 #include "DKLutador.generated.h"
 
@@ -44,6 +45,8 @@ public:
 private:
 	/** escolhe o movimento do estado de agora e entrega a pose pronta ao esqueleto */
 	void Pose(float DtLuta);
+	/** escolhe a forma de cada mão e balança os pulsos no voo; não faz nada em quem não tem ossos nos dedos */
+	void Maos(float DtLuta, FDKPose* P);
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);
 	void Raio(float DtLuta);
@@ -69,6 +72,8 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false;
+	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
+	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
 	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo");
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;

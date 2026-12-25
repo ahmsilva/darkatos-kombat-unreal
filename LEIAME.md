@@ -73,6 +73,7 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/Regras/Torre.cpp` | As três torres e o chefão |
 | `Content/Fontes/` | As letras do jogo e as licenças delas |
 | `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Mostra a pose à mão ou o clipe da cena, pano da capa e fita da lâmina |
+| `Source/Darkatos/DKMaos.cpp` | Os dedos: poses de `Content/Dados/maos.json`, molas e ossos. Quem escolhe a mão de cada momento é `ADKLutador::Maos`, em `DKLutador.cpp` |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
 | `Source/Darkatos/DKTeste.cpp`, `DKTesteMenus.cpp`, `DKEnsaio.cpp`, `DKMedir.cpp` | Teste automático, ensaio dos movimentos e medidor de desempenho |
 | `Fonte/` | Modelos, arena, texturas, sons, vozes e músicas originais, antes de importar |
@@ -97,6 +98,12 @@ Na luta nada é clipe gravado. Uma pose é uma lista curta de ângulos (quanto o
 Para mudar um movimento basta editar o JSON e abrir o jogo, sem compilar nem importar. Para julgar, `-game -DKEnsaio=Cruzeiro+Socos -DKEu=dedos -usefixedtimestep -fps=60` (ou `Tudo`) joga trechos curtos, fotografa em `Saved/Ensaio` e escreve no log o maior pulo de um osso e o quanto o pé desliza. Os nomes estão em `DKEnsaio.cpp`.
 
 Os especiais e os finais continuam gravados, em `Fonte/Modelos/SK_*.glb`, a 60 quadros por segundo, por `Ferramentas/animar/assar.mjs` (os outros clipes de lá são os do jogo do navegador e não são mais usados na luta). O Boris tem dois ossos a mais, `EspadaMao` e `Bainha`, que dizem onde a espada fica; a espada sai de `espada.mjs` e as texturas de `texturas.py`.
+
+O corpo do Boris é outro desde dezembro de 2026: veio de um modelo pronto de 181 MB (fora do repositório) e foi reduzido, com o relevo assado na textura, por `Ferramentas/animar/corpo/gerar.sh`, que também põe o esqueleto e leva as animações antigas para ele. Os ossos são os mesmos de antes e mais três por dedo (`LeftHandThumb1` a `LeftHandPinky3` e os da direita).
+
+### Mãos
+
+As poses de mão ficam em `Content/Dados/maos.json`: punho, relaxa, pronta, aberta, palma, garra, faca, espada e bainha. Mudar ali não pede compilar. No golpe, no ki e na raiva a mão aperta e treme; no voo ela afina com a velocidade, fecha na arrancada e no turbo, abre na freada e, na curva, a de dentro abre e a de fora fecha, cada dedo com um atraso. Dedos e Marcão não têm ossos nos dedos e ficam como estão. Para ver de perto, junte `-DKPerto=RightHand` ao ensaio (`-DKLonge=60` em centímetros, `-DKGira=40` em graus).
 
 O mapa de relevo dos lutadores já vem no sentido que o Unreal usa, e o importador o inverte por engano. A parte `relevo` do `importar.py` desfaz isso e roda sozinha quando um lutador é importado; sem ela o rosto fica com emendas duras na luz.
 
