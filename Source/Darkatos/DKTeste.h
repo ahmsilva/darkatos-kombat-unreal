@@ -44,6 +44,7 @@ private:
 	int32 Grupo = 0, Montado = -1, UltimoGrupo = 3; // 0 Dedos, 1 Marcão contra Boris, 2 Boris contra Marcão, 3 menus
 	int32 Atual = -1, Falhas = 0, Foto = 0, Quadros = 0, MaxSeguidos = 0, Tecla = 0;
 	float T = 0.f, Espera = 1.f, Ritmo = 0.f, PiorQuadro = 0.f, VidaAntes = 0.f, MaxAltura = 0.f, MaxVel = 0.f, MaxTrecho = 0.f;
+	bool bGuardada = false;
 	double Soma = 0.0, Relogio = 0.0;
 	bool bSemFotos = false, bPrimeiro = false;
 };
