@@ -209,7 +209,8 @@ void ADKLutador::Pose(float DtLuta)
 	// o movimento de verdade, venha do jogador ou de um empurrão
 	FDKSituacao S; const dk::V& D = L->dir; const double Vx = -L->vel.x * D.z + L->vel.z * D.x, Vf = L->vel.ponto(D);
 	S.Vel = FVector(Vx, Vf, L->vel.y).GetClampedToMaxSize(90.0); S.RumoMundo = FMath::RadiansToDegrees(FMath::Atan2(L->vel.z, L->vel.x));
-	const bool bInvestindo = L->estado == Est::especial && T >= 0.8, bLivre = E(L->estado, { Est::livre, Est::espera }), bChega = L->estado == Est::ataque && L->aprox > 0.05 && T < 0.05;
+	const bool bInvestindo = L->estado == Est::especial && T >= 0.8, bLivre = E(L->estado, { Est::livre, Est::espera }), bPerto = L->estado == Est::ataque && L->aprox > 0.05 && T < 0.05; TChega = bPerto ? TChega + DtLuta : 0.f;
+	const bool bChega = bPerto && (bAr || TChega > 0.12f); // de perto, chega já armando o golpe; de longe, dispara
 	S.bAr = bAr; S.bHeroi = L->cfg.heroi; S.bEsquiva = bLivre && L->passo > 0; S.bRapido = bInvestindo || bChega || (L->estado == Est::livre && (L->dashing || S.Vel.Size() > 24.0)); S.bTurbo = bInvestindo || L->dragao > 0;
 	S.Altura = GetActorLocation().Z / 100.0; S.Ator = FTransform(GetActorRotation(), GetActorLocation()); S.Escala = Escala;
 	X.Passo(DtLuta, S);
@@ -256,10 +257,10 @@ void ADKLutador::Pose(float DtLuta)
 		const dk::Golpe& G = *L->golpe; const std::string& Id = G.id; const auto Dados = DK::Dados(); const auto It = Dados->golpes.find(Id); const dk::Golpe& Base = It != Dados->golpes.end() ? It->second : Dados->investida; const double B = Base.bate, Dur = Base.dur;
 		// golpe carregado ou de perseguição tem outro tempo: o movimento estica para o impacto cair na mesma hora
 		const double Q = T < G.bate ? T / FMath::Max(G.bate, 0.001) * B : B + (T - G.bate) / FMath::Max(G.dur - G.bate, 0.001) * (Dur - B);
-		const bool bNovo = L->golpeNovo || !GolpeVisto; L->golpeNovo = false; GolpeVisto = &G;
+		const bool bNovo = L->golpeNovo || !GolpeVisto; L->golpeNovo = bPerto; GolpeVisto = &G; // enquanto chega perto ainda não começou
 		const FString Nome = It != Dados->golpes.end() ? DK::Texto(Id) : FString(TEXT("investida")); const FDKSequencia* Sq = A.Golpe(Nome);
 		if (!Sq) { if (bNovo) { AnimsFaltando++; UE_LOG(LogTemp, Error, TEXT("Falta o golpe %s em movimentos.json"), *Nome); } break; }
-		Poe(TEXT("golpe_") + Nome, Sq->Em(Q), FMath::Clamp(static_cast<float>(G.bate) * 0.2f, 0.018f, 0.032f), bNovo); Mira = 1.f;
+		Poe(TEXT("golpe_") + Nome, Sq->Em(Q), FMath::Clamp(static_cast<float>(G.bate) * 0.2f, 0.018f, 0.032f), bNovo && !(bPerto && TChega > DtLuta * 1.5f)); Mira = 1.f;
 		break;
 	}
 	case Est::segurando: { FDKPose P = X.Pose(TEXT("segura")); if (L->pe) P = X.Pose(TEXT("pre_sola")); Treme(P, FMath::Min(2.2f, 0.6f + T * 1.6f)); Poe(TEXT("segura"), P, 0.05f); break; }

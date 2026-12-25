@@ -8,8 +8,8 @@ class ACameraActor;
 namespace dk { struct Comandos; }
 
 /** Ensaio dos movimentos: joga trechos curtos com uma câmera que acompanha o lutador e fotografa quadro a quadro, para julgar o
-    movimento e não uma pose só. Uso: -DKEnsaio=Cruzeiro+Curva (ou Tudo) -DKEu=dedos -usefixedtimestep -fps=60; fotos em Saved/Ensaio,
-    que Ferramentas/animar/folha.sh junta. Também mede tranco (graus que um osso pula de um quadro para o outro) e pé que escorrega. */
+    movimento e não uma pose só. Uso: -DKEnsaio=Cruzeiro+Curva (ou Tudo) -DKEu=dedos -usefixedtimestep -fps=60; fotos em Saved/Ensaio.
+    Também mede tranco (graus que um osso pula de um quadro para o outro) e pé que escorrega. */
 UCLASS()
 class ADKEnsaio : public AActor
 {

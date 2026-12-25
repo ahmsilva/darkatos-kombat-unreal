@@ -69,7 +69,7 @@ private:
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false;
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
-	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TFogo = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo");
+	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo");
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;
 	const void* GolpeVisto = nullptr;
 };

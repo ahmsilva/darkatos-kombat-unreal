@@ -45,15 +45,15 @@ void ADKEnsaio::Montar()
 	Trechos.Add({ TEXT("Esquiva"), 0.2f, 2.0f, 18, 0, 380, Perto(8, 0), [this](Comandos& C) { C.dashP = (T > 0.25f && T < 0.27f) || (T > 1.1f && T < 1.12f); C.x = T < 0.7f ? 1 : -1; if (T < 0.25f || (T > 0.5f && T < 1.1f) || T > 1.35f) C.x = 0; } });
 	Trechos.Add({ TEXT("Arranca_No_Chao"), 0.2f, 1.4f, 12, 80, 420, Perto(80, 0), [this](Comandos& C) { if (T > 0.25f && T < 0.95f) { C.dash = true; C.dashP = T < 0.27f; C.z = 1; } } });
 	/* golpes */
-	Trechos.Add({ TEXT("Socos"), 0.0f, 1.8f, 24, 90, 330, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "sssssssssssss"); } });
-	Trechos.Add({ TEXT("Chutes"), 0.0f, 1.8f, 24, 90, 330, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "ccccccccccccc"); } });
-	Trechos.Add({ TEXT("Mistura"), 0.0f, 1.8f, 24, 90, 330, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "ssscccsscc"); } });
-	Trechos.Add({ TEXT("Frente_Socos"), 0.0f, 1.8f, 24, 90, 330, Perto(2.2, 0), [Toca](Comandos& C) { C.z = 1; Toca(C, "sssssssssssss"); } });
-	Trechos.Add({ TEXT("Socos_No_Ar"), 0.0f, 1.8f, 24, 90, 330, Perto(2.2, 9), [Toca](Comandos& C) { Toca(C, "sscsscsscss"); } });
-	Trechos.Add({ TEXT("Segurado"), 0.0f, 1.6f, 18, 90, 330, Perto(2.2, 0), [this](Comandos& C) { C.socoP = T < 0.02f; C.soco = T < 0.8f; } });
+	Trechos.Add({ TEXT("Socos"), 0.0f, 1.8f, 24, 90, 410, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "sssssssssssss"); } });
+	Trechos.Add({ TEXT("Chutes"), 0.0f, 1.8f, 24, 90, 410, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "ccccccccccccc"); } });
+	Trechos.Add({ TEXT("Mistura"), 0.0f, 1.8f, 24, 90, 410, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "ssscccsscc"); } });
+	Trechos.Add({ TEXT("Frente_Socos"), 0.0f, 1.8f, 24, 90, 410, Perto(2.2, 0), [Toca](Comandos& C) { C.z = 1; Toca(C, "sssssssssssss"); } });
+	Trechos.Add({ TEXT("Socos_No_Ar"), 0.0f, 1.8f, 24, 90, 410, Perto(2.2, 9), [Toca](Comandos& C) { Toca(C, "sscsscsscss"); } });
+	Trechos.Add({ TEXT("Segurado"), 0.0f, 1.6f, 18, 90, 410, Perto(2.2, 0), [this](Comandos& C) { C.socoP = T < 0.02f; C.soco = T < 0.8f; } });
 	/* quem apanha */
 	Trechos.Add({ TEXT("Apanha"), 0.0f, 1.2f, 18, -90, 330, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "sssssss"); }, true });
-	Trechos.Add({ TEXT("Cai_E_Levanta"), 0.1f, 3.4f, 24, -80, 380, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "sssssssss"); }, true });
+	Trechos.Add({ TEXT("Cai_E_Levanta"), 0.8f, 4.2f, 36, -80, 380, Perto(2.2, 0), [Toca](Comandos& C) { Toca(C, "ssssssssssssssss"); }, true });
 	Trechos.Add({ TEXT("Bloqueia"), 0.0f, 1.2f, 12, -70, 330, [=] { Perto(2.2, 0)(); R->muda(Est::defesa); }, [=](Comandos& C) { if (R->estado == Est::livre) R->muda(Est::defesa); Toca(C, "sssssss"); }, true });
 	/* energia */
 	Trechos.Add({ TEXT("Ki"), 0.1f, 2.0f, 12, 30, 330, [=] { Perto(20, 0)(); J->ki = 0; }, [this](Comandos& C) { if (T > 0.2f && T < 1.6f) C.carregar = true; } });

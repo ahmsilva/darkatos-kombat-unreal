@@ -347,7 +347,7 @@ const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
 
 void FDKMovimento::Pes(float Dt, FDKPose& P, bool bNoChao)
 {
-	const float Yaw = S.Ator.Rotator().Yaw; const bool bAndando = Anda > 0.45f && Atual == TEXT("chao");
+	const float Yaw = S.Ator.Rotator().Yaw; const bool bBote = Atual != TEXT("chao") && FVector2D(S.Vel).Size() > 8.f, bAndando = bBote || (Anda > 0.45f && Atual == TEXT("chao")); // no bote e no empurrão forte os pés vão com o corpo, rente ao chão
 	for (int32 l = 0; l < 2; l++)
 	{
 		FPe& F = Pisa[l]; const int32 o = l * PorLado; const float X = l ? -1.f : 1.f;
@@ -358,7 +358,7 @@ void FDKMovimento::Pes(float Dt, FDKPose& P, bool bNoChao)
 		else if (bAndando)
 		{
 			if (F.T != -2.f) { F.Sobra = F.Lugar - Quer; F.T = -2.f; } // começou a andar: o pé parte de onde estava
-			F.Sobra *= FMath::Exp(-Dt * 14.f); F.Lugar = Quer + F.Sobra; F.Giro += Volta(GiroQuer - F.Giro) * DK::Amort(30.f, Dt);
+			F.Sobra *= FMath::Exp(-Dt * 14.f); F.Lugar = Quer + F.Sobra; if (bBote) F.Lugar.Z = FMath::Max(F.Lugar.Z, S.Ator.GetLocation().Z + 5.f); F.Giro += Volta(GiroQuer - F.Giro) * DK::Amort(30.f, Dt);
 		}
 		else
 		{
