@@ -25,6 +25,8 @@ public:
 	/** toca uma animação em laço; Parada: congela neste segundo */
 	void Pose(const FString& Nome, float Parada = -1.f);
 	void Mostrar(float Dt);
+	/** pede o modelo e as texturas no tamanho máximo; Chegando: ainda tem coisa vindo do disco. Devolve true quando está tudo aí */
+	bool Nitido(bool& bChegando) const;
 	FVector Cabeca() const;
 	TArray<UPrimitiveComponent*> Pecas() const;
 	FString Quem; float Altura = 1.8f; bool bSombra = false;
@@ -54,6 +56,9 @@ public:
 	/* retratos: 480 x 384, um por lutador e mais o de cada um como chefão ("dedos", "darkatos_dedos") */
 	void PedirRetratos();
 	bool Retratar(); // uma vez por quadro, até devolver false
+	/** quanta luz tem o lutador neste retrato, de 0 a 1, para o teste automático: perto de zero, saiu preto */
+	float Claridade(const FString& Chave) const;
+	int32 Borrados = 0; // retratos tirados sem as texturas inteiras, para o teste automático; na qualidade baixa é normal
 	bool RetratosProntos() const { return Fila.IsEmpty(); }
 	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
 
@@ -85,7 +90,7 @@ private:
 	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Alvos[2];
 	UPROPERTY() TMap<FString, TObjectPtr<UTextureRenderTarget2D>> Retratos;
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatRetratos;
-	TArray<FString> Fila; int32 Espera = 0;
+	TArray<FString> Fila; int32 Espera = 0, Calmos = 0; double Desde = 0, Agitado = 0;
 	FString Mostrando[2]; float Entrada[2] = { 0, 0 }, Troca[2] = { 0, 0 };
 	float TempoDupla = 0.f, Raio = 0.f; bool bAceso = false, bVitrine = false;
 	FLinearColor CorNoite = FLinearColor::Black;

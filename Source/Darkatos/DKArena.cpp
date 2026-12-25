@@ -69,7 +69,7 @@ void ADKArena::BeginPlay()
 
 void ADKArena::Montar(const dk::Partida& P)
 {
-	UMaterialInterface* Mat = DK::Material(TEXT("M_Pedra"));
+	UMaterialInterface* Mat = DK::Material(TEXT("M_Pedra")); Faltando += !Mat + P.pedras.empty();
 	for (int32 i = Pedras.Num(); i < static_cast<int32>(P.pedras.size()); i++)
 	{
 		const dk::Pedra& Q = P.pedras[i]; UStaticMesh* M = DK::Forma(*FString::Printf(TEXT("SM_Pedra%02d"), i)); Faltando += !M;

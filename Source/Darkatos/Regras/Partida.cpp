@@ -10,7 +10,7 @@ Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida
 	: D(D_), R(D_.R), op(op_), saida(s), sombra(op_.chefe ? chefao(*D_.ficha(op_.p1)) : Ficha()), a(*D_.ficha(op_.p1), c1, *this, 0), b(op_.chefe ? sombra : *D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
 {
 	auto motor = std::make_shared<std::mt19937>(std::random_device{}()); ale = aleIA = [motor] { return std::uniform_real_distribution<double>(0, 1)(*motor); };
-	a.alvo = &b; b.alvo = &a; if (ja) comecar();
+	pedras = D.pedras; a.alvo = &b; b.alvo = &a; if (ja) comecar(); // a arena é montada antes de a luta começar e já precisa das pedras
 }
 void Partida::comecar()
 {

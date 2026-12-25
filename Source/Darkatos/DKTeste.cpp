@@ -4,7 +4,9 @@
 #include "DKEntrada.h"
 #include "DKLutador.h"
 #include "DKModo.h"
+#include "DKPalco.h"
 #include "DKPonte.h"
+#include "DKQualidade.h"
 #include "DKSom.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -172,6 +174,7 @@ void ADKTeste::Tick(float Dt)
 		const int32 SemAnim = Modo->Jogador->AnimsFaltando + Modo->Rival->AnimsFaltando;
 		if (SemAnim) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d animacoes"), SemAnim)); }
 		if (Modo->Arena->Faltando) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d pecas do cenario"), Modo->Arena->Faltando)); }
+		if (Modo->Palco->Borrados && DKQualidade::Atual() > 0) { Falhas++; Anotar(FString::Printf(TEXT("%d retratos BORRADOS"), Modo->Palco->Borrados)); }
 		if (Modo->Cena->Faltando) { Falhas++; Anotar(FString::Printf(TEXT("FALTAM %d pecas das cenas"), Modo->Cena->Faltando)); }
 		Anotar(FString::Printf(TEXT("fim, %d falhas, %.0f quadros por segundo, pior quadro %.0f ms"), Falhas, Quadros / FMath::Max(Soma, 0.001), PiorQuadro * 1000.f));
 		FPlatformMisc::RequestExit(false);

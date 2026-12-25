@@ -4,6 +4,7 @@
 #include "Algo/Count.h"
 #include "HAL/PlatformProcess.h"
 #include "DKModo.h"
+#include "DKPalco.h"
 #include "DKPonte.h"
 #include "DKSom.h"
 #include "DKTelas.h"
@@ -21,6 +22,8 @@ void ADKTeste::MontarMenus()
 	auto Faz = [this](TFunction<void()> F, float S = 0.1f) { Toques.Add({ FString(), S, F }); };
 	auto Fase = [M](dk::Fase F) { return [M, F] { return M->Luta->fase == F; }; };
 
+	/* retratos: nenhum pode sair preto */
+	Ve(TEXT("Retratos_com_luz"), [this, M] { bool bOk = true; for (const dk::Ficha& F : DK::Dados()->fichas) { const float C = M->Palco->Claridade(DK::Texto(F.id)); Anotar(FString::Printf(TEXT("retrato %s: claridade %.3f"), *DK::Texto(F.id), C)); bOk &= C > 0.03f; } return bOk; });
 	/* menu principal */
 	Faz([T] { T->AbrirMenu(-1); }, 1.6f); Ve(TEXT("Menu_abre"), [T, M] { return T->bMenu && T->Etapa == -1 && T->Foco(EDKJanela::Menu) == 0 && M->Som->NoAr().IsEmpty(); }); Foto(TEXT("Menu"));
 	Aperta("ArrowUp"); Ve(TEXT("Menu_da_a_volta"), [T] { return T->Foco(EDKJanela::Menu) == 5; }); Aperta("Enter"); Ve(TEXT("Opcoes_abre"), [T] { return T->bOpcoes; }); Foto(TEXT("Opcoes"), 0.2f);

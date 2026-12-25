@@ -8,12 +8,14 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "ContentStreaming.h"
 #include "DKQualidade.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -69,6 +71,14 @@ void ADKBoneco::Pose(const FString& Nome, float Parada)
 	Malha->TickAnimation(0.f, false); Malha->RefreshBoneTransforms();
 }
 void ADKBoneco::Mostrar(float Dt) { if (Capa->IsVisible()) Capa->Atualizar(Malha, Dt); }
+bool ADKBoneco::Nitido(bool& bChegando) const
+{
+	TSet<UStreamableRenderAsset*> Tudo; Tudo.Add(Malha->GetSkeletalMeshAsset()); Tudo.Add(Espada->GetStaticMesh()); Tudo.Add(Bainha->GetStaticMesh());
+	for (const UPrimitiveComponent* P : Pecas()) for (int32 i = 0; i < P->GetNumMaterials(); i++) if (const UMaterialInterface* M = P->GetMaterial(i)) { TArray<UTexture*> T; M->GetUsedTextures(T); for (UTexture* X : T) Tudo.Add(X); }
+	bool bInteiro = true; bChegando = false;
+	for (UStreamableRenderAsset* A : Tudo) if (A && A->IsStreamable()) { A->SetForceMipLevelsToBeResident(30.f); bInteiro &= A->IsFullyStreamedIn(); bChegando |= A->HasPendingInitOrStreaming(); }
+	return bInteiro;
+}
 FVector ADKBoneco::Cabeca() const { return Malha->GetSocketLocation("Head"); }
 
 /* ===== palco ===== */
@@ -122,17 +132,32 @@ void ADKPalco::Fechar()
 void ADKPalco::PedirRetratos() { for (const dk::Ficha& F : DK::Dados()->fichas) { Fila.Add(DK::Texto(F.id)); Fila.Add(TEXT("darkatos_") + DK::Texto(F.id)); } Espera = 0; }
 UMaterialInstanceDynamic* ADKPalco::Retrato(const FString& Chave, bool bApagado) const { const TObjectPtr<UMaterialInstanceDynamic>* M = MatRetratos.Find(bApagado ? Chave + TEXT("!") : Chave); return M ? M->Get() : nullptr; }
 
-/** um por vez: veste, espera a pose e as texturas assentarem e fotografa. Devolve true enquanto faltar algum */
+/** um por vez: veste e fotografa a cada quadro, sempre por cima, até a pose, as texturas e a luz assentarem; vale a última foto. Uma foto só não basta: na primeira a placa ainda está preparando a luz e o lutador sai preto. Devolve true enquanto faltar algum */
 bool ADKPalco::Retratar()
 {
 	if (Fila.IsEmpty()) return false;
 	const FString Chave = Fila[0], Id = Chave.StartsWith(TEXT("darkatos_")) ? Chave.Mid(9) : Chave; ADKBoneco* B = Bonecos[0]; const dk::Ficha* F = DK::Dados()->ficha(DK::Simples(Id)); bVitrine = false; Mostrando[0].Reset();
-	if (Espera == 0) { B->Vestir(Id == Chave ? *F : dk::chefao(*F)); B->SetActorLocation(No(0, 0, 0)); Virar(B, 0, 1); if (Id == TEXT("dedos")) B->Pose(TEXT("Pose_Heroi")); else B->Pose(TEXT("Repouso"), 0.f); }
-	B->Mostrar(1.f / 60); if (++Espera < 12) return true;
+	const double Agora = FPlatformTime::Seconds();
+	if (Espera == 0) { Desde = Agitado = Agora; Calmos = 0; B->Vestir(Id == Chave ? *F : dk::chefao(*F)); B->SetActorLocation(No(0, 0, 0)); Virar(B, 0, 1); if (Id == TEXT("dedos")) B->Pose(TEXT("Pose_Heroi")); else B->Pose(TEXT("Repouso"), 0.f); }
+	B->Mostrar(1.f / 60); Espera++;
 	const FVector H = B->Cabeca() + FVector(0, 0, 7); FTiro T; T.Fov = 20.f; T.X0 = -1.25f; T.X1 = 1.25f; T.Olho = H + Vai(0.35, 0.05, 1.35); T.SolAlvo = H; T.SolDe = H + Vai(2, 3, 4); T.Sol = 2.1f; T.Ceu = 1.f;
-	UTextureRenderTarget2D* R = Tela(480, 384); Camera->SetWorldLocationAndRotation(T.Olho, (H - T.Olho).Rotation()); Tirar(B, R, T); Retratos.Add(Chave, R);
+	TObjectPtr<UTextureRenderTarget2D>& R = Retratos.FindOrAdd(Chave); if (!R) R = Tela(480, 384); Camera->SetWorldLocationAndRotation(T.Olho, (H - T.Olho).Rotation()); Tirar(B, R, T);
+	bool bChegando = false; const bool bNitido = B->Nitido(bChegando); 
+	const int32 Vindo = bNitido ? 0 : IStreamingManager::Get().StreamAllResources(0.5f); // com o disco frio o Unreal demora a pedir as texturas: aqui ele pede e espera na hora
+	if (bChegando || Vindo > 0 || DKQualidade::Faltam() > 0) { Agitado = Agora; Calmos = 0; } else Calmos++;
+	// na qualidade baixa a textura pode nunca chegar inteira: aí vale um tempo sem nada novo. O primeiro espera mais, pela luz
+	const bool bPronto = Calmos >= 12 && Agora - Agitado >= (!bNitido ? 1.5 : MatRetratos.IsEmpty() ? 0.6 : 0.0); if (!bPronto && Agora - Desde < 8.0) return true;
+	Borrados += !bNitido;
 	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
 	Fila.RemoveAt(0); Espera = 0; return true;
+}
+
+float ADKPalco::Claridade(const FString& Chave) const
+{
+	const TObjectPtr<UTextureRenderTarget2D>* R = Retratos.Find(Chave); TArray<FLinearColor> Cores; FReadSurfaceDataFlags Como(RCM_MinMax); Como.SetLinearToGamma(false);
+	if (!R || !(*R)->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Cores, Como)) return 0.f;
+	double Soma = 0; int32 N = 0; for (const FLinearColor& C : Cores) if (C.A < 0.5f) { Soma += FMath::Clamp(C.GetLuminance(), 0.f, 1.f); N++; } // o vazio vem com 1 na transparência
+	return N ? Soma / N : 0.f;
 }
 
 void ADKPalco::PoseDeMenu(ADKBoneco* B) { B->Pose(B->Quem.EndsWith(TEXT("dedos")) ? TEXT("Pose_Heroi") : TEXT("Repouso")); }
