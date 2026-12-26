@@ -32,8 +32,8 @@ struct FDKAnimProxy : public FAnimInstanceProxy
 	TArray<FDKCamada> Camadas;
 private:
 	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false;
-	FDKPose Mao; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f;
-	TArray<FTransform> Ultima, Resto; // a pose que estava na tela, para passar de clipe para pose à mão sem pulo
+	FDKPose Mao; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false, bSeco = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f;
+	TArray<FTransform> Ultima, Antes; // a pose da tela e a de quando trocou, para passar de clipe para pose à mão sem pulo
 };
 
 /** Mostra no esqueleto a pose feita à mão (DKMovimento) ou, nas cenas, um clipe gravado, com passagem suave entre eles. */
@@ -46,6 +46,8 @@ public:
 	void Tocar(UAnimSequence* Anim, bool bLaco, float Mistura = 0.1f, float Ritmo = 1.f, bool bMesmoPasso = false);
 	/** Mostra a animação num instante exato: o golpe acompanha o relógio das regras. bDoZero: começa de novo mesmo que já seja ela */
 	void Marcar(UAnimSequence* Anim, float Tempo, float Mistura = 0.05f, bool bDoZero = false);
+	/** a próxima troca entre clipe e pose à mão aparece de uma vez, sem passagem: é o corte de uma cena */
+	bool bSeco = false;
 	/** a pose deste quadro, feita por DKMovimento; vale até o próximo Tocar ou Marcar. Piso: altura do chão no espaço do modelo */
 	void Mostrar(const FDKPose& Pose, float AlturaDoPiso) { Mao = Pose; Piso = AlturaDoPiso; bMao = true; Camadas.Reset(); }
 	/** os dedos deste quadro, por cima da pose ou do clipe. Quem não chama isto (as telas do menu) mostra os dedos gravados no clipe */

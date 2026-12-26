@@ -14,3 +14,5 @@ Todos os outros efeitos desta pasta foram montados por `ferramentas/sons.py` a p
 - Punch e Impact (qubodup): https://opengameart.org/content/punch e https://opengameart.org/content/impact
 - Thwack Sounds (Jordan Irwin): https://opengameart.org/content/thwack-sounds
 - 100 CC0 SFX, 100 CC0 SFX #2, 80 CC0 creature SFX, 80 CC0 creature SFX #2, 80 CC0 RPG SFX, 75 CC0 breaking/falling/hit SFX, 25 CC0 bang/firework SFX, 50 CC0 sci-fi SFX (rubberduck): https://opengameart.org/content/cc0-audio-uploader-rubberduck
+
+Os sons da concentração e do voo sem ki (`campo_*.ogg`, `ar_*.ogg`, `sonico_*.ogg` e `voo_som_laco.ogg`) são montados por `Ferramentas/sons/concentracao.py` com gravações desta pasta e tons gerados na hora. Parte delas veio dos áudios enviados pelo Boris, citados acima, e vale para estes sons a mesma ressalva de origem.

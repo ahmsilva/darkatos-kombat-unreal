@@ -76,7 +76,7 @@ namespace
 				for (int32 i = 0; i < 4; i++) { V.Position = K[i]; I[i] = B.AddVertex(V); }
 				B.AddTriangle(I[0], I[2], I[1]); B.AddTriangle(I[0], I[3], I[2]); return;
 			}
-			case ETipo::Onda: { const V2 U[7] = { V2(5, N[0]), V2(N[1], N[2]), V2(N[3], 0) }; Placa(P.P, Dir * P.Tam, Cima * P.Tam, -1.f, Cor, U); return; } // N = força, idade, sorteio, branca
+			case ETipo::Onda: { const V2 U[7] = { V2(5, N[0]), V2(N[1], N[2]), V2(N[3], N[4]), V2(N[5], Z * 0.01f) }; Placa(P.P, Dir * P.Tam, Cima * P.Tam, -1.f, Cor, U); return; } // N = força, idade, sorteio, branca. No ar que vibra: força, tempo, sorteio, nada, sentido, raio em metros
 			case ETipo::Bola: { const V2 U[7] = { V2(N[0], 0), V2(0, 0), V2(0, 0), V2(0, 0), V2(0, H.X), V2(H.Y, H.Z) }; Placa(P.P - Frente * P.Tam * 0.5f, Dir * P.Tam * 2.3f, Cima * P.Tam * 2.3f, -1.f, Cor, U); return; } // Tam = raio
 			case ETipo::Aura: // N = tempo, quanto acende, preta; Tam = tamanho do corpo; Q = puxão do movimento, em metros
 			{

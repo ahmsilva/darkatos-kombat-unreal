@@ -48,7 +48,7 @@ void Lutador::reset(const V& p)
 	estado = Est::livre; t = 0; golpe = nullptr; n = 0; buffer = 0; no = nullptr; cmd.clear(); zPreso = 0; segura = 0;
 	cdKi = janela = cdJanela = invul = 0; perseg = 0; maoAlt = dashing = false; tRajada = 9; brilhoHit = 0;
 	comboTomado = 0; tCombo = tKi = 0; pararRaio(); cargaL = 1; recarga = false; negou = 0; sopro.reset(); cdGelo = 0; congelouAgora = false; quicou = false; chute = 0; mexe = V();
-	usouEsp = avisouVida = false; fuga = nBate = 0; stats = {}; guardar();
+	tSolta = 9; concentrou = 0; concentra = false; usouEsp = avisouVida = false; fuga = nBate = 0; stats = {}; guardar();
 }
 
 void Lutador::mirar(double dt, double rapidez)
@@ -71,6 +71,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	negou -= dt; janelaS -= dt; cdS -= dt; passo -= dt; cdPasso -= dt; dragao -= dt; if (estado != Est::livre) passo = dragao = 0;
 	const bool vinhaDash = dashing && passo <= 0; dashing = false; aura = 0; cdGelo -= dt;
 	if (congelouAgora && estado != Est::congelado) quebrarGelo();
+	tSolta += dt; if (concentra && estado != Est::ki) largarConcentracao();
 	const bool solto = e(estado, { Est::livre, Est::ataque, Est::defesa, Est::ki, Est::segurando, Est::raio, Est::percepcao, Est::bola, Est::especial, Est::metralha, Est::agarrar });
 	if (solto && estado != Est::raio) mirar(dt); else { d3 = o.pos - pos; dist = d3.tam(); if (dist == 0) dist = 0.001; temDist = true; d3 *= 1 / dist; }
 	if (it.defesaP && cdJanela <= 0) { janela = R.desvioJanela; cdJanela = 0.55; }
@@ -122,8 +123,8 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		}
 		if (t >= g.dur)
 		{
-			if (conectou && !g.lanca && segura > 0.22) { muda(Est::segurando); jogo.saida.tocar("ki"); }
-			else if (!conectou && segura > 0.3) { muda(Est::segurando); jogo.saida.tocar("ki"); }
+			if (conectou && !g.lanca && segura > 0.22) { muda(Est::segurando); jogo.saida.tocar(somEnergia()); }
+			else if (!conectou && segura > 0.3) { muda(Est::segurando); jogo.saida.tocar(somEnergia()); }
 			else if (buffer && conectou && !eraForte && seguirCombo()) break;
 			else if (buffer && std::string("sftcub").find(buffer) != std::string::npos && podePerseguir()) perseguir(pe);
 			else muda(Est::livre);
@@ -209,7 +210,8 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		break;
 	case Est::ki:
 		aura = 1; vel *= 1 - amort(8, dt); ki = std::fmin(R.ki, ki + R.kiCarga * cfg.energia * dt); emanar(0.35 + ki / R.ki * 0.65);
-		if ((tKi -= dt) <= 0) { tKi = 0.26; jogo.saida.tocar("ki"); if (t > 0.3) jogo.saida.fala(lado, "ki"); if (!noAr()) fx(Fx::Po, pos, 0.3); }
+		if (!cfg.usaKi) concentrar();
+		if ((tKi -= dt) <= 0) { tKi = 0.26; jogo.saida.tocar(somEnergia()); if (t > 0.3) jogo.saida.fala(lado, "ki"); if (cfg.usaKi && !noAr()) fx(Fx::Po, pos, 0.3); }
 		if (tecnica(it)) break;
 		if (it.defesaP) muda(Est::defesa); else if (ataca) atacar(0, nullptr, &it); else if (!it.carregar || ki >= R.ki) muda(Est::livre);
 		break;
@@ -255,9 +257,17 @@ double Lutador::mover(double dt, const Comandos& it)
 		if (dist < 2.2 && b.ponto(d3) > 0.5) b *= 0.15;
 	}
 	// voo rápido sustentado: rompe a barreira do som uma vez e segue roncando (o passo curto não conta)
-	if (dashing && !curto && vel.tam() > 30) { tVoo = std::fmax(0.0, tVoo) + dt; if (tVoo > (caca ? 0.05 : 0.3) && !rompeu) { rompeu = true; romper(); } if (rompeu) jogo.saida.tocar("voo"); }
+	if (dashing && !curto && vel.tam() > 30)
+	{
+		if (!cfg.usaKi && tVoo <= 0 && !rompeu && !caca) { jogo.saida.tocar("ar_some"); fx(Fx::Suga, meio(), 2.6); } // o ar some um instante antes do estrondo
+		tVoo = std::fmax(0.0, tVoo) + dt; if (tVoo > (caca ? 0.05 : 0.3) && !rompeu) { rompeu = true; romper(); } if (rompeu) jogo.saida.tocar(cfg.usaKi ? "voo" : "voo_som");
+	}
 	else if ((tVoo = std::fmin(0.0, tVoo) - dt) < -0.5) rompeu = false;
-	cdDecola -= dt; if (sobe > 0 && !noAr() && cdDecola <= 0) { cdDecola = 1.5; jogo.saida.tocar("decola"); fx(Fx::Po, pos, 1.5); } // sai do chão voando
+	cdDecola -= dt; if (sobe > 0 && !noAr() && cdDecola <= 0) // sai do chão voando
+	{
+		cdDecola = 1.5; const bool forte = tSolta < 0.7 && concentrou > 0.6; jogo.saida.tocar(forte ? "decola_forte" : "decola"); fx(Fx::Po, pos, forte ? 4 : 1.5);
+		if (forte) { tSolta = 9; tremor(0.8); fx(Fx::Onda, meio(), 6, 0.4, "#ffffff"); fx(Fx::PoRasteiro, pos, 9, 1.2, "#a98663"); fx(Fx::Pedra, pos, 1.1, 14); fx(Fx::Marca, pos, 2.6); } // logo depois de concentrar: o disparo varre o chão
+	}
 	b *= rap; if (sobe) b.y += sobe * R.voarVertical * v * (dashing ? 1.6 : 1);
 	vel.rumo(b, amort(dashing ? 9 : 11, dt));
 	a = dir.cruz(UP); mexe.set(vel.ponto(a), vel.y, vel.ponto(dir));
@@ -265,8 +275,31 @@ double Lutador::mover(double dt, const Comandos& it)
 }
 
 /** partículas do ki em volta do corpo; f = 0 a 1 */
-void Lutador::emanar(double f) { if (!noAr()) jogo.ale(); fx(Fx::Emana, pos, f); }
-void Lutador::romper(bool anel) { jogo.saida.tocar("barreira"); if (anel) { fx(Fx::Onda, meio(), 4.5, 0.35, "#ffffff"); if (pos.y < 2) fx(Fx::Po, pos, 2); } }
+void Lutador::emanar(double f) { if (!noAr()) jogo.ale(); if (cfg.usaKi) fx(Fx::Emana, pos, f); }
+/** sem ki: a mão no chão e um campo que ergue as pedras ou, no ar, o próprio ar suprimido. O que se vê a cada quadro está em ADKLutador::Campo */
+void Lutador::concentrar()
+{
+	const double dt = Partida::PASSO, cheio = ki / jogo.R.ki; auto passou = [&](double q) { return t >= q && t - dt < q; };
+	if (!concentra) { concentra = true; if (noAr()) { jogo.saida.tocar("ar_suga"); fx(Fx::Suga, meio(), 4); } }
+	concentrou = t; if (noAr()) { tremor(0.02 + 0.04 * cheio); return; }
+	if (passou(0.17)) { jogo.saida.tocar("campo_mao"); fx(Fx::PoRasteiro, pos, 2.6, 0.8, "#a98663"); fx(Fx::Marca, pos, 1.2); tremor(0.3); } // a palma encosta
+	if (t > 0.17) tremor(0.05 + 0.1 * cheio);
+}
+void Lutador::largarConcentracao()
+{
+	concentra = false; if (concentrou < 0.35 || e(estado, { Est::atingido, Est::arremessado, Est::caido, Est::congelado, Est::preso })) return; // apanhou: o campo só se desfaz
+	if (noAr()) { jogo.saida.tocar("ar_solta"); fx(Fx::Onda, meio(), 4.2, 0.4, "#ffffff"); }
+	else { tSolta = 0; fx(Fx::PoRasteiro, pos, 3.6, 0.8, "#a98663"); }
+}
+void Lutador::romper(bool anel)
+{
+	if (!cfg.usaKi) // sem aura para mostrar: quem aparece é o ar
+	{
+		V d = vel; if (d.tam() < 5) d = d3; d.normaliza(); jogo.saida.tocar("sonico"); tremor(0.5); fx(Fx::Barreira, meio(), 3.4, 0, "#ffffff", meio() + d); if (pos.y < 3) { fx(Fx::PoRasteiro, V(pos.x, 0, pos.z), 6, 0.9, "#a98663"); fx(Fx::Po, pos, 2); }
+		return;
+	}
+	jogo.saida.tocar("barreira"); if (anel) { fx(Fx::Onda, meio(), 4.5, 0.35, "#ffffff"); if (pos.y < 2) fx(Fx::Po, pos, 2); }
+}
 
 /** golpe com números trocados na hora: carregado, perseguição, investida */
 const Golpe* Lutador::prepara(const Golpe& base, std::function<void(Golpe&)> troca) { Golpe g = base; g.obj = &base == &jogo.D.investida ? base.obj : novoObj(); troca(g); forteG = g; temForte = true; return &forteG; }
@@ -337,7 +370,7 @@ bool Lutador::tecnica(const Comandos& it)
 {
 	const Regras& R = jogo.R; const bool tem = !cfg.especial.empty();
 	if (it.ultP && tem && !temEspecial()) { jogo.saida.aviso(lado, "ESPECIAL JÁ USADO NESTE ROUND"); jogo.saida.tocar("falhou"); }
-	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar("ki"); jogo.saida.aviso(lado, maiusculas(cfg.especial) + "!"); jogo.saida.fala(lado, "especial_inicio"); return true; }
+	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, maiusculas(cfg.especial) + "!"); jogo.saida.fala(lado, "especial_inicio"); return true; }
 	if (it.sumirP && sumirAtacar()) return true;
 	if (it.raioP && ki >= R.raioKi) { iniciarRaio(); return true; }
 	if (it.esp2P && hab >= R.habCusto)
@@ -346,7 +379,7 @@ bool Lutador::tecnica(const Comandos& it)
 		if (!cfg.sopro.empty()) { muda(Est::sopro); sopro = std::make_shared<SoproE>(); sopro->obj = novoObj(); jogo.saida.tocar("vento"); jogo.saida.aviso(lado, cfg.sopro + "!"); }
 		else if (!cfg.agarrao.empty()) { muda(Est::agarrar); jogo.saida.tocar("dash"); jogo.saida.aviso(lado, cfg.agarrao + "!"); }
 		else if (!cfg.trovao.empty()) { muda(Est::trovao); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = d3; jogo.saida.tocar("eletrico"); jogo.saida.tocar("ki"); jogo.saida.aviso(lado, cfg.trovao + "!"); }
-		else { muda(Est::onda); soltou = false; jogo.saida.tocar("ki"); jogo.saida.aviso(lado, "Onda Explosiva!"); }
+		else { muda(Est::onda); soltou = false; jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, "Onda Explosiva!"); }
 		jogo.saida.fala(lado, "habilidade"); return true;
 	}
 	if (it.burstP && ki >= R.barra) { ki -= R.barra; sumirAtras("Z BURST DASH!"); return true; }

@@ -10,6 +10,7 @@ struct FDKAjustes
 	int32 Rounds = 3, Tempo = 99; // tempo 0: sem limite
 	FString Musica = TEXT("sorteio"); // música de fundo: sorteio, o nome de uma ou vazio
 	bool bClassico = false; // esquema do controle
+	bool bKiInfinito = false; // no Treino, a barra de ki ou de concentração enche sozinha
 	FString Torre; // a subida em andamento, em uma linha
 
 	/** lê do disco; o que não fizer sentido fica no padrão */

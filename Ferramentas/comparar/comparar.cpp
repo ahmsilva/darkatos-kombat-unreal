@@ -29,11 +29,12 @@ int main(int argc, char** argv)
 	if (argc < 4) return 2;
 	Dados D; const std::string p = argv[1], erro = D.ler(ler(p + "/regras.json"), ler(p + "/golpes.json"), ler(p + "/personagens.json"));
 	if (!erro.empty()) { std::cerr << erro << "\n"; return 1; }
+	D.R.kiCarga = 38; // aqui a barra carrega mais devagar de propósito; a comparação usa o valor do original
 	std::ifstream lutas(argv[2]); FILE* sai = nullptr; if (fopen_s(&sai, argv[3], "wb") || !sai) return 3;
 	std::string linha;
 	while (std::getline(lutas, linha))
 	{
-		std::istringstream i(linha); Opcoes op; int demo, quadros, nt; uint64_t semente; i >> op.p1 >> op.p2 >> op.nivel >> op.rounds >> op.tempo >> demo >> semente >> quadros >> nt; op.demo = demo != 0;
+		std::istringstream i(linha); Opcoes op; int demo, quadros, nt; uint64_t semente; i >> op.p1 >> op.p2 >> op.nivel >> op.rounds >> op.tempo >> demo >> semente >> quadros >> nt; op.demo = demo != 0; op.kiInfinito = true;
 		struct Aperto { int q; std::string t; double d; }; std::vector<Aperto> ap(nt); for (Aperto& x : ap) i >> x.q >> x.t >> x.d;
 		Diario diario; Boneco c1, c2; Partida j(D, op, &c1, &c2, diario); c1.l = &j.a; c2.l = &j.b;
 		j.ale = [] { return 0.5; }; j.aleIA = [&semente] { semente = semente * 16807 % 2147483647; return semente / 2147483647.0; };

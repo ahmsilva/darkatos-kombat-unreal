@@ -307,7 +307,7 @@ void Cena::passoAco(double k, double dt)
 	case 4:
 	{
 		olhar(a, v.pos - a.pos); a.aura = 0.5 + k * 0.5; raioOlhos(0, 0.06 + k * 0.3); const V& o = rOrig;
-		for (int x = 0; x < 2; x++) { V p = solto(); p.normaliza(); brilho(soma(o, p, 1.8), p * -6, cor, 0.12, 0.28); } tremor(k * 0.25);
+		for (int x = 0; x < 2; x++) { V p = solto(); p.normaliza(); if (p.ponto(a.dir) > 0) p = -p; brilho(soma(o, p, 1.8), p * -6, cor, 0.05, 0.22); } tremor(k * 0.25); // só por trás da cabeça: na frente está o rosto em brasa
 		cam.pos = o; cam.pos.soma(a.dir, 1.75 - k * 0.65).soma(lado, 0.38); cam.pos.y = o.y - 0.12; cam.olha = o; cam.fov = 34; cam.k = 14; corta(t < 0.03); break;
 	}
 	case 5: // força total: o raio cava, o chão afunda debaixo do rival e ele some no poço em brasa

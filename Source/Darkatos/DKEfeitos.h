@@ -59,6 +59,11 @@ public:
 	TFunction<float(float, float)> Piso;
 	/** labaredas soltas em volta de um ponto; Vel é o movimento da bola e o fogo fica para trás */
 	void Labareda(const V3& P, float Raio, const V3& Vel, int32 N);
+	/* quem não tem ki mexe com o ar */
+	/** o ar de volta é puxado para P, vindo da distância Raio */
+	void Sugar(const V3& P, float Raio);
+	/** disco de vapor atravessado no caminho Dir, e o estouro que ele dá */
+	void Barreira(const V3& P, const V3& Dir, float Raio);
 	/** energia que sai do corpo enquanto carrega; F de 0 a 1 */
 	void Emanar(const V3& Pes, const FLinearColor& Cor, float F);
 	/** clarão que apaga sozinho */
@@ -70,6 +75,12 @@ public:
 	void Bola(const V3& P, float R);
 	void Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor);
 	void Ponto(const V3& P, const FLinearColor& Cor, float Tam);
+	/** entorta a imagem num anel em volta de P. Forca positiva empurra para fora, negativa puxa para dentro */
+	void Entorta(const V3& P, float Raio, float Forca);
+	/** o ar vibra em volta de P, translúcido, até a distância Raio; F de 0 a 1. bDentro: a vibração corre para o meio em vez de sair dele */
+	void Vibra(const V3& P, float Raio, float F, bool bDentro, const FLinearColor& Cor, float Sorteio);
+	/** pedrinhas que tremem no chão, sobem e ficam pairando enquanto alguém pedir. Quem = de que lutador são, 0 ou 1 */
+	void Levitar(int32 Quem, const V3& Pes, float F, float Dt);
 	void Luz(const V3& P, const FVector3f& Cor, float Forca, float Alcance);
 
 	/** os tiros que estão voando; Dt: quanto a luta andou */
@@ -87,9 +98,9 @@ private:
 	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira; int32 Tipo; bool bFixo; };
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
 	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; };
-	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; };
+	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; }; // bPuxa: fecha em vez de abrir e só entorta a imagem
 	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
-	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; };
+	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; float Paira = -9, Alto = 0, Espera = 0, Idade = 0; int32 Quem = 0; }; // Paira > 0: levita até a altura Alto, depois de tremer Espera segundos no chão
 	struct FLuz { V3 P, Cor; float Forca, Alcance, Dura, T = 0; };
 	/** efeito que continua soltando peças sozinho; A e B são os dois números do pedido */
 	struct FFonte { dk::Fx Qual; V3 P; FLinearColor Cor; float A, B, Dura, T = 0; float Sobra[5] = {}; };
@@ -103,12 +114,13 @@ private:
 	void Clareia(float Dt);
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
 	TArray<FLasca> Lascas, Blocos; int32 VezLasca = 0, VezBloco = 0; bool bHaLascas = false, bHaBlocos = false; TArray<FFonte> Fontes;
-	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora;
+	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora, Dobras, Ares;
+	float ForcaLevita[2] = {}, SobraLevita[2] = {};
 	float Relogio = 0.f;
-	enum ELote { LSombra, LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, NLotes };
+	enum ELote { LSombra, LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, LAr, LTortoAr, NLotes };
 	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rochas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grandes;
-	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 330, MaxBlocos = 120, MaxFontes = 10;
+	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 780, MaxBlocos = 120, MaxFontes = 10;
 };

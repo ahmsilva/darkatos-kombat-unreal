@@ -74,10 +74,10 @@ for mn,am in ((14,.00015),(5,.00003),(0,0)):
     nova=np.where(mal,nova+10**8*(1+len(R)%7),cur); ids,nova=np.unique(nova,return_inverse=True); cur=nova; abre(cur,mal); U=luv(); R=ruins(U,cur); log('de novo',len(set(cur)),'ruins',len(R))
 # tamanho de cada ilha na folha
 U=luv().astype(np.float64); s=abs(np.cross(U[:,1]-U[:,0],U[:,2]-U[:,0]))/2; ids,inv=np.unique(cur,return_inverse=True); A=np.bincount(inv,area); B=np.bincount(inv,s)+1e-12; C=np.stack([np.bincount(inv,cen[:,k]*area) for k in range(3)],1)/A[:,None]; Nn=np.bincount(inv,nor[:,1]*area)/A
-K=np.sqrt(A/B); 
+K=np.sqrt(A/B); QUEIXO=float(os.environ.get('DK_QUEIXO','1.56')) # o rosto ganha mais textura: daqui para cima
 for i,c in enumerate(C):
     if abs(c[0])>.36 and c[2]<.955: K[i]*=1.8
-    elif c[2]>1.56 and abs(c[0])<.085 and c[1]<.01 and c[2]<1.73: K[i]*=2.
+    elif c[2]>QUEIXO and abs(c[0])<.085 and c[1]<.01 and c[2]<1.73: K[i]*=2.
     elif c[2]>1.6: K[i]*=.95
     elif .045<c[2]<.5: K[i]*=.9
 U=(U*K[inv][:,None,None]).astype(np.float32); m.uv_layers[0].data.foreach_set('uv',U.ravel()); m.polygons.foreach_set('select',np.ones(nf,bool)); m.update()

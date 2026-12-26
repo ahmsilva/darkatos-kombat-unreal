@@ -143,7 +143,7 @@ void ADKTeste::Tick(float Dt)
 		FString So; // -DKPasso=Combo+Raio roda só esses
 		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) { TArray<FString> Nomes; So.ParseIntoArray(Nomes, TEXT("+")); Passos.RemoveAll([&Nomes](const FPasso& X) { return !Nomes.Contains(X.Nome); }); }
 		if (Grupo == 3) { Atual = 0; if (FParse::Param(FCommandLine::Get(), TEXT("DKGravar"))) { Relogio = 0; Modo->Som->Gravar(true); } return; }
-		P.op.nivel = "treino"; Modo->Comecar(); P.fase = dk::Fase::luta;
+		P.op.nivel = "treino"; P.op.kiInfinito = true; Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
 	else if (Grupo == 3) { if (!PassoMenus(Dt)) return; if (FParse::Param(FCommandLine::Get(), TEXT("DKGravar"))) Modo->Som->Gravar(false); Atual = Passos.Num(); }
 	else

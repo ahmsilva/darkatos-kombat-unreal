@@ -99,7 +99,7 @@ void ADKEnsaio::Tick(float Dt)
 		Camera->GetCameraComponent()->PostProcessSettings.bOverride_MotionBlurAmount = true; Camera->GetCameraComponent()->PostProcessSettings.MotionBlurAmount = 0.f;
 		PC->SetViewTarget(Camera); if (PC->MyHUD) PC->MyHUD->bShowHUD = false;
 		if (!FParse::Param(FCommandLine::Get(), TEXT("DKComEfeitos"))) { Modo->Efeitos->SetActorHiddenInGame(true); for (UActorComponent* C : Modo->Efeitos->GetComponents()) if (USceneComponent* Q = Cast<USceneComponent>(C)) Q->SetHiddenInGame(true, true); } // sem energia na frente, dá para ver o corpo
-		P.op.nivel = "treino"; Modo->Comecar(); P.fase = dk::Fase::luta;
+		P.op.nivel = "treino"; P.op.kiInfinito = true; Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
 	else
 	{
