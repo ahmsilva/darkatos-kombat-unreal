@@ -54,6 +54,7 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Content/Dados/*.json` | Números das regras, golpes, combos, níveis do rival, personagens e sons |
 | `Source/Darkatos/Regras/` | As regras, traduzidas arquivo por arquivo de `src/`, sem nada do Unreal |
 | `Content/Dados/movimentos.json` | As poses, os golpes e as sequências feitos à mão, em ângulos |
+| `Content/Dados/capa.json` | Onde a capa do Dedos gruda na pele e o contorno do corpo em que ela bate. Sai do modelo dele: se o modelo mudar, rode `node Ferramentas/animar/capa.mjs` |
 | `Source/Darkatos/DKMovimento.cpp` | O movimento: molas do voo, passadas, pés presos no chão e passagem entre poses |
 | `Source/Darkatos/DKPose.cpp` | Leva a pose para os ossos do modelo |
 | `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe o movimento de cada estado, o que cada poder pede aos efeitos, espada |
@@ -92,7 +93,7 @@ Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar
 
 Na luta nada é clipe gravado. Uma pose é uma lista curta de ângulos (quanto o braço sobe, quanto o joelho dobra), escrita à mão em `Content/Dados/movimentos.json`; a primeira linha dele explica cada letra. A cada quadro `DKMovimento` mistura as poses e `DKPose` as leva aos ossos dos três lutadores.
 
-- **Voo:** a pose sai da velocidade, da aceleração e da curva, com uma mola por ângulo: o quadril responde primeiro, braços e pernas chegam depois. Há pairar, seis direções, arrancada (encolhe e estica), cruzeiro, turbo, freada e procura do chão. No voo rápido a cabeça vai na frente e o corpo se inclina para dentro da curva.
+- **Voo:** a pose sai da velocidade, da aceleração e da curva, com uma mola por ângulo: o quadril responde primeiro, braços e pernas chegam depois. Há pairar, seis direções, arrancada (encolhe e estica), cruzeiro, turbo, freada e procura do chão. No voo rápido a cabeça vai na frente e o corpo se inclina para dentro da curva. De lado e de ré ninguém vira as costas: valem as poses `veloz_lado_<nome>` e `veloz_tras_<nome>`, e o corpo continua encarando o rival.
 - **Chão:** as passadas (andar, trotar e correr, oito direções) vêm de `Content/Dados/passadas.json`, tirado das animações que acompanham o Unreal por `Ferramentas/animar/capturas.py` e `capturas.mjs`. Parado, cada pé fica preso no lugar e só muda dando um passo.
 - **Golpes:** em `golpes`, o tempo 1 é o impacto e 2 é o fim, com os números de `golpes.json`; mudou lá, o movimento acompanha. O quanto passa do ponto e a volta à guarda saem sozinhos.
 - **Trocas:** todo movimento novo herda a posição e a velocidade do anterior.
