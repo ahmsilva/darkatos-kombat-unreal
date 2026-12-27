@@ -155,11 +155,11 @@ void FDKMovimento::Reiniciar()
 	PoseVoo = Minha(TEXT("paira")); bVeloz = FDKAcervo::Pegar().Tem(TEXT("veloz_lado_") + Q) && FDKAcervo::Pegar().Tem(TEXT("veloz_tras_") + Q);
 }
 
-void FDKMovimento::Vida(FDKPose& P, float K) const
+void FDKMovimento::Vida(FDKPose& P, float K, float Cruzados) const
 {
 	const float R = FMath::Sin(Tempo * 1.9f), R2 = FMath::Sin(Tempo * 1.9f - 0.7f), A = FMath::Sin(Tempo * 0.83f + 1.f), B = FMath::Sin(Tempo * 0.57f), C = FMath::Sin(Tempo * 1.31f + 2.f);
 	P[TroncoFrente] -= R * 1.8f * K; P[CabecaFrente] += R2 * 1.5f * K; P[QuadrilZ] += (R * 0.5f - 0.5f) * K; P[QuadrilX] += A * 1.3f * K; P[QuadrilLado] += A * 0.9f * K; P[TroncoLado] -= A * 1.2f * K; P[TroncoGira] += B * 2.2f * K; P[CabecaGira] -= B * 2.6f * K;
-	for (int32 l = 0; l < 2; l++) { const int32 o = l * PorLado; const float S = l ? 1.f : -1.f; P[OmbroSobe + o] += R * 1.6f * K; P[BracoFrente + o] += (R2 * 1.8f + C * S * 1.6f) * K; P[Cotovelo + o] += (C * 2.f - R * S * 1.4f) * K; P[BracoAbre + o] += R * 1.f * K; }
+	for (int32 l = 0; l < 2; l++) { const int32 o = l * PorLado; const float S = l ? 1.f : -1.f; const float KB = K * (1.f - Cruzados); P[OmbroSobe + o] += R * 1.6f * K; P[BracoFrente + o] += (R2 * 1.8f + C * S * 1.6f) * KB; P[Cotovelo + o] += (C * 2.f - R * S * 1.4f) * KB; P[BracoAbre + o] += R * 1.f * KB; }
 }
 
 void FDKMovimento::PernasNoAr(FDKPose& P) const
@@ -317,9 +317,19 @@ void FDKMovimento::Andar(float Dt)
 	if (Anda < 0.03f && R < 0.5f) Fase = 0.f;
 }
 
-FDKPose FDKMovimento::Chao(const FDKPose& Parado) const
+FDKPose FDKMovimento::Descanso(float K) const
 {
-	FDKPose P = Parado; Vida(P, 1.f);
+	const FDKPose& G = Minha(TEXT("guarda")); const FDKPose& R = Minha(TEXT("repouso")); FDKPose P = G; P.Rumo(R, K);
+	if (!CruzaBracos()) return P;
+	// o esquerdo entra primeiro, junto ao peito, e o direito fecha por cima: fechando juntos, uma luva atravessa a outra
+	const float Vai[2] = { FMath::SmoothStep(0.3f, 1.f, K), FMath::SmoothStep(0.f, 0.65f, K) }, Volteia = FMath::Square(FMath::Sin(PI * FMath::Clamp(K, 0.f, 1.f)));
+	for (int32 l = 0; l < 2; l++) for (int32 i = OmbroSobe; i <= MaoDobra; i++) { const int32 k = i + l * PorLado; P[k] = FMath::Lerp(G[k], R[k], Vai[l]); }
+	P[BracoFrente] += 30.f * Volteia; P[BracoTorce] -= 12.f * Volteia; return P;
+}
+
+FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
+{
+	FDKPose P = Parado; Vida(P, 1.f, Cruzados);
 	if (Anda <= 0.001f) return P;
 	const FDKAcervo& A = FDKAcervo::Pegar(); const float R = FVector2D(S.Vel).Size(); FDKPose C; float Soma = 0.f;
 	for (int32 i = 0; i < 8; i++)

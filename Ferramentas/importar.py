@@ -2,6 +2,7 @@
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
 Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
 import json
@@ -84,6 +85,54 @@ def lutador(quem):
             if not E.does_asset_exist(f'{pasta}/{peca}'):
                 erros.append(f'{quem}: {peca} não entrou')
     unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
+
+
+def chaves(quem, nome):
+    """osso: giros do clipe em Fonte/Modelos/SK_<quem>.glb, já no jeito do Unreal"""
+    with open(os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb'), 'rb') as f:
+        n = struct.unpack('<I', f.read(20)[12:16])[0]
+        glb = json.loads(f.read(n))
+        f.read(8)
+        dados = f.read()
+    anim = next(a for a in glb['animations'] if a['name'] == nome)
+    saida = {}
+    for c in anim['channels']:
+        if c['target']['path'] == 'rotation':
+            a = glb['accessors'][anim['samplers'][c['sampler']]['output']]
+            de = glb['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)
+            v = struct.unpack_from(f'<{a["count"] * 4}f', dados, de)
+            saida[glb['nodes'][c['target']['node']]['name']] = [unreal.Quat(v[i], v[i + 2], v[i + 1], -v[i + 3]) for i in range(0, len(v), 4)]
+    return saida
+
+
+def clipe(quem, nome):
+    """troca as chaves de giro dos ossos que mudaram num clipe que já está no projeto"""
+    A = unreal.AnimationLibrary
+    pose = lambda s, osso, t: A.get_bone_pose_for_time(s, osso, t, False)
+    longe = lambda a, b: 1 - abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w)
+    # a conta dos eixos tem de bater com a do importador: confere na guarda, que ninguém mexeu
+    guarda = E.load_asset(f'/Game/{quem}/Anim/Guarda')
+    tortos = [o for o, q in chaves(quem, 'Guarda').items() if longe(pose(guarda, o, 0.0).rotation, q[0]) > 1e-4]
+    if tortos:
+        erros.append(f'{quem}/{nome}: os eixos não batem em ' + ', '.join(tortos))
+        return
+    s = E.load_asset(f'/Game/{quem}/Anim/{nome}')
+    n = A.get_num_keys(s)
+    mudou = []
+    for osso, q in chaves(quem, nome).items():
+        if n < 2 or (len(q) - 1) % (n - 1):
+            erros.append(f'{quem}/{nome}: {len(q)} chaves no modelo e {n} no projeto')
+            return
+        q = q[::(len(q) - 1) // (n - 1)]  # o modelo vem a 60 quadros por segundo e o projeto guarda a 30
+        t = pose(s, osso, 0.0)
+        if longe(t.rotation, q[0]) > 1e-5:
+            if not s.controller.set_bone_track_keys(osso, [t.translation] * n, q, [t.scale3d] * n, False):
+                erros.append(f'{quem}/{nome}: não troquei {osso}')
+            elif longe(pose(s, osso, 0.0).rotation, q[0]) > 1e-4:
+                erros.append(f'{quem}/{nome}: {osso} não ficou como no modelo')
+            mudou.append(osso)
+    E.save_loaded_asset(s, False)
+    unreal.log(f'Clipe {quem}/{nome}: mudaram ' + (', '.join(mudou) or 'nenhum'))
 
 
 def relevo(quem):
@@ -623,6 +672,9 @@ for quem in ('Dedos', 'Marcao', 'Boris'):
         lutador(quem)
     if quem.lower() in partes or 'relevo' in partes:
         relevo(quem)
+for p in partes:
+    if p.startswith('clipe='):
+        clipe(*p[6:].split('/'))
 if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
 if 'sons' in partes:

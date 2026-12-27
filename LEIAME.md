@@ -120,6 +120,8 @@ O que se vê está em `ADKLutador::Campo` e em `Levitar`, `Vibra` (o ar tremendo
 
 As poses de mão ficam em `Content/Dados/maos.json`: punho, relaxa, pronta, aberta, palma, garra, faca, espada e bainha. Mudar ali não pede compilar. No golpe, no ki e na raiva a mão aperta e treme; no voo ela afina com a velocidade, fecha na arrancada e no turbo, abre na freada e, na curva, a de dentro abre e a de fora fecha, cada dedo com um atraso. O Marcão não tem ossos nos dedos e fica como está. Para ver de perto, junte `-DKPerto=RightHand` ao ensaio (`-DKLonge=60` em centímetros, `-DKGira=40` em graus).
 
+**Braços cruzados do Marcão.** A pose é a `repouso_marcao`, do `movimentos.json`; `FDKMovimento::Descanso` faz o braço esquerdo entrar primeiro e o direito fechar por cima. O menu, a escolha e os retratos usam o clipe `Repouso` do modelo. Se mudar a pose, leve os braços para ele: `uv run --no-project --with numpy python Ferramentas/animar/bracos.py Marcao Repouso repouso_marcao` e depois `importar.py clipe=Marcao/Repouso`.
+
 O mapa de relevo dos lutadores já vem no sentido que o Unreal usa, e o importador o inverte por engano. A parte `relevo` do `importar.py` desfaz isso e roda sozinha quando um lutador é importado; sem ela o rosto fica com emendas duras na luz.
 
 Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Cena_<cena>_Final` para quem ataca, `Cena_Vitima_<cena>` e `Cena_Vitima_<cena>_Final` para quem apanha. O tempo delas é o da cena: se mudar a duração de uma parte em `Cena.cpp`, grave de novo.

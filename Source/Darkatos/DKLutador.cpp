@@ -308,7 +308,7 @@ void ADKLutador::Pose(float DtLuta)
 		if (bVoa) P = X.Voo();
 		else
 		{
-			FDKPose Parado = X.Minha(TEXT("guarda")); Parado.Rumo(X.Minha(TEXT("repouso")), Descansa); P = X.Chao(Parado);
+			P = X.Chao(X.Descanso(Descansa), X.CruzaBracos() ? Descansa : 0.f);
 			if (TPouso < 0.62f) if (const float K = (1.f - X.Andando()) * (1.f - FMath::SmoothStep(bPousoForte ? 0.34f : 0.16f, bPousoForte ? 0.62f : 0.5f, TPouso)); K > 0.f) P.Rumo(Seq(bPousoForte ? TEXT("pousa_forte") : TEXT("pousa"), TPouso), K);
 		}
 		const bool bPousoNovo = !bVoa && TPouso < PousoVisto; PousoVisto = TPouso; // o tombo do pouso entra suave mesmo se o voo acabou um quadro antes
@@ -398,7 +398,7 @@ void ADKLutador::Pose(float DtLuta)
 	}
 	case Est::vitoria:
 		if (bAr) X.Mostra(TEXT("voo"), X.Voo(), 0.1f);
-		else { FDKPose P = L->cfg.espada && T < 1.9 ? Seq(TEXT("vitoria_boris"), T) : X.Minha(TEXT("repouso")); X.Vida(P, 1.f); X.Mostra(TEXT("vitoria"), P, 0.14f); }
+		else { FDKPose P = L->cfg.espada && T < 1.9 ? Seq(TEXT("vitoria_boris"), T) : X.Minha(TEXT("repouso")); X.Vida(P, 1.f, X.CruzaBracos() ? 1.f : 0.f); X.Mostra(TEXT("vitoria"), P, 0.14f); }
 		break;
 	default: break;
 	}
