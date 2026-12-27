@@ -11,14 +11,14 @@ using namespace dkp;
 namespace
 {
 	float Suave(float A, float B, float X) { X = FMath::Clamp((X - A) / (B - A), 0.f, 1.f); return X * X * (3.f - 2.f * X); }
-	/** junta que atrasa em relação ao quadril, em segundos: é o que faz o corpo chicotear em vez de andar em bloco */
+	/** cadeia cinemática em segundos: quadril inicia o movimento, tronco e ombros seguem e punhos/pés chicoteiam por último (peso estilo Jump Force) */
 	float Adianta(int32 i)
 	{
-		if (i < TroncoFrente) return 0.022f;
-		if (i < CabecaFrente) return 0.012f;
-		if (i < OmbroSobe) return -0.012f;
+		if (i < TroncoFrente) return 0.028f;
+		if (i < CabecaFrente) return 0.015f;
+		if (i < OmbroSobe) return -0.010f;
 		const int32 k = (i - OmbroSobe) % PorLado + OmbroSobe;
-		return k <= OmbroFrente ? 0.006f : k <= BracoTorce ? 0.f : k <= MaoDobra ? -0.01f : k <= CoxaTorce ? 0.01f : k <= Pe ? -0.006f : 0.02f;
+		return k <= OmbroFrente ? 0.008f : k <= BracoTorce ? -0.004f : k == Cotovelo ? -0.014f : k <= MaoDobra ? -0.022f : k <= CoxaTorce ? 0.014f : k <= Pe ? -0.012f : 0.024f;
 	}
 	TSharedPtr<FJsonObject> Json(const TCHAR* Nome)
 	{
@@ -202,9 +202,9 @@ void FDKMovimento::Reiniciar()
 
 void FDKMovimento::Vida(FDKPose& P, float K, float Cruzados) const
 {
-	const float R = FMath::Sin(Tempo * 1.9f), R2 = FMath::Sin(Tempo * 1.9f - 0.7f), A = FMath::Sin(Tempo * 0.83f + 1.f), B = FMath::Sin(Tempo * 0.57f), C = FMath::Sin(Tempo * 1.31f + 2.f);
-	P[TroncoFrente] -= R * 1.8f * K; P[CabecaFrente] += R2 * 1.5f * K; P[QuadrilZ] += (R * 0.5f - 0.5f) * K; P[QuadrilX] += A * 1.3f * K; P[QuadrilLado] += A * 0.9f * K; P[TroncoLado] -= A * 1.2f * K; P[TroncoGira] += B * 2.2f * K; P[CabecaGira] -= B * 2.6f * K;
-	for (int32 l = 0; l < 2; l++) { const int32 o = l * PorLado; const float S = l ? 1.f : -1.f; const float KB = K * (1.f - Cruzados); P[OmbroSobe + o] += R * 1.6f * K; P[BracoFrente + o] += (R2 * 1.8f + C * S * 1.6f) * KB; P[Cotovelo + o] += (C * 2.f - R * S * 1.4f) * KB; P[BracoAbre + o] += R * 1.f * KB; }
+	const float R = FMath::Sin(Tempo * 1.9f) + 0.16f * FMath::Sin(Tempo * 3.8f - 0.5f), R2 = FMath::Sin(Tempo * 1.9f - 0.7f), A = FMath::Sin(Tempo * 0.83f + 1.f), B = FMath::Sin(Tempo * 0.57f), C = FMath::Sin(Tempo * 1.31f + 2.f);
+	P[TroncoFrente] -= R * 1.9f * K; P[CabecaFrente] += R2 * 1.55f * K; P[QuadrilZ] += (R * 0.55f - 0.5f) * K; P[QuadrilX] += A * 1.35f * K; P[QuadrilLado] += A * 0.95f * K; P[TroncoLado] -= A * 1.25f * K; P[TroncoGira] += B * 2.25f * K; P[CabecaGira] -= B * 2.65f * K;
+	for (int32 l = 0; l < 2; l++) { const int32 o = l * PorLado; const float S = l ? 1.f : -1.f; const float KB = K * (1.f - Cruzados); P[OmbroSobe + o] += R * 1.7f * K; P[BracoFrente + o] += (R2 * 1.9f + C * S * 1.65f) * KB; P[Cotovelo + o] += (C * 2.1f - R * S * 1.45f) * KB; P[BracoAbre + o] += R * 1.05f * KB; }
 }
 
 void FDKMovimento::PernasNoAr(FDKPose& P) const
@@ -333,11 +333,12 @@ void FDKMovimento::Voar(float Dt)
 	Vida(P, 0.7f * (1.f - C));
 	P[QuadrilZ] += S.bAr ? 0.f : 6.f * (bRasante ? Cl : C); // o rasante já vai rente ao chão; de lado e de ré as pernas pendem e o corpo sobe um pouco
 
-	// uma mola para cada ângulo. Quadril firme, tronco logo atrás, braços e pernas mais frouxos: chegam depois e passam um pouco
+	// uma mola para cada ângulo. Quadril firme, tronco logo atrás, braços e pernas mais soltos: peso e fluidez aérea sem oscilar
+	const float H = FMath::Min(Dt, 0.05f) * 0.5f;
 	for (int32 n = 0; n < 2; n++) for (int32 k = 0; k < Total; k++)
 	{
 		const int32 b = k < OmbroSobe ? k : (k - OmbroSobe) % PorLado + OmbroSobe; const bool bQ = b < TroncoFrente, bT = b < CabecaFrente, bCab = b < OmbroSobe, bBr = b <= MaoDobra;
-		const float W0 = (bQ ? 15.f : bT ? 13.f : bCab ? 16.f : b == Cotovelo || b == Joelho ? 10.5f : bBr ? 12.f : 11.f) * (1.f + 0.7f * Esquiva + 0.5f * FMath::Clamp(1.f - Arranca * 2.2f, 0.f, 1.f)), Z0 = bQ ? 0.82f : bT ? 0.72f : bCab ? 0.85f : 0.58f, H = Dt * 0.5f;
+		const float W0 = (bQ ? 15.5f : bT ? 13.5f : bCab ? 16.5f : b == Cotovelo || b == Joelho ? 11.f : bBr ? 12.5f : 11.5f) * (1.f + 0.7f * Esquiva + 0.5f * FMath::Clamp(1.f - Arranca * 2.2f, 0.f, 1.f)), Z0 = bQ ? 0.86f : bT ? 0.78f : bCab ? 0.88f : 0.66f;
 		VelVoo[k] += ((P[k] - PoseVoo[k]) * W0 * W0 - VelVoo[k] * 2.f * Z0 * W0) * H; PoseVoo[k] += VelVoo[k] * H;
 	}
 	// o rumo já foi amaciado: entra direto, senão a mola giraria pelo caminho errado
@@ -426,10 +427,16 @@ const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
 	else if (!bTem) { Resto = FDKPose(); RestoVel = FDKPose(); }
 	if (bTroca && MeiaVida <= 0.018f) for (float& R : Resto.V) R *= 0.45f; // pancada: aparece firme no impacto sem quebrar a fluidez
 	bTroca = false; bTem = true;
-	if (Dt > 0.f) // mola crítica orgânica: transição contínua sem esticar nem oscilar
+	if (Dt > 0.f) // mola crítica orgânica por cadeia: centro assenta firme, membros fluem com peso sem esticar nem travar
 	{
-		const float Passo = FMath::Min(Dt, 0.05f), Y = 1.15f / FMath::Max(0.018f, MeiaVida), Ex = FMath::Exp(-Y * Passo);
-		for (int32 k = 0; k < Total; k++) { const float J = RestoVel[k] + Resto[k] * Y; Resto[k] = Ex * (Resto[k] + J * Passo); RestoVel[k] = Ex * (RestoVel[k] - J * Y * Passo); }
+		const float Passo = FMath::Min(Dt, 0.05f), Base = FMath::Max(0.018f, MeiaVida);
+		const float YCentro = 1.28f / Base, YMembro = 1.05f / Base, ExC = FMath::Exp(-YCentro * Passo), ExM = FMath::Exp(-YMembro * Passo);
+		for (int32 k = 0; k < Total; k++)
+		{
+			const bool bCentro = k < OmbroSobe;
+			const float Y = bCentro ? YCentro : YMembro, Ex = bCentro ? ExC : ExM;
+			const float J = RestoVel[k] + Resto[k] * Y; Resto[k] = Ex * (Resto[k] + J * Passo); RestoVel[k] = Ex * (RestoVel[k] - J * Y * Passo);
+		}
 	}
 	P.Soma(Resto, 1.f);
 	if (Dt > 0.f || !bTem) SaidaAntes = Saida;
