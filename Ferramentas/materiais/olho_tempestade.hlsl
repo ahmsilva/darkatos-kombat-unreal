@@ -3,7 +3,6 @@
 float liga = saturate(Poder), frente = step(6.0, Antes.y), fino = max(Fundo * 0.0008, 0.004); // de longe os traços engrossam, para não piscar
 float pulsa = 1 + 0.12 * sin(T * 9) + 0.06 * sin(T * 23), clarao = 2.2 * saturate(Poder - 1);
 float3 cor = Pele, luz = 0; Aspereza = Orm.g;
-cor = DanoCorpo.Aplicar(cor, Antes, Dano, Queimado, Corte, Aspereza);
 for (int o = 0; o < 2; o++) // 0: direito; 1: esquerdo
 {
 	bool roxo = o == 1; float2 p = Antes.xz - (roxo ? float2(2.70, 165.30) : float2(-3.86, 165.35)); p.y -= (roxo ? 0.07 : -0.07) * p.x; // o canto de fora é um pouco mais alto

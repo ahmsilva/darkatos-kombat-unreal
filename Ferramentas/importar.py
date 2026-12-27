@@ -51,7 +51,7 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['dano_corpo', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Boris: o relevo ou a sombra não ligou')
@@ -93,7 +93,7 @@ def pele_do_boris():
 
 
 def pele_do_raff():
-    """M_Raff: a pele/roupa do Raff com dano progressivo em batalha e movimento realista ao vento e carga de Ki (WPO). Quem mexe nos números é DKLutador"""
+    """M_Raff: a pele/roupa do Raff com movimento realista ao vento e carga de Ki (WPO). Quem mexe nos números é DKLutador"""
     fotos = {}
     for c in E.list_assets('/Game/Raff/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
@@ -104,22 +104,21 @@ def pele_do_raff():
         erros.append('M_Raff: faltam o modelo ou as texturas do Raff')
         return
     c = '/Game/Materiais/M_Raff'
-    m, _ = hlsl(
-        'M_Raff',
-        ['dano_corpo'],
-        [],
-        [('Aspereza', 1, PROP.MP_ROUGHNESS)],
-        (),
-        dict(Dano=0.0, Queimado=0.0, Corte=0.0),
-        depois='float asp = Orm.g;\nfloat3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, asp);\nAspereza = asp;\nreturn cor;',
-        extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso},
-        liga=PROP.MP_BASE_COLOR,
-        used_with_skeletal_mesh=True,
-        has_pixel_animation=True,
-    )
-    orm = foto(m, fotos['ORM'], 2100)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append('M_Raff: o relevo ou a sombra não ligou')
+    if E.does_asset_exist(c):
+        m = E.load_asset(c)
+        MEL.delete_all_material_expressions(m)
+    else:
+        m = FERR.create_asset('M_Raff', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property('used_with_skeletal_mesh', True)
+    m.set_editor_property('has_pixel_animation', True)
+    orm = foto(m, fotos['ORM'], 600)
+    if not (
+        MEL.connect_material_property(foto(m, fotos['Cor'], 0), 'RGB', PROP.MP_BASE_COLOR)
+        and MEL.connect_material_property(foto(m, fotos['Normal'], 300), 'RGB', PROP.MP_NORMAL)
+        and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS)
+        and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)
+    ):
+        erros.append('M_Raff: a cor, o relevo ou a aspereza não ligou')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Raff Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -314,7 +313,7 @@ def pele_do_dedos(quem='Dedos'):
         return
     if {'pele', quem.lower()} & set(partes) or not E.does_asset_exist('/Game/Arena/' + olhos):
         textura(os.path.join(FONTE, 'Arena', olhos + '.png'))
-    m, _ = hlsl('M_' + quem, ['dano_corpo', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    m, _ = hlsl('M_' + quem, ['calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200)}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
     orm = foto(m, fotos['ORM'], 1500)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append(f'M_{quem}: o relevo ou a aspereza não ligou')
@@ -1129,7 +1128,7 @@ if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:
     material_da_capa()
-if 'melhorias' in partes:  # reimporta apenas os materiais das melhorias (árvores, capa e corpos com dano)
+if 'melhorias' in partes:  # reimporta apenas os materiais das melhorias (árvores, capa e corpos)
     material_da_arvore()
     material_da_capa()
     pele_do_boris()
