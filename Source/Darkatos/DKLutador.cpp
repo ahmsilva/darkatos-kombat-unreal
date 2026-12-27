@@ -490,10 +490,10 @@ void ADKLutador::Pose(float DtLuta)
 		}
 		const bool bPousoNovo = !bVoa && TPouso < PousoVisto; PousoVisto = TPouso; // o tombo do pouso entra suave mesmo se o voo acabou um quadro antes
 		const bool bTiroNovo = L->tRajada < TiroVisto && L->tRajada < 0.4; TiroVisto = static_cast<float>(L->tRajada); // cada tiro troca de braço: sai do braço anterior sem pulo
-		if (L->tRajada < 0.4) // tiro solto: só o tronco, as pernas seguem no que estavam fazendo
+		if (L->tRajada < 0.4) // tiro solto: só o tronco, as pernas seguem no que estavam fazendo; Boris cospe fogo sempre pela boca (Jutsu Katon)
 		{
-			const float K = 1.f - FMath::SmoothStep(0.2f, 0.4f, static_cast<float>(L->tRajada)); FDKPose Q = L->cfg.olhos ? X.Pose(TEXT("olhos_fogo")) : Seq(L->cfg.fogo && L->grande ? TEXT("lanca") : L->cfg.esfera && L->grande ? TEXT("lanca_esfera") : TEXT("tiro"), L->tRajada);
-			if (!L->cfg.olhos && !L->maoAlt && !(L->cfg.esfera && L->grande)) Q = Q.Espelho(); FDKMovimento::Tronco(P, Q, L->cfg.olhos ? K * 0.6f : K); Mira = K; // a esfera sai sempre da direita
+			const float K = 1.f - FMath::SmoothStep(0.2f, 0.4f, static_cast<float>(L->tRajada)); FDKPose Q = L->cfg.olhos ? X.Pose(TEXT("olhos_fogo")) : L->cfg.fogo ? Seq(TEXT("sopra_fogo"), L->tRajada) : Seq(L->cfg.esfera && L->grande ? TEXT("lanca_esfera") : TEXT("tiro"), L->tRajada);
+			if (!L->cfg.olhos && !L->cfg.fogo && !L->maoAlt && !(L->cfg.esfera && L->grande)) Q = Q.Espelho(); FDKMovimento::Tronco(P, Q, L->cfg.olhos ? K * 0.6f : K); Mira = K; // a esfera sai sempre da direita e o fogo do Boris sempre da boca
 		}
 		X.Mostra(bVoa ? TEXT("voo") : TEXT("chao"), P, bTiroNovo ? 0.022f : bVoa ? (S.bEsquiva ? 0.03f : 0.055f) : 0.06f, bTiroNovo || bPousoNovo);
 		break;
@@ -567,7 +567,8 @@ void ADKLutador::Pose(float DtLuta)
 	}
 	case Est::negras: { const bool bFogo = T > L->jogo.R.negrasPrep; FDKPose P = Seq(bFogo ? TEXT("olhos_fogo") : TEXT("olhos_carga"), bFogo ? T - L->jogo.R.negrasPrep : T); Treme(P, bFogo ? 1.4f : 0.6f); Mira = 0.6f; Poe(bFogo ? TEXT("negras1") : TEXT("negras0"), P, 0.04f); break; }
 	case Est::bola: if (L->cfg.esfera) { FDKPose P = Seq(TEXT("esfera"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 1.25f)); Poe(TEXT("esfera"), Andando(P), 0.05f); break; }
-	{ FDKPose P = Seq(L->cfg.fogo ? TEXT("bola") : TEXT("raio_carga"), T); Treme(P, 0.8f); Poe(TEXT("bola"), P, 0.05f); break; }
+	if (L->cfg.fogo) { FDKPose P = Seq(TEXT("bola_fogo"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 0.7f)); Mira = 0.85f; Poe(TEXT("bola_fogo"), P, 0.05f); break; }
+	{ FDKPose P = Seq(TEXT("raio_carga"), T); Treme(P, 0.8f); Poe(TEXT("bola"), P, 0.05f); break; }
 	case Est::metralha: { FDKPose P = Seq(TEXT("tiro"), 0.03f + TMao); if (!L->maoAlt) P = P.Espelho(); for (int32 l : { 0, PorLado }) if ((l == 0) != L->maoAlt) { P[BracoFrente + l] = 66.f; P[BracoAbre + l] = 26.f; P[Cotovelo + l] = 72.f; P[MaoTorce + l] = -20.f; P[MaoDobra + l] = 55.f; } P[QuadrilGira] *= 0.35f; P[TroncoGira] *= 0.7f; P[CabecaGira] = -(P[QuadrilGira] + P[TroncoGira]); Mira = 1.f; Poe(TEXT("metralha"), P, 0.02f); break; }
 	case Est::trovao:
 		Mira = 0.5f;
@@ -802,7 +803,11 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 			NaBainha(1.f - Corre);
 			if (TPouso < 0.35f) Uma(0, Mistura(TEXT("punho"), TEXT("aberta"), bPousoForte ? 0.f : 0.7f), 24.f);
 		}
-		if (L->tRajada < 0.4 && !L->cfg.olhos) { const int32 l = L->maoAlt || (L->cfg.esfera && L->grande) ? 0 : 1; const float K = static_cast<float>(L->tRajada); Uma(l, Mistura(TEXT("aberta"), TEXT("palma"), K * 5.f), 45.f, 0.6f * (1.f - K * 2.5f)); if (L->cfg.fogo && L->grande) Q[1 - l] = Q[l]; else Uma(1 - l, M(TEXT("punho")), 26.f); } // o ki sai da palma; a bola grande, das duas
+		if (L->tRajada < 0.4 && !L->cfg.olhos)
+		{
+			if (L->cfg.fogo) { Uma(0, M(TEXT("faca")), 42.f, 0.6f); Uma(1, M(TEXT("pronta")), 28.f); } // mão direita em concha/selo na boca cuspindo fogo
+			else { const int32 l = L->maoAlt || (L->cfg.esfera && L->grande) ? 0 : 1; const float K = static_cast<float>(L->tRajada); Uma(l, Mistura(TEXT("aberta"), TEXT("palma"), K * 5.f), 45.f, 0.6f * (1.f - K * 2.5f)); Uma(1 - l, M(TEXT("punho")), 26.f); }
+		}
 		break;
 	}
 	case Est::ataque:
@@ -821,11 +826,12 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	case Est::segurando: Duas(M(TEXT("punho")), 30.f, FMath::Min(1.6f, 0.5f + tE * 1.3f)); break;
 	case Est::defesa: Duas(M(TEXT("punho")), 30.f, TGuarda < 0.3f ? 1.2f : 0.35f); break;
 	case Est::percepcao: Duas(M(TEXT("faca")), 12.f); Respira(1.6f, 2.3f); break;
-	case Est::ki: if (L->cfg.furia) { Duas(Mistura(TEXT("punho"), TEXT("garra"), (tE - 0.14f) / 0.16f), 32.f, 1.6f); break; }
+	case Est::ki: if (L->cfg.furia) { Duas(M(TEXT("punho")), 36.f, 1.5f); break; }
 	if (L->cfg.espada) { const float K = FMath::SmoothStep(0.1f, 0.36f, tE); Uma(0, Mistura(TEXT("pronta"), TEXT("aberta"), K), 16.f, 0.35f + 0.5f * K); Uma(1, Mistura(TEXT("pronta"), TEXT("garra"), K), 20.f, 0.5f + 1.1f * K); break; }
 	[[fallthrough]];
 	case Est::onda: case Est::transformando: Duas(Mistura(TEXT("garra"), TEXT("punho"), (tE - 0.1f) / 0.16f), 30.f, tE < 0.1f ? 0.5f : 1.f + 0.35f * FMath::Sin(t * 7.f)); break;
-	case Est::bola: Duas(M(TEXT("garra")), 22.f, 1.f); if (L->cfg.esfera) { Uma(0, Mistura(TEXT("garra"), TEXT("aberta"), tE * 2.f), 22.f, 0.9f); Uma(1, M(TEXT("punho")), 22.f, 0.8f); } break;
+	case Est::bola: if (L->cfg.fogo) { Uma(0, tE < 0.16f ? M(TEXT("faca")) : M(TEXT("aberta")), 28.f, 0.7f); Uma(1, tE < 0.16f ? M(TEXT("faca")) : M(TEXT("garra")), 26.f, 0.6f); break; }
+		Duas(M(TEXT("garra")), 22.f, 1.f); if (L->cfg.esfera) { Uma(0, Mistura(TEXT("garra"), TEXT("aberta"), tE * 2.f), 22.f, 0.9f); Uma(1, M(TEXT("punho")), 22.f, 0.8f); } break;
 	case Est::puxar: Uma(0, Mistura(TEXT("aberta"), TEXT("garra"), (tE - 0.3f) * 4.f), 34.f, 1.f); Uma(1, M(TEXT("punho")), 26.f, 0.6f); break;
 	case Est::negras: Duas(Mistura(TEXT("garra"), TEXT("punho"), tE * 2.f), 26.f, 1.f); break;
 	case Est::metralha: { const int32 l = L->maoAlt ? 0 : 1; Uma(l, M(TEXT("aberta")), 55.f, 0.8f); Uma(1 - l, M(TEXT("palma")), 40.f, 0.3f); break; }

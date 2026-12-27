@@ -550,7 +550,7 @@ void Lutador::vingar() { hab -= jogo.R.vingaCusto; invul = 0.5; comboTomado = 0;
 
 V Lutador::bocaKi()
 {
-	if (cfg.fogo && estado == Est::bola) return { pos.x, pos.y + cfg.altura + 0.25 + 0.3 + (0.5 + std::fmin(1.0, t / 0.7)) * 0.5, pos.z };
+	if (cfg.fogo && estado == Est::bola) { const double r = 0.3 + (0.5 + std::fmin(1.0, t / 0.7)) * 0.5; return corpo->rosto(0) - UP * 0.09 + d3 * (0.28 + r * 0.65); } // Jutsu Bola de Fogo: sai direto da boca!
 	if (cfg.esfera && estado == Est::bola) return corpo->mao(true) + UP * (0.1 + 0.42 * (0.5 + 1.1 * std::fmin(1.0, t / 1.25))); // flutua em cima da palma
 	if (cfg.peito && estado == Est::raio) return { pos.x + dir.x * 0.42, pos.y + cfg.altura * 0.735, pos.z + dir.z * 0.42 };
 	if (cfg.espada && estado == Est::raio) return corpo->ponta();
@@ -567,7 +567,7 @@ void Lutador::rajada(bool rapida)
 {
 	const Regras& R = jogo.R; const double abre = rapida ? 2.2 : 1; ki -= rapida ? R.metralhaKi : R.rajadaKi; cdKi = rapida ? R.metralhaRitmo : 0.17; maoAlt = !maoAlt; tRajada = 0; grande = false;
 	jogo.saida.tocar(cfg.fogo ? "fogo" : cfg.olhos ? "olhos_tiro" : rapida ? "blast_rapido" : "blast");
-	const V o = cfg.olhos ? bocaKi() : corpo->mao(maoAlt); a = alvo->meio(); const double tempo = (a - o).tam() / R.rajadaVel;
+	const V o = cfg.olhos ? bocaKi() : cfg.fogo ? (corpo->rosto(0) - UP * 0.09 + d3 * 0.26) : corpo->mao(maoAlt); a = alvo->meio(); const double tempo = (a - o).tam() / R.rajadaVel;
 	a.soma(alvo->vel, tempo * 0.45); a -= o; a.normaliza(); a.x += (jogo.ale() - 0.5) * 0.05 * abre; a.y += (jogo.ale() - 0.5) * 0.04 * abre;
 	a.normaliza(); a *= R.rajadaVel; jogo.projetil(this, o, a, 0, rapida ? R.metralhaDano : -1);
 }
