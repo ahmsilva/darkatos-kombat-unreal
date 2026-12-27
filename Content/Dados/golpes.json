@@ -843,7 +843,7 @@
     {
      "nome": "Machado",
      "cmd": "cccb",
-     "golpes": ["chute", "chute_m", "joelho_m", "machado"]
+     "golpes": ["chute", "chute_m", "joelho", "machado"]
     },
     {
      "nome": "Pião",
@@ -853,7 +853,7 @@
     {
      "nome": "Joelhada Suja",
      "cmd": "sscb",
-     "golpes": ["cotovelo", "cotovelo_m", "joelho_m", "machado"]
+     "golpes": ["jab", "direto", "joelho_m", "machado"]
     },
     {
      "nome": "Voadora Cruel",
@@ -863,7 +863,7 @@
     {
      "nome": "Galick na Cara",
      "cmd": "sck",
-     "golpes": ["cotovelo", "joelho", "galick"]
+     "golpes": ["jab", "joelho", "galick"]
     },
     {
      "nome": "Vem Cá",
@@ -939,7 +939,7 @@
     {
      "nome": "Lua Crescente",
      "cmd": "ssf",
-     "golpes": ["jab", "cruzado_m", "lua"]
+     "golpes": ["jab", "direto", "lua"]
     },
     {
      "nome": "Raio que Cai",
@@ -1070,7 +1070,7 @@
     {
      "nome": "Bate-Estaca",
      "cmd": "ssst",
-     "golpes": ["cruzado", "cruzado_m", "garra", "marreta"]
+     "golpes": ["cruzado", "cruzado_m", "corpo", "marreta"]
     },
     {
      "nome": "Varal",
