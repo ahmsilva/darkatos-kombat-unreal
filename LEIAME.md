@@ -65,12 +65,12 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKModo.cpp` | Liga as regras à tela: comandos, atalhos, a ordem de cada quadro |
 | `Source/Darkatos/DKArena.cpp` | Céu, sol, névoa volumétrica, luz da brasa, chão, mar, montanhas, pedras, capim, marcas no chão e a imagem final |
 | `Source/Darkatos/DKEfeitos.cpp` | Todos os efeitos: partículas, fogo, fagulhas, relâmpagos, ondas, lascas e luzes |
-| `Source/Darkatos/Regras/Cena.cpp`, `Fera.cpp` | Os especiais e os finais: tempos, câmera, golpes e o movimento do dragão |
-| `Source/Darkatos/DKCena.cpp` | Mostra o dragão, a Terra, a lua, o sol e as estrelas |
+| `Source/Darkatos/Regras/Cena.cpp`, `Fera.cpp` | Os especiais e os finais: tempos, câmera e golpes. O movimento do dragão de raios (`Fera.cpp`) está guardado: as cenas do Boris agora são de tempestade |
+| `Source/Darkatos/DKCena.cpp` | Mostra a Terra, a lua (inteira e se partindo), o sol e as estrelas |
 | `Source/Darkatos/DKRuina.cpp` | O chão que os especiais abrem: cratera, vala, placas partidas e rachaduras. Quem decide é `dk::Ruina`, em `Cena.cpp`; a forma está em `materiais/ruina.hlsl` |
 | `Ferramentas/cenas/` | `terra.mjs` parte a Terra em pedaços, `astros.py` faz as fotos da Terra e da lua a partir dos mapas da NASA e `exportar.mjs` tira o dragão do original. O movimento dos pedaços está em `materiais/espaco.hlsl` |
 | `Source/Darkatos/DKLote.cpp` | Desenha centenas de peças de efeito de uma vez, para uma ou mais câmeras |
-| `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` (e `novos`, se pôs textura ou modelo novo em `Fonte/Arena`) ou, para o dragão e o espaço, com `cenas` |
+| `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` (e `novos`, se pôs textura ou modelo novo em `Fonte/Arena`) ou, para o espaço, com `cenas`. `raios` refaz só o que a tempestade do Boris usa: chamas negras, relâmpagos, nuvens e a lua que se parte |
 | `Source/Darkatos/DKTelas.cpp`, `DKTelasDesenho.cpp` | Menus, pausa, resultado e torre: o que cada comando faz e, no segundo, o desenho |
 | `Source/Darkatos/DKPincel.cpp`, `DKBotoes.cpp` | O pincel das telas (formas, letras, símbolos e botões), numa folha de 1080 de altura que acompanha a janela |
 | `Source/Darkatos/DKPalco.cpp` | Os lutadores em 3D do menu e da escolha, e os retratos |

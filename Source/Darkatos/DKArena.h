@@ -34,6 +34,8 @@ public:
 	void Tempestade(float K);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
 	void Luz(const dk::Cena* C, float Breu = 0.f); // Breu: quanto a transformação escurece o céu
+	/** um raio acende as nuvens por dentro e clareia a ilha; pedir a cada quadro, Forca 0 = nenhum */
+	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
 	void LuzDoPalco(float X);
 	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */
@@ -66,4 +68,5 @@ private:
 	FEstado Agora, Aceso;
 	void Acender(bool bForcar = false);
 	void ClaraoCeu(float X);
+	float CeuBase = 1.f, Raio = 0.f;
 };

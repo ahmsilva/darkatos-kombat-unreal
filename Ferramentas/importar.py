@@ -490,16 +490,22 @@ def materiais_da_arena():
     m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     fosco(m, 0.97, 0.1)
     hlsl('M_Nevoa', ['nevoa'], ['Lugar', 'T'], [('Extincao', 3, PROP.MP_SUBSURFACE_COLOR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [R], dict(Tempestade=0.0, Fogo=0.0), dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1)), liga=COR, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME)  # DKArena mexe nos números
-    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0), dict(CorBrasa=(1, 0.05, 0, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    material_do_ceu()
 
 
-def materiais_dos_efeitos():
+def material_do_ceu():
+    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+
+
+def materiais_dos_efeitos(so_raios=False):
     N = ('tN', 'T_Ruido')
     luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
     prof = ['Vc', 'Fundo', 'FundoCena']
     hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
     hlsl('M_Luz', ['luz'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
+    if so_raios:
+        return
     hlsl('M_Raio', ['feixe', 'raio'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
     hlsl('M_Ar', ['ar', 'ar_veu'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
@@ -536,11 +542,18 @@ def materiais_do_gelo():
     hlsl('M_Caco', ['caco'], ['Face', 'Olhar'], gasto + brilho, [G], uvs=3, extra={'Quem': por_peca(2)}, liga=COR, used_with_instanced_static_meshes=True)
 
 
-def materiais_das_cenas():
+def materiais_das_cenas(so_lua=False):
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     recorte = dict(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, **solido)
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
     cobre, mascara, vai = [('Alfa', 1, PROP.MP_OPACITY)], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)]
+    # a lua que se parte: os mesmos pedaços, pedras e bola de fogo da Terra, no tamanho dela e com eletricidade no lugar da lava
+    lua = '#define ASTRO 850\n#define LUA'
+    hlsl('M_Lua_Partida', ['espaco', 'lua_partida'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, raios=0.0), uvs=5, antes=lua, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Cascalho_Lua', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0), uvs=2, antes=lua, two_sided=True, has_pixel_animation=True, **solido)
+    hlsl('M_Fogo_Lua', ['espaco', 'fogo_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0), antes=lua, disable_depth_test=True, **luz)
+    if so_lua:
+        return
     hlsl('M_Fera', ['fera'], ['Face', 'Olhar', 'Pixel'], mascara, [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=3, has_pixel_animation=True, **recorte)
     hlsl('M_Estrelas', ['espaco', 'estrelas'], ['Lugar', 'Centro'], [], [], dict(t=0.0, brilho=1.0), two_sided=True, **solido)
     hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Planeta'), ('tFn', 'T_Planeta_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=5, has_pixel_animation=True, two_sided=True, **solido)
@@ -645,6 +658,10 @@ if 'materiais' in partes or 'efeitos' in partes:
     materiais_da_ruina()
 if 'materiais' in partes or 'cenas' in partes:
     materiais_das_cenas()
+if 'raios' in partes:  # só o que a tempestade do Boris usa: fogo negro, relâmpagos, nuvens e a lua que se parte
+    material_do_ceu()
+    materiais_dos_efeitos(True)
+    materiais_das_cenas(True)
 if 'materiais' in partes or 'telas' in partes:
     materiais_das_telas()
 for quem in ('Dedos', 'Marcao', 'Boris'):

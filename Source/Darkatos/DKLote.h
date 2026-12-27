@@ -14,7 +14,7 @@ struct FDKPeca
 };
 
 /** um relâmpago: caminho principal e galhos, cada ponto com a sua força */
-struct FDKFio { TArray<FVector3f> P; TArray<float> F; FVector3f Cor, Quente; float Larg = 0.f, Alfa = 1.f; bool bPreto = false; };
+struct FDKFio { TArray<FVector3f> P; TArray<float> F; FVector3f Cor, Quente; float Larg = 0.f, Alfa = 1.f; bool bPreto = false, bVeu = false; int32 Tronco = 33, Galho = 9; }; // bVeu: só o ar aceso em volta; Tronco e Galho: quantos pontos cada um tem
 
 /** Desenha muitas peças de uma vez, sempre viradas para quem olha. Serve para qualquer número de câmeras (a tela dividida usa duas). */
 UCLASS()

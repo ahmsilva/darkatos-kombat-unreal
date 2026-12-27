@@ -38,6 +38,9 @@ namespace
 	/** perto de assentar, o bloco tomba para a face larga em vez de parar em pé */
 	void Tomba(float& A, float K) { A += (FMath::RoundToFloat(A / 180.f) * 180.f - A) * K; }
 	constexpr int32 NR = 33, NG = 5, PG = 9, NT = NR + NG * PG; // pontos do relâmpago: caminho, galhos e pontos de cada galho
+	constexpr int32 GR = 65, GG = 13, GP = 17, GT = GR + GG * GP; constexpr float Desce = 0.06f; // o raio de tempestade: sete galhos no caminho e seis nos galhos; Desce: segundos até chegar
+	/** quebra um trecho ao meio várias vezes */
+	void Parte(TArray<V3>& P, int32 De, int32 N, float Amp) { for (int32 k = N; k > 1; k >>= 1, Amp *= 0.56f) for (int32 q = De; q < De + N; q += k) P[q + k / 2] = (P[q] + P[q + k]) * 0.5f + Solto() * Amp; }
 }
 
 FDKPaleta::FDKPaleta(const FLinearColor& C)
@@ -109,8 +112,8 @@ void ADKEfeitos::Poeira(const V3& P, const V3& Vel, const FLinearColor& Cor, flo
 void ADKEfeitos::Filme(EFilme Qual, const V3& P, const FLinearColor& Cor, const FFilmeOp& O)
 {
 	if (Filmes.Num() >= MaxFilmes) Filmes.RemoveAt(0);
-	const bool bPo = Qual >= Fumaca, bLuz = Qual >= Terra; const FDKPaleta C(bLuz ? O.Luz : Cor); FFilme F; F.P = P; F.Vel = O.Vel; F.Tipo = Qual + (C.bPreto && !bPo ? 10 : 0); F.bFixo = Qual <= Estouro || Qual == Terra; F.Cor = bPo ? Tom(Cor) : C.Cor; F.Quente = bLuz ? FMath::Lerp(C.Cor, C.Quente, C.bPreto ? 0.f : 0.35f) : C.Quente;
-	F.Vida = F.Max = O.Vida; F.Espera = O.Espera; F.Tam = O.Tam; F.Cresce = O.Cresce; F.Sobe = O.Sobe; F.Freio = O.Freio; F.Giro = bLuz ? Ale(-0.4f, 0.4f) : Ale(0, UE_TWO_PI); F.Gira = O.Gira; F.Alfa = O.Alfa; F.Brilho = bLuz ? O.Acende : O.Brilho; F.Fase = FMath::FRand(); F.Vira = bLuz && Sorte(0.5f) ? -1.f : 1.f; F.Estica = O.Estica; Filmes.Add(F); // a terra e a fumaça grossa quase não giram: a luz delas vem de cima
+	const bool bPo = Qual >= Fumaca && Qual != ChamaNegra, bLuz = Qual == Terra || Qual == Nuvem; const FDKPaleta C(bLuz ? O.Luz : Cor); FFilme F; F.P = P; F.Vel = O.Vel; F.Tipo = Qual + (C.bPreto && !bPo && Qual != ChamaNegra ? 10 : 0); F.bFixo = Qual <= Estouro || Qual == Terra; F.Cor = bPo ? Tom(Cor) : C.Cor; F.Quente = bLuz ? FMath::Lerp(C.Cor, C.Quente, C.bPreto ? 0.f : 0.35f) : C.Quente;
+	F.Vida = F.Max = O.Vida; F.Espera = O.Espera; F.Tam = O.Tam; F.Cresce = O.Cresce; F.Sobe = O.Sobe; F.Freio = O.Freio; F.Giro = bLuz ? Ale(-0.4f, 0.4f) : Ale(0, UE_TWO_PI); F.Gira = O.Gira; F.Alfa = O.Alfa; F.Brilho = bLuz ? O.Acende : O.Brilho; F.Fase = FMath::FRand(); F.Vira = (bLuz || Qual == ChamaNegra) && Sorte(0.5f) ? -1.f : 1.f; F.Estica = O.Estica; Filmes.Add(F); // a terra e a fumaça grossa quase não giram: a luz delas vem de cima
 }
 
 void ADKEfeitos::Fagulha(const V3& P, const V3& Vel, const FLinearColor& Cor, const FFagulhaOp& O)
@@ -125,10 +128,60 @@ void ADKEfeitos::Chuva(const V3& P, const FLinearColor& Cor, int32 N, float Forc
 
 void ADKEfeitos::Relampago(const V3& A, const V3& B, const FLinearColor& Cor, float Larg, float Dura, float Torto)
 {
-	if (Fios.Num() >= 48) Fios.RemoveAt(0);
+	if (Fios.Num() >= 72) Fios.RemoveAt(0);
 	FFio F; F.Pt.SetNumZeroed(NT); F.F.SetNumZeroed(NT); F.A = A; F.B = B; F.Cor = FDKPaleta(Cor); F.Larg = Larg; F.Dura = Dura; F.Torto = Torto; Fios.Add(MoveTemp(F));
 }
 void ADKEfeitos::Corte(const V3& P, const FLinearColor& Cor, float Ang, float Tam, float Dura) { if (Cortes.Num() >= 10) Cortes.RemoveAt(0); Cortes.Add({ P, Tom(Escura(Cor) ? FLinearColor(FDKPaleta(Cor).Cor) : Cor), Ang, Tam, Dura, 0.f, Escura(Cor) }); }
+void ADKEfeitos::Raiao(const V3& A, const V3& B, const FLinearColor& Cor, float Larg, float Dura, float Torto)
+{
+	if (Fios.Num() >= 72) Fios.RemoveAt(0);
+	FFio X; X.A = A; X.B = B; X.Cor = FDKPaleta(Cor); X.Larg = Larg; X.Dura = Dura + Desce; X.Torto = Torto; X.bGrande = true; X.Pt.SetNumZeroed(GT); X.F.SetNumZeroed(GT);
+	TArray<V3>& P = X.Pt; const float Comp = V3::Dist(A, B); const V3 Rumo = (B - A).GetSafeNormal(); P[0] = A; P[GR - 1] = B; Parte(P, 0, GR - 1, Comp * Torto * 1.25f);
+	for (int32 g = 0; g < GG; g++) // o galho abre para o lado sem deixar de ir na direção do raio; os últimos nascem dos primeiros
+	{
+		const int32 k = GR + g * GP, Mae = g < 7 ? 0 : GR + FMath::RandHelper(7) * GP, o = g < 7 ? 4 + FMath::RandHelper(GR - 16) : Mae + 3 + FMath::RandHelper(GP - 7); const float L = Comp * (g < 7 ? Ale(0.12f, 0.34f) : Ale(0.05f, 0.14f));
+		P[k] = P[o]; P[k + GP - 1] = P[o] + (Rumo + Solto() * 0.75f).GetSafeNormal() * L; Parte(P, k, GP - 1, L * 0.09f);
+	}
+	X.Veu.SetNumZeroed(NR); for (int32 i = 0; i < NR; i++) { V3 S = V3::ZeroVector; int32 N = 0; for (int32 k = FMath::Max(0, i * 2 - 9); k <= FMath::Min(GR - 1, i * 2 + 9); k++, N++) S += P[k]; X.Veu[i] = S / N; } // o véu acompanha o caminho sem os cotovelos
+	X.Golpe[0] = Desce; X.Golpe[1] = Desce + Ale(0.07f, 0.11f); X.Golpe[2] = Desce + Ale(0.15f, 0.24f); Fios.Add(MoveTemp(X));
+}
+
+void ADKEfeitos::AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem)
+{
+	const float T = X.T, U = FMath::Min(1.f, T / Desce); const bool bVeio = T >= Desce; X.T += Dt; float Forca = 0.f, Galhos = 1.f;
+	if (!bVeio) Forca = 0.3f; // a ponta desce fraca, procurando o caminho
+	else
+	{
+		for (int32 i = 0; i < 3; i++) if (T >= X.Golpe[i]) Forca += (i ? 0.75f : 1.15f) * FMath::Exp(-(T - X.Golpe[i]) * (i ? 17.f : 13.f)); // estoura e pisca mais duas vezes pelo mesmo caminho
+		Forca = FMath::Min(1.3f, Forca + 0.12f) * FMath::Min(1.f, (X.Dura - T) / (X.Dura * 0.35f)); Galhos = 0.12f + 0.88f * FMath::Exp(-(T - Desce) * 9.f); // os galhos morrem antes do tronco
+	}
+	if (Forca <= 0.f) return;
+	if (bVeio && !X.bCaiu)
+	{
+		X.bCaiu = true; const FLinearColor C(X.Cor.Cor.X, X.Cor.Cor.Y, X.Cor.Cor.Z); const float G = FMath::Clamp(X.Larg * 2.2f, 0.4f, 2.5f);
+		const V3 Pe = X.A.Z < X.B.Z ? X.A : X.B; // os que sobem também queimam o chão de onde saíram
+		if (Pe.Z < 200.f) // no espaço ele só risca
+		{
+			Pisca(Pe + V3(0, 0, 1.2f), C, 60.f * G, 16.f + 12.f * G, 0.3f); Faiscas(Pe, C, 0.9f + G, 3, 0.03f); Brilho(Pe, V3::ZeroVector, C, 3.5f * G, 0.16f); Chuva(Pe, C, FMath::RoundToInt32(9 * G), 9.f + 4 * G, { 0.6f, 0.02f, 16.f, 12.f });
+			if (Pe.Z < Chao(Pe) + 1.f) for (int32 i = FMath::RoundToInt32(3 * G); i > 0; i--) { FPontoOp O; O.Cresce = 2.4f; O.Alfa = 0.32f; O.Freio = 1.6f; const V3 D = Disco(1); Poeira(Pe + D * 0.4f, D * Ale(1.5f, 5.f) + V3(0, 0, Ale(0.5f, 2.2f)), Fuligem(), Ale(0.8f, 1.5f) * G, Ale(0.7f, 1.4f), O); }
+		}
+	}
+	if (const float N = Forca * FMath::Clamp(X.Larg * 2.f, 0.25f, 1.5f); bVeio && X.B.Z < 200.f && N > Luzeiro) { Luzeiro = N; OndeLuzeiro = X.A.Z > X.B.Z ? X.A : X.B; }
+	FDKFio Y; Y.Tronco = GR; Y.Galho = GP; Y.Cor = X.Cor.Cor; Y.Quente = X.Cor.Quente; Y.bPreto = X.Cor.bPreto; Y.Larg = X.Larg * 100.f * (bVeio ? 0.7f + 0.3f * FMath::Min(1.f, Forca) : 0.35f); Y.Alfa = Forca; Y.P.Reserve(GT); Y.F.SetNumUninitialized(GT);
+	for (const V3& Q : X.Pt) Y.P.Add(Q * 100.f);
+	const float Ate = U * (GR - 1), Comp = FMath::Max(V3::DistSquared(X.A, X.B), 0.01f);
+	for (int32 k = 0; k < GT; k++)
+	{
+		if (k < GR) { Y.F[k] = FMath::Clamp(Ate - k + 1.f, 0.f, 1.f); continue; }
+		const int32 g = (k - GR) / GP, i = (k - GR) % GP; const float Nasce = V3::DotProduct(X.Pt[k] - X.A, X.B - X.A) / Comp; Y.F[k] = (g < 7 ? 0.75f : 0.45f) * (1.f - 0.85f * i / (GP - 1)) * Galhos * (Nasce < U ? 1.f : 0.f);
+	}
+	if (bVeio && !Y.bPreto) { FDKFio V; V.bVeu = true; V.Cor = Y.Cor; V.Quente = Y.Quente; V.Larg = X.Larg * 100.f * 5.f; V.Alfa = FMath::Min(1.f, Forca); V.F.Init(1.f, NR); for (const V3& Q : X.Veu) V.P.Add(Q * 100.f); Saem.Add(MoveTemp(V)); }
+	Saem.Add(MoveTemp(Y));
+}
+void ADKEfeitos::Negra(const V3& Pe, const V3& Vel, float Tam, float Vida, float Brilho_, float Espera)
+{
+	constexpr float Alto = 1.9f; FFilmeOp O; O.Vel = Vel; O.Tam = Tam; O.Cresce = 1.18f; O.Vida = Vida; O.Sobe = 1.5f; O.Brilho = Brilho_; O.Espera = Espera; O.Estica = Alto; Filme(ChamaNegra, Pe + Vel.GetSafeNormal(1e-4f, V3(0, 0, 1)) * (Tam * Alto * 0.46f), FLinearColor::Black, O);
+}
 void ADKEfeitos::Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg) { for (int32 i = 0; i < N; i++) Relampago(P + Solto() * Raio * 0.4f, P + Solto() * Raio, Cor, Larg, 0.1f, 0.16f); }
 void ADKEfeitos::Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura) { if (Ondas.Num() >= 18) Ondas.RemoveAt(0); Ondas.Add({ P, FDKPaleta(Cor).Cor, Raio, Dura, 0.f, FMath::FRand(), FMath::Min3(Cor.R, Cor.G, Cor.B) > 0.55f }); }
 
@@ -453,6 +506,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Corte: Corte(P, Cor, Outro, Tam, Tam > 3.5f ? 0.3f : 0.2f); break;
 	case dk::Fx::Faiscas: Faiscas(P, Cor, Tam, FMath::Max(1, FMath::RoundToInt32(Outro)), 0.03f); break;
 	case dk::Fx::Relampago: Relampago(P, Ate, Cor, Tam, Outro, Tam > 0.1f ? 0.06f : 0.15f); break;
+	case dk::Fx::Raiao: Raiao(P, Ate, Cor, Tam, Outro); break;
 	case dk::Fx::OlhosGolpe: { const V3 D = Ate - P, Lado = V3(-D.Y, D.X, 0).GetSafeNormal() * 0.031f; for (const float S : { 1.f, -1.f }) Relampago(P + Lado * S, Ate, Cor, 0.09f, 0.2f, 0.f); break; }
 	case dk::Fx::FogoGolpe: if (Tam > 2.f) { Explodir(P, CorFogoClaro(), Tam); Labareda(P, 1.3f, V3::ZeroVector, 18); } else Labareda(P, Tam, V3::ZeroVector, 18); break;
 	case dk::Fx::Congela: Congelar(P, Ate - P); break;
@@ -636,7 +690,7 @@ void ADKEfeitos::Atualizar(float Dt)
 	TO.Append(Dobras); Dobras.Reset(); TArray<FDKFio> R;
 	for (int32 i = Fios.Num() - 1; i >= 0; i--)
 	{
-		FFio& X = Fios[i]; if (X.T >= X.Dura) { Fios.RemoveAt(i); continue; } TArray<V3>& P = X.Pt;
+		FFio& X = Fios[i]; if (X.T >= X.Dura) { Fios.RemoveAt(i); continue; } if (X.bGrande) { AndaRaiao(X, Dt, R); continue; } TArray<V3>& P = X.Pt;
 		if ((X.Muda -= Dt) <= 0) // o caminho quebra ao meio várias vezes, como um relâmpago de verdade, e solta galhos que morrem no ar
 		{
 			auto Quebra = [&P](int32 De, int32 N, float Amp) { for (int32 k = N; k > 1; k >>= 1, Amp *= 0.56f) for (int32 q = De; q < De + N; q += k) P[q + k / 2] = (P[q] + P[q + k]) * 0.5f + Solto() * Amp; };
@@ -646,6 +700,7 @@ void ADKEfeitos::Atualizar(float Dt)
 		}
 		FDKFio Y; Y.P.Reserve(NT); for (const V3& Q : P) Y.P.Add(Q * 100.f); Y.F = X.F; Y.Cor = X.Cor.Cor; Y.Quente = X.Cor.Quente; Y.bPreto = X.Cor.bPreto; Y.Larg = X.Larg * 100.f; Y.Alfa = (1 - FMath::Square(X.T / X.Dura)) * X.Pisca; X.T += Dt; R.Add(MoveTemp(Y));
 	}
+	if (Arena) Arena->Relampejar(FVector(OndeLuzeiro) * 100.0, Luzeiro); Luzeiro = 0.f;
 	TArray<FDKPeca> S; for (int32 i = L.Num() - 1; i >= 0; i--) if (L[i].Tipo == ETipo::Sombra) { S.Add(L[i]); L.RemoveAtSwap(i); } // a energia preta fica atrás da aura e dos raios
 	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO)); Lotes[LAr]->Mandar(CopyTemp(Ares)); Lotes[LTortoAr]->Mandar(MoveTemp(Ares)); Ares.Reset();
 	Auras.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset();
@@ -661,6 +716,6 @@ void ADKEfeitos::Limpar()
 void ADKEfeitos::Aquecer(const FVector& Olho, const FVector& Frente)
 {
 	const V3 P = Metros(Olho + Frente * 600.0), D(1, 0, 0); const FLinearColor Vermelho(1, 0.02f, 0.01f);
-	if (Filmes.IsEmpty()) { Explodir(P, Vermelho, 2); Explodir(P, FLinearColor::Black, 1); Impacto(P, Vermelho, 1); Po(P, 1); Pedra(P, 4, 0.6f, 5); Labareda(P, 0.6f, V3::ZeroVector, 3); Relampago(P, P + D, FLinearColor::White); Detritos(P, P, Vermelho, 0.6f, 3); PoRasteiro(P, Vermelho, 2, 0.6f); Brasas(P, Vermelho, 1, 12); Barreira(P, D, 1); Sugar(P, 1); QuebrarGelo(P); Gear(2, V3(P.X, P.Y, Chao(P)), D, 0.5f, 0.f); Cortes.Add({ P, V3::OneVector, 0.f, 2.f, 1.f, 0.f, false }); }
+	if (Filmes.IsEmpty()) { Explodir(P, Vermelho, 2); Explodir(P, FLinearColor::Black, 1); Impacto(P, Vermelho, 1); Po(P, 1); Pedra(P, 4, 0.6f, 5); Labareda(P, 0.6f, V3::ZeroVector, 3); Relampago(P, P + D, FLinearColor::White); Raiao(P, P + D, FLinearColor::White, 0.1f, 0.3f); Negra(P, V3(0, 0, 1), 0.5f, 0.6f); Detritos(P, P, Vermelho, 0.6f, 3); PoRasteiro(P, Vermelho, 2, 0.6f); Brasas(P, Vermelho, 1, 12); Barreira(P, D, 1); Sugar(P, 1); QuebrarGelo(P); Gear(2, V3(P.X, P.Y, Chao(P)), D, 0.5f, 0.f); Cortes.Add({ P, V3::OneVector, 0.f, 2.f, 1.f, 0.f, false }); }
 	Raio(P, D, 4, 0.3f, Relogio, Vermelho, 0.3f); Tiro(P, D, 0.2f, -2, 0, true, Vermelho, 0.1f); Bola(P, 0.5f); Aura(P, 1, Relogio, 1, V3::ZeroVector, Vermelho); Vibra(P, 1, 1, false, Vermelho, 0.1f);
 }

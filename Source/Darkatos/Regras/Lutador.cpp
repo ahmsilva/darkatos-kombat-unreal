@@ -253,7 +253,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (!soltou)
 		{
 			soltou = true; tTrans = R.transDur; cdPuxa = cdNegras = 0; nCorrente = 0; const V p = meio(); const char* cr = cfg.corRaio.c_str();
-			for (int i = 0; i < 3; i++) fx(Fx::Relampago, V(p.x + (i - 1) * 2.5, p.y + 24, p.z + (i % 2 ? 2 : -1.5)), i ? 0.12 : 0.3, 0.35, i == 1 ? "#ffffff" : cr, i == 1 ? p : V(p.x, pos.y, p.z));
+			for (int i = 0; i < 3; i++) fx(Fx::Raiao, V(p.x + (i - 1) * 9, p.y + 55, p.z + (i % 2 ? 7 : -5)), i ? 0.16 : 0.45, 0.5, i == 1 ? "#ffffff" : cr, i == 1 ? p : V(p.x, pos.y, p.z));
 			jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.9, 0); fx(Fx::Faiscas, p, 2, 8, cr); if (!noAr()) { fx(Fx::Po, pos, 4); fx(Fx::Pedra, pos, 0.9, 14); fx(Fx::Marca, pos, 2.6); }
 			jogo.saida.tocar("relampago_forte"); jogo.saida.tocar("barreira_forte"); jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "vinganca"); tremor(1); estourar(R.ondaRaio, R.ondaDano * 0.4);
 		}
@@ -478,10 +478,10 @@ void Lutador::atualizarChamas(double dt)
 	const Regras& R = jogo.R; Lutador& o = *alvo; vel *= 1 - amort(12, dt);
 	if (t > R.negrasPrep && !soltou)
 	{
-		soltou = true; const V p = o.meio(); jogo.saida.tocar("olhos_abre"); jogo.saida.tocar("fogao"); tremor(0.4);
+		soltou = true; jogo.saida.tocar("olhos_abre"); jogo.saida.tocar("fogao"); tremor(0.4);
 		if (dist < R.negrasAlcance)
 		{
-			Pancada h; h.dano = R.negrasGolpe * cfg.energia; h.dir = d3; h.de = this; const Deu r = o.receber(h); fx(Fx::FogoGolpe, p, 1.3, 0, "#000000");
+			Pancada h; h.dano = R.negrasGolpe * cfg.energia; h.dir = d3; h.de = this; const Deu r = o.receber(h);
 			if (r == Deu::acertou || r == Deu::defendeu) { o.fogoNegro = R.negrasDur * (r == Deu::acertou ? 1 : 0.5); o.tFogo = 0; }
 		}
 	}
@@ -500,7 +500,7 @@ void Lutador::raioDoCeu()
 {
 	Lutador& o = *alvo; if (o.derrotado()) return;
 	const V p = o.meio(); const char* cr = cfg.corRaio.c_str(); const double d = std::fmin(jogo.R.correnteDano * cfg.energia * multDano, std::fmax(0.0, o.vida - 1));
-	o.vida -= d; o.brilhoHit = 0.08; stats.dano += d; fx(Fx::Relampago, V(p.x + d3.z * 3, p.y + 18, p.z - d3.x * 3), 0.2, 0.25, cr, p); fx(Fx::Faiscas, p, 1.4, 5, cr); jogo.saida.tocar("relampago"); tremor(0.35);
+	o.vida -= d; o.brilhoHit = 0.08; stats.dano += d; fx(Fx::Raiao, V(p.x + d3.z * 9, p.y + 45, p.z - d3.x * 9), 0.2, 0.3, cr, p); fx(Fx::Faiscas, p, 1.4, 5, cr); jogo.saida.tocar("relampago"); tremor(0.35);
 }
 void Lutador::vingar() { hab -= jogo.R.vingaCusto; invul = 0.5; comboTomado = 0; vel = V(); muda(Est::livre); jogo.saida.aviso(lado, "VINGANÇA!"); jogo.saida.fala(lado, "vinganca"); jogo.congelar(0.1); estourar(4.5, 40); }
 

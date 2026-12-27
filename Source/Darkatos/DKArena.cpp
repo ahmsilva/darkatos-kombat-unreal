@@ -144,7 +144,12 @@ void ADKArena::Acender(bool bForcar)
 }
 
 /** a luz que vem do céu; a cor dela não muda na tempestade (M_Ceu mostra o céu de dia para quem mede a luz) */
-void ADKArena::ClaraoCeu(float X) { LuzCeu->SetIntensity(ForcaCeu * X); }
+void ADKArena::ClaraoCeu(float X) { CeuBase = X; LuzCeu->SetIntensity(ForcaCeu * (X + 1.1f * Raio)); }
+void ADKArena::Relampejar(const FVector& Onde, float Forca)
+{
+	if (Forca <= 0.f && Raio <= 0.f) return;
+	Raio = FMath::Min(Forca, 1.4f); LuzCeu->SetIntensity(ForcaCeu * (CeuBase + 1.1f * Raio)); if (MatCeu) { MatCeu->SetScalarParameterValue("Raio", Raio); if (Raio > 0.f) MatCeu->SetVectorParameterValue("OndeRaio", FLinearColor(Onde)); }
+}
 
 void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
 

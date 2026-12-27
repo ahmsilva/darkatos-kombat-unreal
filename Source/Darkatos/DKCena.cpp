@@ -25,14 +25,15 @@ ADKCena::ADKCena()
 	Poe(Estrelas, RCeu); Poe(Terra, Cena::RT); Poe(Cascalho, Cena::RT); Poe(Halo, Cena::RT * 3, -8, -2); Poe(FogoTerra, Cena::RT * 4, 0, 3); Poe(Anel, Cena::RT * 7, 0, 4); Pecas[Anel]->SetRelativeRotation(Encaixe(dk::Eixos::de({}, -1.25, 0.22)).GetRotation());
 	Poe(Lua, Cena::RL); Poe(ClaraoLua, Cena::RL * 4, -Cena::RL, -2); Poe(Sol, Cena::RS); Poe(Coroa, Cena::RS * 3, -4, -2);
 	Pecas[Terra]->SetBoundsScale(6.f); Pecas[Cascalho]->SetBoundsScale(6.f);
+	Poe(LuaPartida, Cena::RL); Poe(CascalhoLua, Cena::RL); Poe(FogoLua, Cena::RL * 4, 0, 3); Pecas[LuaPartida]->SetBoundsScale(6.f); Pecas[CascalhoLua]->SetBoundsScale(6.f); // os mesmos pedaços da Terra, no tamanho da lua
 	Corpo = CreateDefaultSubobject<UProceduralMeshComponent>("Dragao"); Preparar(Corpo); Corpo->SetUsingAbsoluteLocation(true); Corpo->SetUsingAbsoluteRotation(true); Corpo->SetUsingAbsoluteScale(true);
 }
 
 void ADKCena::BeginPlay()
 {
 	Super::BeginPlay();
-	const TCHAR* Formas[NPecas] = { TEXT("SM_Bola"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa") };
-	const TCHAR* Nomes[NPecas] = { TEXT("M_Estrelas"), TEXT("M_Terra"), TEXT("M_Cascalho"), TEXT("M_Halo"), TEXT("M_Fogo_Terra"), TEXT("M_Anel"), TEXT("M_Lua"), TEXT("M_Clarao_Lua"), TEXT("M_Sol"), TEXT("M_Coroa") };
+	const TCHAR* Formas[NPecas] = { TEXT("SM_Bola"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa") };
+	const TCHAR* Nomes[NPecas] = { TEXT("M_Estrelas"), TEXT("M_Terra"), TEXT("M_Cascalho"), TEXT("M_Halo"), TEXT("M_Fogo_Terra"), TEXT("M_Anel"), TEXT("M_Lua"), TEXT("M_Clarao_Lua"), TEXT("M_Sol"), TEXT("M_Coroa"), TEXT("M_Lua_Partida"), TEXT("M_Cascalho_Lua"), TEXT("M_Fogo_Lua") };
 	for (int32 i = 0; i < NPecas; i++)
 	{
 		UStaticMesh* M = DK::Forma(Formas[i]); UMaterialInterface* X = DK::Material(Nomes[i]); Faltando += !M + !X; Pecas[i]->SetStaticMesh(M);
@@ -88,8 +89,8 @@ void ADKCena::Dragao(const dk::Fera& F, const FLinearColor& Cor)
 void ADKCena::Mostrar(const dk::Cena* C, double Entre)
 {
 	using dk::Espaco;
-	const Espaco E = C ? C->espaco : Espaco::nenhum; const bool bTerra = E == Espaco::terra, bLua = C && E != Espaco::nenhum && C->astro.lua, bSol = C && E != Espaco::nenhum && C->astro.sol;
-	const bool bVe[NPecas] = { E != Espaco::nenhum, bTerra, bTerra && (C->terra.ex > 0 || C->terra.racha > 0.05), bTerra && C->terra.ex <= 0.001, bTerra && C->terra.ex > 0, bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua, bLua && C->astro.clarao, bSol, bSol };
+	const Espaco E = C ? C->espaco : Espaco::nenhum; const bool bTerra = E == Espaco::terra, bLua = C && E != Espaco::nenhum && C->astro.lua, bSol = C && E != Espaco::nenhum && C->astro.sol, bParte = bLua && C->astro.racha > 0, bFoi = bParte && C->astro.ex > 0;
+	const bool bVe[NPecas] = { E != Espaco::nenhum, bTerra, bTerra && (C->terra.ex > 0 || C->terra.racha > 0.05), bTerra && C->terra.ex <= 0.001, bTerra && C->terra.ex > 0, bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua && !bParte, bLua && C->astro.clarao, bSol, bSol, bParte, bParte && (bFoi || C->astro.racha > 0.05), bFoi };
 	for (int32 i = 0; i < NPecas; i++) if (Pecas[i]->IsVisible() != bVe[i]) Pecas[i]->SetVisibility(bVe[i]);
 	const bool bFera = C && C->fera.visivel; if (Corpo->IsVisible() != bFera) Corpo->SetVisibility(bFera);
 	if (!C) return;
@@ -107,6 +108,13 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre)
 			Numero(FogoTerra, "ex", Ex); Numero(FogoTerra, "raioF", T.raioF); Numero(Anel, "onda", T.onda);
 		}
 		Numero(Lua, "giro", C->astro.giro); for (int32 i : { Sol, Coroa }) { Numero(i, "t", C->astro.t - Falta); Numero(i, "apaga", C->astro.apaga); }
+		if (bParte)
+		{
+			const auto& A = C->astro; const double Ex = bFoi ? FMath::Max(A.ex - Falta, 0.002) : 0;
+			for (int32 i : { LuaPartida, CascalhoLua, FogoLua }) { Numero(i, "t", A.t - Falta); Numero(i, "fogo", A.fogo); Numero(i, "ex", Ex); }
+			for (int32 i : { LuaPartida, CascalhoLua }) { Numero(i, "racha", A.racha); Numero(i, "giro", A.giro); }
+			Numero(FogoLua, "raioF", A.raioF); Numero(LuaPartida, "raios", A.raios);
+		}
 		Numero(Sol, "furo", C->astro.furo); if (Mats[Sol]) Mats[Sol]->SetVectorParameterValue("alvo", FLinearColor(C->astro.alvo.x, C->astro.alvo.y, C->astro.alvo.z));
 	}
 	if (!Efeitos) return;

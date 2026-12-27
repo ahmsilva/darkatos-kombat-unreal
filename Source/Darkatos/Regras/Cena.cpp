@@ -109,17 +109,6 @@ double Cena::raioOlhos(double comp, double larg)
 	rOrig = (a.corpo->rosto(1) + a.corpo->rosto(-1)) * 0.5; rDir = alvoRaio - rOrig; const double d = rDir.tam(); rDir *= 1 / d; mostrar(olhos, rOrig, rDir, comp ? std::fmax(1.0, d * comp) : 0, larg, t); return d;
 }
 void Cena::faiscas(const V& p, const std::string& cor, double raio, int quantas, double larg) { for (int k = 0; k < quantas; k++) { const V x = p + solto(raio) * 0.4; relampago(x, p + solto(raio), cor, larg, 0.1, 0.16); } }
-/** raios soltos na galhada, nos bigodes, nas costas e na cauda do dragão */
-void Cena::faiscarFera(int quantas)
-{
-	const double esc = fera.esc; auto w = [&] { return ale(-1, 1) * esc * 0.35; };
-	for (int k = 0; k < quantas; k++)
-	{
-		const V p = sorte(0.45) ? fera.ponta(std::min(Fera::PONTAS - 1, static_cast<int>(ale(0, Fera::PONTAS)))) : (fera.raiz() * fera.preso(std::min(Fera::PRESOS - 1, static_cast<int>(ale(0, Fera::PRESOS))))).ponto({ 0, 0.45, 0 });
-		relampago(p, p + V{ w(), w() + esc * 0.1, w() }, a.cfg.corRaio, esc * 0.028, 0.12, 0.13);
-	}
-}
-
 /** o chão se parte em volta do corte pq; tirar as pedras de cima fica com o roteiro */
 void Cena::abre(const V& p, const V& q, const char* cor, double regiao)
 {
@@ -131,7 +120,7 @@ void Cena::voa(double u, const V& topo)
 	if (u >= 1 && !caiu) { caiu = true; po(ate, 4); pedra(ate, 14, 1, 10); poRasteiro(ate, 6, 0.9); marcar(ate, 2.5); tremor(0.6); tocar("punho_forte"); }
 }
 
-/* ---------- Boris: corta o rival para o alto, chama a tempestade, dela sai um dragão de raios que mergulha sobre ele, e guarda a espada antes da explosão ---------- */
+/* ---------- Boris: corta o rival para o alto, chama a tempestade, carrega a espada com um raio, faz o céu inteiro cair sobre ele e guarda a espada antes da explosão ---------- */
 void Cena::iniTempestade()
 {
 	const std::string& cor = a.cfg.corRaio;
@@ -145,14 +134,14 @@ void Cena::iniTempestade()
 		jogo.dentro(v.pos, 70); alto = v.pos; a.pos = soma(v.pos, dir, -15); a.pos.y = 0; jogo.dentro(a.pos); if (Pedra* q = jogo.pedraEm(a.pos, 1)) jogo.quebrar(*q);
 		olhar(a, dir); sumico(a.pos, cor); po(a.pos, 2); tick = 0.75; ang = -1; som = false; tocar("sumir"); break;
 	}
-	case 3: // a tempestade toma forma; tira do caminho o que taparia a fera
-		fera = Fera(); fera.visivel = true; fera.nasce = 0; tick = 0; berrou = false; casa = no(soma(a.pos, dir, -13), 17); limparPerto(a.pos, 26); jogo.saida.lascasSomem(0.1); break;
-	case 4: fala("especial_grito"); tocar("tempestade_estalo"); bateu = false; tick = 0; ang = -1; chao = no(alto, 0); limparPerto(v.pos, 34); break;
-	case 5: fera.visivel = false; v.pos.y = 0.2 - ruina.fundo; tickR = 0; jogo.saida.lascasSomem(0.12); olhar(a, -dir); foi = false; break; // silêncio: guarda a espada de costas
+	case 3: // os raios chegam cada vez mais perto e o maior cai na espada
+		tick = 0; berrou = false; ang = -1; limparPerto(a.pos, 26); jogo.saida.lascasSomem(0.1); break;
+	case 4: fala("especial_grito"); tocar("tempestade_estalo"); bateu = foi = false; vez = 0; tick = 0; ang = -1; chao = no(alto, 0); limparPerto(v.pos, 34); break;
+	case 5: v.pos.y = 0.2 - ruina.fundo; tickR = 0; jogo.saida.lascasSomem(0.12); olhar(a, -dir); foi = false; break; // silêncio: guarda a espada de costas
 	case 6:
 		dano(120); clarao(1.2); explosao(chao, cor, 16); explosao(chao, "#c9a6ff", 11); explosao(chao, "#ffffff", 7); pedra(chao, 60, 3, 24); po(chao, 9); onda(chao, cor, 30, 0.9); jogo.tremor = 1.4; marcar(chao, 8, "#1c0f33"); tocar("explosao"); quebrarPerto(16);
 		geiser(chao, 22, 3.5, ROXO); detritos(chao, chao, ROXO, 1.3, 14); caiu = false; vez = 0;
-		for (int k = 0; k < 9; k++) { const V de_{ v.pos.x + ale(-12, 12), 60, v.pos.z + ale(-12, 12) }; relampago(de_, V{ v.pos.x + ale(-7, 7), 0, v.pos.z + ale(-7, 7) }, cor, 0.5, 0.5, 0.05); }
+		for (int k = 0; k < 7; k++) { const V de_{ v.pos.x + ale(-12, 12), 60, v.pos.z + ale(-12, 12) }; raiao(de_, V{ v.pos.x + ale(-7, 7), 0, v.pos.z + ale(-7, 7) }, k ? 0.4 : 1.3, 0.6); }
 		longeE = -1; break;
 	default: break;
 	}
@@ -182,8 +171,8 @@ void Cena::passoTempestade(double k, double dt)
 	{
 		const double b = suave(std::fmin(1.0, t / 1.4)); if (t >= 0.36 && !som) { som = true; tocar("tempestade_faiscas"); } // acaba bem na hora do rugido
 		ceuFecha(b, t); v.pos = alto; v.pos.y += std::sin(t * 3) * 0.12; a.aura = 0.5 + b * 0.5; if (t > 0.95) corteEspada(false, 1);
-		if (sorte(0.3)) { const double g = ale(0, 6.28), d = ale(20, 60); const V p{ a.pos.x + std::cos(g) * d, 0, a.pos.z + std::sin(g) * d }; if (b > 0.4) relampago(V{ p.x + ale(-8, 8), 60, p.z + ale(-8, 8) }, p, cor, 0.35, 0.22, 0.05); }
-		if (t > 1.05 && (tick -= dt) <= 0) { tick = 0.3; const V p = a.corpo->ponta(); relampago(V{ p.x + ale(-3, 3), 60, p.z + ale(-3, 3) }, p, cor, 0.3, 0.32, 0.035); faiscas(p, cor, 1.1, 4, 0.035); onda(p, cor, 3, 0.3); clarao(0.35); tremor(0.5); pedra(a.pos, 3, 2, 8); }
+		if (b > 0.4 && sorte(0.1)) { const double g = ale(0, 6.28), d = ale(20, 60); caiRaio(V{ a.pos.x + std::cos(g) * d, 0, a.pos.z + std::sin(g) * d }, ale(0.25, 0.5), 0.35); }
+		if (t > 1.05 && (tick -= dt) <= 0) { tick = 0.3; const V p = a.corpo->ponta(); caiRaio(p, 0.28, 0.35, 5); faiscas(p, cor, 1.1, 4, 0.035); onda(p, cor, 3, 0.3); clarao(0.35); tremor(0.5); pedra(a.pos, 3, 2, 8); }
 		const int nn = t < 0.95 ? 0 : t < 1.75 ? 1 : 2; const bool troca = nn != ang; ang = nn; const double z = a.cfg.altura;
 		if (!nn) { cam.pos = a.pos; cam.pos.soma(a.dir, 1.75 - t * 0.25).soma(lado, 0.35); cam.pos.y = z * 0.9; cam.olha = a.pos; cam.olha.y += z * 0.915; cam.fov = 26; if (t > 0.25 && sorte(0.3)) faiscas(a.meio(), cor, 0.8, 1, 0.012); } // faíscas em volta, antes de erguer a espada
 		else if (nn == 1) { cam.pos = a.pos; cam.pos.soma(a.dir, 3.4).soma(lado, -1.6); cam.pos.y = 0.35; cam.olha = a.pos; cam.olha.y += 1.9; cam.fov = 62; }
@@ -192,35 +181,44 @@ void Cena::passoTempestade(double k, double dt)
 	}
 	case 3:
 	{
-		const double nasce = suave(std::fmin(1.0, t / 1.15)), e = suave(lim((t - 1.1) / 0.4)) * (1 - suave(lim((t - 1.95) / 0.35))); ceuFecha(1, 2.5 + t); corteEspada(false, 1); v.pos = alto; a.aura = 1;
-		fera.pos = casa; fera.pos.y += std::sin(t * 2) * 0.4; fera.giro = std::atan2(dir.x, dir.z); fera.inclina = -0.42 * e; fera.t = t; fera.a = 1; fera.nasce = nasce; fera.voar(t * 1.15, e); faiscarFera(t < 1.2 ? 2 : 1);
-		if ((tick -= dt) <= 0) { tick = t < 1.15 ? 0.1 : 0.3; const V p = fera.raiz().ponto(V{ ale(-0.4, 0.4), ale(1, 3.4), ale(-1, 1.4) }); relampago(V{ p.x + ale(-10, 10), 62, p.z + ale(-10, 10) }, p, cor, 0.24, 0.24, 0.06); }
-		if (t > 1.15 && !berrou) { berrou = true; tocar("tempestade_rugido"); clarao(0.5); jogo.tremor = 1; onda(fera.goela(), cor, 22, 0.8); } tremor(0.12 + e * 0.25);
-		const bool perto = t > 1.15, troca = t < 0.03 || (perto && ang != 9); ang = perto ? 9 : 8;
-		if (perto) { cam.pos = casa; cam.pos.soma(dir, 25 - k * 3).soma(lado, -11); cam.pos.y = 14; cam.olha = casa; cam.olha.y += 10.5; cam.fov = 62; }
-		else { cam.pos = a.pos; cam.pos.soma(dir, 9 - t).soma(lado, -6); cam.pos.y = 0.9; cam.olha = soma(a.pos, dir, -7); cam.olha.y = 17.5; cam.fov = 80; }
-		cam.k = 7; corta(troca); break;
+		ceuFecha(1, 2.5 + t); corteEspada(false, 1); v.pos = alto; v.pos.y += std::sin(t * 3) * 0.12; a.aura = 1; const V p = a.corpo->ponta();
+		if (t < 1.1) // a tempestade fecha o cerco atrás dele: cada raio cai mais perto
+		{
+			if ((tick -= dt) <= 0) { tick = 0.17 - t * 0.09; const double d = mix(58, 9, t / 1.1) * ale(0.8, 1.15); V q = soma(a.pos, dir, -d); q.soma(lado, ale(-0.9, 0.9) * (d + 6)); q.y = 0; caiRaio(q, ale(0.3, 0.55), 0.4); tremor(0.2 + t * 0.3); if (vez++ % 3 == 0) tocar("relampago"); }
+		}
+		else if (!berrou) { berrou = true; tocar("relampago_forte"); tocar("trovao"); clarao(0.6); jogo.tremor = 1.1; caiRaio(p, 1.1, 0.75, 4); for (int q = 0; q < 3; q++) caiRaio(p, 0.35, 0.5, 26); onda(p, cor, 16, 0.7); po(a.pos, 3); pedra(a.pos, 10, 2, 10); tick = 0.12; }
+		else if ((tick -= dt) <= 0) // a espada carregada solta descargas no chão e puxa outras do céu
+		{
+			tick = 0.09; const double g = ale(0, 6.28), d = ale(2, 6); relampago(p, V{ a.pos.x + std::cos(g) * d, 0.05, a.pos.z + std::sin(g) * d }, cor, 0.05, 0.14, 0.13); faiscas(p, cor, 1, 2, 0.03);
+			if (vez++ % 3 == 0) { V q = soma(alto, dir, ale(14, 48)); q.soma(lado, ale(-34, 34)); q.y = 0; caiRaio(q, ale(0.35, 0.6), 0.4); tocar("relampago"); }
+		}
+		const bool perto = t > 1.1, troca = perto != (ang == 9) || t < 0.03; ang = perto ? 9 : 8;
+		if (perto) { const double q = t - 1.1; cam.pos = a.pos; cam.pos.soma(dir, -6.2 + q * 0.7).soma(lado, 2.4); cam.pos.y = 0.8; cam.olha = soma(a.pos, dir, 6); cam.olha.y = 5.2; cam.fov = 66; }
+		else { cam.pos = a.pos; cam.pos.soma(dir, 7.5 - t * 1.5).soma(lado, -3.5); cam.pos.y = 0.7; cam.olha = soma(a.pos, dir, -8); cam.olha.y = 10; cam.fov = 76; }
+		cam.k = 8; corta(troca); break;
 	}
-	case 4: // mergulha em cima do rival
+	case 4: // o céu inteiro cai em cima do rival, cada vez mais depressa, e no fim vem o maior de todos
 	{
-		constexpr double T = 1.08; const double u = std::fmin(1.0, t / T), g = u * u * 0.55 + u * 0.45; ceuFecha(1, 4.8 + t); corteEspada(t < 0.3, 1); a.aura = 0.8;
-		auto p = [&](double q) { V o = casa; o.rumo(chao, q); o.y = casa.y + std::sin(q * 3.14159265358979323846) * 5 - q * q * (casa.y + 1); return o; }; const V d = p(std::fmin(1.0, g + 0.03)) - p(g);
-		if (!bateu) { fera.pos = p(g); fera.giro = std::atan2(dir.x, dir.z); fera.inclina = -std::atan2(d.y, hipo(d.x, d.z)) * 0.85; fera.voar(t * 2.2, 0, suave(lim((t - 0.3) / 0.4))); }
-		fera.t = 3 + t; fera.nasce = 1; if (fera.visivel) faiscarFera(2); if (!bateu && (tick -= dt) <= 0) { tick = 0.3; for (int q = 0; q < 2; q++) faiscas(fera.garra(q), cor, 3, 2, 0.08); }
-		if (bateu) { const double q = std::fmin(1.0, (t - T) / 0.12); v.pos.y = q < 1 ? alto.y * (1 - q * q) : std::fmin(0.0, 0.2 - ruina.fundo); fera.a = std::fmax(0.0, 1 - (t - T) / 0.3); fera.nasce = std::fmax(0.0, 1 - (t - T) / 0.35); if (t - T > 0.35) fera.visivel = false; }
+		constexpr double T = 1.08; ceuFecha(1, 4.8 + t); corteEspada(t < 0.3, 1); a.aura = 0.8; const int nn = t < 0.55 ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!bateu)
+		{
+			v.pos = alto; v.pos.y += ale(-0.08, 0.08); const V m = v.meio();
+			if (t < T - 0.16 && (tick -= dt) <= 0) { tick = 0.15 - t * 0.09; caiRaio(m, ale(0.3, 0.55), 0.32, 16); faiscas(m, cor, 1.6, 3, 0.04); tremor(0.45); if (vez++ % 2 == 0) tocar(sorte(0.5) ? "relampago" : "relampago_forte"); if (sorte(0.6)) { const double g = ale(0, 6.28), d = ale(5, 20); caiRaio(V{ chao.x + std::cos(g) * d, 0, chao.z + std::sin(g) * d }, ale(0.25, 0.45), 0.35); } }
+			if (t >= T - 0.06 && !foi) { foi = true; raiao(V{ chao.x + 2, 72, chao.z - 1.5 }, chao, 2.1, 0.75); for (int q = 0; q < 5; q++) { const double g = q * 1.257 + ale(-0.3, 0.3); raiao(V{ chao.x + std::cos(g) * 26, 66, chao.z + std::sin(g) * 26 }, V{ chao.x + std::cos(g) * 2.5, 0, chao.z + std::sin(g) * 2.5 }, 0.55, 0.6); } } // a descarga leva 0,06 s para chegar ao chão
+		}
+		else { const double q = std::fmin(1.0, (t - T) / 0.12); v.pos.y = q < 1 ? alto.y * (1 - q * q) : std::fmin(0.0, 0.2 - ruina.fundo); if ((tick -= dt) <= 0) { tick = 0.13; const double g = ale(0, 6.28), d = ale(3, 15); caiRaio(V{ chao.x + std::cos(g) * d, 0, chao.z + std::sin(g) * d }, ale(0.3, 0.5), 0.35); } }
 		if (bateu) // o chão se parte em placas, e a eletricidade começa a erguê-las
 		{
 			const double h = t - T, s = suave(lim(h / 0.4)); ruina.corte = 3.4 * s; ruina.fundo = 0.5 + 2.2 * s; ruina.piso = 2; ruina.ergue = 0.9 * suave(lim(h / 0.6)); ruina.arranca = 0.6 * s; ruina.racha = 4 + 16 * lim(h / 0.6);
 			ruina.acende = 1; ruina.eletrico = 1; ruina.calor = 0.8 * s; ruina.queima = 4 + 8 * s; ruina.queimado = s; brasa.forca = 0.75 * lim(h / 0.15);
 		}
-		if (!bateu && u >= 1)
+		if (!bateu && t >= T)
 		{
 			bateu = true; dano(55); clarao(1.1); jogo.tremor = 1.5; jogo.congelar(0.12); tocar("tempestade_explosao"); onda(no(chao, 0.4), cor, 24, 0.7); pedra(chao, 34, 3, 18); po(chao, 7); marcar(chao, 6, "#1c0f33");
 			abre(chao, chao, ROXO, 12); detritos(chao, chao, ROXO, 1, 10); poRasteiro(chao, 18, 1.3);
 			for (int x = 0; x < 12; x++) { const double an = x * 0.524 + ale(-0.2, 0.2), r = ale(8, 17); const V q(chao.x + std::cos(an) * r, 0.15, chao.z + std::sin(an) * r); relampago(V(chao.x, 0.3, chao.z), q, cor, 0.26, 0.5, 0.09); V m = chao; marcar(m.rumo(q, 0.75), 1.3, "#1c0f33"); }
 		}
-		const int nn = t < 0.55 ? 0 : 1; const bool troca = nn != ang; ang = nn;
-		if (!nn) { cam.pos = fera.pos; cam.pos.soma(dir, 16).soma(lado, -16); cam.pos.y = std::fmax(2.0, fera.pos.y - 1); cam.olha = soma(fera.pos, dir, 3); cam.olha.y += 8; cam.fov = 70; cam.k = 16; }
+		if (!nn) { cam.pos = alto; cam.pos.soma(lado, -8 + t).soma(dir, 4.5); cam.pos.y = alto.y - 3.2; cam.olha = alto; cam.olha.y += 2.6; cam.fov = 66; cam.k = 16; }
 		else { cam.pos = chao; cam.pos.soma(lado, -24).soma(dir, 10); cam.pos.y = bateu ? 5 : 2.2; cam.olha = soma(chao, dir, -3); cam.olha.y = bateu ? 1.5 : 12; cam.fov = bateu ? 62 : 78; cam.k = 12; }
 		corta(troca); break;
 	}
@@ -234,7 +232,7 @@ void Cena::passoTempestade(double k, double dt)
 	}
 	case 6:
 	{
-		ceuFecha(1 - suave(lim((t - 0.9) / 1.6)), 6.5 + t); a.aura = 0.15; if (t < 0.9 && sorte(0.35)) { const V p{ v.pos.x + ale(-10, 10), 0, v.pos.z + ale(-10, 10) }; relampago(V{ p.x + ale(-6, 6), 60, p.z + ale(-6, 6) }, p, cor, 0.4, 0.25, 0.05); }
+		ceuFecha(1 - suave(lim((t - 0.9) / 1.6)), 6.5 + t); a.aura = 0.15; if (t < 0.9 && sorte(0.13)) caiRaio(V{ v.pos.x + ale(-12, 12), 0, v.pos.z + ale(-12, 12) }, ale(0.3, 0.55), 0.4);
 		if (sorte(0.5)) { const V p{ v.pos.x + ale(-6, 6), ale(0, 2), v.pos.z + ale(-6, 6) }; poeira(p, V(0, ale(1, 3), 0), "#4d3f66", 2.2, 1.2, 1.2, 0.4); }
 		// as placas despencam, a cratera se abre até o fim e depois assenta debaixo da fumaça, levando o rival de volta ao nível do chão
 		const double solta_ = lim(t / 0.45), g = suave(lim(t / 0.6)); ruina.ergue = 2.6 * (1 - solta_ * solta_); ruina.corte = 3.4 + 2.6 * g; ruina.fundo = 2.7 + 1.8 * g; ruina.piso = 2 + g; ruina.arranca = 0.6 + 0.6 * g; ruina.calor = 1; ruina.racha = 23 + 10 * lim(t / 0.8); brasa.forca = 1; assenta(suave(lim((t - 1.2) / 1.4)));
@@ -444,7 +442,7 @@ void Cena::estouro(double r1, double r2, double r3, const char* cor2, const char
 	const V c = epicentro(), m = no(c, 1); apaga(); dano(danoFinal(qual)); v.vida = 0; clarao(1.2); explosao(m, a.cfg.corRaio, r1); explosao(m, cor2, r2); explosao(m, "#ffffff", r3); pedra(m, 60, 3, 22); onda(c, "#ffffff", 40, 1.2); jogo.tremor = 1.4; marcar(c, 7, marca); tocar("explosao"); p0 = c; tick = 0;
 	geiser(c, 34, qual == flash ? 3.5 : 5.5, ruina.cor); detritos(c, c, ruina.cor, 1.6, 18); poRasteiro(c, 24, 1.6); tickR = 0.2; brasa.forca = 1; ruina.calor = ruina.acende = 1; // nas cenas finais o chão não se fecha: ele fica aberto até o espaço aparecer
 }
-void Cena::mostrarAstro(Espaco e, const V& onde) { espaco = e; centro = onde; astro.brilho = 1; astro.furo = astro.apaga = 0; astro.lua = astro.clarao = e == Espaco::lua; astro.sol = e == Espaco::sol; }
+void Cena::mostrarAstro(Espaco e, const V& onde) { espaco = e; centro = onde; astro.brilho = 1; astro.furo = astro.apaga = astro.racha = astro.ex = astro.fogo = astro.raioF = astro.raios = 0; astro.lua = astro.clarao = e == Espaco::lua; astro.sol = e == Espaco::sol; }
 void Cena::aoEspaco(Espaco e) { clarao(0.8); mostrarAstro(e, longe()); visivel[0] = visivel[1] = false; jogo.tremor = 0; bateu = berrou = false; tick = 0; }
 void Cena::fixa(double z, double x) { cam.pos = longe() + V{ ale(-x, x), ale(-x, x), z }; cam.olha = longe(); cam.fov = 45; cam.k = 40; corta(t < 0.03); }
 /** racha: 0 a 1 enquanto se parte; ex: segundos desde a explosão, ou menos que 0 */
@@ -473,11 +471,11 @@ void Cena::iniFinal()
 		else if (i == 2) { clarao(1.6); tocar("astro_estouro"); }
 		else { visivel[a.lado] = true; passoF = 0; a.pos = longe() + V(0, -4.4, 201.6); a.dir.set(0, 0, 1); tocar("vento"); }
 	}
-	else if (qual == tempestade) // Noite sem Lua: o dragão sobe ao céu, engole a lua, e ele guarda a espada no escuro
+	else if (qual == tempestade) // Noite sem Lua: a tempestade sobe da cratera para o céu, os raios racham e destroem a lua, e ele guarda a espada no escuro
 	{
-		if (i == 0) { estouro(15, 10, 7, "#c9a6ff", "#1c0f33"); fera.visivel = true; fera.esc = 5; fera.a = 1; fera.nasce = 0; tocar("tempestade_rugido"); tocar("trovao"); }
-		else if (i == 1) { aoEspaco(Espaco::lua); fera.esc = 34; fera.visivel = false; }
-		else { fera.visivel = false; visivel[0] = visivel[1] = true; passoF = 0; a.pos.y = v.pos.y = 0; tick = 0.1; forte = true; luz = 0; guardou = false; ceu = false; mostrarAstro(Espaco::noite, a.pos); astro.brilho = 0.45; jogo.saida.lascasSomem(0); tocar("vento"); }
+		if (i == 0) { estouro(15, 10, 7, "#c9a6ff", "#1c0f33"); tocar("relampago_forte"); tocar("trovao"); vez = 0; }
+		else if (i == 1) { aoEspaco(Espaco::lua); tick = 0.3; vez = 0; foi = false; }
+		else { visivel[0] = visivel[1] = true; passoF = 0; a.pos.y = v.pos.y = 0; tick = 0.1; forte = true; luz = 0; guardou = false; ceu = false; mostrarAstro(Espaco::noite, a.pos); astro.brilho = 0.45; jogo.saida.lascasSomem(0); tocar("vento"); }
 	}
 	else // Último Pôr do Sol: o Final Flash sobe para o céu, atravessa o sol, e o sol se apaga atrás dele
 	{
@@ -512,22 +510,36 @@ void Cena::passoFinal(double k, double dt)
 	else if (qual == tempestade) switch (i)
 	{
 	case 0:
-		ceuFecha(1, 6.5 + t); corteEspada(false, 1); a.aura = 0.4; fera.t = t; fera.nasce = lim(t / 0.45); fera.pos = no(p0, 3 + 210 * std::pow(k, 2.2)); fera.giro = std::atan2(dir.x, dir.z); fera.inclina = -1.2; fera.voar(t * 2, 0, 0.55); faiscarFera(2); tremor(0.3);
-		{ const double q = lim(t / 0.45), g = suave(lim(t / 1.2)); ruina.ergue = 2.6 * (1 - q * q); ruina.corte = 3.4 + 4.6 * g; ruina.fundo = 2.7 + 3.3 * g; ruina.piso = 2 + 2 * g; ruina.arranca = 0.6 + 0.8 * g; ruina.racha = 23 + 40 * k; v.pos.y = 0.2 - ruina.fundo; } // o dragão sai de dentro da cratera
-		if ((tick -= dt) <= 0) { tick = 0.28; tocar("asa"); const V x{ p0.x + ale(-14, 14), 70, p0.z + ale(-14, 14) }; relampago(x, V{ p0.x + ale(-9, 9), 0, p0.z + ale(-9, 9) }, cor, 0.4, 0.3, 0.05); }
-		cam.pos = a.pos; cam.pos.soma(dir, -4.4).soma(lado, 2); cam.pos.y = 0.7; cam.olha = fera.pos; cam.fov = 66; cam.k = 14; corta(t < 0.03); break;
-	case 1: // engole a lua
+		ceuFecha(1, 6.5 + t); corteEspada(false, 1); a.aura = 0.4; tremor(0.3 + 0.4 * k);
+		{ const double q = lim(t / 0.45), g = suave(lim(t / 1.2)); ruina.ergue = 2.6 * (1 - q * q); ruina.corte = 3.4 + 4.6 * g; ruina.fundo = 2.7 + 3.3 * g; ruina.piso = 2 + 2 * g; ruina.arranca = 0.6 + 0.8 * g; ruina.racha = 23 + 40 * k; v.pos.y = 0.2 - ruina.fundo; } // a energia toda sai de dentro da cratera
+		if ((tick -= dt) <= 0) // sobem da cratera, cada vez mais grossos; de vez em quando um tronco inteiro
+		{
+			tick = 0.11; const bool tronco = vez++ % 4 == 0; const double g = ale(0, 6.28), d = tronco ? 0 : ale(1, 6), r = tronco ? 5 : ale(8, 32); raiao(V{ p0.x + std::cos(g) * d, 0, p0.z + std::sin(g) * d }, V{ p0.x + std::cos(g) * r, 82, p0.z + std::sin(g) * r }, tronco ? 1.1 + k * 1.2 : ale(0.3, 0.6), tronco ? 0.6 : 0.4);
+			if (tronco) { tocar(vez % 8 == 1 ? "relampago_forte" : "relampago"); clarao(0.25); onda(V(p0.x, 1, p0.z), cor, 14, 0.5); }
+		}
+		{ const double g = ale(0, 6.28), d = ale(0, 9); brilho(V(p0.x + std::cos(g) * d, 0.3, p0.z + std::sin(g) * d), V(0, ale(14, 34), 0), cor, 0.35, 0.9); }
+		cam.pos = a.pos; cam.pos.soma(dir, -4.4).soma(lado, 2); cam.pos.y = 0.7; cam.olha = no(p0, 3 + 52 * std::pow(k, 2.2)); cam.fov = 66; cam.k = 14; corta(t < 0.03); break;
+	case 1: // os raios caem na lua, ela racha e se desfaz
 	{
-		constexpr double T = 2.5; const double abre = lim((t - 1) / 0.6) * (1 - lim((t - T + 0.05) / 0.12)), d = t < T ? -230 * std::pow(1 - lim((t - 0.9) / (T - 0.9)), 1.25) : std::pow(t - T, 1.4) * 75;
-		fera.visivel = t > 0.9; fera.t = t; fera.nasce = 1; fera.a = 1 - lim((t - 3.6) / 0.6); fera.giro = 3.14159265358979323846 / 2; fera.inclina = 0; fera.pos = V(); fera.voar(t * 1.1, abre, 0.25); fera.pos = longe() - fera.goela() + V(d, std::sin(t * 2) * 1.5 * lim(-d / 60), 0); if (fera.visivel && fera.a > 0.3) faiscarFera(2);
-		if (t > 0.9 && !berrou) { berrou = true; tocar("tempestade_rugido"); } if (t > 0.9 && t < 3.6 && (tick -= dt) <= 0) { tick = 0.45; tocar("asa"); }
-		if (t >= T && !bateu) { bateu = true; clarao(0.45); tocar("astro_estouro"); } astro.lua = astro.clarao = t < T + 0.06; astro.brilho = bateu ? std::fmax(0.3, 1 - (t - T) * 1.2) : 1;
-		fixa(26 + 124 * suave(lim((t - 0.35) / 1.7)), bateu ? 2 * std::fmax(0.0, 1 - (t - T) * 1.6) : 0); break;
+		constexpr double T = 2.5; const double q = lim((t - 0.3) / (T - 0.3)), e = std::fmax(0.0, t - T); const V c = longe(); astro.raios *= expo(-dt * 8);
+		if (!bateu && (tick -= dt) <= 0)
+		{
+			tick = mix(0.42, 0.06, std::sqrt(q)); const V h = [&] { V x{ ale(-0.75, 0.85) * (1 - q * 0.4), ale(-0.6, 0.7) * (1 - q * 0.4), 0.8 }; x.normaliza(); return x; }(); // onde bate, na face que a câmera vê
+			V de_ = h * 30; de_.x += ale(-9, 9); de_.y += vez < 3 ? -24 : ale(-14, 14); de_.z = ale(4, 14); if (hipo(de_.x, de_.y) < 17) { const double g = ale(0, 6.28); de_.x = std::cos(g) * 21; de_.y = std::sin(g) * 16; } // os primeiros vêm de baixo, da Terra; depois, de todo lado
+			raiao(c + de_, c + h * RL, mix(0.12, 0.3, q), 0.42); onda(c + h * RL, cor, 2.4 + q * 2, 0.35); faiscas(c + h * (RL + 0.2), cor, 1.6, 3, 0.03); for (int x = 0; x < 6; x++) brilho(c + h * RL, (h + solto(0.8)) * ale(3, 9), cor, 0.3, 0.7);
+			astro.raios = 1; tremor(0.15 + q * 0.4); if (vez < 5 || vez % 3 == 0) tocar(vez % 2 ? "relampago" : "relampago_forte"); if (vez == 0) clarao(0.35); if (vez == 4) tocar("astro_racha"); vez++;
+		}
+		if (t >= T - 0.06 && !foi) { foi = true; for (int x = 0; x < 9; x++) { const double g = x * 0.698; raiao(c + V{ std::cos(g) * 27, std::sin(g) * 20, 9 }, c + V{ std::cos(g) * 1.2 + 1.8, std::sin(g) * 1.2 + 1.1, RL * 0.98 }, x % 3 ? 0.35 : 0.7, 0.55); } }
+		if (t >= T && !bateu) { bateu = true; clarao(1.3); tocar("astro_estouro"); onda(c, cor, 60, 1.6); onda(c, "#ffffff", 34, 1); tick = 0.2; }
+		if (bateu && t < T + 1.3 && (tick -= dt) <= 0) { tick = 0.12; const double g = ale(0, 6.28), r = 5 + e * 7; raiao(c + V{ std::cos(g) * r, std::sin(g) * r * 0.8, ale(0, 6) }, c + V{ std::cos(g + ale(0.7, 1.8)) * r, std::sin(g + 1.2) * r * 0.8, ale(0, 6) }, 0.1, 0.25); } // a eletricidade ainda salta entre os pedaços
+		astro.racha = std::pow(q, 1.35); astro.ex = e; astro.raioF = e ? 0.6 + 2.1 * (1 - expo(-e * 2.4)) : 0; astro.fogo = e ? std::fmin(1.0, e * 12) * expo(-std::fmax(0.0, e - 0.5) * 1.5) : 0;
+		astro.lua = true; astro.clarao = !bateu; astro.brilho = bateu ? std::fmax(0.45, 1 - e * 0.5) : 1;
+		fixa(mix(21, 29, suave(lim(t / 1.8))) + 9 * (1 - expo(-e * 1.1)), bateu ? 0.9 * std::fmax(0.0, 1 - e * 1.4) : 0.12 * astro.raios * q); break;
 	}
 	default: // guarda a espada no escuro
 	{
 		ceuFecha(1, 0); luzPropria = true; sol = 0.45 + luz * 2.4; luzCeu = 0.42 + luz * 0.7; luz *= expo(-dt * 6); a.aura = 0; const bool g = t > 1.25; if (!g) corteEspada(false, 0.5); if (g && !guardou) { guardou = true; tocar("clique"); }
-		if ((tick -= dt) <= 0) { tick = forte ? 2.2 : ale(1.7, 2.8); luz = 1; tocar(forte ? "relampago_forte" : "relampago"); forte = false; V p = soma(a.pos, a.dir, -ale(22, 34)); p.soma(lado, ale(-18, 18)); relampago(V(p.x + ale(-8, 8), 48, p.z), no(p, 0), cor, 0.45, 0.35, 0.06); }
+		if ((tick -= dt) <= 0) { tick = forte ? 2.2 : ale(1.7, 2.8); luz = 1; tocar(forte ? "relampago_forte" : "relampago"); forte = false; V p = soma(a.pos, a.dir, -ale(22, 34)); p.soma(lado, ale(-18, 18)); raiao(V(p.x + ale(-8, 8), 60, p.z), no(p, 0), 0.5, 0.55); }
 		brilhoOlhos = { a.lado, 0.034 };
 		cam.pos = a.pos; cam.pos.soma(a.dir, 2.9).soma(lado, -0.45); cam.pos.y = 0.95; cam.olha = no(a.pos, 1.02); cam.fov = 45; cam.k = 40; corta(t < 0.03); encerramento(2); break;
 	}

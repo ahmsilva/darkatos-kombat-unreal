@@ -85,7 +85,7 @@ public:
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
 	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
-	struct { double t = 0, brilho = 1, furo = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; } astro;
+	struct { double t = 0, brilho = 1, furo = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; double racha = 0, ex = 0, fogo = 0, raioF = 0, raios = 0; } astro; // racha, ex, fogo e raioF: a lua se partindo, como na terra; raios: clarão do último que caiu nela
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	bool legenda = false; int cartao = 0;                                                               // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
@@ -142,7 +142,10 @@ private:
 	void faiscas(const V& p, const std::string& cor, double raio, int n, double larg);
 	void brilho(const V& p, const V& vel, const std::string& cor, double tam, double vida) { jogo.saida.brilho(p, vel, cor, tam, vida); }
 	void poeira(const V& p, const V& vel, const char* cor, double tam, double vida, double cresce, double alfa) { jogo.saida.poeira(p, vel, cor, tam, vida, cresce, alfa); }
-	void faiscarFera(int n);
+	/** raio de tempestade: o mesmo traçado estoura e pisca, com galhos; queima o chão onde bate e acende as nuvens */
+	void raiao(const V& p, const V& ate_, double larg, double dura, const char* cor = nullptr) { jogo.saida.efeito(Fx::Raiao, p, ate_, cor ? cor : a.cfg.corRaio, larg, dura); }
+	/** do alto das nuvens, um pouco de lado, até o ponto p */
+	void caiRaio(const V& p, double larg, double dura, double torto = 11) { raiao({ p.x + ale(-torto, torto), 66, p.z + ale(-torto, torto) }, p, larg, dura); }
 	/* chão aberto. Pedidos repetidos no mesmo lugar prolongam o efeito, mas estouram de novo: nunca a cada passo */
 	void abre(const V& p, const V& q, const char* cor, double regiao);
 	void assenta(double x) { ruina.fecha = x; ruina.calor = std::fmin(ruina.calor, 1 - x); ruina.acende = std::fmin(ruina.acende, 1 - x * 0.85); brasa.forca = std::fmin(brasa.forca, 1 - x); }
