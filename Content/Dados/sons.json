@@ -37,6 +37,7 @@
   "olhos_maxabre": 1,
   "pouso": 1,
   "pouso_forte": 1,
+  "passo": 6,
   "astro_racha": 1,
   "astro_estouro": 1,
   "blast": 3,
@@ -59,7 +60,11 @@
   "decola_forte": 1,
   "escolhe": 1,
   "relampago": 3,
-  "relampago_forte": 1
+  "relampago_forte": 1,
+  "sharingan": 1,
+  "rinnegan": 1,
+  "amaterasu": 1,
+  "puxao_rinnegan": 1
  },
  "lacos": {
   "voo": 0.16,

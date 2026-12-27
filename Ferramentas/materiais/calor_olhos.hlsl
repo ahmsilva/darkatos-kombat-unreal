@@ -12,4 +12,7 @@ float solta = K.sv(1.03, 1.17, Calor); // até o disparo o clarão é contido, p
 float3 tom = 0.14 + 0.86 * Pele / max(max(Pele.r, max(Pele.g, Pele.b)), 0.25); // barba, cabelo e sobrancelha quase não acendem
 Brilho = tom * float3(1.5, 0.07, 0.02) * halo + float3(2.4, 0.38, 0.05) * (1 + solta) * pow(perto, 11) * chega * Calor * pulsa;
 Brilho = lerp(Brilho * (1 - 0.78 * veia) + tom * veia * corre * float3(1.7, 0.15, 0.03) * Calor, lerp(float3(4.5, 1.5, 0.7), float3(14, 6.5, 4.2), solta) * K.sv(0.05, 0.7, Calor) * pulsa, mapa.b);
-return Pele * lerp(1, float3(0.4, 0.09, 0.08), 0.9 * veia) * (1 - float3(0.25, 0.72, 0.8) * saturate(halo * 1.6));
+float3 cor = Pele * lerp(1, float3(0.4, 0.09, 0.08), 0.9 * veia) * (1 - float3(0.25, 0.72, 0.8) * saturate(halo * 1.6));
+float aspDano = 0.5;
+cor = DanoCorpo.Aplicar(cor, Antes, Dano, Queimado, Corte, aspDano);
+return cor;

@@ -51,7 +51,7 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    m, _ = hlsl('M_Boris', ['dano_corpo', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Boris: o relevo ou a sombra não ligou')
@@ -93,7 +93,7 @@ def pele_do_boris():
 
 
 def pele_do_raff():
-    """M_Raff: a pele/roupa do Raff com movimento realista ao vento e carga de Ki (WPO). Quem mexe nos números é DKLutador"""
+    """M_Raff: a pele/roupa do Raff com dano progressivo em batalha e movimento realista ao vento e carga de Ki (WPO). Quem mexe nos números é DKLutador"""
     fotos = {}
     for c in E.list_assets('/Game/Raff/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
@@ -104,21 +104,22 @@ def pele_do_raff():
         erros.append('M_Raff: faltam o modelo ou as texturas do Raff')
         return
     c = '/Game/Materiais/M_Raff'
-    if E.does_asset_exist(c):
-        m = E.load_asset(c)
-        MEL.delete_all_material_expressions(m)
-    else:
-        m = FERR.create_asset('M_Raff', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property('used_with_skeletal_mesh', True)
-    m.set_editor_property('has_pixel_animation', True)
-    orm = foto(m, fotos['ORM'], 600)
-    if not (
-        MEL.connect_material_property(foto(m, fotos['Cor'], 0), 'RGB', PROP.MP_BASE_COLOR)
-        and MEL.connect_material_property(foto(m, fotos['Normal'], 300), 'RGB', PROP.MP_NORMAL)
-        and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS)
-        and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)
-    ):
-        erros.append('M_Raff: a cor, o relevo ou a aspereza não ligou')
+    m, _ = hlsl(
+        'M_Raff',
+        ['dano_corpo'],
+        [],
+        [('Aspereza', 1, PROP.MP_ROUGHNESS)],
+        (),
+        dict(Dano=0.0, Queimado=0.0, Corte=0.0),
+        depois='float asp = Orm.g;\nfloat3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, asp);\nAspereza = asp;\nreturn cor;',
+        extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso},
+        liga=PROP.MP_BASE_COLOR,
+        used_with_skeletal_mesh=True,
+        has_pixel_animation=True,
+    )
+    orm = foto(m, fotos['ORM'], 2100)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Raff: o relevo ou a sombra não ligou')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Raff Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -313,7 +314,7 @@ def pele_do_dedos(quem='Dedos'):
         return
     if {'pele', quem.lower()} & set(partes) or not E.does_asset_exist('/Game/Arena/' + olhos):
         textura(os.path.join(FONTE, 'Arena', olhos + '.png'))
-    m, _ = hlsl('M_' + quem, ['calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200)}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    m, _ = hlsl('M_' + quem, ['dano_corpo', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
     orm = foto(m, fotos['ORM'], 1500)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append(f'M_{quem}: o relevo ou a aspereza não ligou')
@@ -446,7 +447,7 @@ NOS = {  # nome usado nos arquivos .hlsl: (tipo do nó, saída)
 }
 
 
-def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=None, uvs=0, antes='', extra=None, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT3, liga=PROP.MP_EMISSIVE_COLOR, **opcoes):
+def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=None, uvs=0, antes='', depois='', extra=None, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT3, liga=PROP.MP_EMISSIVE_COLOR, **opcoes):
     """material com a conta escrita em Ferramentas/materiais; saidas: (nome, quantos números, onde liga)"""
     c = '/Game/Materiais/' + nome
     if E.does_asset_exist(c):
@@ -467,6 +468,8 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
             texto += f.read() + '\n'
         if a == 'comum':
             texto += antes + '\n'
+    if depois:
+        texto += depois + '\n'
     no.set_editor_property('description', nome)
     no.set_editor_property('output_type', tipo)
     ligas = []
@@ -661,11 +664,15 @@ def materiais_da_arena():
     R = ('tR', 'T_Ruido_Chao')
     fosco = lambda m, v=0.93, brilho=0.25: [MEL.connect_material_property(constante(m, x), '', p) for x, p in ((v, PROP.MP_ROUGHNESS), (brilho, PROP.MP_SPECULAR))]
     m, _ = hlsl('M_Chao', ['buraco', 'chao'], ['Lugar'], relevo + gasto + [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), R], cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, **chapado)
-    MEL.connect_material_property(constante(m, 0.1), '', PROP.MP_SPECULAR)
+    MEL.connect_material_property(constante(m, 0.14), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Chao')
     mundo = 'float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);'
     for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
         m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=COR, **chapado)
         MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
     pedra_quebrada()
     m, no = hlsl('M_Lasca', ['calor', 'pedra'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tAr', 'T_Rocha_ARM'), ('tG', 'T_Grama'), R], dict(Escala=0.42, Topo=0.0), dict(Tinta=tinta('e8d2bd')), uvs=3,
                  antes='float3 p = float3(U0, U1.x) * Quem.x + Quem.y * 0.37, n = normalize(float3(U1.y, U2));', liga=COR, used_with_instanced_static_meshes=True, extra={'Quem': por_peca(2), 'Calor': por_peca(3, 3)}, **chapado)
@@ -678,8 +685,9 @@ def materiais_da_arena():
         erros.append('M_Lasca: o relevo não girou com a pedra')
     MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
-    m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo'], relevo + [('Aspereza', 1, PROP.MP_ROUGHNESS)], [R], liga=COR, **chapado)
+    material_do_mar()
     material_do_capim()
+    materiais_das_arvores()
     m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     fosco(m, 0.97, 0.1)
     hlsl('M_Nevoa', ['nevoa'], ['Lugar', 'T'], [('Extincao', 3, PROP.MP_SUBSURFACE_COLOR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [R], dict(Tempestade=0.0, Fogo=0.0), dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1)), liga=COR, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME)  # DKArena mexe nos números
@@ -695,6 +703,170 @@ def material_do_capim():
     MEL.connect_material_property(cima, '', PROP.MP_NORMAL)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Capim')
+
+
+def material_da_arvore():
+    m, _ = hlsl('M_Arvore', ['arvore'], ['Lugar', 'T', 'Vc'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [], cores={'Vento': (1.0, 0.35, 0.0, 0.6)}, uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True)
+    MEL.connect_material_property(constante(m, 0.18), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Arvore')
+
+
+def material_do_mar():
+    m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tR', 'T_Ruido_Chao')], liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
+    MEL.connect_material_property(constante(m, 0.85), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Mar')
+
+
+def materiais_das_arvores():
+    """Texturas PBR CC0 e materiais AAA dos coqueiros (M_Tronco, M_Folha, M_FolhaSolta) usados por ADKArvores"""
+    pasta = os.path.join(FONTE, 'Texturas')
+    specs = [
+        ('T_Tronco_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
+        ('T_Tronco_Normal', False, unreal.TextureCompressionSettings.TC_NORMALMAP),
+        ('T_Tronco_ORM', False, unreal.TextureCompressionSettings.TC_BC7),
+        ('T_Coqueiro_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
+        ('T_Coqueiro_Normal', False, unreal.TextureCompressionSettings.TC_NORMALMAP),
+        ('T_FolhaSolta_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
+    ]
+    tex = {}
+    for nome, srgb, comp in specs:
+        arq = os.path.join(pasta, nome + '.png')
+        if not os.path.exists(arq):
+            erros.append(f'árvores: falta {arq}')
+            return
+        importar([arq], '/Game/Arena')
+        t = E.load_asset('/Game/Arena/' + nome)
+        if not t:
+            erros.append(f'árvores: {nome} não entrou')
+            return
+        t.set_editor_property('srgb', srgb)
+        t.set_editor_property('compression_settings', comp)
+        E.save_asset('/Game/Arena/' + nome)
+        tex[nome] = t
+
+    def abrir_mat(nome):
+        c = '/Game/Materiais/' + nome
+        if E.does_asset_exist(c):
+            m = E.load_asset(c)
+            MEL.delete_all_material_expressions(m)
+        else:
+            m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
+        return m, c
+
+    def ligar_wpo(m, nome_mat, arquivo, com_uv0):
+        wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
+        wpo.set_editor_property('description', f'{nome_mat} Vento')
+        wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', arquivo), encoding='utf-8') as f:
+            wpo.set_editor_property('code', f.read())
+        lugar = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 1200)
+        lugar.set_editor_property('world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+        uv1 = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 1320)
+        uv1.set_editor_property('coordinate_index', 1)
+        vento = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 1440)
+        vento.set_editor_property('parameter_name', 'Vento')
+        vento.set_editor_property('default_value', unreal.LinearColor(1.0, 0.35, 0.0, 0.6))
+        fixa = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1620)
+        fixa.set_editor_property('parameter_name', 'Fixa')
+        fixa.set_editor_property('default_value', 1.0)
+        ligas = [
+            ('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 1080), ''),
+            ('Lugar', lugar, ''),
+            ('UV1', uv1, ''),
+            ('Vento', vento, 'RGBA'),
+            ('Fixa', fixa, ''),
+        ]
+        if com_uv0:
+            uv0 = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -900, 1260)
+            uv0.set_editor_property('coordinate_index', 0)
+            ligas.insert(2, ('UV0', uv0, ''))
+        ini = []
+        for n, _, _ in ligas:
+            i = unreal.CustomInput()
+            i.set_editor_property('input_name', n)
+            ini.append(i)
+        wpo.set_editor_property('inputs', ini)
+        for n, x, s in ligas:
+            if not MEL.connect_material_expressions(x, s, wpo, n):
+                erros.append(f'{nome_mat} WPO: não liguei {n}')
+        if not MEL.connect_material_property(wpo, '', PROP.MP_WORLD_POSITION_OFFSET):
+            erros.append(f'{nome_mat}: WPO não ligou')
+
+    # 1) M_Tronco: PBR opaco com casca + anéis de madeira recém-cortada quando VertexColor.a < 0.5
+    m, c = abrir_mat('M_Tronco')
+    cor_tex = foto(m, tex['T_Tronco_Cor'], 0)
+    norm_tex = foto(m, tex['T_Tronco_Normal'], 300)
+    orm_tex = foto(m, tex['T_Tronco_ORM'], 600)
+    vc = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -1000, -250)
+    uv0 = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1000, -100)
+    uv0.set_editor_property('coordinate_index', 0)
+    corte = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 0)
+    corte.set_editor_property('description', 'M_Tronco Corte')
+    corte.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    corte.set_editor_property('code', 'float r = length(UV0 - 0.5) * 14.0; float anel = 0.86 + 0.14 * sin(r * 6.2831853 + sin(r * 2.3) * 1.4); float3 madeira = float3(0.55, 0.38, 0.21) * anel; return lerp(madeira, Casca, saturate((VcA - 0.45) * 20.0));')
+    ligas_corte = [('Casca', cor_tex, 'RGB'), ('VcA', vc, 'A'), ('UV0', uv0, '')]
+    ini_corte = []
+    for n, _, _ in ligas_corte:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini_corte.append(i)
+    corte.set_editor_property('inputs', ini_corte)
+    for n, x, s in ligas_corte:
+        if not MEL.connect_material_expressions(x, s, corte, n):
+            erros.append(f'M_Tronco: não liguei {n}')
+    if not (
+        MEL.connect_material_property(corte, '', PROP.MP_BASE_COLOR)
+        and MEL.connect_material_property(norm_tex, 'RGB', PROP.MP_NORMAL)
+        and MEL.connect_material_property(orm_tex, 'G', PROP.MP_ROUGHNESS)
+        and MEL.connect_material_property(orm_tex, 'R', PROP.MP_AMBIENT_OCCLUSION)
+    ):
+        erros.append('M_Tronco: falha ao ligar PBR')
+    ligar_wpo(m, 'M_Tronco', 'tronco.hlsl', False)
+    MEL.recompile_material(m)
+    E.save_asset(c)
+
+    # 2) M_Folha: folha de coqueiro masked two-sided com translucidez solar e WPO elástico
+    m, c = abrir_mat('M_Folha')
+    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property('two_sided', True)
+    cor_f = foto(m, tex['T_Coqueiro_Cor'], 0)
+    norm_f = foto(m, tex['T_Coqueiro_Normal'], 300)
+    vc_f = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -1000, -250)
+    base_f = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -550, 0)
+    MEL.connect_material_expressions(cor_f, 'RGB', base_f, 'A')
+    MEL.connect_material_expressions(vc_f, '', base_f, 'B')
+    emiss_f = vezes(m, base_f, constante(m, 0.15), -300, 180)
+    if not (
+        MEL.connect_material_property(base_f, '', PROP.MP_BASE_COLOR)
+        and MEL.connect_material_property(emiss_f, '', PROP.MP_EMISSIVE_COLOR)
+        and MEL.connect_material_property(cor_f, 'A', PROP.MP_OPACITY_MASK)
+        and MEL.connect_material_property(norm_f, 'RGB', PROP.MP_NORMAL)
+        and MEL.connect_material_property(constante(m, 0.48), '', PROP.MP_ROUGHNESS)
+    ):
+        erros.append('M_Folha: falha ao ligar canais')
+    ligar_wpo(m, 'M_Folha', 'folha.hlsl', True)
+    MEL.recompile_material(m)
+    E.save_asset(c)
+
+    # 3) M_FolhaSolta: masked two-sided para folhas individuais voando no vento
+    m, c = abrir_mat('M_FolhaSolta')
+    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property('two_sided', True)
+    cor_s = foto(m, tex['T_FolhaSolta_Cor'], 0)
+    vc_s = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -1000, -250)
+    base_s = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -550, 0)
+    MEL.connect_material_expressions(cor_s, 'RGB', base_s, 'A')
+    MEL.connect_material_expressions(vc_s, '', base_s, 'B')
+    if not (
+        MEL.connect_material_property(base_s, '', PROP.MP_BASE_COLOR)
+        and MEL.connect_material_property(cor_s, 'A', PROP.MP_OPACITY_MASK)
+        and MEL.connect_material_property(constante(m, 0.55), '', PROP.MP_ROUGHNESS)
+    ):
+        erros.append('M_FolhaSolta: falha ao ligar canais')
+    MEL.recompile_material(m)
+    E.save_asset(c)
 
 
 def material_do_ceu():
@@ -864,6 +1036,12 @@ def aco(m):
     MEL.connect_material_property(vezes(m, cor_parametro(m, (0.2, 0.03, 1, 1)), parametro(m, 'Forca', 0.0, 200), -300, 0), '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
 
+def material_da_capa():
+    """M_Capa: capa do Dedos com rasgos progressivos na barra inferior (UV.y > 0.55), queimaduras e cortes de espada"""
+    hlsl('M_Capa', ['capa'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [],
+         dict(Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+
+
 partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'soberano', 'marcao', 'boris', 'raff', 'sons']
 INTEIRAS = ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb', 'SM_Bloco_Gelo.glb')
 if 'arena' in partes:
@@ -895,7 +1073,7 @@ if 'cenas' in partes and 'arena' not in partes:
     for a in ['SM_Terra', 'SM_Cascalho', 'SM_Bola', 'SM_Placa']:
         forma(os.path.join(FONTE, 'Arena', a + '.glb'), True)
 if 'materiais' in partes:  # depois da arena: usam as texturas dela
-    material('M_Capa', liso((0.024, 0.026, 0.042, 1), 0.82), dois_lados=True)
+    material_da_capa()
     material('M_Rastro', rastro, dois_lados=True, energia=True)
     material('M_Aco', aco)
 if 'materiais' in partes or 'efeitos' in partes:
@@ -919,16 +1097,45 @@ if 'vfx' in partes:  # só os shaders de raios, fogo, aura, bola e as roupas (Bo
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
     hlsl('M_Bola', ['bola'], prof, cobre, [('tF', 'T_Fx_Fogo'), N], uvs=8, **luz)
     material_do_capim()
+    materiais_das_arvores()
     pele_do_boris()
     pele_do_raff()
 if 'feixe' in partes:  # só os raios de energia
     material_do_raio()
-if 'vento' in partes:  # só o capim e as roupas (vento global)
+if 'vento' in partes:  # só o capim, árvores e as roupas (vento global)
     material_do_capim()
+    materiais_das_arvores()
     pele_do_boris()
     pele_do_raff()
+if 'arvores' in partes or 'arvore' in partes:
+    materiais_das_arvores()
+if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar planar, chão e pedras PBR)
+    materiais_das_arvores()
+    material_do_ceu()
+    material_do_mar()
+    R = ('tR', 'T_Ruido_Chao')
+    relevo, gasto, chapado = [('Normal', 3, PROP.MP_NORMAL)], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION)], dict(tangent_space_normal=False)
+    m, _ = hlsl('M_Chao', ['buraco', 'chao'], ['Lugar'], relevo + gasto + [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), R], cores=BURACOS, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, **chapado)
+    MEL.connect_material_property(constante(m, 0.14), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Chao')
+    mundo = 'float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);'
+    for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
+        m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=PROP.MP_BASE_COLOR, **chapado)
+        MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
 if 'capim' in partes:
     material_do_capim()
+if 'capa' in partes:
+    material_da_capa()
+if 'melhorias' in partes:  # reimporta apenas os materiais das melhorias (árvores, capa e corpos com dano)
+    material_da_arvore()
+    material_da_capa()
+    pele_do_boris()
+    pele_do_dedos()
+    pele_do_dedos('Soberano')
+    pele_do_raff()
 if 'materiais' in partes or 'telas' in partes:
     materiais_das_telas()
 for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff'):

@@ -3,11 +3,13 @@
 #include "GameFramework/Actor.h"
 #include "DKArena.generated.h"
 
+class UAudioComponent;
 class UDecalComponent;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UPlanarReflectionComponent;
 class UPointLightComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
@@ -47,8 +49,10 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Chao;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mar;
+	UPROPERTY() TObjectPtr<UPlanarReflectionComponent> ReflexoMar;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Montanhas;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Capim;
+	UPROPERTY() TObjectPtr<UAudioComponent> SomVento;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sol;
 	UPROPERTY() TObjectPtr<USkyLightComponent> LuzCeu;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Nevoa;
@@ -71,5 +75,5 @@ private:
 	FEstado Agora, Aceso;
 	void Acender(bool bForcar = false);
 	void ClaraoCeu(float X);
-	float CeuBase = 1.f, Raio = 0.f;
+	float CeuBase = 1.f, Raio = 0.f, VolVento = 0.f;
 };

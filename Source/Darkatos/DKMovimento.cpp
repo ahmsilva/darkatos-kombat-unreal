@@ -38,7 +38,7 @@ void FDKSequencia::Fechar()
 	for (int32 i = 1; i + 1 < N; i++) for (int32 k = 0; k < Total; k++) // curva que nunca passa das chaves por conta própria
 	{
 		const float A = Passo(i - 1, k), B = Passo(i, k);
-		if (A * B > 0.f) Rampa[i].V[k] = FMath::Sign(A) * FMath::Min(FMath::Abs((A + B) * 0.5f), 3.f * FMath::Min(FMath::Abs(A), FMath::Abs(B)));
+		if (A * B > 0.f) Rampa[i].V[k] = FMath::Sign(A) * FMath::Min(FMath::Abs((A + B) * 0.5f), 2.f * FMath::Min(FMath::Abs(A), FMath::Abs(B)));
 	}
 }
 
@@ -58,7 +58,7 @@ FDKPose FDKSequencia::Em(float T) const
 FDKPose FDKReacao::Em(float T) const
 {
 	FDKPose S; const float x = T * 30.f; const int32 i = FMath::FloorToInt32(x); if (i < 0 || i + 1 >= Quadros.Num()) return S;
-	S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); return S;
+	const float u = x - i; S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); return S;
 }
 
 const FDKAcervo& FDKAcervo::Pegar() { static FDKAcervo A; static bool bLido = false; if (!bLido) { bLido = true; A.Ler(); } return A; }
@@ -75,7 +75,7 @@ FDKPose FDKAcervo::Passada(int32 Tipo, int32 Lado, float F) const
 {
 	if (Lado > 0 && Lado < 4) return Passada(Tipo, 8 - Lado, F + 0.5f).Espelho(); // a direita é o espelho da esquerda: os dois lados andam iguais
 	const TArray<FDKPose>& Q = Passos[Tipo][Lado].Quadros; if (!Q.Num()) return FDKPose();
-	F = (F - FMath::FloorToFloat(F)) * Q.Num(); const int32 i = FMath::FloorToInt32(F) % Q.Num(); FDKPose P = Q[i]; P.Rumo(Q[(i + 1) % Q.Num()], F - FMath::FloorToFloat(F)); return P;
+	F = (F - FMath::FloorToFloat(F)) * Q.Num(); const int32 i = FMath::FloorToInt32(F) % Q.Num(); const float u = F - FMath::FloorToFloat(F); FDKPose P = Q[i]; P.Rumo(Q[(i + 1) % Q.Num()], u * u * (3.f - 2.f * u)); return P;
 }
 
 void FDKAcervo::Ler()
@@ -126,8 +126,14 @@ void FDKAcervo::Ler()
 		FDKPose G0 = Pose(TEXT("g")); G0[QuadrilGira] += Voltas; G0[QuadrilFrente] += Tomba;
 		if (!bLivre)
 		{
-			// passa do ponto, assenta e só então volta: é onde se vê o peso
-			FDKChave M = Fim; M.T = Bate + 0.045f; for (int32 k = 0; k < Total; k++) if (k < QuadrilX + 3 || (k - OmbroSobe) % PorLado < Planta - OmbroSobe || k < OmbroSobe) M.P[k] += (Fim.P[k] - Arma.P[k]) * Passa;
+			// passa do ponto com limite seguro (evita esticar/travar juntas), assenta e só então volta: é onde se vê o peso
+			const float PassaLim = FMath::Clamp(static_cast<float>(Passa), 0.f, 0.14f);
+			FDKChave M = Fim; M.T = Bate + 0.045f;
+			for (int32 k = 0; k < Total; k++) if (k < QuadrilX + 3 || (k - OmbroSobe) % PorLado < Planta - OmbroSobe || k < OmbroSobe)
+			{
+				const float MaxDelta = k < QuadrilGira ? 4.5f : 14.f;
+				M.P[k] += FMath::Clamp((Fim.P[k] - Arma.P[k]) * PassaLim, -MaxDelta, MaxDelta);
+			}
 			M.P.Limita(); S.Chaves.Add(M);
 			FDKChave Q = Fim; Q.T = Bate + 0.045f + FMath::Max(0.05f, (Dur - Bate) * (0.22f + static_cast<float>(Segura))); Q.P.Rumo(G0, 0.12f); S.Chaves.Add(Q);
 		}
@@ -397,7 +403,7 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 
 void FDKMovimento::Mostra(const FString& Chave, const FDKPose& Novo, float Meia, bool bDeNovo)
 {
-	Alvo = Novo; if (Chave != Atual || bDeNovo) { Atual = Chave; MeiaVida = FMath::Max(0.004f, Meia); bTroca = true; }
+	Alvo = Novo; if (Chave != Atual || bDeNovo) { Atual = Chave; MeiaVida = FMath::Max(0.016f, Meia); bTroca = true; }
 }
 
 const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
@@ -405,15 +411,25 @@ const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
 	FDKPose P = Alvo;
 	if (bTroca && bTem)
 	{
-		// herda a diferença e a velocidade; uma volta inteira a mais no quadril não conta como diferença
-		for (int32 k = 0; k < Total; k++) { float D = Saida[k] - P[k]; if (k == QuadrilGira || k == QuadrilFrente || k == QuadrilTorce) D = Volta(D); Resto[k] = D; RestoVel[k] = Dt > 0.f ? FMath::Clamp((Saida[k] - SaidaAntes[k]) / Dt, -900.f, 900.f) * 0.45f : 0.f; if (k <= QuadrilTorce && FMath::Abs(Saida[k] - SaidaAntes[k]) > 90.f) RestoVel[k] = 0.f; }
+		// herda a diferença e a velocidade com freio orgânico para evitar esticamento ou pulo seco entre golpes
+		for (int32 k = 0; k < Total; k++)
+		{
+			float D = Saida[k] - P[k]; if (k == QuadrilGira || k == QuadrilFrente || k == QuadrilTorce) D = Volta(D);
+			Resto[k] = D;
+			const float MaxV = k < QuadrilGira ? 180.f : 520.f;
+			float V = Dt > 0.f ? FMath::Clamp((Saida[k] - SaidaAntes[k]) / Dt, -MaxV, MaxV) * 0.35f : 0.f;
+			if (k <= QuadrilTorce && FMath::Abs(Saida[k] - SaidaAntes[k]) > 90.f) V = 0.f;
+			if (V * D > 0.f) V *= 0.45f; // velocidade afastando do novo alvo freia antes de virar
+			RestoVel[k] = V;
+		}
 	}
 	else if (!bTem) { Resto = FDKPose(); RestoVel = FDKPose(); }
-	if (bTroca && MeiaVida < 0.016f) for (float& R : Resto.V) R *= 0.3f; // pancada: aparece já no quadro do impacto, mesmo com a imagem parada
+	if (bTroca && MeiaVida <= 0.018f) for (float& R : Resto.V) R *= 0.45f; // pancada: aparece firme no impacto sem quebrar a fluidez
 	bTroca = false; bTem = true;
-	if (Dt > 0.f) // mola crítica: some sem balançar
+	if (Dt > 0.f) // mola crítica orgânica: transição contínua sem esticar nem oscilar
 	{
-		const float Y = 1.35f / MeiaVida, Ex = FMath::Exp(-Y * Dt); for (int32 k = 0; k < Total; k++) { const float J = RestoVel[k] + Resto[k] * Y; Resto[k] = Ex * (Resto[k] + J * Dt); RestoVel[k] = Ex * (RestoVel[k] - J * Y * Dt); }
+		const float Passo = FMath::Min(Dt, 0.05f), Y = 1.15f / FMath::Max(0.018f, MeiaVida), Ex = FMath::Exp(-Y * Passo);
+		for (int32 k = 0; k < Total; k++) { const float J = RestoVel[k] + Resto[k] * Y; Resto[k] = Ex * (Resto[k] + J * Passo); RestoVel[k] = Ex * (RestoVel[k] - J * Y * Passo); }
 	}
 	P.Soma(Resto, 1.f);
 	if (Dt > 0.f || !bTem) SaidaAntes = Saida;

@@ -4,6 +4,7 @@
 #include "DKCapa.generated.h"
 
 class USkeletalMeshComponent;
+class UMaterialInstanceDynamic;
 
 /** Capa de pano. Só a gola, na linha do pescoço, anda presa na pele; dali para baixo, já por cima dos ombros, o pano é solto, puxado pelo peso, pelo vento e pelo movimento, e não atravessa o corpo.
     A gola e a forma do corpo estão em Content/Dados/capa.json, tirados do modelo por Ferramentas/animar/capa.mjs.
@@ -25,8 +26,10 @@ public:
 	bool Soberano() const { return Molda == 1; }
 	/** a capa cresce e enche de vento. Quanto: 0 = do tamanho do modelo, 1 = a da pose imponente. Vento: para onde o vento dela puxa, no mundo; o tamanho é a força (1 = segura o pano na horizontal). QuantoEnvolve: 1 = ela se abre como um sino em volta do corpo */
 	void Engrandecer(float Quanto, const FVector& Vento, float QuantoEnvolve = 0.f) { GrandezaAlvo = FMath::Clamp(Quanto, 0.f, 1.f); SopraAlvo = Vento; EnvolveAlvo = FMath::Clamp(QuantoEnvolve, 0.f, 1.f); }
-	/** a próxima vez começa com a capa já caída nas costas */
-	void Reiniciar() { bPronta = false; EnergiaAlvo = EnergiaKi = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector; }
+	/** aplica dano, queimadura e cortes de espada [0, 1] no material da capa (M_Capa) */
+	void DefinirDano(float Dano, float Queimado, float Corte);
+	/** a próxima vez começa com a capa já caída nas costas e sem dano */
+	void Reiniciar();
 	virtual void TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao) override;
 private:
 	/** o corpo num instante: bolas, para onde ficam as costas em cada uma, a gola, onde o pano descansa nos ombros e a pele das costas, com o lado de fora dela */
@@ -40,10 +43,12 @@ private:
 	double Comprido() const; // da última linha presa até a barra, no mundo
 	double Largo(double F, double Topo) const; // numa altura do pano: F = 0 na gola, 1 na barra
 	TWeakObjectPtr<USkeletalMeshComponent> Dono; float DtDono = 0.f; bool bAgendada = false;
+	TWeakObjectPtr<UMaterialInstanceDynamic> MatDano;
 	TArray<FVector> P, V, Bate;
 	FCorpo Agora, Antes, Meio;
 	FVector Tronco = FVector::ZeroVector, VelCorpo = FVector::ZeroVector; FQuat Giro = FQuat::Identity;
 	float Tempo = 0.f, Escala = 1.f, Chao = 0.f, EnergiaAlvo = 0.f, EnergiaKi = 0.f;
 	int32 Molda = 0; float Grandeza = 0.f, GrandezaAlvo = 0.f, Envolve = 0.f, EnvolveAlvo = 0.f; FVector Sopra = FVector::ZeroVector, SopraAlvo = FVector::ZeroVector;
+	float DanoAtual = 0.f, QueimadoAtual = 0.f, CorteAtual = 0.f;
 	bool bPronta = false;
 };
