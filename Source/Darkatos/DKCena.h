@@ -25,7 +25,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
-	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, NPecas };
+	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, NPecas };
 	void Dragao(const dk::Fera& F, const FLinearColor& Cor);
 	void Numero(int32 Qual, FName Nome, double V);
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pecas;

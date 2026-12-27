@@ -283,7 +283,7 @@ def textura(arquivo):
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
     t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.endswith(('_N', '_ARM', '_E'))))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
-    astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda')  # mapas que dão a volta; com versões menores, para não cintilar de longe
+    astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda', 'T_Saturno', 'T_Saturno_Anel', 'T_Galaxia')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome == 'T_Ceu'
     if filme or inteira:  # quadros vizinhos não podem se misturar
         t.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
@@ -619,16 +619,24 @@ def materiais_do_gelo():
     hlsl('M_Caco', ['caco'], ['Face', 'Olhar'], gasto + brilho, [G], uvs=3, extra={'Quem': por_peca(2)}, liga=COR, used_with_instanced_static_meshes=True)
 
 
+def materiais_da_lua(fim=''):
+    """a lua que o Boris parte; com fim, a cópia que arde em verde para o Raff"""
+    solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    cobre, vai = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)]
+    # a lua que se parte: os mesmos pedaços, pedras e bola de fogo da Terra, no tamanho dela e com eletricidade no lugar da lava
+    lua = '#define ASTRO 850\n#define LUA'
+    hlsl('M_Lua_Partida' + fim, ['espaco', 'lua_partida'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, raios=0.0, verde=0.0), uvs=5, antes=lua, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Cascalho_Lua' + fim, ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, verde=0.0), uvs=2, antes=lua, two_sided=True, has_pixel_animation=True, **solido)
+    hlsl('M_Fogo_Lua' + fim, ['espaco', 'fogo_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, verde=0.0), antes=lua, disable_depth_test=True, **luz)
+
+
 def materiais_das_cenas(so_lua=False):
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     recorte = dict(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, **solido)
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
     cobre, mascara, vai = [('Alfa', 1, PROP.MP_OPACITY)], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)]
-    # a lua que se parte: os mesmos pedaços, pedras e bola de fogo da Terra, no tamanho dela e com eletricidade no lugar da lava
-    lua = '#define ASTRO 850\n#define LUA'
-    hlsl('M_Lua_Partida', ['espaco', 'lua_partida'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, raios=0.0), uvs=5, antes=lua, has_pixel_animation=True, two_sided=True, **solido)
-    hlsl('M_Cascalho_Lua', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0), uvs=2, antes=lua, two_sided=True, has_pixel_animation=True, **solido)
-    hlsl('M_Fogo_Lua', ['espaco', 'fogo_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0), antes=lua, disable_depth_test=True, **luz)
+    materiais_da_lua()
     if so_lua:
         return
     hlsl('M_Fera', ['fera'], ['Face', 'Olhar', 'Pixel'], mascara, [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=3, has_pixel_animation=True, **recorte)
@@ -641,16 +649,29 @@ def materiais_das_cenas(so_lua=False):
     hlsl('M_Lua', ['espaco', 'lua'], ['Lugar', 'Centro', 'Olho'], [], [('tF', 'T_Lua'), ('tFn', 'T_Lua_N')], dict(giro=0.0), **solido)
     hlsl('M_Clarao_Lua', ['espaco', 'clarao_lua'], [], cobre, [], uvs=1, **luz)
     materiais_do_sol()
+    materiais_da_galaxia()
 
 
-def materiais_do_sol():
+def materiais_da_galaxia():
+    """o que o Raff destrói: Saturno, que ele arranca pelo anel, a Via Láctea, e cópias da lua e do sol que ardem em verde"""
+    materiais_da_lua('_Raff')
+    materiais_do_sol('_Raff')
+    solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    cobre, anel = [('Alfa', 1, PROP.MP_OPACITY)], ('tA', 'T_Saturno_Anel')
+    hlsl('M_Saturno', ['espaco', 'saturno'], ['Lugar', 'Meio', 'Olho'], [], [('tF', 'T_Saturno'), anel], dict(giro=0.0, luzBola=0.0), dict(eixo=(0, 1, 0, 1), bola=(0, 0, 1, 1)), **solido)
+    hlsl('M_Saturno_Anel', ['espaco', 'anel_saturno'], ['Lugar', 'Meio'], cobre, [anel], dict(luzBola=0.0), dict(bola=(0, 0, 1, 1)), uvs=1, **luz)
+    hlsl('M_Galaxia', ['espaco', 'galaxia'], [], cobre, [('tG', 'T_Galaxia')], dict(t=0.0, onda=0.0), dict(astro=(0, -0.42, 0, 1)), uvs=1, **luz)
+
+
+def materiais_do_sol(fim=''):
     """o sol que o Marcão apaga: a bola que se parte (o mesmo modelo da Terra), o que sai para fora do disco e o jato do furo"""
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
-    cobre, vai, anda, alvo = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], dict(t=0.0, desde=0.0, apaga=0.0), dict(alvo=(0, 0, 1, 1))
-    hlsl('M_Sol', ['espaco', 'sol'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Sol'), ('tL', 'T_Rocha'), ('tLn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], anda, alvo, uvs=5, has_pixel_animation=True, two_sided=True, **solido)
-    hlsl('M_Coroa', ['espaco', 'coroa'], ['Lugar', 'Centro', 'Olho'], cobre, [('tB', 'T_Sol_Borda')], anda, **luz)
-    hlsl('M_Jato_Sol', ['espaco', 'jato_sol'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], anda, alvo, disable_depth_test=True, **luz)
+    cobre, vai, anda, alvo = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], dict(t=0.0, desde=0.0, apaga=0.0, verde=0.0, tam=1.0), dict(alvo=(0, 0, 1, 1))
+    hlsl('M_Sol' + fim, ['espaco', 'sol'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Sol'), ('tL', 'T_Rocha'), ('tLn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], anda, alvo, uvs=5, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Coroa' + fim, ['espaco', 'coroa'], ['Lugar', 'Centro', 'Olho'], cobre, [('tB', 'T_Sol_Borda')], anda, **luz)
+    hlsl('M_Jato_Sol' + fim, ['espaco', 'jato_sol'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], anda, alvo, disable_depth_test=True, **luz)
 
 
 def materiais_das_telas():
@@ -733,8 +754,12 @@ if 'sol' in partes:  # só o sol da cena final do Marcão
     for a in ('T_Sol', 'T_Sol_Borda'):
         textura(os.path.join(FONTE, 'Arena', a + '.png'))
     materiais_do_sol()
+if 'galaxia' in partes:  # só o que o especial e o final do Raff usam
+    for a in ('T_Saturno', 'T_Saturno_Anel', 'T_Galaxia'):
+        textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    materiais_da_galaxia()
 if 'cenas' in partes and 'arena' not in partes:
-    for a in ['T_Planeta.png', 'T_Planeta_N.png', 'T_Lua.png', 'T_Lua_N.png', 'T_Sol.png', 'T_Sol_Borda.png']:
+    for a in ['T_Planeta.png', 'T_Planeta_N.png', 'T_Lua.png', 'T_Lua_N.png', 'T_Sol.png', 'T_Sol_Borda.png', 'T_Saturno.png', 'T_Saturno_Anel.png', 'T_Galaxia.png']:
         textura(os.path.join(FONTE, 'Arena', a))
     for a in ['SM_Terra', 'SM_Cascalho', 'SM_Bola', 'SM_Placa']:
         forma(os.path.join(FONTE, 'Arena', a + '.glb'), True)

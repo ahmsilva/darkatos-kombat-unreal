@@ -28,6 +28,9 @@ public:
 	/** Dt: tempo do quadro; DtLuta: quanto a luta andou (zero na pausa do impacto); Entre: quanto falta para o próximo passo das regras */
 	void Mostrar(float Dt, float DtLuta, float Entre);
 	void Reiniciar();
+	/** depois de os dois se mostrarem: se este está agarrando V, prende o corpo dele na mão, pendurado, com peso, e leva os braços dos dois ao lugar. Dt: tempo do quadro; DtLuta: quanto a luta andou */
+	void Pegar(ADKLutador& V, float Dt, float DtLuta);
+	void Girar(ADKLutador& V, float t);
 	/** onde as regras acham mãos, olhos e espada */
 	dk::Corpo* Corpo();
 	FVector Osso(FName Nome) const;
@@ -49,6 +52,10 @@ private:
 	void Pose(float DtLuta);
 	/** escolhe a forma de cada mão e balança os pulsos no voo; não faz nada em quem não tem ossos nos dedos */
 	void Maos(float DtLuta, FDKPose* P);
+	/** quanto a mão livre de quem agarra está enterrada na barriga do rival, de 0 a 1 */
+	float SocoPreso() const;
+	/** altura do chão no espaço do modelo */
+	float Piso() const { return -(GetActorLocation().Z + Desvio.Z) / Escala; }
 	void Risada(FDKPose& P, float t, float Dura);
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);
@@ -101,4 +108,7 @@ private:
 	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo");
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;
 	const void* GolpeVisto = nullptr;
+	// agarrado: quanto o corpo saiu do lugar das regras para ficar na mão do outro, em centímetros; Massa: o peso que pende da mão, a partir de quem segura
+	FVector Desvio = FVector::ZeroVector, Massa = FVector::ZeroVector, MassaVel = FVector::ZeroVector, MaoAntes = FVector::ZeroVector; float Prende = 0.f, PrendeMao = 0.f, NoPiso = 0.f; bool bPego = false, bLevou = false;
+	float TSolta = 9.f; bool bAgarrava = false; // há quanto tempo largou o rival
 };

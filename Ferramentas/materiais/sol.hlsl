@@ -1,6 +1,6 @@
 // O sol da cena final do Marcão, com fotos da sonda SDO. É o mesmo modelo da Terra (o que cada U guarda está em Ferramentas/cenas/terra.mjs): inteiro, furado pelo raio, rachando e virando rocha.
 // alvo = de que lado o raio entra; desde = segundos depois da batida; apaga = 0 aceso, 1 apagado
-float3 p0 = (WSDemote(Solto) - WSDemote(Centro)).xzy / 5500, S = float3(U2, U3.x), n = normalize(Face.xzy), c = 0; float dentro = floor(U4.x), sP = U1.y, sS = U3.y, bateu = step(0.0005, desde), rS = max(length(S), 0.01);
+float3 p0 = (WSDemote(Solto) - WSDemote(Centro)).xzy / (5500 * tam), S = float3(U2, U3.x), n = normalize(Face.xzy), c = 0; float dentro = floor(U4.x), sP = U1.y, sS = U3.y, bateu = step(0.0005, desde), rS = max(length(S), 0.01);
 // 1. onde este pedaço está: os que ficam no caminho do raio são arrancados, os da beira do túnel dobram para fora, e com o tempo mais alguns se soltam
 float3 dS = S / rS, az = float3(frac(sS * 17.3), frac(sS * 41.7), frac(sS * 73.1)) - 0.5; float eixo = dot(S, alvo), lado = eixo < 0 ? -1 : 1; float3 fora = S - alvo * eixo; float perto = length(fora), RF = 0.31 + 0.1 * az.x, ang = acos(clamp(abs(dot(dS, alvo)), 0, 1));
 float sai = step(perto, RF) * step(0.3, rS) * bateu, voa = sai * max(0, desde - 1.1 * pow(saturate(perto / RF), 1.6) - 0.15 * sS - (lado < 0 ? 0.3 : 0)), larga = 1 - exp(-voa * 1.1);
@@ -9,10 +9,10 @@ float solta = casca * step(0.84, sS) * (1 - sai) * max(0, desde - 1.6 - 13 * fra
 float3 rumo = normalize(alvo * lado + fora / RF * 0.9 + az * 0.6 + float3(alvo.xy, 0) * lado * 0.9), vai = rumo * ((0.35 + 1.25 * pow(frac(sS * 57.1), 1.5) + (1 - rS) * 1.3) * larga + voa * 0.012) + dS * (foi * casca * (0.002 + 0.02 * sP) + beira * 0.05 + gs * (0.05 + 0.24 * frac(sS * 31.3)));
 float3 k1 = normalize(az + 0.01), k2 = normalize(cross(alvo * lado, dS) + 1e-4); float g1 = larga * (0.6 + 4 * frac(sS * 7.3)) + voa * 0.1 + gs * 0.9 + solta * 0.03, g2 = beira * (0.25 + 0.5 * frac(sS * 23.9));
 float resta = 1 - step(sS, 0.5) * K.sv(0.4, 3.4, voa); // o raio evapora parte dos pedaços: sem isso eles tapam o furo
-float3 p = E.gira(E.gira((p0 - S) * resta, k1, g1), k2, g2) + S + vai; n = E.gira(E.gira(n, k1, g1), k2, g2); Vai = (p - p0).xzy * 5500;
+float3 p = E.gira(E.gira((p0 - S) * resta, k1, g1), k2, g2) + S + vai; n = E.gira(E.gira(n, k1, g1), k2, g2); Vai = (p - p0).xzy * 5500 * tam;
 #if !VERTEXSHADER
 // 2. a superfície viva: o mapa escorre devagar por duas cópias que se revezam, então ela ferve sem nunca pular
-float3 q = p0 / max(length(p0), 0.01), V = normalize((WSDemote(Olho) - WSDemote(Centro)).xzy / 5500 - p), w = pow(abs(p0 / max(length(p0), 0.01)), 4); if (dentro > 0.5) w = pow(abs(normalize(Face.xzy)), 4); w /= w.x + w.y + w.z;
+float3 q = p0 / max(length(p0), 0.01), V = normalize((WSDemote(Olho) - WSDemote(Centro)).xzy / (5500 * tam) - p), w = pow(abs(p0 / max(length(p0), 0.01)), 4); if (dentro > 0.5) w = pow(abs(normalize(Face.xzy)), 4); w /= w.x + w.y + w.z;
 float r = length(p0), NV = saturate(abs(dot(n, V))), rug = E.fb(q * 14), miudo = E.n3(q * 60 + float3(0, t * 0.5, 0)), bS = max(0, frac(U4.x) - 0.1) / 4, bP = max(0, U4.y), d = acos(clamp(dot(q, alvo), -1, 1));
 float fase = frac(t * 0.13), outra = frac(fase + 0.5), qual = 1 - abs(2 * fase - 1); float3 corre = float3(E.n3(q * 9 + 5), E.n3(q * 9 + 31), E.n3(q * 9 + 67)) - 0.5;
 float2 uv = E.mapa(q), dx = ddx(uv), dy = ddy(uv); dx.x -= round(dx.x); dy.x -= round(dy.x); // sem isso aparece um risco onde o mapa dá a volta
@@ -42,6 +42,6 @@ else // por dentro: camadas de rocha derretida, cada vez mais quentes para o cen
 	float nuvem = E.fb(p0 * 7 + 3), fundo = saturate((0.99 - r) * 1.7), esfria = max(K.sv(0.6, 8, voa + solta * 0.7), K.sv(0.2, 1.2, apaga) * (0.62 - 0.4 * fundo)), camada = 0.75 + 0.5 * E.n3(float3(r * 42 + nuvem * 3, 1, 1));
 	float h = (0.6 + 0.34 * fundo) * (1 - esfria) + (veio - 0.35) * 0.35 + (nuvem - 0.5) * 0.3 * camada; c = pedra * camada * luz * saturate(esfria * 1.4 + 0.12) * 0.9 + E.calor(min(h, 0.97)) + E.calor(veio * 0.62 * (0.45 + 0.55 * fria));
 }
-c = min(c, 9);
+c = min(lerp(c, c.yxz * float3(0.4, 1, 1), verde), 9); // na cena do Raff o fogo fica verde
 #endif
 return c;

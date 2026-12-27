@@ -1,6 +1,6 @@
 // o plasma que o raio arranca do sol, em volume: sobe do furo, abre como uma flor e esfria. Mesma caminhada pelo raio de visão de fogo_terra.hlsl; os destroços furam o fogo
 Alfa = 0; float forca = K.sv(0, 0.12, desde) * (0.25 + 0.75 * exp(-max(0, desde - 1.6) * 0.75)) * pow(saturate(1 - apaga), 1.6) * step(0.0005, desde); if (forca < 0.01) return 0;
-float3 o = (WSDemote(Olho) - WSDemote(Centro)).xzy / 5500, l = (WSDemote(Lugar) - WSDemote(Centro)).xzy / 5500 - o, C = alvo * 1.42; float pl = length(l); float3 d = l / pl; float ate = pl * FundoCena / max(Fundo, 1), RJ = 0.68, b = dot(o - C, d), s = RJ * RJ - dot(o - C - d * b, o - C - d * b); float3 c = 0; float T = 1;
+float3 o = (WSDemote(Olho) - WSDemote(Centro)).xzy / (5500 * tam), l = (WSDemote(Lugar) - WSDemote(Centro)).xzy / (5500 * tam) - o, C = alvo * 1.42; float pl = length(l); float3 d = l / pl; float ate = pl * FundoCena / max(Fundo, 1), RJ = 0.68, b = dot(o - C, d), s = RJ * RJ - dot(o - C - d * b, o - C - d * b); float3 c = 0; float T = 1;
 if (s > 0)
 {
 	s = sqrt(s); float a = max(0, -b - s), z = min(ate, -b + s), passo = 2 * RJ / 20, sorte = frac(sin(dot(d.xy * 913 + frac(t) * 7, float2(12.9898, 78.233))) * 43758.5453), comprido = 0.12 + 0.95 * (1 - exp(-desde * 1.5));
@@ -13,4 +13,4 @@ if (s > 0)
 		float arde = saturate((0.98 - 0.55 * h1 + (r1 - 0.5) * 0.8 - 0.25 * petala) * (0.45 + 0.55 * forca)), cobre = 1 - exp(-corpo * 7 * forca * passo * 2); c += T * cobre * E.calor(arde); T *= 1 - cobre;
 	}
 }
-Alfa = 1 - T; return min(c, 9);
+Alfa = 1 - T; return min(lerp(c, c.yxz * float3(0.4, 1, 1), verde), 9);

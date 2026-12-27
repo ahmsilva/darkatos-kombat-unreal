@@ -56,7 +56,7 @@ void FDKDedos::Ler(const USkeletalMesh* Modelo)
 			}
 			L.RefPai[k] = TM.GetRotation(); L.Dir[k][0] = (Lugar[k][1] - Lugar[k][0]).GetSafeNormal(); L.Dir[k][1] = L.Dir[k][2] = (Lugar[k][2] - Lugar[k][1]).GetSafeNormal();
 		}
-		L.Ponta = (Lugar[1][0] - TM.GetLocation()).GetSafeNormal(); L.Minimo = Lugar[3][0] - Lugar[0][0]; L.Minimo = (L.Minimo - L.Ponta * FVector::DotProduct(L.Minimo, L.Ponta)).GetSafeNormal();
+		L.Nos = (Lugar[1][0] - TM.GetLocation()).Size(); L.Ponta = (Lugar[1][0] - TM.GetLocation()).GetSafeNormal(); L.Minimo = Lugar[3][0] - Lugar[0][0]; L.Minimo = (L.Minimo - L.Ponta * FVector::DotProduct(L.Minimo, L.Ponta)).GetSafeNormal();
 		L.Palma = FVector::CrossProduct(L.Ponta, L.Minimo).GetSafeNormal(); if (L.Palma.X * (l ? 1.0 : -1.0) > 0.0) L.Palma = -L.Palma; // com os braços em A a palma olha para o corpo; X é a esquerda
 	}
 	bTem = true;

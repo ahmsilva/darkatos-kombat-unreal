@@ -32,6 +32,6 @@ else // por dentro: pedra cinza, acesa só onde a eletricidade ainda corre
 	float3 pedra = dot(E.rocha(tA, tASampler, p0 * 2.3, w), 0.333) * float3(0.95, 0.94, 1) * lerp(1, 0.55, saturate(fundo * 2)); float fresta = step(ex, 0.001);
 	c = pedra * (K.sv(-0.02, 0.9, NL) * 2.4 * (1 - fresta) + 0.012 + luzes) + E.calor(saturate(veio * 0.8 + mancha * 0.4 - (0.9 - quente)) * (0.35 + 0.65 * quente)) * (0.8 + 0.2 * sin(t * 17 + mancha * 20)) * lerp(1, foi, fresta);
 }
-c = min(c, 9);
+c = min(lerp(c, c.xzy, verde), 9); // na cena do Raff a eletricidade fica verde: o cinza da pedra não muda
 #endif
 return c;

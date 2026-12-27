@@ -86,7 +86,9 @@ public:
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
 	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
-	struct { double t = 0, brilho = 1, furo = 0, desde = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; double racha = 0, ex = 0, fogo = 0, raioF = 0, raios = 0; } astro; // racha, ex, fogo e raioF: a lua se partindo, como na terra; raios: clarão do último que caiu nela
+	struct { double t = 0, brilho = 1, furo = 0, desde = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; double racha = 0, ex = 0, fogo = 0, raioF = 0, raios = 0, verde = 0, tam = 1; } astro; // racha, ex, fogo e raioF: a lua se partindo, como na terra; raios: clarão do último que caiu nela; verde: a lua e o sol ardem na cor do Raff; tam: o sol inchando
+	struct Planeta { bool ativo = false; Eixos e; double r = 8, luz = 0; V bola{ 0, 0, 1 }; } saturno, saturnoAntes;             // e.y: o polo; bola e luz: de que lado a esfera do Raff o ilumina, e quanto
+	struct { bool ativo = false; Eixos e; double t = 0, onda = 0; } galaxia;                             // onda: até onde ela já se apagou, em metades do tamanho dela
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	bool legenda = false; int cartao = 0;                                                               // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
@@ -97,7 +99,7 @@ public:
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
-	static constexpr double RT = 60, RL = 8.5, RS = 55; // raios da Terra, da lua e do sol
+	static constexpr double RT = 60, RL = 8.5, RS = 55, GALAXIA = 110; // raios da Terra, da lua, do sol e metade da chapa da galáxia
 	static V longe() { return { 0, 3000, 0 }; }
 private:
 	/* ferramentas dos roteiros, com os nomes do original */
@@ -162,7 +164,9 @@ private:
 	void iniTempestade(); void passoTempestade(double k, double dt);
 	void iniAco(); void passoAco(double k, double dt);
 	void iniFlash(); void passoFlash(double k, double dt);
-	void iniMeteoro(); void passoMeteoro(double k, double dt);
+	void iniMeteoro(); void passoMeteoro(double k, double dt); void orbita(bool sim);
+	/** o próximo golpe decide a luta: o último trecho dá lugar à cena final */
+	bool vaiAcabar() const;
 	/** a esfera de raio r flutuando em cima da mão direita */
 	void naPalma(double r) { esfera = { true, a.corpo->mao(true) + V(0, 0.1 + r, 0), r }; }
 	/* cenas finais */

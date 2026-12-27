@@ -60,9 +60,9 @@ void FDKEsqueleto::Ler(const USkeletalMesh* Modelo)
 	bValido = true;
 }
 
-void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, FCompactPose& Saida) const
+void FDKEsqueleto::Resolver(const FDKPose& P, float Piso, FCorpo& Corpo_, bool bSemChao) const
 {
-	FQuat G[Quantos]; FVector L[Quantos]; // giro a partir do repouso e lugar, no espaço do modelo
+	FQuat (&G)[Quantos] = Corpo_.G; FVector (&L)[Quantos] = Corpo_.L;
 	auto Leva = [&](int32 i) { L[i] = L[Pai[i]] + G[Pai[i]].RotateVector(Ref[i].GetLocation() - Ref[Pai[i]].GetLocation()); };
 	G[Quadril] = Corpo(P[QuadrilFrente], P[QuadrilGira], P[QuadrilLado]) * Gz(P[QuadrilTorce]);
 	L[Quadril] = Ref[Quadril].GetLocation() + FVector(-P[QuadrilX], P[QuadrilY], P[QuadrilZ]);
@@ -96,7 +96,7 @@ void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, FCompactPose& Saida) co
 		FVector A = L[Quadril] + G[Quadril].RotateVector(Ref[C].GetLocation() - Ref[Quadril].GetLocation());
 		for (int32 i = 0; i < 3; i++) { A += Solta[l][i].RotateVector(Ref[C + i + 1].GetLocation() - Ref[C + i].GetLocation()); Fundo = FMath::Min(Fundo, A.Z - (i == 1 ? 8.f : i == 2 ? 2.f : 6.f) - Piso); }
 	}
-	if (Fundo < 0.f) for (int32 i = 0; i < Quantos; i++) if (i < CoxaD || (i >= OmbroE && i < CoxaE)) L[i].Z -= Fundo;
+	if (Fundo < 0.f && !bSemChao) for (int32 i = 0; i < Quantos; i++) if (i < CoxaD || (i >= OmbroE && i < CoxaE)) L[i].Z -= Fundo;
 	for (int32 l = 0; l < 2; l++)
 	{
 		const int32 V = l * PorLado, C = l ? CoxaE : CoxaD; const float S = l ? 1.f : -1.f, Peso = FMath::Clamp(P[V + Planta], 0.f, 1.f); FQuat* Q = Solta[l];
@@ -120,7 +120,25 @@ void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, FCompactPose& Saida) co
 		}
 		for (int32 i = 0; i < 4; i++) { G[C + i] = Q[i]; if (i) Leva(C + i); }
 	}
-	if (Indice[EspadaMao] != INDEX_NONE) G[EspadaMao] = G[MaoD] * Gx(-P[Fio]);
+	G[EspadaMao] = G[MaoD] * Gx(-P[Fio]); L[EspadaMao] = L[MaoD];
+}
+
+void FDKEsqueleto::Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo)
+{
+	if (Alvo.Peso <= 0.001f) return;
+	const int32 B = Lado ? BracoE : BracoD; FVector* L = C.L; FQuat* G = C.G; const FVector D0 = L[B + 1] - L[B], D1 = L[B + 2] - L[B + 1]; const double U = D0.Size(), A = D1.Size();
+	FVector Vai = Alvo.Punho - L[B]; const double Longe = FMath::Clamp(Vai.Size(), FMath::Abs(U - A) + 3.0, (U + A) * 0.998); Vai = Vai.GetSafeNormal(KINDA_SMALL_NUMBER, -Ez);
+	FVector Lado_ = D0 - Vai * FVector::DotProduct(D0, Vai); if (Lado_.SizeSquared() < 1.0) Lado_ = -Ez - Vai * FVector::DotProduct(-Ez, Vai); Lado_ = Lado_.GetSafeNormal(KINDA_SMALL_NUMBER, Ey);
+	const double Cos = FMath::Clamp((U * U + Longe * Longe - A * A) / (2.0 * U * Longe), -1.0, 1.0); const FVector Cotovelo_ = Vai * (U * Cos) + Lado_ * (U * FMath::Sqrt(1.0 - Cos * Cos));
+	const FVector N0 = FMath::Lerp(D0 / U, Cotovelo_ / U, static_cast<double>(Alvo.Peso)).GetSafeNormal(), N1 = FMath::Lerp(D1 / A, (Vai * Longe - Cotovelo_).GetSafeNormal(), static_cast<double>(Alvo.Peso)).GetSafeNormal();
+	const FQuat Q0 = FQuat::FindBetweenNormals(D0 / U, N0), Q1 = FQuat::FindBetweenNormals(D1 / A, N1);
+	G[B] = Q0 * G[B]; G[B + 1] = Q1 * G[B + 1]; G[B + 2] = Q1 * G[B + 2]; L[B + 1] = L[B] + N0 * U; L[B + 2] = L[B + 1] + N1 * A;
+	if (!Lado) { G[EspadaMao] = Q1 * G[EspadaMao]; L[EspadaMao] = L[MaoD]; }
+}
+
+void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const
+{
+	FCorpo Pronto; Resolver(P, Piso, Pronto); for (int32 l = 0; l < 2; l++) Braco(Pronto, l, Alvos[l]); const FQuat* G = Pronto.G; const FVector* L = Pronto.L;
 
 	const FBoneContainer& Ossos = Saida.GetBoneContainer();
 	for (int32 i = 0; i < Quantos; i++)

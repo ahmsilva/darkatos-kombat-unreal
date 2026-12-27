@@ -37,16 +37,24 @@ struct FDKPose
 	void Limita();
 };
 
+/** onde o punho tem de chegar, no espaço do modelo; o braço se vira. Peso 0: vale a pose */
+struct FDKAlvo { FVector Punho = FVector::ZeroVector; float Peso = 0.f; };
+
 /** passa a FDKPose para os ossos de um modelo. Os nossos esqueletos têm os nomes do Mixamo e estão com os braços em A na pose de repouso */
 class FDKEsqueleto
 {
 public:
 	void Ler(const USkeletalMesh* Modelo);
 	bool Valido() const { return bValido; }
-	/** Piso: altura do chão no espaço do modelo; o corpo sobe o que for preciso para não atravessar */
-	void Aplicar(const FDKPose& P, float Piso, FCompactPose& Saida) const;
-private:
 	enum EOsso { Quadril, Coluna, Coluna1, Coluna2, Pescoco, Cabeca, OmbroD, BracoD, AnteD, MaoD, CoxaD, PernaD, PeD, DedoD, OmbroE, BracoE, AnteE, MaoE, CoxaE, PernaE, PeE, DedoE, EspadaMao, Quantos };
+	struct FCorpo { FQuat G[Quantos]; FVector L[Quantos]; }; // giro a partir do repouso e lugar de cada osso, no espaço do modelo
+	/** onde fica cada osso nesta pose. Piso: altura do chão no espaço do modelo; o corpo sobe o que for preciso para não atravessar, a não ser que bSemChao */
+	void Resolver(const FDKPose& P, float Piso, FCorpo& C, bool bSemChao = false) const;
+	/** dobra um braço (0 direito, 1 esquerdo) até o punho chegar ao alvo; o cotovelo continua do lado em que a pose o deixou */
+	static void Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo);
+	/** Alvos: um para cada punho, primeiro o direito */
+	void Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const;
+private:
 	int32 Indice[Quantos], Pai[Quantos];
 	FTransform Ref[Quantos]; // no espaço do modelo
 	FQuat Alinha[Quantos]; // leva o osso da pose de repouso para "reto para baixo"

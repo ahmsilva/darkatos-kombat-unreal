@@ -24,4 +24,7 @@ c += float3(0.6, 0.5, 1) * fogo * fogo * exp(-perto * 1.9) * 1.1;
 #else
 c += float3(1, 0.62, 0.3) * fogo * fogo * exp(-perto * 1.9) * 1.1; // clarão que vaza para os lados
 #endif
+#ifdef LUA
+c = lerp(c, c.xzy, verde);
+#endif
 Alfa = 1 - T; return min(c, 9);

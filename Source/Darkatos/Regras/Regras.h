@@ -57,7 +57,7 @@ struct V
 	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
 	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
-	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
+	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -281,6 +281,7 @@ public:
 	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam e golpes seguidos que acertaram
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
+	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
@@ -331,7 +332,9 @@ private:
 	void congelar(Lutador* de, const V& dir);
 	void quebrarGelo();
 	bool serAgarrado(Lutador* de);
-	void atualizarAgarrao();
+	void atualizarAgarrao(double dt);
+	void pegar(double dt, double frente, double sobe);
+	void explodirKi(double dt);
 	void atualizarArrasto(double dt);
 	void enfurecer();
 	bool aguentar(const Pancada& h, double dano, const V& p);

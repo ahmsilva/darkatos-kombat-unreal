@@ -27,6 +27,8 @@ class FDKDedos
 public:
 	void Ler(const USkeletalMesh* Modelo);
 	bool Tem() const { return bTem; }
+	/** a mão em repouso, no espaço do modelo: para onde vão os dedos, para onde olha a palma e quanto vai do punho aos nós dos dedos */
+	const FVector& Ponta(int32 l) const { return Lado[l].Ponta; } const FVector& Palma(int32 l) const { return Lado[l].Palma; } float Nos(int32 l) const { return Lado[l].Nos; }
 	/** M[0] é a direita, M[1] a esquerda. Só mexe nos ossos dos dedos */
 	void Aplicar(const FDKMao M[2], FCompactPose& Saida) const;
 private:
@@ -35,6 +37,7 @@ private:
 		int32 Osso[5][3]; FQuat Ref[5][3], RefPai[5]; // no espaço do modelo; RefPai: a mão
 		FVector Dir[5][3]; // para onde cada falange aponta em repouso
 		FVector Ponta, Palma, Minimo; // a mão: para a ponta dos dedos, para fora da palma e para o lado do dedo mínimo
+		float Nos = 9.f;
 	} Lado[2];
 	bool bTem = false;
 };

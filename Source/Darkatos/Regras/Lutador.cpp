@@ -206,13 +206,14 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		dashing = true; b = d3; b *= dist < 1.6 ? 4 : R.agarraVel; vel.rumo(b, amort(18, dt));
 		if (dist < 1.75)
 		{
-			vel = V(); if (o.serAgarrado(this)) { muda(Est::agarrando); nBate = 0; arrasto = 0; jogo.saida.tocar("punho_forte"); fx(Fx::Impacto, o.meio(), 0.5); jogo.congelar(0.08); jogo.saida.fala(lado, "habilidade_acerto"); }
+			embalo = std::fmin(9.0, std::fmax(0.0, vel.ponto(dir))); vel = V();
+			if (o.serAgarrado(this)) { muda(Est::agarrando); nBate = 0; arrasto = 0; jogo.saida.tocar("punho_forte"); fx(Fx::Impacto, V(o.pos.x, o.pos.y + o.cfg.altura * 0.84, o.pos.z), 0.5); if (!o.noAr()) fx(Fx::Po, o.pos, 1.2); tremor(0.35); jogo.congelar(0.08); jogo.saida.fala(lado, "habilidade_acerto"); }
 			else if (estado == Est::agarrar) muda(Est::livre);
 			break;
 		}
 		if (t > R.agarraDur) { vel *= 0.3; muda(Est::livre); }
 		break;
-	case Est::agarrando: if (cfg.arrasta) { atualizarArrasto(dt); aura = 0.8; } else { atualizarAgarrao(); aura = 0.4; } break;
+	case Est::agarrando: if (cfg.arrasta) { atualizarArrasto(dt); aura = 0.8; } else { atualizarAgarrao(dt); aura = 0.4; } break;
 	case Est::preso:
 		vel = V(); tCombo = std::fmax(tCombo, 0.5); if (o.estado != Est::agarrando) { muda(Est::livre); break; }
 		if (it.vingaP && hab >= R.vingaCusto) { o.invul = 0; vingar(); break; }
@@ -233,7 +234,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		break;
 	case Est::ki:
 		aura = 1; vel *= 1 - amort(8, dt); ki = std::fmin(R.ki, ki + R.kiCarga * cfg.energia * dt); emanar(0.35 + ki / R.ki * 0.65);
-		if (!cfg.usaKi) concentrar();
+		if (!cfg.usaKi) concentrar(); else if (cfg.furia) explodirKi(dt);
 		if ((tKi -= dt) <= 0) { tKi = 0.26; jogo.saida.tocar(somEnergia()); if (t > 0.3) jogo.saida.fala(lado, "ki"); if (cfg.usaKi && !noAr()) fx(Fx::Po, pos, 0.3); }
 		if (tecnica(it)) break;
 		if (it.defesaP) muda(Est::defesa); else if (ataca) atacar(0, nullptr, &it); else if (!it.carregar || ki >= R.ki) muda(Est::livre);
@@ -334,6 +335,22 @@ void Lutador::concentrar()
 	concentrou = t; if (noAr()) { tremor(0.02 + 0.04 * cheio); return; }
 	if (passou(0.17)) { jogo.saida.tocar("campo_mao"); fx(Fx::PoRasteiro, pos, 2.6, 0.8, "#a98663"); fx(Fx::Marca, pos, 1.2); tremor(0.3); } // a palma encosta
 	if (t > 0.17) tremor(0.05 + 0.1 * cheio);
+}
+/** o Raff junta energia encolhido, estoura aos berros e continua soltando ondas enquanto a barra enche. O corpo está em ki_raff; os raios e as pedras, em ADKLutador::Energia */
+void Lutador::explodirKi(double dt)
+{
+	constexpr double ABRE = 0.26, CADA = 0.8; const double cheio = ki / jogo.R.ki; const char* cr = cfg.corRaio.c_str(); const bool chao = !noAr();
+	if (t < ABRE) { aura = 0.3; tremor(0.12 * t / ABRE); return; } // prende a energia: a aura só abre no estouro
+	tremor(0.05 + 0.13 * cheio);
+	if (t - dt < ABRE)
+	{
+		jogo.saida.tocar("barreira_forte"); tremor(0.8); fx(Fx::Onda, meio(), 5.5, 0.4, cr); fx(Fx::Onda, meio(), 3.2, 0.28, "#ffffff"); fx(Fx::Faiscas, meio(), 1.6, 7, cr);
+		if (chao) { fx(Fx::PoRasteiro, pos, 7, 1, "#a98663"); fx(Fx::Pedra, pos, 0.8, 14); fx(Fx::Marca, pos, 2.2); }
+		return;
+	}
+	const double h = t - ABRE; if (std::floor(h / CADA) == std::floor((h - dt) / CADA)) return;
+	jogo.saida.tocar("flash_maos"); tremor(0.3 + 0.25 * cheio); fx(Fx::Onda, meio(), 3 + 2.5 * cheio, 0.38, cr); fx(Fx::Faiscas, meio(), 1.4, 4, cr);
+	if (chao) { fx(Fx::PoRasteiro, pos, 4 + 2 * cheio, 0.8, "#a98663"); fx(Fx::Pedra, pos, 0.6, 6); }
 }
 void Lutador::largarConcentracao()
 {
@@ -702,37 +719,60 @@ bool Lutador::serAgarrado(Lutador* de)
 	if (!pegavel(de, false)) return false;
 	pararRaio(); sopro.reset(); fuga = 0; agressor = de; vel = V(); muda(Est::preso); jogo.saida.fala(lado, "dano"); return true;
 }
-void Lutador::atualizarAgarrao()
+/** chega junto do rival e o leva: frente e sobe dizem onde ele fica. Quem prende o corpo na mão é ADKLutador::Pegar; aqui é só o lugar dos dois */
+void Lutador::pegar(double dt, double frente, double sobe)
+{
+	Lutador& o = *alvo;
+	if (t < 0.12) { V p = o.pos; p.soma(dir, -frente); p.y = std::fmax(0.0, o.pos.y - sobe); pos.rumo(p, amort(32, dt)); } // quem se mexe é ele: o rival não pula para a mão
+	if (embalo > 0.3 && !jogo.pedraEm(o.pos, 0.7) && hipo(o.pos.x, o.pos.z) < jogo.R.raioArena - 2) { pos.soma(dir, embalo * dt); o.pos.soma(dir, embalo * dt); embalo *= std::exp(-7 * dt); } // o peso da chegada arrasta os dois
+	if (t >= 0.12) { o.pos = pos; o.pos.soma(dir, frente); o.pos.y = std::fmax(0.0, pos.y + sobe); }
+	o.dir = -dir;
+}
+
+/** agarra pelo pescoço, tira do chão com um braço só, bate três vezes e crava o rival de costas no chão. As poses estão em pegada e preso_pegada */
+void Lutador::atualizarAgarrao(double dt)
 {
 	const Regras& R = jogo.R; Lutador& o = *alvo; vel = V(); if (o.estado != Est::preso) { muda(Est::livre); return; }
 	auto s = [](double x) { return x * x * (3 - 2 * x); }; auto lim = [](double x) { return std::fmin(1.0, std::fmax(0.0, x)); };
-	invul = std::fmax(invul, 0.05); const double sobe = 0.32 * s(lim(t / 0.25)) + 1.5 * s(lim((t - 0.98) / 0.2)) * (1 - lim((t - 1.2) / 0.09)) - 0.32 * lim((t - 1.2) / 0.09);
-	o.pos = pos; o.pos.soma(dir, 0.78 + 0.35 * lim((t - 1.2) / 0.09)); o.pos.y = std::fmax(0.0, pos.y + sobe); o.dir = -dir;
+	auto passou = [&](double q) { return t >= q && t - dt < q; };
+	const double cai = lim((t - 1.17) / 0.11); invul = std::fmax(invul, 0.05);
+	pegar(dt, 1.15 - 0.6 * s(lim((t - 0.08) / 0.24)) + 0.35 * cai * cai, (0.12 * s(lim((t - 0.18) / 0.14)) + 0.2 * s(lim((t - 0.92) / 0.14))) * (1 - cai));
+	if (passou(0.2)) { jogo.saida.tocar("vento"); if (!noAr()) { fx(Fx::Po, o.pos, 1.4); fx(Fx::Pedra, o.pos, 0.35, 5); } } // os pés saem do chão
+	if (passou(0.94)) { jogo.saida.tocar("vento"); if (!noAr()) fx(Fx::Po, pos, 0.8); }
 	if (nBate < 3 && t > 0.44 + nBate * 0.19) // três socos com a mão livre
 	{
 		nBate++; const double d = R.agarraSoco * multDano; o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
-		fx(Fx::Impacto, o.meio(), 0.5); jogo.congelar(0.05); jogo.saida.tocar("punho"); if (nBate == 1) jogo.saida.fala(lado, "ataque");
+		fx(Fx::Impacto, o.meio(), 0.5); tremor(0.25); jogo.congelar(0.06); jogo.saida.tocar("punho"); if (nBate == 1) jogo.saida.fala(lado, "ataque");
 	}
 	if (t > 1.29) // e esmaga no chão
 	{
 		muda(Est::livre); cdKi = 0.3; o.invul = 0; o.muda(Est::atingido); const V p = o.pos;
 		Pancada h; h.poder = true; h.dano = R.agarraDano; h.dir = V(dir.x, -0.5, dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 26; h.altura = -1; h.de = this; h.fim = true; o.receber(h);
-		if (!noAr()) { fx(Fx::Explosao, p, 2.2); fx(Fx::Pedra, p, 0.9, 16); fx(Fx::Po, p, 4); fx(Fx::Marca, p, 2.2); tremor(0.7); jogo.saida.tocar("explosao"); }
+		if (!noAr()) { fx(Fx::Explosao, p, 2.2); fx(Fx::Pedra, p, 0.9, 16); fx(Fx::Po, p, 4); fx(Fx::Marca, p, 2.2); fx(Fx::PoRasteiro, p, 6, 0.9, "#a98663"); tremor(0.9); jogo.congelar(0.1); jogo.saida.tocar("explosao"); }
 	}
 }
 
-/** agarrão do Raff: segura pelo rosto, mergulha, corre esfregando o rival de costas no chão e estoura uma esfera à queima-roupa */
+/** agarrão do Raff: segura pelo rosto, ergue, crava no chão (no ar, mergulha com ele), corre esfregando o rival de costas no chão e estoura uma esfera à queima-roupa */
 void Lutador::atualizarArrasto(double dt)
 {
 	const Regras& R = jogo.R; Lutador& o = *alvo; if (o.estado != Est::preso) { vel = V(); muda(Est::livre); return; }
-	const char* cr = cfg.corRaio.c_str(); invul = std::fmax(invul, 0.05); double frente = 0.78, sobe = 0.3 * std::fmin(1.0, t / 0.16); bool fim = t > 3.6;
-	if (t < 0.24) vel = V();
-	else if (arrasto <= 0 && pos.y > piso + 0.35) { vel = dir * 20; vel.y = -36; } // no ar, primeiro leva o rival até o chão
-	else
+	const char* cr = cfg.corRaio.c_str(); invul = std::fmax(invul, 0.05); double frente = 0.67; bool fim = t > 3.6;
+	auto lim = [](double x) { return std::fmin(1.0, std::fmax(0.0, x)); }; auto s = [](double x) { return x * x * (3 - 2 * x); };
+	if (arrasto <= 0 && (t < R.arrastaErgue || pos.y > piso + 0.05)) // ergue pelo rosto e desce com ele
 	{
-		if (arrasto <= 0) { pos.y = piso; tremor(0.8); jogo.congelar(0.07); jogo.saida.tocar("explosao"); jogo.saida.tocar("decola_forte"); fx(Fx::Onda, o.pos, 4, 0.3, "#ffffff"); fx(Fx::Pedra, o.pos, 0.9, 14); fx(Fx::Po, o.pos, 3); fx(Fx::Marca, o.pos, 1.8); }
+		constexpr double BAIXA = 0.38; const double cai = lim((t - BAIXA) / (R.arrastaErgue - BAIXA)); vel = V();
+		if (t - dt < 0.14 && t >= 0.14) { jogo.saida.tocar("vento"); if (!noAr()) { fx(Fx::Po, o.pos, 1.4); fx(Fx::Pedra, o.pos, 0.35, 5); } }
+		if (t > BAIXA && pos.y > piso) // de muito alto, mergulha; perto do chão, chega junto com a pancada
+		{
+			if (pos.y - piso > 1.4) { vel = dir * 20; vel.y = -36; } else vel.y = (piso - pos.y) / std::fmax(dt, R.arrastaErgue - t);
+			const double r = hipo(pos.x + vel.x * dt, pos.z + vel.z * dt); if (r > R.raioArena - 2) vel.x = vel.z = 0;
+		}
+		pegar(dt, 1.1 - 0.5 * s(lim((t - 0.08) / 0.18)) + 0.25 * cai, 0.3 * s(lim((t - 0.12) / 0.2)) * (1 - cai)); o.pos.soma(vel, dt); o.pos.y = std::fmax(piso, o.pos.y); return;
+	}
+	{
+		if (arrasto <= 0) { pos.y = piso; tremor(0.9); jogo.congelar(0.07); jogo.saida.tocar("explosao"); jogo.saida.tocar("decola_forte"); fx(Fx::Onda, o.pos, 4, 0.3, "#ffffff"); fx(Fx::Pedra, o.pos, 0.9, 14); fx(Fx::Po, o.pos, 3); fx(Fx::Marca, o.pos, 1.8); }
 		const double antes = arrasto; arrasto += dt; auto passou = [&](double cada) { return std::floor(arrasto / cada) != std::floor(antes / cada); };
-		vel = dir * (R.arrastaVel * std::fmin(1.0, 0.5 + arrasto * 3)); frente = 0.32; sobe = 0; tremor(0.3);
+		vel = dir * (R.arrastaVel * std::fmin(1.0, 0.5 + arrasto * 3)); tremor(0.3);
 		const V rosto = o.pos + dir * 0.7;
 		if (passou(0.05)) { fx(Fx::Po, rosto, 1.3); fx(Fx::Pedra, rosto, 0.7, 3); }
 		if (passou(0.1)) { fx(Fx::Marca, rosto, 1.3); jogo.saida.tocar("voo"); }
@@ -744,7 +784,7 @@ void Lutador::atualizarArrasto(double dt)
 		}
 		fim = fim || arrasto > R.arrastaDur || hipo(pos.x + vel.x * dt, pos.z + vel.z * dt) > R.raioArena - 2;
 	}
-	V eu = pos + vel * dt; eu.y = std::fmax(0.0, eu.y); o.pos = eu + dir * frente; o.pos.y = eu.y + sobe; o.dir = -dir;
+	V eu = pos + vel * dt; eu.y = std::fmax(0.0, eu.y); o.pos = eu + dir * frente; o.pos.y = eu.y; o.dir = -dir;
 	if (!fim) return;
 	// a esfera estoura entre a mão e o rosto, e o rival sai voando
 	const V p = o.pos + dir * 0.7; vel = dir * -7; muda(Est::livre); cdKi = 0.3; o.invul = 0; o.muda(Est::atingido);

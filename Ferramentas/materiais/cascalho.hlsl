@@ -13,6 +13,6 @@ float quente = exp(-e * (0.22 + 0.9 * s2)) * (0.65 + 0.35 * s3), mancha = E.fb((
 	 * (0.5 + mancha);
 float3 c = pedra * (K.sv(-0.02, 0.9, dot(m, E.sol())) * 2.2 + 0.015 + float3(1, 0.36, 0.09) * fogo * 5 / (0.35 + dot(p, p)) * (saturate(dot(m, -pu)) + 0.12)) + E.calor(saturate(quente * 0.95 - (1 - mancha) * 0.35 * (1 - quente)));
 #ifdef LUA
-c = pedra * 1.5 * (K.sv(-0.02, 0.9, dot(m, normalize(float3(-0.8, 0.3, 0.52)))) * 2.2 + 0.015 + float3(0.45, 0.3, 1) * fogo * 5 / (0.35 + dot(p, p)) * (saturate(dot(m, -pu)) + 0.12)) + E.calor(saturate(quente * 0.85 - (1 - mancha) * 0.45 * (1 - quente)));
+c = pedra * 1.5 * (K.sv(-0.02, 0.9, dot(m, normalize(float3(-0.8, 0.3, 0.52)))) * 2.2 + 0.015 + float3(0.45, 0.3, 1) * fogo * 5 / (0.35 + dot(p, p)) * (saturate(dot(m, -pu)) + 0.12)) + E.calor(saturate(quente * 0.85 - (1 - mancha) * 0.45 * (1 - quente))); c = lerp(c, c.xzy, verde);
 #endif
 return min(c, 9);
