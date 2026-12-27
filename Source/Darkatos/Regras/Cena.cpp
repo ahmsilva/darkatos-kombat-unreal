@@ -66,6 +66,7 @@ void Cena::passo(double dt)
 }
 void Cena::fim()
 {
+	if (a.transformado() && !final) jogo.devastar(epicentro()); // transformado, o especial deixa o mapa destruído
 	acabou = true; apaga(); fera.visivel = false; for (Lutador* q : { &a, &v }) { q->pos.y = std::fmax(0.0, q->pos.y); q->vel = V(); }
 	a.invul = 0.5; a.muda(Est::livre); v.muda(Est::caido); v.comboTomado = 0; a.perseg = 0; jogo.dentro(a.pos); jogo.dentro(v.pos);
 	if (matou && !jogo.treino) { v.vida = 0; jogo.nocaute(&v, &a); }
@@ -719,7 +720,7 @@ void Cena::passoTengai(double k, double dt)
 			if (bateu && (tick -= dt) <= 0 && t < 2) { tick = 0.3; const V n = ondeCai(); explosao(longe() + n * (RT + 3) + solto(16), "#ff6a1a", ale(6, 11)); tocar("tremor"); } break;
 		}
 		if (nn != longeE) { longeE = nn; if (nn == 1) { abreCratera(); jogo.tremor = 0.6; } corta(); }
-		const bool volta = t >= FIM; if (volta && !foi) { foi = true; clarao(1.6); cratera.ativa = cacos.ativo = false; for (auto& m : meteoros) m.ativo = false; marcar(p0, 12, "#1a100c"); } // o clarão cobre a volta da ilha
+		const bool volta = t >= FIM; if (volta && !foi) { foi = true; clarao(1.6); cratera.ativa = cacos.ativo = false; for (auto& m : meteoros) m.ativo = false; marcar(p0, 12, "#1a100c"); jogo.devastar(p0); } // o clarão cobre a volta da ilha
 		escurece(volta ? 0 : 1); brasa.forca = volta ? 0.2 : 0.8; v.pos = p0; v.pos.y = 0.05; a.pos = doCentro(-13, 0, 11 * (1 - suave(lim((t - 4.1) / 1.7)))); olhar(a, -dir); tremor(0.12 * !volta);
 		if (!volta && sorte(0.35)) { const V p = doCentro(ale(-50, 50), ale(-50, 50), 1); poeira(p, V(0, ale(3, 8), 0), "#4a3a34", 5, 1.6, 1.3, 0.4); }
 		if (nn == 1) { const double s = suave(lim((t - DESCE) / (VOLTA - DESCE))); cam.pos = doCentro(mix(235, 5.5, s), mix(120, 5, s), 3.6 + 150 * std::pow(1 - s, 1.5)); cam.olha = doCentro(mix(-40, -0.5, s), 0, 0.4); cam.fov = mix(66, 52, s); cam.k = 60; } // da beira da cratera até o rival, lá no fundo

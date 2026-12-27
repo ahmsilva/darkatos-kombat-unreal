@@ -9,12 +9,13 @@ class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UPlanarReflectionComponent;
 class UPointLightComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
-namespace dk { class Cena; class Partida; }
+namespace dk { class Cena; class Partida; struct V; }
 
 /** O cenário: ilha de grama e terra, mar, montanhas, pedras que quebram, céu, luz e a imagem final. Traduzido de src/arena.js. */
 UCLASS()
@@ -34,14 +35,17 @@ public:
 	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
+	/** o planeta destruído: outro chão, mar de lava, montanhas queimadas, outro céu e pedaços do mundo no ar. Falso: tudo de volta */
+	void Fim(bool bSim);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
-	void Luz(const dk::Cena* C, float Breu = 0.f); // Breu: quanto a transformação escurece o céu
+	void Luz(const dk::Cena* C, float Breu = 0.f, const dk::V* Lava = nullptr); // Breu: quanto a transformação escurece o céu; Lava: o centro do mapa destruído, que fica escuro e em brasa
 	/** um raio acende as nuvens por dentro e clareia a ilha; pedir a cada quadro, Forca 0 = nenhum */
 	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
 	void LuzDoPalco(float X);
 	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChao;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoFim;
 	/** a pedra i já quebrada, no lugar da de fábrica; nula: inteira. Some e aparece junto com ela */
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> Trocas;
 	int32 Faltando = 0; // peças do cenário que não vieram, para o teste automático
@@ -61,6 +65,10 @@ private:
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzBrasa;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Imagem;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DeDia; // os quatro materiais de sempre: céu, mar, chão e montanhas
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DoFim; // e os do planeta destruído, na mesma ordem
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedacos; // do planeta, parados no céu
+	bool bFim = false;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
@@ -69,7 +77,7 @@ private:
 	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
 	struct FEstado
 	{
-		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector;
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector;
 		bool operator==(const FEstado&) const = default;
 	};
 	FEstado Agora, Aceso;

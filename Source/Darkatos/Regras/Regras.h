@@ -50,9 +50,9 @@ struct V
 	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(voarVertical) R(dash) R(dashKi) \
 	R(rajadaDano) R(rajadaKi) R(rajadaVel) R(raioKi) R(raioCarga) R(raioDur) R(raioDano) R(raioVel) \
 	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
-	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
+	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(defesaPassa) R(lavaDano) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
-	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
+	R(chidoriVel) R(chidoriAlcance) R(chidoriDano) R(chidoriGira) R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
 	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
 	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
@@ -105,7 +105,7 @@ struct Ficha // um personagem
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
 	bool usaKi = false;               // só quem vem de anime, ou quem o criador quiser: os outros enchem a mesma barra concentrando
-	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
+	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false, chidori = false;
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
 	bool peito = false;               // o raio sai do peito, com os braços abertos
 	bool furia = false;               // com pouca vida ele perde o controle e bate mais forte até o fim do round
@@ -189,6 +189,7 @@ private:
 /* ---------- o que a luta pede para a tela e o som ---------- */
 enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura, outro = segundos */, Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, Congela, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana,
 	/* destruição do cenário, só nas cenas; tamanhos em metros, `tamanho` e `outro` são os dois últimos números de Saida::efeito */
+	Lava,        // fonte de lava: só rocha derretida, sem terra; tamanho = altura, outro = raio da boca
 	Geiser,      // coluna que jorra do chão; tamanho = altura, outro = raio da boca
 	Detritos,    // blocos grandes arrancados do chão; tamanho = lado médio do bloco, outro = quantos; `ate` = para onde voam (igual a `onde`: para todo lado)
 	Brasas,      // brasas e cinza subindo devagar; tamanho = raio da área, outro = quantas
@@ -238,14 +239,14 @@ struct Corpo
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras };
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori };
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
-enum class Deu { nada, acertou, defendeu, desviou };
+enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
 
-struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0, larg = 1; int n = 0; }; // cava: quando tira mais um pouco das pedras; larg: quantas vezes mais grosso que o comum
+struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0, larg = 1; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras; larg: quantas vezes mais grosso que o comum
 struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; double alcance = 15, angulo = 0, gelo = 0; };
-struct TrovaoE { uint64_t obj = 0; int fase = 0; V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
+struct TrovaoE { uint64_t obj = 0; int fase = 0; bool choque = false; /* o Chidori travado contra um raio ou outro Chidori */ V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
 class Partida;
 class Lutador;
@@ -260,6 +261,10 @@ public:
 	Deu receber(Pancada h);
 	void muda(Est e) { estado = e; t = 0; }
 	void pararRaio() { raio.reset(); laser.reset(); }
+	bool correndoChidori() const { return estado == Est::chidori && golpeT && golpeT->fase == 1; }
+	bool emChoque() const { return (raio && raio->choque) || (estado == Est::chidori && golpeT && golpeT->choque); }
+	/** um jato de lava do mapa destruído pegou: pouco dano, sem interromper nada e sem nunca nocautear. Devolve se queimou */
+	bool escaldar(double dano, const V& de);
 	V meio() const { return { pos.x, pos.y + cfg.altura * 0.6, pos.z }; }
 	V bocaKi();
 	double chao() const { return estado == Est::cine ? 0 : piso; } // a altura do que está debaixo dos pés: a terra ou o alto de uma pedra
@@ -282,6 +287,8 @@ public:
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
 	/** no choque de socos: mais um golpe rápido, que não tira vida */
 	void trocar(int k);
+	/** para onde vai o que a percepção joga para o lado; vinha: a direção em que chegava */
+	V paraOLado(const V& vinha) const;
 	/** quem venceu o choque de socos solta o golpe final */
 	void rematar();
 	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
@@ -307,6 +314,7 @@ public:
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
 	std::string zona = "corpo"; int torce = 1; bool varre = false; double piso = 0, tVarou = -9, tEsmagado = -9; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
+	double tDesvio = 9; int ladoDesvio = 1; // percepção: há quanto tempo jogou um poder para o lado e para qual
 
 private:
 	void mirar(double dt, double rapidez = 14);
@@ -339,7 +347,7 @@ private:
 	bool serPuxado(Lutador* de);
 	void queimar(double dt);
 	void rajada(bool rapida = false);
-	void atualizarTrovao(double dt);
+	void atualizarTrovao(double dt), atualizarChidori(double dt);
 	bool podeCortar() const;
 	void iniciarRaio();
 	void atualizarRaio(double dt);
@@ -357,13 +365,18 @@ private:
 	void enfurecer();
 	bool aguentar(const Pancada& h, double dano, const V& p);
 	void sentir(const Pancada& h);
+	/** a percepção tira um poder do caminho: gasta ki, mostra e devolve a direção nova. Cada vez vai para um lado */
+	V desviar(const V& vinha, double custa, bool leve = false);
+	/** o raio deste lutador bateu na percepção do rival? Então dobra para o lado em vez de acertar */
+	bool dobrarFeixe(FeixeE& r, double dt, bool bateu, V& pt);
+	void cavarDobra(const FeixeE& r, double raio, double forca);
 	void voarLonge(double dt, const Comandos& it);
 	void limites();
 	void fx(Fx f, const V& p, double tam = 1, double outro = 0, const char* cor = nullptr, const V& ate = V());
 	void tremor(double k);
 };
 
-struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1, larg = 1; bool fogo = false, laser = false, esfera = false, negro = false; uint64_t obj = 0; }; // negro: o fogo de quem está transformado
+struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1, larg = 1; bool fogo = false, laser = false, esfera = false, negro = false, desviado = false; uint64_t obj = 0; }; // desviado: a percepção já o jogou para o lado e ele não acerta mais ninguém. // negro: o fogo de quem está transformado
 
 /** rival controlado pelo computador: devolve os mesmos comandos que um jogador daria */
 class Rival
@@ -386,7 +399,7 @@ private:
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 /** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
-enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos };
+enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans };
 enum class RivalTreino { parado, defende, raio, luta };
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
@@ -434,7 +447,10 @@ public:
 	int vit[2] = { 0, 0 }, vitAlvo = 2, round = 1;
 	/** disputa de raios: pos vai de 0 (b ganha) a 1 (a ganha), mas acaba nos limites ou no fim do tempo, com quem estiver na frente. apertos: quantas vezes cada um já apertou, para o placar mostrar */
 	static constexpr double CHOQUE_LIMITE = 0.12, CHOQUE_TEMPO = 6;
-	struct { bool ativo = false; double pos = 0.5, t = 0, junta[2] = { 0, 0 }; int apertos[2] = { 0, 0 }; } choque;
+	struct { bool ativo = false; double pos = 0.5, t = 0, junta[2] = { 0, 0 }; int apertos[2] = { 0, 0 }; V p; double longe = 0; } choque; // p: onde as duas forças se encontram; longe: a distância entre os dois quando começou
+	/** o raio de q encostou no Chidori do rival: os dois travam */
+	bool segurarNaMao(Lutador& q);
+	void iniciarChoque();
 	/** choque de socos: os dois atacaram juntos e trocam golpes em alta velocidade. Aparece um botão por vez; quem errar ou demorar leva o golpe final.
 	    etapa: 0 preparo, 1 esperando o botão, 2 os dois acertaram. botao: 0 soco, 1 chute, 2 ki, 3 passo. resp: 0 nada ainda, 1 certo, 2 errado, 3 tarde. vence: 0 ou 1; -1 empate */
 	static constexpr int TROCA_PASSOS = 8; static constexpr double TROCA_PREPARO = 1.1;
@@ -443,6 +459,11 @@ public:
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
 
+	/** o mapa destruído pelo especial de quem está transformado: chão rachado em lava até o fim da luta, com jatos que machucam pouco. Atravessa os rounds; só comecar() devolve o mapa inteiro */
+	struct Jorro { V p; double t = 0, alt = 6, raio = 0.8; bool saiu = false, pegou[2] = { false, false }; }; // borbulha, jorra e só então queima
+	static constexpr double JORRO_AVISO = 0.9, JORRO_DURA = 0.7;
+	struct { bool ativo = false; V centro; double semente = 0, prox = 2.5, fundo = 0.3; int vez = 0; std::vector<Jorro> jorros; } lava;
+	void devastar(const V& centro);
 	void congelar(double s) { gelo = std::fmax(gelo, s); }
 	void nocaute(Lutador* quem, Lutador* de);
 	void iniciarCena(Lutador* a, Lutador* v);
@@ -482,6 +503,7 @@ private:
 	void iniciarProva();
 	void comandosDoTreino(Comandos* cmd, double dt);
 	void simular(double dt);
+	void passoLava(double dt);
 	void conversar();
 	double descansoTroca = 0; // para o choque de socos não virar rotina
 	bool podeTrocar() const;

@@ -112,6 +112,7 @@ void ADKRuina::Preparar(ADKArena* Arena)
 		UMaterialInterface* X = C->GetMaterial(i); FLinearColor V; if (!X || !X->GetVectorParameterValue(FHashedMaterialParameterInfo(FName("Buraco0")), V)) continue;
 		UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(X); Chaos.Add(M ? M : C->CreateDynamicMaterialInstance(i)); Achei++;
 	}
+	if (Arena->MatChaoFim) Chaos.Add(Arena->MatChaoFim); // o chão do mapa destruído também abre
 	if (!Achei) Faltando++; // sem isso o chão ficaria inteiro por cima da cratera
 }
 

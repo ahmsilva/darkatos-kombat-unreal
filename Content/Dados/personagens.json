@@ -66,7 +66,7 @@
    "velocidade": 1.06,
    "energia": 1.05,
    "golpes": "boris",
-   "raio": "Rugido Violeta",
+   "raio": "Chidori",
    "cor": "#8a3cff",
    "corRaio": "#7a2bff",
    "espada": true,
@@ -74,6 +74,7 @@
    "repouso": "maoNaEspada",
    "poderes": {
     "fogo": true,
+    "chidori": true,
     "trovao": "Passo do Trovão",
     "transformacao": "Olho da Tempestade"
    },

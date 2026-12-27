@@ -174,6 +174,7 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	else if (L->estado == dk::Est::ataque) Quer = FMath::Abs(Cima) > 12.f ? Cima * 0.8f : 0.f;
 	else if (L->estado == dk::Est::metralha) Quer = Cima * 0.8f;
 	else if (L->estado == dk::Est::trovao && L->golpeT && L->golpeT->fase == 1) Quer = Graus(L->golpeT->dir.y) * 0.7f;
+	else if (L->estado == dk::Est::chidori && L->golpeT && L->golpeT->fase) Quer = Graus(L->golpeT->dir.y) * 0.7f;
 	else if (L->raio && !L->cfg.olhos) Quer = L->raio->fogo ? Graus(L->raio->dir.y) * 0.85f : 0.f;
 	else if (L->estado == dk::Est::sopro) Quer = Cima * 0.7f;
 	else if (L->raio || L->laser) Quer = Graus((L->laser ? L->laser : L->raio)->dir.y) * 0.5f;
@@ -198,9 +199,9 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		if (Perdeu > 0.f || bNovoImpacto)
 		{
 			const dk::Lutador* O = L->alvo;
-			const bool bFogoOuRaio = O && (O->raio || O->laser || O->cfg.fogo || E(O->estado, { dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::especial, dk::Est::onda, dk::Est::negras }));
+			const bool bFogoOuRaio = O && (O->raio || O->laser || O->cfg.fogo || E(O->estado, { dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::especial, dk::Est::onda, dk::Est::negras, dk::Est::chidori }));
 			if (bFogoOuRaio) QueimadoVisual = FMath::Clamp(QueimadoVisual + FMath::Max(Perdeu / VidaMax * 1.6f, bNovoImpacto ? 0.14f : 0.f), 0.f, 1.f);
-			if (O && O->cfg.espada && !O->raio && O->estado != dk::Est::negras) CorteVisual = FMath::Clamp(CorteVisual + FMath::Max(Perdeu / VidaMax * 2.0f, bNovoImpacto ? 0.16f : 0.f), 0.f, 1.f);
+			if (O && O->cfg.espada && !O->raio && O->estado != dk::Est::negras && O->estado != dk::Est::chidori) CorteVisual = FMath::Clamp(CorteVisual + FMath::Max(Perdeu / VidaMax * 2.0f, bNovoImpacto ? 0.16f : 0.f), 0.f, 1.f);
 		}
 		if (QuerDano < 0.02f) { const float S = FMath::Exp(-DtLuta * 3.f); QueimadoVisual *= S; CorteVisual *= S; }
 	}
@@ -266,7 +267,7 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 {
 	using dk::Est;
 	const V3 Pes = Metros(GetActorLocation()), Meio = Pes + V3(0, 0, L->cfg.altura * 0.6); const FLinearColor Cor = DK::Cor(L->cfg.cor), CorR = DK::Cor(L->cfg.corRaio); ADKEfeitos& Fx = *Efeitos;
-	Raio(DtLuta); CalorDosOlhos(DtLuta); if (L->cfg.soberano) Majestade(Pes, DtLuta); else if (!L->cfg.transforma.empty()) Tempestade(Pes, DtLuta); if (L->fogoNegro > 0) Queimando(DtLuta); else FogoVisto = 0.f;
+	Raio(DtLuta); Chidori(DtLuta); CalorDosOlhos(DtLuta); if (L->cfg.soberano) Majestade(Pes, DtLuta); else if (!L->cfg.transforma.empty()) Tempestade(Pes, DtLuta); if (L->fogoNegro > 0) Queimando(DtLuta); else FogoVisto = 0.f;
 	if (const dk::Cena* C = L->jogo.cena.get())
 	{
 		if (!C->visivel[L->lado]) { AuraAgora = 0.f; return; }
@@ -600,7 +601,9 @@ void ADKLutador::Pose(float DtLuta)
 		FDKPose P = X.Pose(TEXT("defesa")); if (TGuarda < 0.38f) P = Seq(TEXT("bloqueio"), TGuarda); P.Rumo(X.Pose(AltGuarda > 0 ? TEXT("defesa_alta") : TEXT("defesa_baixa")), FMath::Abs(AltGuarda) * (TGuarda < 0.38f ? 0.6f : 1.f));
 		Poe(TEXT("defesa"), P, bGuardou ? 0.012f : 0.04f, bGuardou, 0.8f); break;
 	}
-	case Est::percepcao: { FDKPose P = X.Pose(TEXT("percepcao")); P[QuadrilX] += FMath::Sin(Relogio * 1.7f) * 5.f; P[QuadrilLado] += FMath::Sin(Relogio * 1.7f + 0.5f) * 3.f; P[TroncoGira] += FMath::Sin(Relogio * 1.1f) * 7.f; P[TroncoLado] -= FMath::Sin(Relogio * 1.7f) * 5.f; Poe(TEXT("percepcao"), P, 0.07f, false, 1.4f); break; }
+	case Est::percepcao: { FDKPose P = X.Pose(TEXT("percepcao")); P[QuadrilX] += FMath::Sin(Relogio * 1.7f) * 5.f; P[QuadrilLado] += FMath::Sin(Relogio * 1.7f + 0.5f) * 3.f; P[TroncoGira] += FMath::Sin(Relogio * 1.1f) * 7.f; P[TroncoLado] -= FMath::Sin(Relogio * 1.7f) * 5.f;
+		if (const float K = FMath::Exp(-FMath::Max(0.f, static_cast<float>(L->tDesvio) - 0.08f) * 7.f); K > 0.02f) { const int32 B = L->ladoDesvio > 0 ? PorLado : 0; P[BracoFrente + B] += 48.f * K; P[BracoAbre + B] += 46.f * K; P[Cotovelo + B] -= 8.f * K; } // o braço varre o poder para fora
+		Poe(TEXT("percepcao"), P, 0.07f, false, 1.4f); break; }
 	case Est::ki: if (!L->cfg.usaKi) // sem ki: um joelho e o punho no chão, a cabeça sobe com a barra; no ar, peito aberto e punhos fechados
 	{
 		const float Cheio = FMath::Clamp(static_cast<float>(L->ki / L->jogo.R.ki), 0.f, 1.f), Ergue = FMath::SmoothStep(0.f, 1.f, Cheio) * FMath::SmoothStep(0.3f, 1.f, static_cast<float>(T)); FDKPose P = X.Pose(bAr ? TEXT("concentra_ar") : TEXT("concentra_chao"));
@@ -668,6 +671,15 @@ void ADKLutador::Pose(float DtLuta)
 		else if (L->golpeT->fase == 1) { bNoChao = false; X.Mostra(TEXT("trovao1"), X.Pose(TEXT("trovao_corre")), 0.02f); }
 		else Poe(TEXT("trovao2"), Seq(TEXT("trovao_corta"), L->golpeT->t), 0.015f);
 		break;
+	case Est::chidori:
+	{
+		const dk::TrovaoE* G = L->golpeT.get(); const int32 Fase = G ? G->fase : 0; if (G && G->choque) { FDKPose P = X.Pose(TEXT("chidori_fura")); Treme(P, 2.f); Mira = 0.6f; TFogo = 0.f; Poe(TEXT("chidori3"), P, 0.03f); break; } // a mão segura o raio
+		if (Fase == 1) TFogo += DtLuta; else TFogo = 0.f;
+		if (Fase == 0) { FDKPose P = Seq(TEXT("chidori_carga"), T); Treme(P, 0.5f + 1.3f * T); Poe(TEXT("chidori0"), P, 0.05f); }
+		else if (Fase == 1) { FDKPose P = Seq(TEXT("chidori_corre"), TFogo); Treme(P, 0.8f); bNoChao = false; X.Mostra(TEXT("chidori1"), P, 0.03f); }
+		else { FDKPose P = Seq(TEXT("chidori_fura"), G->t); if (G->t < 0.35) Treme(P, 1.3f); Mira = 0.6f; Poe(TEXT("chidori2"), P, 0.012f); }
+		break;
+	}
 	case Est::agarrar: Poe(TEXT("agarra"), Seq(L->cfg.arrasta ? TEXT("bote_agarra_rosto") : TEXT("bote_agarra"), T), 0.035f); break;
 	case Est::agarrando: // o corpo do rival vai junto da mão esquerda (Pegar)
 	{
@@ -929,6 +941,7 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	case Est::negras: Duas(Mistura(TEXT("garra"), TEXT("punho"), tE * 2.f), 26.f, 1.f); break;
 	case Est::metralha: { const int32 l = L->maoAlt ? 0 : 1; Uma(l, M(TEXT("aberta")), 55.f, 0.8f); Uma(1 - l, M(TEXT("palma")), 40.f, 0.3f); break; }
 	case Est::trovao: Duas(M(TEXT("punho")), 34.f, 0.8f); if (L->cfg.espada && (!L->golpeT || L->golpeT->fase == 0)) { Uma(0, M(TEXT("espada")), 22.f, 0.9f); Uma(1, M(TEXT("bainha")), 22.f, 0.5f); } break; // a direita procura o cabo, a esquerda segura a bainha
+	case Est::chidori: Uma(1, Mistura(TEXT("garra"), TEXT("faca"), L->golpeT && L->golpeT->fase == 2 ? 1.f : 0.f), 40.f, 1.2f); Uma(0, M(L->golpeT && L->golpeT->fase == 0 ? TEXT("pega") : TEXT("punho")), 26.f, 0.8f); break; // a direita segura o pulso; no golpe a esquerda vira lança
 	case Est::agarrar: Uma(0, M(TEXT("punho")), 30.f, 0.4f); Uma(1, Mistura(TEXT("aberta"), TEXT("garra"), tE * 5.f), 34.f, 0.5f); break;
 	case Est::agarrando: Uma(0, M(TEXT("punho")), 36.f, 0.7f + SocoPreso()); Uma(1, L->cfg.arrasta ? Mistura(TEXT("garra"), TEXT("pega"), 0.45f) : M(TEXT("pega")), 44.f, 1.f); break;
 	case Est::laser: case Est::sopro: Duas(M(TEXT("punho")), 26.f, 0.8f); break;
@@ -1212,6 +1225,40 @@ void ADKLutador::CalorDosOlhos(float DtLuta)
 	if (Calor > 0.8f && Efeitos) for (int32 i = Vezes(0.35f, DtLuta); i > 0; i--) Efeitos->Brilho(Metros(Olho(FMath::RandBool() ? 1 : -1)) + Solto() * 0.02f, V3(0, 0, Ale(0.3f, 0.8f)) + Solto() * 0.25f, DK::Cor(L->cfg.corRaio), Ale(0.01f, 0.018f), Ale(0.2f, 0.4f)); // fagulhas que sobem da pele quente
 }
 
+/** o raio preso na mão esquerda: miolo branco, galhos azuis que chicoteiam para todo lado e procuram o chão */
+void ADKLutador::Chidori(float DtLuta)
+{
+	if (L->estado != dk::Est::chidori || !L->golpeT) { ForcaChidori = 0.f; return; }
+	const dk::TrovaoE& G = *L->golpeT; const float Cheio = FMath::SmoothStep(0.12f, static_cast<float>(L->jogo.R.raioCarga), static_cast<float>(T)), Quer = G.fase == 2 ? 1.25f * FMath::Clamp(1.f - (static_cast<float>(G.t) - 0.2f) / 0.3f, 0.f, 1.f) : G.fase == 1 ? 1.f : Cheio;
+	if (UDKAnim* TA = Cast<UDKAnim>(Malha->GetAnimInstance()); TA && G.fase == 0 && TA->bMao && TA->Esqueleto.Valido()) // a direita segura o pulso da esquerda
+	{
+		using E = FDKEsqueleto; E::FCorpo A; TA->Esqueleto.Resolver(TA->Mao, TA->Piso, A); FDKAlvo X; X.Punho = FMath::Lerp(A.L[E::MaoE], A.L[E::AnteE], 0.3) + FVector(-6, 3, 4); X.Peso = FMath::SmoothStep(0.12f, 0.3f, static_cast<float>(T)); TA->Alcancar(0, X);
+	}
+	ForcaChidori += (Quer - ForcaChidori) * DK::Amort(18.f, DtLuta); const float F = ForcaChidori; if (F < 0.02f) return;
+	static const FLinearColor Azul = DK::Cor("#3f94ff"), Claro = DK::Cor("#bfe2ff"); const FVector Mao = Osso("LeftHand") + (Osso("LeftHand") - Osso("LeftForeArm")).GetSafeNormal() * 9.0 * Escala; const V3 P = Metros(Mao); const float Chao = static_cast<float>(L->chao()), Pulsa = Ale(0.75f, 1.15f);
+	Efeitos->Ponto(P, Claro, 0.34f * F * Pulsa); Efeitos->Ponto(P, Azul, 1.05f * F * Pulsa); Efeitos->Luz(P, FVector3f(0.32f, 0.62f, 1.f), 26.f * F * Pulsa, 9.f); if (DtLuta <= 0.f) return;
+	if (G.choque) if (const dk::Lutador& O = *L->alvo; O.raio) // o raio do rival bate na mão e se abre em volta dele, em línguas que passam pelos lados
+	{
+		const V3 Vem(DK::Dir(O.raio->dir)); V3 Lado = FVector3f::CrossProduct(Vem, V3(0, 0, 1)).GetSafeNormal(1e-6f, V3(1, 0, 0)); const V3 Sobe = FVector3f::CrossProduct(Lado, Vem); const FLinearColor Dele = DK::Cor(O.cfg.corRaio);
+		for (int32 i = 0; i < 6; i++)
+		{
+			const float An = UE_TWO_PI * i / 6 + 0.35f * FMath::Sin(static_cast<float>(T) * 7.f + i * 2.1f), Abre = 0.75f + 0.18f * FMath::Sin(static_cast<float>(T) * 11.f + i * 1.7f); const V3 R = Lado * FMath::Cos(An) + Sobe * FMath::Sin(An);
+			if (R.Z < -0.6f && P.Z - Chao < 1.8f) continue; // a de baixo entraria no chão
+			Efeitos->Raio(P + R * 0.12f, (Vem + R * Abre).GetSafeNormal(), 5.f + 2.f * FMath::Sin(static_cast<float>(T) * 9.f + i), 0.15f, static_cast<float>(T), Dele, i * 0.17f, 0.f);
+		}
+		for (int32 i = Vezes(3.f, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.2f, 0.5f); Q.Larg = Ale(0.01f, 0.022f); Q.G = 5.f; Q.Brilho = 10.f; Efeitos->Fagulha(P, (Vem * 0.6f + Solto().GetSafeNormal()) * Ale(5.f, 14.f), FMath::RandBool() ? Dele : Claro, Q); }
+	}
+	auto Arco = [&](const V3& Ate, float Larg, float Dura) { Efeitos->Soltar(dk::Fx::Relampago, Mao, FVector(Ate) * 100.0, FMath::FRand() < 0.3f ? Claro : Azul, Larg, Dura); };
+	for (int32 i = Vezes(1.5f * F, DtLuta); i > 0; i--) Arco(P + Solto().GetSafeNormal() * Ale(0.25f, 0.85f) * (0.5f + 0.6f * F), Ale(0.012f, 0.028f), Ale(0.05f, 0.09f)); // o ouriço em volta da mão
+	if (P.Z - Chao < 1.6f) for (int32 i = Vezes(0.42f * F, DtLuta); i > 0; i--) // descarrega no chão
+	{
+		const V3 Q(P.X + Ale(-1.5f, 1.5f), P.Y + Ale(-1.5f, 1.5f), Chao + 0.03f); Arco(Q, Ale(0.018f, 0.034f), Ale(0.07f, 0.13f)); ADKEfeitos::FFagulhaOp O; O.Vida = Ale(0.2f, 0.5f); O.Larg = Ale(0.008f, 0.016f); O.G = 9.f; O.Brilho = 9.f;
+		for (int32 k = 0; k < 3; k++) Efeitos->Fagulha(Q, V3(Ale(-2.f, 2.f), Ale(-2.f, 2.f), Ale(1.5f, 4.5f)), Claro, O);
+	}
+	for (int32 i = Vezes(1.3f * F, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp O; O.Vida = Ale(0.12f, 0.32f); O.Larg = Ale(0.006f, 0.014f); O.G = 4.f; O.Brilho = 10.f; Efeitos->Fagulha(P, Solto().GetSafeNormal() * Ale(2.f, 7.f), Claro, O); }
+	if (G.fase == 0 && Cheio < 0.95f) for (int32 i = Vezes(0.6f, DtLuta); i > 0; i--) { const V3 De = Solto().GetSafeNormal(); Efeitos->Brilho(P + De * 1.3f, De * -5.f, Azul, 0.05f, 0.24f); } // a energia corre para a mão
+}
+
 /** raio forte (I) ou laser (K segurado), conforme verRaio() de src/lutador.js. Dos olhos saem dois feixes finos que se encontram na ponta; das mãos e da espada, um só, grosso */
 void ADKLutador::Raio(float DtLuta)
 {
@@ -1233,6 +1280,10 @@ void ADKLutador::Raio(float DtLuta)
 	if (R->larg > 1 && Comp > 0.f) FeixeSoberano(Meio, Fim, L->laser ? Larg * 0.21f : Larg * 0.8f, Tempo, DtLuta); // o mesmo feixe de sempre, cheio e muito mais grosso
 	else if (L->cfg.olhos) FeixeDosOlhos(Fim, Comp, Larg, Tempo);
 	else { const V3 D = Fim - Meio; Efeitos->Raio(Meio, Comp > 0 ? D : Dir, Comp > 0 ? D.Size() : 0.f, Larg, Tempo, Cor, Sorteio); }
+	if (R->refletiu && Comp > 0) // a percepção do rival dobra o raio para o lado
+	{
+		const V3 De = Metros(DK::Lugar(R->origR)); Efeitos->Raio(De, V3(DK::Dir(R->dirR)), R->compR, Larg * (L->cfg.olhos ? 0.16f : 0.9f), Tempo, Cor, Sorteio + 0.21f); if (DtLuta > 0.f) Efeitos->Brilho(De, V3::ZeroVector, FLinearColor::White, L->laser ? 0.7f : 1.8f, 0.07f);
+	}
 	if (L->laser && R->solo && Comp > 0) for (int32 i = Vezes(1.f / 6.f, DtLuta); i > 0; i--) Efeitos->Pedra(Fim, 1, 0.5f, 6.f);
 }
 

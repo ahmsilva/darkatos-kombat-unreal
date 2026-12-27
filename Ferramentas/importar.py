@@ -456,7 +456,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -804,7 +804,7 @@ def materiais_das_arvores():
     corte = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 0)
     corte.set_editor_property('description', 'M_Tronco Corte')
     corte.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    corte.set_editor_property('code', 'float r = length(UV0 - 0.5) * 14.0; float anel = 0.86 + 0.14 * sin(r * 6.2831853 + sin(r * 2.3) * 1.4); float3 madeira = float3(0.55, 0.38, 0.21) * anel; return lerp(madeira, Casca, saturate((VcA - 0.45) * 20.0));')
+    corte.set_editor_property('code', 'float2 d = UV0 - 0.5; float rn = saturate(length(d) * 2.0); float ang = atan2(d.y, d.x); float anel = 0.84 + 0.16 * sin(rn * 38.0 + sin(ang * 5.0 + rn * 9.0) * 1.4); float fibra = 0.90 + 0.10 * sin(ang * 34.0 + rn * 18.0) * sin(rn * 22.0); float3 miolo = float3(0.68, 0.54, 0.34); float3 borda = float3(0.32, 0.20, 0.10); float3 madeira = lerp(miolo, borda, smoothstep(0.52, 0.96, rn)) * anel * fibra; return lerp(madeira, Casca, saturate((VcA - 0.45) * 20.0));')
     ligas_corte = [('Casca', cor_tex, 'RGB'), ('VcA', vc, 'A'), ('UV0', uv0, '')]
     ini_corte = []
     for n, _, _ in ligas_corte:
@@ -815,10 +815,14 @@ def materiais_das_arvores():
     for n, x, s in ligas_corte:
         if not MEL.connect_material_expressions(x, s, corte, n):
             erros.append(f'M_Tronco: não liguei {n}')
+    asp_corte = MEL.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -400, 560)
+    MEL.connect_material_expressions(constante(m, 0.78), '', asp_corte, 'A')
+    MEL.connect_material_expressions(orm_tex, 'G', asp_corte, 'B')
+    MEL.connect_material_expressions(vc, 'A', asp_corte, 'Alpha')
     if not (
         MEL.connect_material_property(corte, '', PROP.MP_BASE_COLOR)
         and MEL.connect_material_property(norm_tex, 'RGB', PROP.MP_NORMAL)
-        and MEL.connect_material_property(orm_tex, 'G', PROP.MP_ROUGHNESS)
+        and MEL.connect_material_property(asp_corte, '', PROP.MP_ROUGHNESS)
         and MEL.connect_material_property(orm_tex, 'R', PROP.MP_AMBIENT_OCCLUSION)
     ):
         erros.append('M_Tronco: falha ao ligar PBR')
@@ -870,6 +874,24 @@ def materiais_das_arvores():
 
 def material_do_ceu():
     hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+
+
+def materiais_do_fim():
+    """o planeta destruído, que fica no lugar da arena depois do especial de quem está transformado"""
+    COR = PROP.MP_BASE_COLOR
+    solido = [('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)]
+    rocha = [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')]
+    def fecha(nome, m, brilho):
+        MEL.connect_material_property(constante(m, brilho), '', PROP.MP_SPECULAR)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
+    m, _ = hlsl('M_Chao_Fim', ['buraco', 'fim', 'chao_fim'], ['Lugar', 'T'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha, cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    fecha('M_Chao_Fim', m, 0.2)
+    m, _ = hlsl('M_Mar_Fim', ['fim', 'mar_fim'], ['Lugar', 'T', 'Fundo'], solido, liga=COR, tangent_space_normal=False)
+    fecha('M_Mar_Fim', m, 0.15)
+    m, _ = hlsl('M_Montanhas_Fim', ['fim', 'monte_fim'], ['Lugar', 'Face', 'T'], solido, [('tA', 'T_Paredao'), ('tAn', 'T_Paredao_N')], dict(Escala=0.022, Tam=1.0), antes='float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);', liga=COR, tangent_space_normal=False)
+    fecha('M_Montanhas_Fim', m, 0.2)
+    hlsl('M_Ceu_Fim', ['fim', 'ceu_fim'], ['Lugar', 'Meio', 'T'], antes='float Medindo = View.RenderingReflectionCaptureMask;', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
 def material_do_raio():
@@ -1124,6 +1146,11 @@ if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar 
         MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
         MEL.recompile_material(m)
         E.save_asset('/Game/Materiais/' + nome)
+    material_do_capim()
+    pele_do_boris()
+    pele_do_raff()
+if {'fim', 'materiais', 'efeitos'} & set(partes):  # o planeta destruído
+    materiais_do_fim()
 if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:

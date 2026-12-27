@@ -163,8 +163,8 @@ void ADKArvores::ConstruirFatia(
 				const int32 i1 = i0 + 1;
 				const int32 i2 = i0 + Cols;
 				const int32 i3 = i2 + 1;
-				T0.Add(i0); T0.Add(i2); T0.Add(i1);
-				T0.Add(i1); T0.Add(i2); T0.Add(i3);
+				T0.Add(i0); T0.Add(i1); T0.Add(i2);
+				T0.Add(i1); T0.Add(i3); T0.Add(i2);
 			}
 		}
 		auto AddTampa = [&](int32 Anel, bool bCima)
@@ -263,11 +263,11 @@ void ADKArvores::ConstruirFatia(
 		C->CreateMeshSection_LinearColor(0, V0, T0, N0, U00, U01, TArray<FVector2D>(), TArray<FVector2D>(), K0, TArray<FProcMeshTangent>(), false);
 	}
 
-	// ---- Seção 1: 11–14 folhas de coqueiro (fronds) 3D arqueadas em 2 camadas (M_Folha) ----
+	// ---- Seção 1: 14–16 folhas de coqueiro (fronds) 3D arqueadas em 3 camadas (M_Folha) ----
 	if (bComCopa && A.Palmas.Num())
 	{
 		const FVector Topo = CentroTronco(A, A.HTronco);
-		constexpr int32 Segs = 8; // 8 segmentos ao longo do comprimento x 3 colunas em "V" invertido
+		constexpr int32 Segs = 10; // 10 segmentos suaves ao longo do comprimento x 3 colunas em "V" invertido
 		TArray<FVector> V1, N1; TArray<FVector2D> U10, U11; TArray<FLinearColor> K1; TArray<int32> T1;
 		V1.Reserve(A.Palmas.Num() * (Segs + 1) * 3);
 		T1.Reserve(A.Palmas.Num() * Segs * 12);
@@ -404,39 +404,55 @@ void ADKArvores::Montar(const dk::Partida& P)
 			A.Cocos.Add(Co);
 		}
 
-		// 11 a 14 folhas de coqueiro (fronds) em 2 camadas limpas (inferior aberta + superior erguida ao sol)
-		const int32 NumInf = Rng.RandRange(6, 7);
-		const int32 NumSup = Rng.RandRange(5, 7);
-		A.Palmas.Reserve(NumInf + NumSup);
+		// 14 a 16 folhas de coqueiro (fronds) em 3 camadas naturais (externas longas, médias, topo ao sol)
+		const int32 NumExt = Rng.RandRange(5, 6);
+		const int32 NumMed = Rng.RandRange(5, 6);
+		const int32 NumTop = 4;
+		A.Palmas.Reserve(NumExt + NumMed + NumTop);
 
-		for (int32 i = 0; i < NumInf; i++)
+		for (int32 i = 0; i < NumExt; i++)
 		{
 			FPalma F;
-			F.Azimute = A.Giro + (static_cast<float>(i) / NumInf) * UE_TWO_PI + Rng.FRandRange(-0.18f, 0.18f);
-			F.ElevIni = Rng.FRandRange(0.22f, 0.44f);
-			F.Comp = Rng.FRandRange(3.8f, 5.2f);
-			F.Larg = Rng.FRandRange(1.65f, 2.30f);
-			F.Queda = Rng.FRandRange(1.55f, 2.25f);
+			F.Azimute = A.Giro + (static_cast<float>(i) / NumExt) * UE_TWO_PI + Rng.FRandRange(-0.18f, 0.18f);
+			F.ElevIni = Rng.FRandRange(0.16f, 0.38f);
+			F.Comp = Rng.FRandRange(4.6f, 6.2f);
+			F.Larg = Rng.FRandRange(1.75f, 2.35f);
+			F.Queda = Rng.FRandRange(1.85f, 2.65f);
 			F.Rolagem = Rng.FRandRange(-0.18f, 0.18f);
 			F.Fase = Rng.FRandRange(0.f, 1.f);
-			F.DeslocZ = Rng.FRandRange(-0.18f, 0.02f);
-			F.CorBase = FLinearColor(0.48f, 0.66f, 0.36f, 1.f);
-			F.CorPonta = FLinearColor(0.84f, 0.96f, 0.66f, 1.f);
+			F.DeslocZ = Rng.FRandRange(-0.22f, -0.04f);
+			F.CorBase = FLinearColor(0.45f, 0.64f, 0.34f, 1.f);
+			F.CorPonta = FLinearColor(0.82f, 0.95f, 0.64f, 1.f);
 			A.Palmas.Add(F);
 		}
-		for (int32 i = 0; i < NumSup; i++)
+		for (int32 i = 0; i < NumMed; i++)
 		{
 			FPalma F;
-			F.Azimute = A.Giro + (static_cast<float>(i) + 0.5f) / NumSup * UE_TWO_PI + Rng.FRandRange(-0.20f, 0.20f);
-			F.ElevIni = Rng.FRandRange(0.58f, 0.96f);
-			F.Comp = Rng.FRandRange(3.4f, 4.7f);
-			F.Larg = Rng.FRandRange(1.50f, 2.10f);
-			F.Queda = Rng.FRandRange(0.95f, 1.55f);
-			F.Rolagem = Rng.FRandRange(-0.14f, 0.14f);
+			F.Azimute = A.Giro + (static_cast<float>(i) + 0.45f) / NumMed * UE_TWO_PI + Rng.FRandRange(-0.18f, 0.18f);
+			F.ElevIni = Rng.FRandRange(0.45f, 0.72f);
+			F.Comp = Rng.FRandRange(4.0f, 5.4f);
+			F.Larg = Rng.FRandRange(1.65f, 2.15f);
+			F.Queda = Rng.FRandRange(1.25f, 1.85f);
+			F.Rolagem = Rng.FRandRange(-0.15f, 0.15f);
 			F.Fase = Rng.FRandRange(0.f, 1.f);
-			F.DeslocZ = Rng.FRandRange(0.05f, 0.26f);
-			F.CorBase = FLinearColor(0.58f, 0.78f, 0.44f, 1.f);
-			F.CorPonta = FLinearColor(0.96f, 1.05f, 0.76f, 1.f);
+			F.DeslocZ = Rng.FRandRange(-0.02f, 0.14f);
+			F.CorBase = FLinearColor(0.54f, 0.74f, 0.40f, 1.f);
+			F.CorPonta = FLinearColor(0.92f, 1.02f, 0.72f, 1.f);
+			A.Palmas.Add(F);
+		}
+		for (int32 i = 0; i < NumTop; i++)
+		{
+			FPalma F;
+			F.Azimute = A.Giro + (static_cast<float>(i) + 0.25f) / NumTop * UE_TWO_PI + Rng.FRandRange(-0.22f, 0.22f);
+			F.ElevIni = Rng.FRandRange(0.80f, 1.15f);
+			F.Comp = Rng.FRandRange(3.0f, 4.2f);
+			F.Larg = Rng.FRandRange(1.35f, 1.85f);
+			F.Queda = Rng.FRandRange(0.65f, 1.10f);
+			F.Rolagem = Rng.FRandRange(-0.12f, 0.12f);
+			F.Fase = Rng.FRandRange(0.f, 1.f);
+			F.DeslocZ = Rng.FRandRange(0.12f, 0.30f);
+			F.CorBase = FLinearColor(0.62f, 0.82f, 0.48f, 1.f);
+			F.CorPonta = FLinearColor(0.98f, 1.06f, 0.78f, 1.f);
 			A.Palmas.Add(F);
 		}
 
@@ -827,7 +843,12 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 		if (M) M->SetVectorParameterValue("Vento", ParamVento);
 	}
 
-	const bool bLonge = P.cena && P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite;
+	const bool bLonge = P.cena && ((P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite) || P.cena->cratera.ativa); // a cratera toma o lugar da ilha
+	if (P.lava.ativo && (Folhas.Num() || Caidas.Num() || Arvores.ContainsByPredicate([](const FArvore& A) { return A.bEmPe || A.TocoZ > 0.f; }))) // o fogo levou tudo: nem toco sobra
+	{
+		while (Caidas.Num()) LiberarCaida(Caidas.Num() - 1); Folhas.Reset();
+		for (FArvore& A : Arvores) { A.bEmPe = false; A.TocoZ = 0.f; if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx]) CompsArvores[A.CompIdx]->ClearAllMeshSections(); }
+	}
 	for (const FArvore& A : Arvores)
 	{
 		if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx])
@@ -934,6 +955,31 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 						{
 							QuebrarArvore(A, FMath::Clamp(static_cast<float>(PosU.Z) + 0.9f, 0.7f, A.HTronco * 0.70f), VelU, 1.35f);
 						}
+					}
+				}
+			}
+			// 2f. Colisão sólida dos coqueiros (e tocos) com os lutadores: impede atravessar o tronco
+			if (L->estado != dk::Est::cine)
+			{
+				for (const FArvore& A : Arvores)
+				{
+					const float H = A.bEmPe ? A.HTronco : A.TocoZ;
+					if (H <= 0.1f || L->pos.y >= static_cast<double>(H) + 0.25) continue;
+					const float ZAtual = FMath::Clamp(static_cast<float>(L->pos.y), 0.f, H);
+					const FVector Centro = A.BaseM + CentroTronco(A, ZAtual);
+					const double Dx = L->pos.x - Centro.X;
+					const double Dz = L->pos.z - Centro.Y;
+					const double MinDist = static_cast<double>(RaioTronco(A, ZAtual)) + 0.60;
+					const double Dist2 = Dx * Dx + Dz * Dz;
+					if (Dist2 < MinDist * MinDist)
+					{
+						const double Dist = FMath::Sqrt(Dist2);
+						const double Nx = Dist > 1e-4 ? Dx / Dist : 1.0;
+						const double Nz = Dist > 1e-4 ? Dz / Dist : 0.0;
+						L->pos.x = Centro.X + Nx * MinDist;
+						L->pos.z = Centro.Y + Nz * MinDist;
+						const double Vn = L->vel.x * Nx + L->vel.z * Nz;
+						if (Vn < 0.0) { L->vel.x -= Nx * Vn; L->vel.z -= Nz * Vn; }
 					}
 				}
 			}

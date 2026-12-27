@@ -63,6 +63,8 @@ public:
 	/* destruição do cenário. Cor viva ou preta = lava ou energia, que ilumina o resto; cor apagada = só terra */
 	/** coluna que jorra do chão até a altura Alt, por uma boca de raio Raio */
 	void Geiser(const V3& P, const FLinearColor& Cor, float Alt, float Raio);
+	/** fonte de lava: gotas que sobem em pulsos, esticam, esfriam e respingam no chão */
+	void Lava(const V3& P, const FLinearColor& Cor, float Alt, float Raio);
 	/** blocos grandes, que quicam e assentam; Ate igual a P = para todo lado */
 	void Detritos(const V3& P, const V3& Ate, const FLinearColor& Cor, float Lado, int32 N);
 	void Brasas(const V3& P, const FLinearColor& Cor, float Raio, int32 N);
@@ -171,5 +173,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grandes;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Gelos;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> ChaoGelado;
-	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 780, MaxBlocos = 120, MaxCacos = 210, MaxFontes = 10;
+	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 2400, MaxLascas = 780, MaxBlocos = 120, MaxCacos = 210, MaxFontes = 24;
 };

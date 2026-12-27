@@ -61,8 +61,8 @@ float3 n = normalize(Face + float3(0.0, 0.0, 1e-4));
 // Empurrao direcional claro acompanhando N/S/L/O (mais forte a sotavento) + ondulacao organica do tecido
 float sotavento = 0.68 + 0.32 * saturate(dot(n, dir) * 0.5 + 0.5);
 float fatorPeca = 0.45 + 0.85 * saia + 0.42 * camisa + 0.35 * calca + 0.42 * gola;
-float ampVento = (vSuave * 0.85 + rajada * 0.75) * (0.55 + 0.55 * saia + 0.32 * camisa + 0.28 * calca + 0.32 * gola);
-float empurrao = (vSuave * 1.35 + rajada * 1.20) * fatorPeca * sotavento;
+float ampVento = (vSuave * 1.06 + rajada * 0.94) * (0.55 + 0.55 * saia + 0.32 * camisa + 0.28 * calca + 0.32 * gola);
+float empurrao = (vSuave * 1.69 + rajada * 1.50) * fatorPeca * sotavento;
 float3 movVento = dir * (empurrao + ondaTotal * ampVento * 0.58)
                 + dirLat * (ondaSec * ampVento * 0.26)
                 + n * (ondaTotal * ampVento * 0.48);
@@ -75,8 +75,8 @@ float3 movKi = (dir * (0.50 * chicote) + dirLat * (0.35 * chicote) + n * (1.05 *
 
 float3 desloc = movVento + movKi;
 
-// Limite dinamico em cm: suave na brisa (~2.4 cm), bem legivel em rajadas (~4.2 cm), brusco e dramatico no Ki (~6.2 cm)
-float limite = lerp(lerp(2.4, 4.2, rajada), 6.2, kiCurva);
+// Limite dinamico em cm: expressivo na brisa (~3.0 cm), bem legivel em rajadas (~5.2 cm), brusco e dramatico no Ki (~6.4 cm)
+float limite = lerp(lerp(3.0, 5.2, rajada), 6.4, kiCurva);
 float mag = length(desloc);
 if (mag > limite) desloc *= limite / mag;
 return desloc * peso;
