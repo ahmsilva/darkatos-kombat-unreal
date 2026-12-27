@@ -6,5 +6,6 @@
 - `escolha_boris.ogg`: música da seleção do Boris. "Sasuke's Theme" (Toshio Masuda, de Naruto), a partir de 0:08, de um arquivo enviado pelo André.
 - `entrada_boris.ogg`: música da entrada do Boris. "Girei", o tema do Pain (Naruto Shippuden), quase inteira, de um arquivo enviado pelo André.
 - `ultimate_boris.ogg`: música do ultimate do Boris. "akatsuki theme" (Naruto Shippuden), só a primeira parte (0:01 a 1:28), de um arquivo enviado pelo André.
+- `batalha_rock.ogg`: "Boss Battle #8 Metal" (nene), OpenGameArt.org (CC0 Public Domain) — https://opengameart.org/content/boss-battle-8-metal
 
 As do Dedos e as do Boris são faixas comerciais protegidas por direitos autorais: não publique o jogo com elas sem licença.

@@ -2,6 +2,7 @@
 #include "DKPonte.h"
 #include "DKVento.h"
 #include "Regras/Cena.h"
+#include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -16,15 +17,118 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundWave.h"
 
 namespace
 {
 	constexpr float ForcaSol = 2.6f, ForcaCeu = 1.25f;
 	FLinearColor Hex(const char* H) { return DK::Cor(H); }
 	const char* const CorDoChao = "#8a8468"; // a luz que volta do chão
+
+	/** gera árvores estilizadas/realistas ao redor da borda da ilha (raio 44–66 m), sem atrapalhar a câmera nem o combate no centro */
+	void FazerArvores(UProceduralMeshComponent* Comp)
+	{
+		TArray<FVector> Pos, Norm; TArray<FVector2D> UVs; TArray<FLinearColor> Cores; TArray<int32> Tris;
+		FRandomStream Sorte(4207);
+		constexpr int32 TotalArvores = 32;
+		Pos.Reserve(TotalArvores * 220); Norm.Reserve(TotalArvores * 220); UVs.Reserve(TotalArvores * 220); Cores.Reserve(TotalArvores * 220); Tris.Reserve(TotalArvores * 960);
+
+		for (int32 a = 0; a < TotalArvores; a++)
+		{
+			const float Ang = (a + Sorte.FRandRange(-0.30f, 0.30f)) * (UE_TWO_PI / TotalArvores);
+			const float RaioIlha = Sorte.FRandRange(44.f, 66.f);
+			const FVector Base(FMath::Cos(Ang) * RaioIlha, FMath::Sin(Ang) * RaioIlha, -0.35f); // metros; raiz levemente enterrada
+			const float H = Sorte.FRandRange(7.8f, 13.6f); // altura total em metros
+			const float HTronco = H * Sorte.FRandRange(0.56f, 0.66f);
+			const FVector2D Inclina(Sorte.FRandRange(-0.35f, 0.35f), Sorte.FRandRange(-0.35f, 0.35f));
+
+			// variação de casca (marrom) e folhagem (verdes naturais em espaço linear)
+			const float TomCasca = Sorte.FRandRange(0.82f, 1.18f);
+			const FLinearColor CascaBase(0.085f * TomCasca, 0.050f * TomCasca, 0.028f * TomCasca, 1.f);
+			const FLinearColor CascaTopo(0.135f * TomCasca, 0.084f * TomCasca, 0.048f * TomCasca, 1.f);
+			const float TomFolha = Sorte.FRandRange(0.78f, 1.24f);
+			const float Quente = Sorte.FRandRange(-0.015f, 0.020f);
+			const FLinearColor FolhaEscura(FMath::Max(0.015f, (0.026f + Quente) * TomFolha), 0.072f * TomFolha, 0.016f * TomFolha, 1.f);
+			const FLinearColor FolhaClara(FMath::Max(0.025f, (0.070f + Quente) * TomFolha), 0.175f * TomFolha, 0.028f * TomFolha, 1.f);
+
+			// 1) Tronco afunilado com leve curvatura orgânica (UV.x = 0, UV.y = altura normalizada 0..1)
+			constexpr int32 SegT = 7, AneisT = 4;
+			const float FracZ[AneisT] = { 0.f, 0.22f, 0.62f, 1.f };
+			const float FracR[AneisT] = { 0.050f, 0.032f, 0.023f, 0.012f };
+			const int32 T0 = Pos.Num();
+			for (int32 r = 0; r < AneisT; r++)
+			{
+				const float S = FracZ[r], Z = S * HTronco, Raio = H * FracR[r];
+				const FVector Centro = Base + FVector(Inclina.X * S * S, Inclina.Y * S * S, Z);
+				const FLinearColor Cor = FMath::Lerp(CascaBase, CascaTopo, S);
+				const float Uy = FMath::Clamp(Z / H, 0.f, 1.f);
+				for (int32 s = 0; s <= SegT; s++)
+				{
+					const float Th = s * (UE_TWO_PI / SegT);
+					const FVector Dir(FMath::Cos(Th), FMath::Sin(Th), 0.f);
+					Pos.Add((Centro + Dir * Raio) * 100.0);
+					Norm.Add(Dir);
+					UVs.Add(FVector2D(0.f, Uy));
+					Cores.Add(Cor);
+				}
+			}
+			for (int32 r = 0; r + 1 < AneisT; r++) for (int32 s = 0; s < SegT; s++)
+			{
+				const int32 A = T0 + r * (SegT + 1) + s, B = A + (SegT + 1);
+				Tris.Append({ A, B, A + 1, B, B + 1, A + 1 });
+			}
+
+			// 2) Copa em camadas orgânicas (4 a 5 blocos de folhagem irregulares, UV.x = 1, UV.y = altura 0..1)
+			const FVector TopoTronco = Base + FVector(Inclina.X, Inclina.Y, HTronco);
+			const int32 Camadas = Sorte.RandRange(4, 5);
+			for (int32 c = 0; c < Camadas; c++)
+			{
+				const bool bTopo = (c == Camadas - 1);
+				const float AngC = c * 2.39996f + Sorte.FRandRange(-0.35f, 0.35f);
+				const float OffR = bTopo ? Sorte.FRandRange(0.f, H * 0.05f) : Sorte.FRandRange(H * 0.08f, H * 0.21f);
+				const float OffZ = bTopo ? H * Sorte.FRandRange(0.24f, 0.30f) : H * Sorte.FRandRange(0.02f, 0.22f);
+				const FVector CentroC = TopoTronco + FVector(FMath::Cos(AngC) * OffR, FMath::Sin(AngC) * OffR, OffZ);
+				const float RX = H * Sorte.FRandRange(bTopo ? 0.19f : 0.21f, bTopo ? 0.28f : 0.33f);
+				const float RY = RX * Sorte.FRandRange(0.86f, 1.14f);
+				const float RZ = RX * Sorte.FRandRange(0.56f, 0.78f);
+
+				constexpr int32 SegC = 8, AneisC = 4;
+				const int32 C0 = Pos.Num();
+				for (int32 r = 0; r <= AneisC; r++)
+				{
+					const float V = float(r) / AneisC; // 0 = fundo da copa, 1 = topo
+					const float Phi = (V - 0.5f) * UE_PI;
+					const float CosP = FMath::Cos(Phi), SinP = FMath::Sin(Phi);
+					for (int32 s = 0; s <= SegC; s++)
+					{
+						const int32 sMod = s % SegC;
+						const float Th = sMod * (UE_TWO_PI / SegC);
+						const float Ruido = 0.84f + 0.30f * FMath::Abs(FMath::Sin(Th * 3.f + c * 1.7f + a * 0.9f + V * 4.1f));
+						const FVector DirLocal(CosP * FMath::Cos(Th), CosP * FMath::Sin(Th), SinP);
+						const FVector P = CentroC + FVector(DirLocal.X * RX * Ruido, DirLocal.Y * RY * Ruido, DirLocal.Z * RZ * Ruido);
+						const float Uy = FMath::Clamp((P.Z - Base.Z) / H, 0.f, 1.f);
+						Pos.Add(P * 100.0);
+						Norm.Add((DirLocal + FVector(0.f, 0.f, 0.35f)).GetSafeNormal());
+						UVs.Add(FVector2D(1.f, Uy));
+						Cores.Add(FMath::Lerp(FolhaEscura, FolhaClara, FMath::Clamp(V * 0.85f + 0.15f * Uy, 0.f, 1.f)));
+					}
+				}
+				for (int32 r = 0; r < AneisC; r++) for (int32 s = 0; s < SegC; s++)
+				{
+					const int32 A = C0 + r * (SegC + 1) + s, B = A + (SegC + 1);
+					Tris.Append({ A, B, A + 1, B, B + 1, A + 1 });
+				}
+			}
+		}
+
+		Comp->CreateMeshSection_LinearColor(0, Pos, Tris, Norm, UVs, Cores, TArray<FProcMeshTangent>(), false);
+	}
 }
 
 ADKArena::ADKArena()
@@ -38,6 +142,8 @@ ADKArena::ADKArena()
 	Chao = Peca(TEXT("Chao"), false); Mar = Peca(TEXT("Mar"), false); Mar->SetReceivesDecals(false); Montanhas = Peca(TEXT("Montanhas"), false); Montanhas->SetReceivesDecals(false);
 	Mar->SetRelativeLocation(FVector(0, 0, -400)); Mar->SetRelativeScale3D(FVector(1780, 1780, 1));
 	Capim = CreateDefaultSubobject<UInstancedStaticMeshComponent>("Capim"); Capim->SetupAttachment(RootComponent); Capim->SetCollisionEnabled(ECollisionEnabled::NoCollision); Capim->SetCastShadow(false); Capim->SetReceivesDecals(false); Capim->bAffectDistanceFieldLighting = false; Capim->bAffectDynamicIndirectLighting = false;
+	Arvores = CreateDefaultSubobject<UProceduralMeshComponent>("Arvores"); Arvores->SetupAttachment(RootComponent); Arvores->SetCollisionEnabled(ECollisionEnabled::NoCollision); Arvores->SetCastShadow(true); Arvores->SetReceivesDecals(false); Arvores->bAffectDistanceFieldLighting = false; Arvores->bAffectDynamicIndirectLighting = false; Arvores->SetBoundsScale(1.25f);
+	SomVento = CreateDefaultSubobject<UAudioComponent>("SomVento"); SomVento->SetupAttachment(RootComponent); SomVento->bAutoActivate = false; SomVento->bIsUISound = true; SomVento->bAllowSpatialization = false;
 
 	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable);
 	Sol->SetRelativeRotation(FVector(-45, -35, -60).Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(Hex("#fff1d0"));
@@ -69,6 +175,22 @@ void ADKArena::BeginPlay()
 	Vestir(Chao, DK::Forma(TEXT("SM_Chao")), TEXT("M_Chao")); MatChao = Chao->CreateDynamicMaterialInstance(0); Vestir(Montanhas, DK::Forma(TEXT("SM_Montanhas")), TEXT("M_Montanhas")); Vestir(Capim, DK::Forma(TEXT("SM_Tufo")), TEXT("M_Capim"));
 	MatCapim = Capim->CreateDynamicMaterialInstance(0);
 	if (MatCapim) { const FVector3f V = DKVento::Vetor(); MatCapim->SetVectorParameterValue("Vento", FLinearColor(V.X, V.Y, V.Z, DKVento::Forca())); }
+	FazerArvores(Arvores);
+	if (UMaterialInterface* M = DK::Material(TEXT("M_Arvore")))
+	{
+		Arvores->SetMaterial(0, M);
+		MatArvore = Arvores->CreateDynamicMaterialInstance(0);
+		if (MatArvore) { const FVector3f V = DKVento::Vetor(); MatArvore->SetVectorParameterValue("Vento", FLinearColor(V.X, V.Y, V.Z, DKVento::Forca())); }
+	}
+	const FString PacoteVento = TEXT("/Game/Sons/vento_arvores_laco");
+	if (FPackageName::DoesPackageExist(PacoteVento))
+	{
+		if (USoundBase* S = LoadObject<USoundBase>(nullptr, *(PacoteVento + TEXT(".vento_arvores_laco"))))
+		{
+			if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true;
+			SomVento->SetSound(S); VolVento = 0.08f; SomVento->SetVolumeMultiplier(VolVento); SomVento->Play();
+		}
+	}
 	if (DK::Material(TEXT("M_Nevoa"))) { Vestir(Bruma, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), TEXT("M_Nevoa")); MatBruma = Bruma->CreateDynamicMaterialInstance(0); } else Faltando++; // sem o material a caixa apareceria inteira: fica sem forma
 	if (UMaterialInterface* M = DK::Material(TEXT("M_Imagem"))) Imagem->Settings.AddBlendable(M, 1.f); else Faltando++;
 
@@ -114,7 +236,18 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 	if (const UWorld* W = GetWorld())
 	{
 		DKVento::Atualizar(W->GetTimeSeconds(), Agora.Escuro);
-		if (MatCapim) { const FVector3f V = DKVento::Vetor(); MatCapim->SetVectorParameterValue("Vento", FLinearColor(V.X, V.Y, V.Z, DKVento::Forca())); }
+		const FVector3f V = DKVento::Vetor(); const float F = DKVento::Forca(); const FLinearColor ParamVento(V.X, V.Y, V.Z, F);
+		if (MatCapim) MatCapim->SetVectorParameterValue("Vento", ParamVento);
+		if (MatArvore) MatArvore->SetVectorParameterValue("Vento", ParamVento);
+		if (SomVento && SomVento->Sound)
+		{
+			const bool bAtivo = Nevoa->IsVisible() && Arvores->IsVisible();
+			const float K = FMath::Clamp((F - 0.3f) / 1.7f, 0.f, 1.f);
+			const float Alvo = bAtivo ? FMath::Lerp(0.05f, 0.24f, K) : 0.f;
+			VolVento += (Alvo - VolVento) * DK::Amort(4.f, FMath::Min(W->GetDeltaSeconds(), 0.1f));
+			SomVento->SetVolumeMultiplier(VolVento);
+			SomVento->SetPitchMultiplier(FMath::Lerp(0.92f, 1.16f, K));
+		}
 	}
 	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco;
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
@@ -175,6 +308,7 @@ void ADKArena::Luz(const dk::Cena* C, float Breu)
 	Acender();
 	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
 	if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
-	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim }) X->SetVisibility(bIlha); // a cratera de DKCena toma o lugar de tudo
+	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim, Arvores }) X->SetVisibility(bIlha); // a cratera de DKCena toma o lugar de tudo
 	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
+	if (SomVento && bFora) { VolVento = 0.f; SomVento->SetVolumeMultiplier(0.f); }
 }

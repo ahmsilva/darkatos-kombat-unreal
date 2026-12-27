@@ -115,7 +115,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	Reiniciar();
 }
 
-void ADKLutador::Reiniciar() { Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = TErgue = TFreia = 9.f; VelPico = 0.f; PoderOlho = Sangue = FogoVisto = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); } Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
+void ADKLutador::Reiniciar() { Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = TErgue = TFreia = 9.f; VelPico = 0.f; PoderOlho = Sangue = FogoVisto = 0.f; DanoVisual = QueimadoVisual = CorteVisual = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; auto ZerarDano = [](UMaterialInstanceDynamic* M) { if (!M) return; for (const TCHAR* N : { TEXT("Dano"), TEXT("Queimado"), TEXT("Corte") }) M->SetScalarParameterValue(N, 0.f); }; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); ZerarDano(MatOlho); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); ZerarDano(MatRaff); } Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) { MatPele->SetScalarParameterValue("Calor", 0.f); ZerarDano(MatPele); } Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = ReacaoDanoVista = L->nReacao; GuardaVista = L->nGuarda; VidaVista = L->vida; } }
 
 /* ---------- quadro a quadro ---------- */
 void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
@@ -153,12 +153,39 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	Malha->SetRelativeScale3D(FVector(Escala));
 	Malha->SetRelativeLocation(Treme + GetActorRotation().UnrotateVector(Desvio));
 	Gelar(DtLuta);
+	{
+		// Degradação visual progressiva em batalha: arranhões/desgaste, queimaduras (fogo/raios/Amaterasu) e cortes (espada)
+		const float VidaMax = FMath::Max(1.f, static_cast<float>(L->jogo.R.vida));
+		const float QuerDano = FMath::Clamp(1.f - static_cast<float>(L->vida) / VidaMax, 0.f, 1.f);
+		const float Perdeu = FMath::Max(0.f, static_cast<float>(VidaVista - L->vida));
+		const bool bNovoImpacto = L->nReacao != ReacaoDanoVista;
+		ReacaoDanoVista = L->nReacao; VidaVista = L->vida;
+		DanoVisual += (QuerDano - DanoVisual) * DK::Amort(6.f, DtLuta);
+		if (L->fogoNegro > 0.0) QueimadoVisual = FMath::Clamp(QueimadoVisual + DtLuta * 0.22f, 0.f, 1.f);
+		if (Perdeu > 0.f || bNovoImpacto)
+		{
+			const dk::Lutador* O = L->alvo;
+			const bool bFogoOuRaio = O && (O->raio || O->laser || O->cfg.fogo || E(O->estado, { dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::especial, dk::Est::onda, dk::Est::negras }));
+			if (bFogoOuRaio) QueimadoVisual = FMath::Clamp(QueimadoVisual + FMath::Max(Perdeu / VidaMax * 1.6f, bNovoImpacto ? 0.14f : 0.f), 0.f, 1.f);
+			if (O && O->cfg.espada && !O->raio && O->estado != dk::Est::negras) CorteVisual = FMath::Clamp(CorteVisual + FMath::Max(Perdeu / VidaMax * 2.0f, bNovoImpacto ? 0.16f : 0.f), 0.f, 1.f);
+		}
+		if (QuerDano < 0.02f) { const float S = FMath::Exp(-DtLuta * 3.f); QueimadoVisual *= S; CorteVisual *= S; }
+		auto PassarDano = [this](UMaterialInstanceDynamic* M)
+		{
+			if (!M) return;
+			M->SetScalarParameterValue("Dano", DanoVisual);
+			M->SetScalarParameterValue("Queimado", QueimadoVisual);
+			M->SetScalarParameterValue("Corte", CorteVisual);
+		};
+		PassarDano(MatOlho); PassarDano(MatPele); PassarDano(MatRaff);
+	}
 	if (L->cfg.capa)
 	{
 		const bool bCongeladoCapa = L->estado == dk::Est::congelado;
 		const bool bKiCapa = L->estado == dk::Est::ki;
 		const bool bEspecialCapa = E(L->estado, { dk::Est::especial, dk::Est::bola, dk::Est::raio, dk::Est::onda, dk::Est::trovao });
 		const float CargaCapa = bCongeladoCapa ? 0.f : FMath::Clamp(AuraAgora * 1.15f + (bKiCapa ? 0.95f : 0.f) + (bEspecialCapa ? 0.75f : 0.f), 0.f, 2.f);
+		Capa->DefinirDano(DanoVisual, QueimadoVisual, CorteVisual);
 		Capa->Agendar(Malha, bCongeladoCapa && T > 0.25 ? 0.f : DtLuta, CargaCapa); // a capa endurece junto
 	}
 	if (MatOlho) // vento realista na roupa do Boris: vento global da arena (N/S/L/O) + arrasto do movimento/voo + energia de Ki de baixo para cima

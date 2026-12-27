@@ -3,6 +3,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -70,6 +71,30 @@ void UDKCapa::Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi)
 {
 	if (Dono != Corpo) { if (Dono.IsValid()) RemoveTickPrerequisiteComponent(Dono.Get()); Dono = Corpo; AddTickPrerequisiteComponent(Corpo); }
 	DtDono = Dt; EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); bAgendada = true;
+}
+void UDKCapa::DefinirDano(float Dano, float Queimado, float Corte)
+{
+	DanoAtual = FMath::Clamp(Dano, 0.f, 1.f);
+	QueimadoAtual = FMath::Clamp(Queimado, 0.f, 1.f);
+	CorteAtual = FMath::Clamp(Corte, 0.f, 1.f);
+	UMaterialInterface* Atual = GetMaterial(0);
+	if (!Atual) return;
+	if (!MatDano.IsValid() || MatDano.Get() != Atual)
+	{
+		UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Atual);
+		MatDano = Mid ? Mid : CreateAndSetMaterialInstanceDynamic(0);
+	}
+	if (MatDano.IsValid())
+	{
+		MatDano->SetScalarParameterValue(TEXT("Dano"), DanoAtual);
+		MatDano->SetScalarParameterValue(TEXT("Queimado"), QueimadoAtual);
+		MatDano->SetScalarParameterValue(TEXT("Corte"), CorteAtual);
+	}
+}
+void UDKCapa::Reiniciar()
+{
+	bPronta = false; EnergiaAlvo = EnergiaKi = 0.f;
+	DefinirDano(0.f, 0.f, 0.f);
 }
 void UDKCapa::TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao)
 {

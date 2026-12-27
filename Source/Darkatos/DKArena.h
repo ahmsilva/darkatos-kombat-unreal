@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "DKArena.generated.h"
 
+class UAudioComponent;
 class UDecalComponent;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
@@ -10,6 +11,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UPostProcessComponent;
+class UProceduralMeshComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
 namespace dk { class Cena; class Partida; }
@@ -49,6 +51,8 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mar;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Montanhas;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Capim;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Arvores;
+	UPROPERTY() TObjectPtr<UAudioComponent> SomVento;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sol;
 	UPROPERTY() TObjectPtr<USkyLightComponent> LuzCeu;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Nevoa;
@@ -59,6 +63,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatArvore;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marcas;
 	int32 VezMarca = 0;
@@ -71,5 +76,5 @@ private:
 	FEstado Agora, Aceso;
 	void Acender(bool bForcar = false);
 	void ClaraoCeu(float X);
-	float CeuBase = 1.f, Raio = 0.f;
+	float CeuBase = 1.f, Raio = 0.f, VolVento = 0.f;
 };

@@ -260,7 +260,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		{
 			if (passou(R.transOlhoD)) { jogo.saida.tocar("sharingan"); jogo.saida.tocar("tremor"); tremor(0.10); }
 			if (passou(R.transOlhoE)) { jogo.saida.tocar("rinnegan"); jogo.saida.tocar("tremor"); tremor(0.10); }
-			if (passou(R.transDois)) { jogo.saida.tocar("eletrico"); jogo.saida.fala(lado, "ki"); }
+			if (passou(R.transDois)) { jogo.saida.tocar("eletrico"); }
 			if (t > R.transDois) tremor(0.02 + 0.08 * (t - R.transDois) / (R.transRaio - R.transDois));
 			break;
 		}
@@ -492,7 +492,7 @@ bool Lutador::soltarRaioOuChamas()
 {
 	const Regras& R = jogo.R; if (!transformado()) { if (ki < R.raioKi) return false; iniciarRaio(); return true; }
 	if (cdNegras > 0 || ki < R.negrasKi) { jogo.saida.tocar("falhou"); return false; }
-	ki -= R.negrasKi; cdNegras = R.negrasDescanso; soltou = false; muda(Est::negras); jogo.saida.tocar("sharingan"); jogo.saida.aviso(lado, "Chamas Negras!"); jogo.saida.fala(lado, "rajadas"); return true;
+	ki -= R.negrasKi; cdNegras = R.negrasDescanso; soltou = false; muda(Est::negras); jogo.saida.tocar("sharingan"); jogo.saida.aviso(lado, "Chamas Negras!"); return true;
 }
 /** RT + X transformado: uma força invisível traz o rival até a mão, mesmo de guarda alta ou voando longe */
 void Lutador::atualizarPuxao(double dt)

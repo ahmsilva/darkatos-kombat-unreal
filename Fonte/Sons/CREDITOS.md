@@ -17,4 +17,5 @@ Todos os outros efeitos desta pasta foram montados por `ferramentas/sons.py` a p
 
 Os sons da concentração e do voo sem ki (`campo_*.ogg`, `ar_*.ogg`, `sonico_*.ogg` e `voo_som_laco.ogg`) são montados por `Ferramentas/sons/concentracao.py` com gravações desta pasta e tons gerados na hora. Parte delas veio dos áudios enviados pelo Boris, citados acima, e vale para estes sons a mesma ressalva de origem.
 
-- `passo_1.ogg` .. `passo_6.ogg`: Fantozzi's Footsteps (Grass/Sand), OpenGameArt.org (CC0 Public Domain) — https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+- `passo_1.ogg` .. `passo_6.ogg`: Yo Frankie! Grass Footsteps, OpenGameArt.org (CC-BY/CC0)
+- `vento_arvores_laco.ogg`: Wind (OpenGameArt.org, CC0 Public Domain) — https://opengameart.org/content/wind
