@@ -707,17 +707,17 @@
     {
      "nome": "Bota de Chumbo",
      "cmd": "cccc",
-     "golpes": ["bicuda", "joelhao", "sola", "solaco"]
+     "golpes": ["bicuda", "joelhao_m", "sola", "solaco"]
     },
     {
      "nome": "Joelho no Queixo",
      "cmd": "ccu",
-     "golpes": ["bicuda", "joelhao", "joelhaco"]
+     "golpes": ["bicuda", "joelhao_m", "joelhaco"]
     },
     {
      "nome": "Pisa na Uva",
      "cmd": "cccb",
-     "golpes": ["bicuda", "joelhao", "sola", "pisao"]
+     "golpes": ["bicuda", "joelhao_m", "sola", "pisao"]
     },
     {
      "nome": "Um-Dois-Bicuda",
@@ -742,7 +742,7 @@
     {
      "nome": "Geladeira",
      "cmd": "ccsh",
-     "golpes": ["bicuda", "joelhao", "corpo_m"]
+     "golpes": ["bicuda", "joelhao_m", "corpo_m"]
     }
    ],
    "ar": [
@@ -764,7 +764,7 @@
     {
      "nome": "Aterrissagem",
      "cmd": "ccb",
-     "golpes": ["sola", "joelhao", "pisao"]
+     "golpes": ["sola", "joelhao_m", "pisao"]
     }
    ],
    "solto": {
@@ -808,17 +808,17 @@
     {
      "nome": "Surra do Mal",
      "cmd": "sssss",
-     "golpes": ["cotovelo", "cotovelo_m", "garra", "costas", "kiPerto"]
+     "golpes": ["jab", "direto", "cruzado_m", "costas", "kiPerto"]
     },
     {
      "nome": "Cotovelo Voador",
      "cmd": "ssf",
-     "golpes": ["cotovelo", "cotovelo_m", "cotoveloCeu"]
+     "golpes": ["jab", "direto", "cotoveloCeu"]
     },
     {
      "nome": "Martelo do Mal",
      "cmd": "ssst",
-     "golpes": ["cotovelo", "cotovelo_m", "garra", "cotoveloChao"]
+     "golpes": ["jab", "direto", "cruzado_m", "cotoveloChao"]
     },
     {
      "nome": "Sem Conversa",
@@ -833,7 +833,7 @@
     {
      "nome": "Chuva de Botina",
      "cmd": "ccccc",
-     "golpes": ["chute", "chute_m", "joelho", "alto", "giratorio"]
+     "golpes": ["chute", "chute_m", "joelho", "chute_m", "giratorio"]
     },
     {
      "nome": "Mortal",
@@ -843,7 +843,7 @@
     {
      "nome": "Machado",
      "cmd": "cccb",
-     "golpes": ["chute", "chute_m", "joelho", "machado"]
+     "golpes": ["chute", "chute_m", "joelho_m", "machado"]
     },
     {
      "nome": "Pião",
@@ -894,8 +894,8 @@
     }
    ],
    "solto": {
-    "s": ["cotovelo", "costas", "cotovelo_m"],
-    "c": ["joelho", "chute_m", "alto"]
+    "s": ["jab", "direto", "costas_m"],
+    "c": ["chute", "chute_m", "joelho"]
    },
    "fecha": {
     "s": "kiPerto",
@@ -934,17 +934,17 @@
     {
      "nome": "Cinco Trovões",
      "cmd": "sssss",
-     "golpes": ["palma", "palma_m", "talho", "volta", "saque"]
+     "golpes": ["jab", "direto", "talho", "volta", "saque"]
     },
     {
      "nome": "Lua Crescente",
      "cmd": "ssf",
-     "golpes": ["palma", "palma_m", "lua"]
+     "golpes": ["jab", "cruzado_m", "lua"]
     },
     {
      "nome": "Raio que Cai",
      "cmd": "ssst",
-     "golpes": ["palma", "palma_m", "talho", "raioCai"]
+     "golpes": ["jab", "direto", "talho", "raioCai"]
     },
     {
      "nome": "Estocada Violeta",
@@ -959,17 +959,17 @@
     {
      "nome": "Vendaval",
      "cmd": "cccc",
-     "golpes": ["frontal", "lateral", "calcanhar", "vendaval"]
+     "golpes": ["frontal", "lateral_m", "calcanhar", "vendaval"]
     },
     {
      "nome": "Pé na Lua",
      "cmd": "ccu",
-     "golpes": ["frontal", "lateral", "foguete"]
+     "golpes": ["frontal", "lateral_m", "foguete"]
     },
     {
      "nome": "Guilhotina",
      "cmd": "cccb",
-     "golpes": ["frontal", "lateral", "calcanhar", "guilhotina"]
+     "golpes": ["frontal", "lateral_m", "calcanhar", "guilhotina"]
     },
     {
      "nome": "Dança da Lâmina",
@@ -979,7 +979,7 @@
     {
      "nome": "Chuta e Corta",
      "cmd": "sscs",
-     "golpes": ["palma", "palma_m", "calcanhar", "saque"]
+     "golpes": ["jab", "direto", "lateral_m", "saque"]
     },
     {
      "nome": "Meia-Lua",
@@ -989,12 +989,12 @@
     {
      "nome": "Fogaréu",
      "cmd": "sck",
-     "golpes": ["palma", "frontal_m", "fogareu"]
+     "golpes": ["jab", "frontal_m", "fogareu"]
     },
     {
      "nome": "Some e Corta",
      "cmd": "ccsh",
-     "golpes": ["frontal", "lateral", "palma"]
+     "golpes": ["frontal", "lateral_m", "palma"]
     }
    ],
    "ar": [
@@ -1020,8 +1020,8 @@
     }
    ],
    "solto": {
-    "s": ["palma", "volta", "palma_m"],
-    "c": ["lateral", "frontal_m", "ladino"]
+    "s": ["jab", "direto", "palma_m"],
+    "c": ["lateral", "frontal_m", "chute_m"]
    },
    "fecha": {
     "s": "saque",
@@ -1060,7 +1060,7 @@
     {
      "nome": "Fúria Cega",
      "cmd": "sssss",
-     "golpes": ["cruzado", "cruzado_m", "garra", "costas_m", "porCima"]
+     "golpes": ["cruzado", "cruzado_m", "corpo", "costas_m", "porCima"]
     },
     {
      "nome": "Levanta Montanha",
@@ -1110,12 +1110,12 @@
     {
      "nome": "Mão Cheia",
      "cmd": "sck",
-     "golpes": ["cruzado", "joelhao", "galick"]
+     "golpes": ["cruzado", "joelhao_m", "galick"]
     },
     {
      "nome": "Meteoro Humano",
      "cmd": "ucss",
-     "golpes": ["voadora", "joelhao", "cruzado", "diretao"]
+     "golpes": ["voadora", "joelhao_m", "cruzado", "diretao"]
     },
     {
      "nome": "Lixa",

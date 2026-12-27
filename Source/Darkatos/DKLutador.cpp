@@ -542,6 +542,15 @@ void ADKLutador::Pose(float DtLuta)
 		if (bAr) P[QuadrilZ] += FMath::Sin(Relogio * 2.2f) * 2.f;
 		Poe(TEXT("ki_boris"), P, 0.085f); break;
 	}
+	if (L->cfg.usaKi) // Marcão (Vegeta): base larga, cotovelos abertos e punhos erguidos carregando ki
+	{
+		const float t = static_cast<float>(T), Cheio = FMath::Clamp(static_cast<float>(L->ki / L->jogo.R.ki), 0.f, 1.f);
+		FDKPose P = Seq(TEXT("ki_marcao"), t);
+		Treme(P, 0.35f + 0.85f * FMath::SmoothStep(0.15f, 0.4f, t) + 0.45f * Cheio);
+		P[TroncoFrente] += FMath::Sin(Relogio * 6.5f) * 1.8f;
+		if (bAr) P[QuadrilZ] += FMath::Sin(Relogio * 2.2f) * 2.f;
+		Poe(TEXT("ki_marcao"), P, 0.06f); break;
+	}
 	[[fallthrough]];
 	case Est::onda: { FDKPose P = Seq(TEXT("ki"), T); Treme(P, T < 0.27 ? 0.6f : 1.4f + 0.7f * FMath::Sin(Relogio * 7.f)); P[TroncoFrente] += FMath::Sin(Relogio * 6.f) * 2.f; Poe(TEXT("ki"), P, 0.045f); break; }
 	case Est::transformando: // de cabeça baixa enquanto junta; ergue o rosto com o olho aceso e abre o peito quando o raio cai
@@ -812,7 +821,7 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	case Est::segurando: Duas(M(TEXT("punho")), 30.f, FMath::Min(1.6f, 0.5f + tE * 1.3f)); break;
 	case Est::defesa: Duas(M(TEXT("punho")), 30.f, TGuarda < 0.3f ? 1.2f : 0.35f); break;
 	case Est::percepcao: Duas(M(TEXT("faca")), 12.f); Respira(1.6f, 2.3f); break;
-	case Est::ki: if (L->cfg.furia) { Duas(Mistura(TEXT("garra"), TEXT("punho"), (tE - 0.02f) / 0.14f), 38.f, 1.5f); break; }
+	case Est::ki: if (L->cfg.furia) { Duas(Mistura(TEXT("punho"), TEXT("garra"), (tE - 0.14f) / 0.16f), 32.f, 1.6f); break; }
 	if (L->cfg.espada) { const float K = FMath::SmoothStep(0.1f, 0.36f, tE); Uma(0, Mistura(TEXT("pronta"), TEXT("aberta"), K), 16.f, 0.35f + 0.5f * K); Uma(1, Mistura(TEXT("pronta"), TEXT("garra"), K), 20.f, 0.5f + 1.1f * K); break; }
 	[[fallthrough]];
 	case Est::onda: case Est::transformando: Duas(Mistura(TEXT("garra"), TEXT("punho"), (tE - 0.1f) / 0.16f), 30.f, tE < 0.1f ? 0.5f : 1.f + 0.35f * FMath::Sin(t * 7.f)); break;
