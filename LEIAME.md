@@ -30,6 +30,9 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Transformação do Boris (Olho da Tempestade), com os 5 losangos cheios e sem estar apanhando | F | apertar o analógico direito |
+| Transformado: Puxão, que traz o rival até a mão | O | RT + X |
+| Transformado: Chamas Negras, que queimam aos poucos | I | RT + Y |
+| Pular a cena da transformação | L | RB |
 | Olhar em volta | – | Analógico direito |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
 | Recomeçar o Treino | R | View |

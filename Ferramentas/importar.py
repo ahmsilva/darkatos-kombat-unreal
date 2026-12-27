@@ -41,7 +41,7 @@ def em_repouso(m):
 
 
 def pele_do_boris():
-    """M_Boris: a pele de sempre, mais o olho da transformação. O modelo não muda: quem veste e mexe no número Poder é DKLutador"""
+    """M_Boris: a pele de sempre, mais os olhos, as pálpebras e o sangue da transformação. O modelo não muda: quem veste e mexe nos números é DKLutador"""
     fotos = {}
     for c in E.list_assets('/Game/Boris/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
@@ -50,10 +50,10 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], (), dict(Poder=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
-    orm = foto(m, fotos['ORM'], 1500)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append('M_Boris: o relevo ou a aspereza não ligou')
+    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    orm = foto(m, fotos['ORM'], 2100)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Boris: o relevo ou a sombra não ligou')
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Boris')
 

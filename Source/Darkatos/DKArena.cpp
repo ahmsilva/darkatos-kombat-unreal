@@ -148,10 +148,10 @@ void ADKArena::ClaraoCeu(float X) { LuzCeu->SetIntensity(ForcaCeu * X); }
 
 void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
 
-void ADKArena::Luz(const dk::Cena* C)
+void ADKArena::Luz(const dk::Cena* C, float Breu)
 {
 	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol;
-	Agora.Escuro = C ? C->nublado : 0.f; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
+	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
 	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }
 	const float Alvo = C && !bFora ? FMath::Clamp(float(C->brasa.forca), 0.f, 1.f) : 0.f; const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
 	if (Alvo > 0.f) { Agora.Cor = DK::Cor(C->brasa.cor); Agora.Onde = DK::Lugar(C->brasa.onde); Agora.Onde.Z = FMath::Max(Agora.Onde.Z, 0.0); }

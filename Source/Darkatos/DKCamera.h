@@ -14,5 +14,5 @@ struct FDKCamera
 	FVector Lugar = FVector::ZeroVector; FRotator Giro = FRotator::ZeroRotator; float Abertura = 80.f;
 	bool bCortou = false; // a imagem pulou: nada de rastro entre o quadro velho e o novo
 private:
-	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58; int32 Falando = -1; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false, bAberto = false;
+	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58; int32 Falando = -1; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false; int32 Plano = 0; // Plano: qual tomada da transformação está no ar; 0 é nenhuma
 };

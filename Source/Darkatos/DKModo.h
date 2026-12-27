@@ -67,6 +67,7 @@ private:
 	void Lutar(float Dt, float Real);
 	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
+	float Breu = 0.f; // quanto a transformação escurece o céu
 	float Quieto = 0.f; EDepois Depois = EDepois::Menu; bool bRetratou = false;
 	int32 RoundVisto = -1;
 	UPROPERTY() TObjectPtr<ACameraActor> Olhos[2];

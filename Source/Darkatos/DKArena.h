@@ -33,7 +33,7 @@ public:
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
-	void Luz(const dk::Cena* C);
+	void Luz(const dk::Cena* C, float Breu = 0.f); // Breu: quanto a transformação escurece o céu
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
 	void LuzDoPalco(float X);
 	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */

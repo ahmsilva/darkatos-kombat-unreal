@@ -40,7 +40,7 @@ public:
 	/** escolhe a música do momento, uma vez por quadro, também na pausa e nos menus */
 	void Reger(const ADKModo& M);
 	/** luta nova: esquece a música que tocava */
-	void NovaLuta() { MusicaEsp.Reset(); CineMusica = nullptr; bBatida = false; }
+	void NovaLuta() { MusicaEsp.Reset(); MusicaTrans.Reset(); CineMusica = nullptr; bBatida = false; }
 	/** a música no ar e o nível pedido, para os testes; vazio: silêncio */
 	const FString& NoAr() const { return Ativa; }
 	float NivelNoAr() const { const FFaixa* F = Faixas.Find(Ativa); return F ? F->Alvo : 0.f; }
@@ -65,7 +65,7 @@ private:
 	void AbrirEspaco(float Segundos, float Espera) { EspacoDe = Agora() + Espera; EspacoAte = EspacoDe + Segundos; }
 	float Vol[4] = { 0.7f, 1.f, 1.f, 0.7f }; bool bMudo = false, bPausaSom = false;
 	double EspacoDe = -9.0, EspacoAte = -9.0; float Espaco = 1.f; // a voz abre espaço na música
-	TMap<FString, FFaixa> Faixas; FString Ativa, MusicaEsp, Provando; const dk::Cena* CineMusica = nullptr; bool bBatida = false; double FimCena = 0.0;
+	TMap<FString, FFaixa> Faixas; FString Ativa, MusicaEsp, MusicaTrans, Provando; double FimTrans = 0.0; const dk::Cena* CineMusica = nullptr; bool bBatida = false; double FimCena = 0.0;
 	struct FEspera { FString Quem; double Quando; }; TArray<FEspera> Emendas; // falas que esperam a anterior acabar
 	UPROPERTY() TObjectPtr<USoundSubmix> MesaGeral; UPROPERTY() TObjectPtr<USoundSubmix> MesaEfeitos; UPROPERTY() TObjectPtr<USoundSubmix> MesaVozes; UPROPERTY() TObjectPtr<USoundSubmix> MesaMusica;
 	UPROPERTY() TMap<FString, TObjectPtr<USoundSubmix>> Mesas; // uma por música: cada uma é apertada antes de ter o volume mudado

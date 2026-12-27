@@ -8,11 +8,26 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	auto Onde = [&P](const dk::Lutador& L) { dk::V V = L.pos; if ((L.pos - L.posAntes).tam() < 1.8) { V = L.posAntes; V.rumo(L.pos, P.entre); } return V; };
 	const dk::Lutador &a = *P.l[Quem], &b = *P.l[1 - Quem]; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[Quem];
 	if (bCena && !P.cena) { bCena = false; Soltar(); }
+	const dk::Lutador* Tr = P.cena || P.fase != dk::Fase::luta ? nullptr : a.estado == dk::Est::transformando && a.corpo ? &a : b.estado == dk::Est::transformando && b.corpo ? &b : nullptr; if (!Tr && Plano) { Plano = 0; Soltar(); }
 	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta;
 	if (P.cena && !P.cena->final && P.cena->relogio <= 0.0 && bPronta) { qPos = Pos; qOlha = Olha; fov = Fov; } // o golpe que abre a cena para a imagem antes de ela dizer onde filma: até lá, a câmera espera
 	else if (P.cena) // a cena diz onde a câmera fica
 	{
 		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
+	}
+	else if (Tr) // a transformação: os dois olhos fechados, um de cada vez abrindo, os dois juntos e, quando explode, o corpo inteiro
+	{
+		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.transOlhoD ? 1 : T < R.transOlhoE ? 2 : T < R.transDois ? 3 : T < R.transRaio ? 4 : 5; corte = corte || Qual != Plano; Plano = Qual;
+		if (Qual < 5)
+		{
+			const dk::V O = Tr->corpo->rosto(Qual == 2 ? 1 : Qual == 3 ? -1 : 0), F = Tr->corpo->frente(); dk::V S(F.z, 0, -F.x); S.normaliza(); // S: para o lado do rosto
+			double Z = 0.36, X = 0, Y = -0.004; fov = 10; k = 60;
+			if (Qual == 1) { Z = 0.78 - 0.30 * FMath::SmoothStep(0.0, 1.4, T); fov = 17; Y = -0.008; } // chega devagar
+			else if (Qual == 4) { const double Q = (T - R.transDois) / (R.transRaio - R.transDois); Z = 0.44 + 0.10 * Q; fov = 18; Y = -0.014; }
+			else { const double Q = T - (Qual == 2 ? R.transOlhoD : R.transOlhoE); Z = 0.38 - 0.03 * Q; X = (Qual == 2 ? 1 : -1) * 0.05; }
+			qPos = O; qPos.soma(F, Z); qPos.soma(S, X); qPos.y += Y; qOlha = O; qOlha.y += Y;
+		}
+		else { const dk::V Q = Onde(*Tr); const double g = std::atan2(Tr->dir.x, Tr->dir.z) + 0.55 - (T - R.transRaio) * 0.28, d = 3.6 + (T - R.transRaio) * 0.55; qPos.set(Q.x + sin(g) * d, Q.y + 0.55, Q.z + cos(g) * d); qOlha.set(Q.x, Q.y + 1.2, Q.z); fov = 54; k = 6; } // de baixo, girando em volta
 	}
 	else if (P.fase == dk::Fase::intro && P.quemFala >= 0) // a conversa antes da luta: de perto, em quem fala
 	{
@@ -44,12 +59,6 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 				const double h = a.cfg.altura, z = 1.9 - a.t * 0.75; qPos.set(A.x + fx * z + fz * -0.75, A.y + h * 0.76, A.z + fz * z + fx * 0.75); qOlha.set(A.x + fx * 0.12, A.y + h * 0.78, A.z + fz * 0.12); fov = 42;
 			}
 			else { const double z = 3.1 - a.t * 0.8; qPos.set(A.x + fx * z + fz * -1.5, A.y + 1.25, A.z + fz * z + fx * 1.5); qOlha.set(A.x, A.y + 1.2, A.z); fov = 50; } }
-		else if (a.estado == dk::Est::transformando && a.corpo && !P.op.demo) // primeiro o olho mudando, de perto; quando o raio cai, corta para o corpo inteiro
-		{
-			const bool bRaio = a.t >= P.R.transRaio; if (!bClose || bRaio != bAberto) corte = bClose = true; bAberto = bRaio;
-			if (bRaio) { qPos.set(A.x + fx * 4.2 + fz * 1.2, A.y + 0.9, A.z + fz * 4.2 - fx * 1.2); qOlha.set(A.x, A.y + 1.25, A.z); fov = 56; k = 5; }
-			else { const dk::V O = a.corpo->rosto(-1); const double z = 0.95 - 0.5 * FMath::SmoothStep(0.0, 0.8, a.t); qPos.set(O.x + a.dir.x * z + a.dir.z * z * 0.25, O.y + 0.02, O.z + a.dir.z * z - a.dir.x * z * 0.25); qOlha = O; fov = 30; k = 14; }
-		}
 		else if (bClose) { bClose = false; corte = true; }
 	}
 	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
