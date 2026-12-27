@@ -5,6 +5,7 @@
 
 class ACameraActor;
 class ADKArena;
+class ADKArvores;
 class ADKCena;
 class ADKEfeitos;
 class ADKLutador;
@@ -56,6 +57,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKCena> Cena;
 	UPROPERTY() TObjectPtr<ADKPedras> Pedras; // as que levaram golpe e os pedaços
+	UPROPERTY() TObjectPtr<ADKArvores> Arvores; // árvores AAA com corte na espada, quebra em poderes e folhas ao vento
 	UPROPERTY() TObjectPtr<ADKRuina> Ruina; // o chão que os especiais abrem
 	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
