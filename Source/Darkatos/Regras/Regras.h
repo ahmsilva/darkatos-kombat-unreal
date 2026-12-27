@@ -270,6 +270,10 @@ public:
 	bool temHabilidade() const;
 	void sumirAtras(const char* txt = "Z COUNTER!");
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
+	/** no choque de socos: mais um golpe rápido, que não tira vida */
+	void trocar(int k);
+	/** quem venceu o choque de socos solta o golpe final */
+	void rematar();
 	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
 
 	const Ficha& cfg; Corpo* corpo; Partida& jogo; int lado; Lutador* alvo = nullptr;
@@ -368,13 +372,14 @@ private:
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 /** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
-enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao };
+enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos };
 enum class RivalTreino { parado, defende, raio, luta };
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
 	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
 	RivalTreino rival = RivalTreino::parado; double forcaChoque = 6.3, vel = 1; // Treino: o que o rival faz, quantas vezes por segundo ele aperta na disputa de raios e a velocidade do jogo
 	bool chefe = false;          // o segundo lutador é a sombra do primeiro
+	bool troca = false;          // golpes ao mesmo tempo viram choque de socos; a comparação com o original não tem
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
 };
 /** uma fala da conversa antes da luta */
@@ -416,6 +421,10 @@ public:
 	/** disputa de raios: pos vai de 0 (b ganha) a 1 (a ganha), mas acaba nos limites ou no fim do tempo, com quem estiver na frente. apertos: quantas vezes cada um já apertou, para o placar mostrar */
 	static constexpr double CHOQUE_LIMITE = 0.12, CHOQUE_TEMPO = 6;
 	struct { bool ativo = false; double pos = 0.5, t = 0, junta[2] = { 0, 0 }; int apertos[2] = { 0, 0 }; } choque;
+	/** choque de socos: os dois atacaram juntos e trocam golpes em alta velocidade. Aparece um botão por vez; quem errar ou demorar leva o golpe final.
+	    etapa: 0 preparo, 1 esperando o botão, 2 os dois acertaram. botao: 0 soco, 1 chute, 2 ki, 3 passo. resp: 0 nada ainda, 1 certo, 2 errado, 3 tarde. vence: 0 ou 1; -1 empate */
+	static constexpr int TROCA_PASSOS = 8; static constexpr double TROCA_PREPARO = 1.1;
+	struct { bool ativo = false; int etapa = 0, passo = 0, botao = 0, vence = -1, resp[2] = { 0, 0 }, k[2] = { 0, 0 }; double t = 0, janela = 1, quando[2] = { 0, 0 }, soma[2] = { 0, 0 }, prox[2] = { 0, 0 }, cpu[2] = { 0, 0 }; bool cpuErra[2] = { false, false }; V centro, eixo; } troca;
 	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
@@ -458,6 +467,13 @@ private:
 	void comandosDoTreino(Comandos* cmd, double dt);
 	void simular(double dt);
 	void conversar();
+	double descansoTroca = 0; // para o choque de socos não virar rotina
+	bool podeTrocar() const;
+	void iniciarTroca();
+	void passoTroca(double dt, const Comandos* cmd);
+	void pedirBotao();
+	void porNaTroca();
+	void fimDaTroca(int vence);
 	void pularConversa();
 	void disputa(double dt, const Comandos& ca, const Comandos& cb);
 	void ganhou(Lutador* q) { vencedor = q; acabou = decide(q); vit[q->lado]++; }

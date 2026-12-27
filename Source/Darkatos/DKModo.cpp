@@ -238,7 +238,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
 	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre); Jogador->Pegar(*Rival, Dt, DtLuta); Rival->Pegar(*Jogador, Dt, DtLuta);
 
-	if (!bPausado) Dividir(bPronto && Luta->op.dois && !Luta->cena && !FDKPlacar::Transformando(*Luta) && !Luta->choque.ativo && (Luta->fase == dk::Fase::luta || (Luta->fase == dk::Fase::intro && Luta->anunciou)));
+	if (!bPausado) Dividir(bPronto && Luta->op.dois && !Luta->cena && !FDKPlacar::Transformando(*Luta) && !Luta->choque.ativo && !Luta->troca.ativo && (Luta->fase == dk::Fase::luta || (Luta->fase == dk::Fase::intro && Luta->anunciou)));
 	FVector2D Tela(1920, 1080); if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(Tela);
 	ADKArena::FVista Vistas[2]; const int32 N = bDividida ? 2 : 1;
 	for (int32 i = 0; i < N; i++)

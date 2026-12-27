@@ -386,6 +386,16 @@ void Lutador::atacar(int qual, const Golpe* g, const Comandos* it)
 	if (golpe->esp) jogo.saida.tocar(corpo && corpo->espadaFora() ? "esp_vento" : "esp_saca"); else if (qual == 0) jogo.saida.tocar("vento");
 	jogo.saida.fala(lado, golpe->lanca ? "forte" : "ataque");
 }
+void Lutador::trocar(int k)
+{
+	const auto& L = estilo().solto.at(k % 3 == 2 ? 'c' : 's'); const Golpe* g = L[k % L.size()]; for (const Golpe* q : L) if (g->esp) g = q; // de mãos vazias, se houver
+	no = nullptr; cmd.clear(); pe = k % 3 == 2; n = 0; golpe = prepara(*g, [](Golpe& f) { f.bate = 0.075; f.dur = 0.24; f.lanca = 0; f.altura = 0; });
+	muda(Est::ataque); golpeNovo = acertou = conectou = true; buffer = 0; aprox = segura = 0;
+}
+void Lutador::rematar()
+{
+	atacar(0, prepara(*estilo().forte.at(0), [](Golpe& f) { f.bate = 0.04; f.dur = 0.55; f.altura = 0; f.carga = 0.4; })); acertou = true; perseg = 0; invul = 0.3;
+}
 // guarda o último botão apertado durante o golpe; direção segurada desde o começo do combo não conta
 void Lutador::lerCombo(const Comandos& it)
 {

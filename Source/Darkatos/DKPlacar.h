@@ -33,7 +33,10 @@ private:
 	void Dica(FDKPincel& P, const ADKModo& M) const;
 	/** a disputa de raios: a barra dos dois raios, o botão a apertar com o tempo em volta e, no fim, quem venceu */
 	void Choque(FDKPincel& P, const ADKModo& M) const;
-	/** o botão grande, afundando; Afunda de 0 a 1 */
-	void Tecla(FDKPincel& P, const ADKModo& M, int32 Quem, float Cx, float Cy, float Afunda) const;
+	/** o botão grande, afundando; Afunda de 0 a 1; Qual: 0 soco, 1 chute, 2 ki, 3 passo */
+	void Tecla(FDKPincel& P, const ADKModo& M, int32 Quem, float Cx, float Cy, float Afunda, int32 Qual = 0) const;
+	/** o choque de socos: o botão da vez, o tempo em volta e como cada um foi */
+	void Socos(FDKPincel& P, const ADKModo& M) const;
+	struct { bool bNoAr = false; float T = 0.f, Fim = 99.f, Resp[2] = { 9.f, 9.f }; int32 Vista[2] = { 0, 0 }; } Luva; // Resp: há quanto tempo cada um respondeu
 	struct { bool bNoAr = false; float T = 0.f, Fim = 99.f, Pos = 0.5f, Pulso[2] = { 9.f, 9.f }; int32 Visto[2] = { 0, 0 }; } Duelo; // Fim: há quanto tempo acabou; Pulso: há quanto tempo cada um apertou
 };

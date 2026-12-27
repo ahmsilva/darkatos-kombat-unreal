@@ -32,7 +32,7 @@ FString FDKTelas::Nome(int32 i) const { return i >= 0 && i < Elenco() ? DK::Text
 void FDKTelas::Som(const TCHAR* N) { Modo->Som->Tocar(N); }
 EDKJanela FDKTelas::Janela() const { return bOpcoes ? EDKJanela::Opcoes : bPainel ? EDKJanela::Painel : bFim ? EDKJanela::Fim : TelaTorre ? EDKJanela::Torre : bMenu ? EDKJanela::Menu : EDKJanela::Nenhuma; }
 
-void FDKTelas::Focar(EDKJanela J, int32 Id, bool bSom) { int32& F = Foco(J); if (F == Id) return; F = Id; if (bSom && (J == EDKJanela::Menu || J == EDKJanela::Torre)) Som(TEXT("menu")); }
+void FDKTelas::Focar(EDKJanela J, int32 Id, bool bSom) { int32& F = Foco(J); if (F == Id) return; F = Id; if (bSom) Som(TEXT("menu")); }
 
 /* ===== caminho entre as telas ===== */
 void FDKTelas::AbrirMenu(int32 Qual)
@@ -75,7 +75,7 @@ void FDKTelas::MudarNivel(int32 D)
 
 dk::Opcoes FDKTelas::Pedido() const
 {
-	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.conversa = true; UsarTreino(Op);
+	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.conversa = Op.troca = true; UsarTreino(Op);
 	if (bLutaDaTorre) Subida.prepara(Op);
 	return Op;
 }
@@ -121,7 +121,7 @@ void FDKTelas::ComecarLuta() { bMenu = bFim = bPainel = bOpcoes = false; TelaTor
 /* ===== pausa, resultado ===== */
 void FDKTelas::Pausar(bool bSim, int32 Quem, bool bCaiu)
 {
-	if (bSim == Modo->bPausado) return; Modo->bPausado = bSim; for (dk::Entrada& X : Modo->Luta->entradas) X.limpar();
+	if (bSim == Modo->bPausado) return; Modo->bPausado = bSim; Som(bSim ? TEXT("escolhe") : TEXT("volta")); for (dk::Entrada& X : Modo->Luta->entradas) X.limpar();
 	if (!bSim) { bPainel = bOpcoes = false; for (int32 i = 0; i < 2; i++) { const int32 Q = PadDe[i] == -2 ? E->PadUsado : PadDe[i]; if (Q >= 0) Modo->Luta->entradas[i].pad = E->Pads[Q].C; Modo->Luta->entradas[i].prender(); } return; }
 	CombosDe = Quem; VerPad = Modo->Luta->op.dois ? (PadDe[Quem] >= 0 ? 1 : 0) : -1; E->SegurarMenu(); AbrirPainel(bCaiu ? TEXT("Controle desconectado") : TEXT("Jogo pausado"), true);
 }
@@ -296,6 +296,7 @@ void FDKTelas::Passo(float Dt)
 	Relogio += Dt; FVector2D Tela(1920, 1080), Rel(-1, -1); if (const UGameViewportClient* V = Modo->GetWorld()->GetGameViewport()) V->GetViewportSize(Tela); if (Tela.Y > 0) Larg = 1080 * Tela.X / Tela.Y;
 	if (Folha) { const FGeometry& G = Folha->GetTickSpaceGeometry(); const FVector2f T = G.GetLocalSize(); if (T.Y > 0) Rel = FVector2D(G.AbsoluteToLocal(FVector2f(E->Mouse))) * (1080.0 / T.Y); } Rato = Rel;
 	if (E->bMudouPads) PadsMudaram(); if (E->bMudouAparelho && !(Modo->bPausado && Modo->Luta->op.dois)) VerPad = -1;
+	if (const EDKJanela J = Janela(); J != Vista) { TVista = J < Vista && J <= EDKJanela::Fim ? 0.f : 9.f; Vista = J; SobreAntes = -1; } TVista += Dt;
 	const dk::Fase F = Modo->Luta->fase; const bool bLutando = !bMenu && !bFim, bPodePausar = bLutando && (F == dk::Fase::luta || F == dk::Fase::intro);
 	/* pausa e recomeço, direto da luta */
 	if (bLutando && !Modo->bPausado)
@@ -323,8 +324,8 @@ void FDKTelas::Passo(float Dt)
 	if (E->bMouseMexeu || E->bClicou || E->bSoltou || Apertado >= 0)
 	{
 		const TArray<FDKItem> L = Itens(J); Sobre = -1; for (const FDKItem& I : L) if (I.Ok && I.Tem(Rel, Larg)) Sobre = I.Id;
-		if (E->bMouseMexeu && Sobre >= 0 && (J == EDKJanela::Menu || J == EDKJanela::Torre)) for (const FDKItem& I : L) if (I.Id == Sobre && !I.bForaDoFoco) { if (I.Estilo == EDKEstilo::Celula) Apontar(I.Id - 100); else Focar(J, I.Id, true); }
-		if (E->bClicou) Apertado = Sobre;
+		if (E->bMouseMexeu && Sobre >= 0 && Sobre != SobreAntes && Apertado < 0) for (const FDKItem& I : L) if (I.Id == Sobre && !I.bForaDoFoco) { if (I.Estilo == EDKEstilo::Celula) Apontar(I.Id - 100); else Focar(J, I.Id, true); }
+		SobreAntes = Sobre; if (E->bClicou) Apertado = Sobre;
 		if (Apertado >= 0) for (const FDKItem& I : L) if (I.Id == Apertado && I.Estilo == EDKEstilo::Barra) { Foco(J) = I.Id; MexerVolume(I.Id - 40, (Larg / 2 + (Rel.X - Larg / 2) / I.Escala - I.X - 8) / (I.W - 16)); }
 		if (E->bSoltou) { const int32 A = Apertado; Apertado = -1; if (A >= 0 && A == Sobre) Ativar(A); }
 	}

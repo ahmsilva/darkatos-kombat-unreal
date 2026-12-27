@@ -11,7 +11,7 @@ struct FDKLetra;
 
 /** de cima para baixo, quem recebe os comandos é a primeira que estiver aberta */
 enum class EDKJanela : uint8 { Opcoes, Painel, Fim, Torre, Menu, Nenhuma };
-enum class EDKEstilo : uint8 { Lista, Celula, Opcao, Comecar, Rodape, Padrao, Leve, Miudo, Barra, Carta, Torre, TorrePrincipal };
+enum class EDKEstilo : uint8 { Lista, Celula, Opcao, Comecar, Rodape, Padrao, Leve, Miudo, Lateral, Barra, Carta, Torre, TorrePrincipal };
 
 /** algo que se pode escolher na tela, com o lugar em pontos da folha de 1080 */
 struct FDKItem
@@ -104,6 +104,8 @@ private:
 
 	/* desenho: as janelas claras medem e desenham pela mesma conta; P nulo só mede */
 	float Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Y);
+	/** na pausa de um jogador só, a tabela do segundo no teclado não aparece */
+	bool TresTabelas() const; float LargJanela(EDKJanela J) const;
 	void Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J);
 	void DesenhaMenu(FDKPincel& Pi); void DesenhaTorre(FDKPincel& Pi); void DesenhaEspera(FDKPincel& Pi); void DesenhaJanela(FDKPincel& Pi, EDKJanela J);
 	float Combos(FDKPincel* P, float X, float Y); float Comandos(FDKPincel* P, float X, float Y, float W);
@@ -113,5 +115,6 @@ private:
 	ADKModo* Modo; TSharedPtr<FDKEntrada> E; bool bPeloMouse = false, bPorPad = false;
 	int32 Focos[6] = { 0, 0, 0, 0, 0, -1 }; int32 Sobre = -1, Apertado = -1; float Larg = 1920.f; FVector2D Rato = FVector2D(-1, -1);
 	float TempoVS = 0.f, AlfaMoldura = 1.f, AlfaFaixa[2] = { 1, 1 }, Marca = 0.f, MarcaDe = 0.f, MarcaT = 1.f, Relogio = 0.f, TSobe = 9.f, Ergue[3] = { 0, 0, 0 }, Sobe = 0.f; bool bSomSobe = false, bVaiSubir = false;
+	EDKJanela Vista = EDKJanela::Nenhuma; float TVista = 9.f; int32 SobreAntes = -1; // Vista: a janela de cima e há quanto tempo ela abriu
 	float YBotoes = 600.f; // alto da fileira de botões da subida, conforme o texto acima dela
 };

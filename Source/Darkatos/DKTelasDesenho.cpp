@@ -12,7 +12,7 @@
 
 namespace
 {
-	const FDKCor Tinta("#17142b"), Ouro("#d9a441"), Claro("#ffe9b0"), Bronze("#7a4f17"), Brasa("#ff4a33"), Ceu("#56c4ff"), Vinho("#2a0d0b"), VinhoVivo("#5a1a12"), Branco("#ffffff"), Mar("#1597e5"), Preto("#000000");
+	const FDKCor Tinta("#17142b"), Ouro("#d9a441"), Claro("#ffe9b0"), Bronze("#7a4f17"), Brasa("#ff4a33"), Ceu("#56c4ff"), Vinho("#2a0d0b"), VinhoVivo("#5a1a12"), Branco("#ffffff"), Preto("#000000"), Creme("#f3e6cb"), Fio("#d9a44138");
 	FDKLetra Letra(EDKFonte F, float Tam, const FDKCor& C, float Lado = 0.f, float Contorno = 0.f) { FDKLetra L; L.Fonte = F; L.Tam = Tam; L.Cor = C; L.Contorno = Contorno; L.Lado = Lado; return L; }
 	FDKLetra Titulo(float Tam, float Sombra, float Halo, float Lado) { FDKLetra L = Letra(EDKFonte::Metal, Tam, Ouro, Lado); L.SombraY = Sombra; L.CorSombra = "#4a2206"; L.Halo = Halo; return L; }
 	void Moldura(FDKPincel& Pi, float X, float Y, float W, float H) { Pi.Brilho(X, Y, W, H, 0, 50, Preto); Pi.Ret(X - 5, Y - 5, W + 10, H + 10, Bronze); Pi.Ret(X - 4, Y - 4, W + 8, H + 8, "#070304"); Pi.Ret(X, Y, W, H, Ouro); Pi.Ret(X + 3, Y + 3, W - 6, H - 6, "#1a0606"); }
@@ -37,13 +37,13 @@ namespace
 	struct FTabela { const TCHAR* Titulo; TArray<float> Col; TArray<TArray<FString>> Linhas; };
 	float Tabela(FDKPincel* P, const FTabela& T, float X, float Y, float W, bool bPS)
 	{
-		const float Y0 = Y; if (P) P->Texto(T.Titulo, X, Y + 12.5f, Letra(EDKFonte::BarlowForte, 20, Tinta)); Y += 25;
+		const float Y0 = Y; if (P) P->Texto(T.Titulo, X, Y + 12.5f, Letra(EDKFonte::BarlowForte, 22, Ouro)); Y += 25;
 		for (int32 l = 0; l < T.Linhas.Num(); l++)
 		{
 			const TArray<FString>& Li = T.Linhas[l]; float Alto = l ? 38 : 28, Xc = X; TArray<TArray<FString>> C;
-			for (int32 c = 0; c < Li.Num(); c++) { C.Add(FDKPincel::Quebra(Li[c], W * T.Col[c] - 12, Letra(l && !c ? EDKFonte::Barlow : EDKFonte::BarlowForte, 16, Tinta))); Alto = FMath::Max(Alto, C[c].Num() * 20 + 8.f); }
-			for (int32 c = 0; P && c < Li.Num(); c++) { for (int32 k = 0; k < C[c].Num(); k++) { const float Yk = Y + Alto / 2 + (k - (C[c].Num() - 1) * 0.5f) * 20; const FDKLetra L = Letra(l && !c ? EDKFonte::Barlow : EDKFonte::BarlowForte, 16, Tinta); if (l && c == Li.Num() - 1 && T.Col.Num() > 2) DKBotoes::Frase(P, C[c][k], Xc + 6, Yk, L, bPS); else P->Texto(C[c][k], Xc + 6, Yk, L); } Xc += W * T.Col[c]; }
-			if (P) P->Ret(X, Y + Alto, W, 2, "#e4e0ee"); Y += Alto + 2;
+			for (int32 c = 0; c < Li.Num(); c++) { C.Add(FDKPincel::Quebra(Li[c], W * T.Col[c] - 12, Letra(l && !c ? EDKFonte::Barlow : EDKFonte::BarlowForte, 16, l ? Creme : Ouro))); Alto = FMath::Max(Alto, C[c].Num() * 20 + 8.f); }
+			for (int32 c = 0; P && c < Li.Num(); c++) { for (int32 k = 0; k < C[c].Num(); k++) { const float Yk = Y + Alto / 2 + (k - (C[c].Num() - 1) * 0.5f) * 20; const FDKLetra L = Letra(l && !c ? EDKFonte::Barlow : EDKFonte::BarlowForte, 16, l ? Creme : Ouro); if (l && c == Li.Num() - 1 && T.Col.Num() > 2) DKBotoes::Frase(P, C[c][k], Xc + 6, Yk, L, bPS); else P->Texto(C[c][k], Xc + 6, Yk, L); } Xc += W * T.Col[c]; }
+			if (P) P->Ret(X, Y + Alto, W, 1, Fio); Y += Alto + 2;
 		}
 		return Y - Y0;
 	}
@@ -81,13 +81,24 @@ void FDKTelas::Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J)
 	case EDKEstilo::Rodape: Pi.Ret(I.X + d, I.Y + d, I.W, I.H, Ouro); Pi.Ret(I.X + 1 + d, I.Y + 1 + d, I.W - 2, I.H - 2, bSobre ? VinhoVivo : Vinho); Pi.Texto(I.Texto, Cx + d, Cy + d, Letra(EDKFonte::BarlowForte, 18, Claro, 0.5f)); break;
 	case EDKEstilo::Torre: Pi.Ret(I.X + d, I.Y + d, I.W, I.H, bFoco ? Claro : Bronze); Pi.Ret(I.X + 2 + d, I.Y + 2 + d, I.W - 4, I.H - 4, bFoco ? VinhoVivo : Vinho); Pi.Texto(I.Texto, Cx + d, Cy + d, Letra(EDKFonte::Oswald, 19, Claro, 0.5f)); break;
 	case EDKEstilo::Padrao: case EDKEstilo::Leve:
-		Pi.Inclina(-8, Cy); if (bFoco) Anel(Pi, I, bPorPad ? 5 : 4, bPorPad ? 4 : 3, Mar); { const float s = bBaixo ? 4.f : 4.f; Pi.Ret(I.X + s, I.Y + s, I.W, I.H, Tinta); } Pi.Ret(I.X + d, I.Y + d, I.W, I.H, Tinta);
-		Pi.Ret(I.X + 3 + d, I.Y + 3 + d, I.W - 6, I.H - 6, I.Estilo == EDKEstilo::Leve ? FDKCor("#ffffff") : bSobre ? FDKCor("#ffe36b") : FDKCor("#ffd21f")); Pi.Texto(DK::Maiusculas(I.Texto), Cx + d, Cy + d, Letra(EDKFonte::Oswald, 20, Tinta, 0.5f)); Pi.Volta(); break;
+	{
+		const bool bOuro = I.Estilo == EDKEstilo::Padrao, bAceso = bFoco || bSobre; const FVector4f R(8, 8, 8, 8); if (bFoco) Pi.Brilho(I.X, I.Y, I.W, I.H, 2, 20, Brasa.Com(0.85f)); Pi.Redondo(I.X + d, I.Y + d, I.W, I.H, R, bFoco ? Branco : bOuro ? Claro : Bronze);
+		Pi.Redondo(I.X + 2 + d, I.Y + 2 + d, I.W - 4, I.H - 4, FVector4f(6, 6, 6, 6), bOuro ? bAceso ? FDKCor("#f2c364") : Ouro : bAceso ? VinhoVivo : Vinho); Pi.Texto(DK::Maiusculas(I.Texto), Cx + d, Cy + d, Letra(EDKFonte::Oswald, 20, bOuro ? FDKCor("#1a0606") : Claro, 0.5f)); break;
+	}
 	case EDKEstilo::Miudo:
-		Pi.Inclina(-8, Cy); if (bFoco) Anel(Pi, I, bPorPad ? 5 : 4, bPorPad ? 4 : 3, Mar); Pi.Ret(I.X + d, I.Y + d, I.W, I.H, Tinta); if (!I.bLigado) Pi.Ret(I.X + 3 + d, I.Y + 3 + d, I.W - 6, I.H - 6, Branco); Pi.Texto(I.Texto, Cx + d, Cy + d, Letra(EDKFonte::BarlowForte, 18, I.bLigado ? Branco : Tinta, 0.5f)); Pi.Volta(); break;
+	{
+		const FVector4f R(19, 19, 19, 19), R2(17, 17, 17, 17); if (bFoco) Pi.Brilho(I.X, I.Y, I.W, I.H, 1, 16, Brasa.Com(0.9f)); Pi.Redondo(I.X + d, I.Y + d, I.W, I.H, R, bFoco ? Branco : I.bLigado ? Claro : Bronze);
+		Pi.Redondo(I.X + 2 + d, I.Y + 2 + d, I.W - 4, I.H - 4, R2, I.bLigado ? Ouro : bFoco || bSobre ? VinhoVivo : FDKCor("#1c0a09")); Pi.Texto(I.Texto, Cx + d, Cy + d, Letra(EDKFonte::BarlowForte, 18, I.bLigado ? FDKCor("#1a0606") : bFoco ? Branco : Creme, 0.5f)); break;
+	}
+	case EDKEstilo::Lateral: // a lista da pausa: o escolhido acende e avança um pouco
+	{
+		const float Anda = bFoco ? 10.f : 0.f, Pulsa = 0.5f + 0.5f * FMath::Sin(Relogio * 4.f); if (bFoco) { const FDKParada G[3] = { { 0, Brasa.Com(0.62f + 0.16f * Pulsa) }, { 0.6f, Brasa.Com(0.2f) }, { 1, Brasa.Com(0) } }; Pi.Degrade(I.X, I.Y, I.W, I.H, G); } else if (I.bLigado || bSobre) { const FDKParada G[2] = { { 0, Ouro.Com(0.2f) }, { 1, Ouro.Com(0) } }; Pi.Degrade(I.X, I.Y, I.W, I.H, G); }
+		if (bFoco || I.bLigado) Pi.Ret(I.X, I.Y, 5, I.H, bFoco ? Claro : Ouro); FDKLetra L = Letra(EDKFonte::Metal, 30, bFoco ? Branco : I.bLigado ? Ouro : Creme.Com(0.82f), 0, bFoco ? 4 : 0); L.CorContorno = "#1a0606"; Pi.Texto(I.Texto, I.X + 20 + Anda + d, Cy + d, L); break;
+	}
 	case EDKEstilo::Barra:
 	{
-		if (bFoco) Anel(Pi, I, bPorPad ? 5 : 4, bPorPad ? 4 : 3, Mar); const float V = Aj.Vol[I.Id - 40], Xb = I.X + 8 + (I.W - 16) * V; const FVector4f R(4, 4, 4, 4); Pi.Redondo(I.X, Cy - 4, I.W, 8, R, "#b2b2b2"); Pi.Redondo(I.X + 1, Cy - 3, I.W - 2, 6, FVector4f(3, 3, 3, 3), "#efefef"); Pi.Redondo(I.X, Cy - 4, FMath::Max(8.f, Xb - I.X), 8, R, "#ff4b2b"); Pi.Circulo(Xb, Cy, 8, "#ff4b2b"); break;
+		const float V = Aj.Vol[I.Id - 40], Xb = I.X + 8 + (I.W - 16) * V; const FVector4f R(6, 6, 6, 6); Pi.Redondo(I.X, Cy - 6, I.W, 12, R, bFoco ? Claro : Bronze); Pi.Redondo(I.X + 1.5f, Cy - 4.5f, I.W - 3, 9, FVector4f(4, 4, 4, 4), "#120506"); Pi.Redondo(I.X + 1.5f, Cy - 4.5f, FMath::Max(9.f, Xb - I.X), 9, FVector4f(4, 4, 4, 4), Ouro);
+		if (bFoco) Pi.Brilho(Xb - 9, Cy - 9, 18, 18, 2, 14, Brasa); Pi.Circulo(Xb, Cy, bFoco ? 13 : 11, "#1a0606"); Pi.Circulo(Xb, Cy, bFoco ? 11 : 9, bFoco ? Branco : Claro); break;
 	}
 	case EDKEstilo::Carta:
 	{
@@ -203,10 +214,12 @@ void FDKTelas::DesenhaTorre(FDKPincel& Pi)
 	const float Desce = Y - YBotoes; YBotoes = Y; for (FDKItem I : L) { I.Y += Desce; Item(Pi, I, EDKJanela::Torre); }
 }
 
-/* ===== janelas claras ===== */
+/* ===== janelas: pausa, opções e resultado ===== */
+bool FDKTelas::TresTabelas() const { return !Modo->bPausado || Modo->Luta->op.dois; }
+float FDKTelas::LargJanela(EDKJanela J) const { return J != EDKJanela::Painel ? 720.f : bAbaCombos || bAbaTreino ? 1580.f : TresTabelas() ? 2160.f : 1840.f; }
 FDKTelas::FMedida FDKTelas::Medida(EDKJanela J)
 {
-	FMedida M; M.K = 1; const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; M.W = J == EDKJanela::Painel ? bAbaCombos || bAbaTreino ? 1240 : 1840 : 720;
+	FMedida M; M.K = 1; const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; M.W = LargJanela(J);
 	if (bFinal) { float B = 0; for (const TCHAR* S : { *BotaoFim, TEXT("Trocar lutadores"), TEXT("Menu principal") }) B += FDKPincel::Mede(DK::Maiusculas(S), Letra(EDKFonte::Oswald, 20, Tinta)) + 58 + 16; M.W = FMath::Max(B - 16, FDKPincel::Mede(TextoFim, Letra(EDKFonte::Barlow, 18, Tinta))) + 56; }
 	M.X = Larg / 2 - M.W / 2; M.H = Caixa(nullptr, nullptr, J, 0); M.K = FMath::Min3(1.f, (Larg - 32) / M.W, 1056 / M.H); M.Topo = bFinal ? 1080 - 43.2f - M.H : 540 - M.H / 2; return M;
 }
@@ -215,11 +228,11 @@ float FDKTelas::Combos(FDKPincel* P, float X, float Y)
 	const bool bLuta = !bMenu, bPad = VendoPad(), bPS = MarcaPS(), bNum = bLuta && Modo->Luta->op.dois && CombosDe == 1 && bTeclado[0] && bTeclado[1]; const dk::Ficha& F = bLuta ? Modo->Luta->l[CombosDe]->cfg : DK::Dados()->fichas[FMath::Min(this->P[0], Elenco() - 1)]; const dk::Estilo& S = DK::Dados()->estilos.at(F.golpes);
 	if (P)
 	{
-		const FDKLetra A = Letra(EDKFonte::Barlow, 18, Tinta), B = Letra(EDKFonte::BarlowForte, 18, Tinta), T = Letra(EDKFonte::BarlowForte, 20, Tinta); float x = X; x += P->Texto(TEXT("Combos de "), x, Y + 12, A); x += P->Texto(DK::Texto(F.nome), x, Y + 12, B); P->Texto(TEXT(". Aperte cada botão enquanto o golpe anterior acerta."), x, Y + 12, A);
-		auto Lista = [&](const std::vector<dk::Combo>& C, const TCHAR* Tit, float Xl, float Yl, float Wl) { P->Texto(Tit, Xl, Yl + 14, T); Yl += 28; for (const dk::Combo& K : C) { P->Texto(DK::Texto(K.nome), Xl + 4, Yl + 16, B); float Wt = 0; for (char c : K.cmd) Wt += Golpe(nullptr, c, 0, 0, bPad, bPS, bNum, Aj.bClassico) + 3; float xg = Xl + Wl - 4 - Wt; for (char c : K.cmd) xg += Golpe(P, c, xg, Yl + 16, bPad, bPS, bNum, Aj.bClassico) + 3; P->Ret(Xl, Yl + 32, Wl, 2, "#e4e0ee"); Yl += 34; } };
+		const FDKLetra A = Letra(EDKFonte::Barlow, 18, Creme), B = Letra(EDKFonte::BarlowForte, 18, Creme), T = Letra(EDKFonte::BarlowForte, 22, Ouro); float x = X; x += P->Texto(TEXT("Combos de "), x, Y + 12, A); x += P->Texto(DK::Texto(F.nome), x, Y + 12, B); P->Texto(TEXT(". Aperte cada botão enquanto o golpe anterior acerta."), x, Y + 12, A);
+		auto Lista = [&](const std::vector<dk::Combo>& C, const TCHAR* Tit, float Xl, float Yl, float Wl) { P->Texto(Tit, Xl, Yl + 14, T); Yl += 28; for (const dk::Combo& K : C) { P->Texto(DK::Texto(K.nome), Xl + 4, Yl + 16, B); float Wt = 0; for (char c : K.cmd) Wt += Golpe(nullptr, c, 0, 0, bPad, bPS, bNum, Aj.bClassico) + 3; float xg = Xl + Wl - 4 - Wt; for (char c : K.cmd) xg += Golpe(P, c, xg, Yl + 16, bPad, bPS, bNum, Aj.bClassico) + 3; P->Ret(Xl, Yl + 32, Wl, 1, Fio); Yl += 34; } };
 		const float Yl = Y + 32.3f; Lista(S.combos, TEXT("No chão"), X, Yl, 602.4f); Lista(S.ar, TEXT("No ar"), X + 636.4f, Yl, 547.6f); float Yr = Yl + 221; const float Xr = X + 636.4f; P->Texto(TEXT("Para inventar os seus"), Xr, Yr + 14, T); Yr += 28;
 		const TPair<const char*, const TCHAR*> R[] = { { "sc", TEXT("Soco e chute: misture na ordem que quiser, até 5 golpes") }, { "fu", TEXT("Do 3º golpe em diante, jogam o rival para cima") }, { "tb", TEXT("Do 3º golpe em diante, jogam para baixo") }, { "k", F.usaKi ? TEXT("Fecha com ki (gasta um pouco)") : TEXT("Fecha com o olhar (gasta um pouco da concentração)") }, { "sc", TEXT("Com o rival voando, vai atrás e bate de novo (até 3 vezes)") } };
-		for (const auto& Q : R) { float xg = Xr + 4; for (const char* c = Q.Key; *c; c++) xg += Golpe(P, *c, xg, Yr + 16, bPad, bPS, bNum, Aj.bClassico) + 3; P->Texto(Q.Value, FMath::Max(Xr + 4 + 78, xg) + 9, Yr + 16, Letra(EDKFonte::Barlow, 16, Tinta)); P->Ret(Xr, Yr + 32, 547.6f, 2, "#e4e0ee"); Yr += 34; }
+		for (const auto& Q : R) { float xg = Xr + 4; for (const char* c = Q.Key; *c; c++) xg += Golpe(P, *c, xg, Yr + 16, bPad, bPS, bNum, Aj.bClassico) + 3; P->Texto(Q.Value, FMath::Max(Xr + 4 + 78, xg) + 9, Yr + 16, Letra(EDKFonte::Barlow, 16, Creme)); P->Ret(Xr, Yr + 32, 547.6f, 1, Fio); Yr += 34; }
 	}
 	return 32.3f + 470;
 }
@@ -230,20 +243,21 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W)
 		{ TEXT("Rajada. Segurada: laser contínuo dos olhos, que gasta muita concentração (Dedos), várias seguidas (Marcão), bola de fogo gigante (Boris) ou esfera que cresce na mão, andando (Raff)"), TEXT("K"), TEXT("Y") }, { TEXT("Passo. Segurado corre, gastando energia"), TEXT("Shift"), TEXT("A") }, { TEXT("Defesa (cima = alta, baixo = baixa)"), TEXT("L"), De }, { TEXT("Percepção: desvia sozinho, gastando energia"), TEXT("segure H"), TEXT("segure L3 (aperte o analógico)") }, { TEXT("Subir / descer"), TEXT("Espaço / C"), So + TEXT(" / ") + Ds }, { TEXT("Carregar ki ou concentrar (Dedos): enche a barra de energia"), TEXT("U"), M }, { TEXT("Pausa, com a lista de combos"), TEXT("Esc ou Tab"), TEXT("☰ ou CRUZ") }, { TEXT("Recomeçar o Treino"), TEXT("R"), TEXT("⧉") } } };
 	const FTabela T = { TEXT("Técnicas"), { 0.42f, 0.16f, 0.17f, 0.25f }, { { TEXT("Golpe"), TEXT("Custo"), TEXT("Teclado"), Ap }, { TEXT("Ataque especial, com cena (Fúria de Aço, Final Flash, Tempestade Final, Meteoro Colossal). No round que fecha a luta, vira Ultimate"), TEXT("5 barras, 1 por round"), TEXT("P"), M + TEXT(" + B") }, { TEXT("Raio especial"), TEXT("3 barras"), TEXT("I"), M + TEXT(" + Y") }, { TEXT("Habilidade: Sopro Congelante (Dedos), Agarrão (Marcão), Passo do Trovão (Boris) ou Arrastão (Raff)"), TEXT("1 estoque"), TEXT("O"), M + TEXT(" + X") },
 		{ TEXT("Dragon Dash: voa até o rival"), TEXT("energia"), TEXT("U + Shift"), M + TEXT(" + A") }, { TEXT("Z Burst Dash: surge atrás do rival"), TEXT("1 barra"), TEXT("U + Shift Shift"), M + TEXT(" + A A") }, { TEXT("Investida Desaparecedora"), TEXT("1 estoque e um pouco de ki"), TEXT("J + Shift juntos"), TEXT("X + A juntos") }, { TEXT("Perseguir o rival arremessado"), TEXT("energia"), TEXT("J ou N"), TEXT("X ou B") }, { TEXT("Z Counter: defesa no instante do golpe"), TEXT("energia"), TEXT("L"), De },
-		{ TEXT("Super Contra-ataque: apanhando, na hora do golpe"), TEXT("grátis"), TEXT("W + J"), TEXT("↑ + X") }, { TEXT("Escapar do agarrão"), TEXT("grátis"), TEXT("J várias vezes"), TEXT("X várias vezes") }, { TEXT("Vingança: apanhando, a qualquer hora"), TEXT("2 estoques"), TEXT("F"), TEXT("R3 (aperte o analógico)") }, { TEXT("Transformação do Boris, sem estar apanhando. O raio vira Chamas Negras e a habilidade vira Puxão"), TEXT("3 estoques"), TEXT("F"), TEXT("R3 (aperte o analógico)") } } };
+		{ TEXT("Super Contra-ataque: apanhando, na hora do golpe"), TEXT("grátis"), TEXT("W + J"), TEXT("↑ + X") }, { TEXT("Choque de socos: os dois atacam juntos. Aperte o botão que aparecer"), TEXT("grátis"), TEXT("o da tela"), TEXT("o da tela") }, { TEXT("Escapar do agarrão"), TEXT("grátis"), TEXT("J várias vezes"), TEXT("X várias vezes") }, { TEXT("Vingança: apanhando, a qualquer hora"), TEXT("2 estoques"), TEXT("F"), TEXT("R3 (aperte o analógico)") }, { TEXT("Transformação do Boris, sem estar apanhando. O raio vira Chamas Negras e a habilidade vira Puxão"), TEXT("3 estoques"), TEXT("F"), TEXT("R3 (aperte o analógico)") } } };
 	const FTabela J = { TEXT("Jogador 2, com os dois no teclado"), { 0.5f, 0.5f }, { { TEXT("Ação"), TEXT("Teclado numérico") }, { TEXT("Mover"), TEXT("Setas") }, { TEXT("Soco, chute e rajada"), TEXT("1, 2 e 3") }, { TEXT("Passo"), TEXT("0") }, { TEXT("Defesa"), TEXT("4") }, { TEXT("Carregar ki ou concentrar"), TEXT("5") }, { TEXT("Raio especial"), TEXT("6") }, { TEXT("Habilidade"), TEXT("7") }, { TEXT("Percepção"), TEXT("8") }, { TEXT("Ataque especial"), TEXT("9") }, { TEXT("Subir e descer"), TEXT("+ e Enter") }, { TEXT("Vingança"), TEXT("vírgula (Del)") } } };
+	if (!TresTabelas()) { const float V = W - 30; return FMath::Max(Tabela(P, B, X, Y, V * 0.45f, bPS), Tabela(P, T, X + V * 0.45f + 30, Y, V * 0.55f, bPS)); }
 	const float U = (W - 52) / 100; return FMath::Max3(Tabela(P, B, X, Y, 35 * U, bPS), Tabela(P, T, X + 35 * U + 26, Y, 42 * U, bPS), Tabela(P, J, X + 77 * U + 52, Y, 23 * U, bPS));
 }
 /** título, conteúdo e botões de uma janela clara; devolve a altura inteira */
 float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 {
-	const bool bPainelJ = J == EDKJanela::Painel, bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; const float W = bPainelJ ? bAbaCombos || bAbaTreino ? 1240 : 1840 : 720, Px = bPainelJ ? 28 : 34, Py = bPainelJ ? 20 : bFinal ? 18 : 28, X = Larg / 2 - W / 2 + Px, Wi = W - 2 * Px; float Y = Topo + Py;
-	auto Tit = [&](const FString& S, float Depois) { if (P) P->Texto(S, bFinal ? Larg / 2 : X, Y + 22, Letra(EDKFonte::Metal, 40, Tinta, bFinal ? 0.5f : 0.f)); Y += 44 + Depois; };
-	auto Miudo = [&](int32 Id, float Xb, const FString& S, bool bLigado, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.X = Xb; I.Y = Y; I.W = FDKPincel::Mede(S, Letra(EDKFonte::BarlowForte, 18, Tinta)) + 42; I.H = 38; I.Estilo = EDKEstilo::Miudo; I.Texto = S; I.bLigado = bLigado; I.Ok = Ok; if (L) L->Add(I); return I.W; };
-	struct FBt { int32 Id; FString S; bool bLeve; TFunction<void()> Ok; }; auto Fila = [&](TArray<FBt> B, float Antes) { Y += Antes; TArray<float> Ws; float Tot = -16; for (const FBt& b : B) { Ws.Add(FDKPincel::Mede(DK::Maiusculas(b.S), Letra(EDKFonte::Oswald, 20, Tinta)) + 58); Tot += Ws.Last() + 16; } float Xb = bFinal ? Larg / 2 - Tot / 2 : X; for (int32 i = 0; i < B.Num(); i++) { FDKItem I; I.Id = B[i].Id; I.X = Xb; I.Y = Y; I.W = Ws[i]; I.H = 55.6f; I.Estilo = B[i].bLeve ? EDKEstilo::Leve : EDKEstilo::Padrao; I.Texto = B[i].S; I.Ok = B[i].Ok; if (L) L->Add(I); Xb += Ws[i] + 16; } Y += 55.6f; };
+	const bool bPainelJ = J == EDKJanela::Painel, bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; const float W = LargJanela(J), Px = 38, Py = bPainelJ ? 28 : bFinal ? 18 : 30; float X = Larg / 2 - W / 2 + Px, Wi = W - 2 * Px, Y = Topo + Py;
+	auto Tit = [&](const FString& S, float Depois) { if (P) P->Texto(S, bFinal ? Larg / 2 : X, Y + 22, Titulo(44, 2, 0, bFinal ? 0.5f : 0.f)); Y += 46 + Depois; };
+	auto Miudo = [&](int32 Id, float Xb, const FString& S, bool bLigado, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.X = Xb; I.Y = Y; I.W = FDKPincel::Mede(S, Letra(EDKFonte::BarlowForte, 18, Creme)) + 42; I.H = 38; I.Estilo = EDKEstilo::Miudo; I.Texto = S; I.bLigado = bLigado; I.Ok = Ok; if (L) L->Add(I); return I.W; };
+	struct FBt { int32 Id; FString S; bool bLeve; TFunction<void()> Ok; }; auto Fila = [&](TArray<FBt> B, float Antes) { Y += Antes; TArray<float> Ws; float Tot = -16; for (const FBt& b : B) { Ws.Add(FDKPincel::Mede(DK::Maiusculas(b.S), Letra(EDKFonte::Oswald, 20, Creme)) + 58); Tot += Ws.Last() + 16; } float Xb = bFinal ? Larg / 2 - Tot / 2 : X; for (int32 i = 0; i < B.Num(); i++) { FDKItem I; I.Id = B[i].Id; I.X = Xb; I.Y = Y; I.W = Ws[i]; I.H = 55.6f; I.Estilo = B[i].bLeve ? EDKEstilo::Leve : EDKEstilo::Padrao; I.Texto = B[i].S; I.Ok = B[i].Ok; if (L) L->Add(I); Xb += Ws[i] + 16; } Y += 55.6f; };
 	if (J == EDKJanela::Opcoes)
 	{
-		Tit(TEXT("Opções"), 12); static const TCHAR* N[] = { TEXT("Volume geral"), TEXT("Efeitos"), TEXT("Vozes"), TEXT("Música") }; const FDKLetra A = Letra(EDKFonte::Barlow, 20, Tinta), V = Letra(EDKFonte::BarlowForte, 20, Tinta, 1);
+		Tit(TEXT("Opções"), 18); static const TCHAR* N[] = { TEXT("Volume geral"), TEXT("Efeitos"), TEXT("Vozes"), TEXT("Música") }; const FDKLetra A = Letra(EDKFonte::Barlow, 20, Creme), V = Letra(EDKFonte::BarlowForte, 20, Creme, 1);
 		for (int32 i = 0; i < 4; i++) { if (P) { P->Texto(N[i], X, Y + 21, A); P->Texto(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Aj.Vol[i] * 100)), X + Wi, Y + 21, V); } FDKItem I; I.Id = 40 + i; I.X = X + 144; I.Y = Y + 7; I.W = Wi - 214; I.H = 28; I.Estilo = EDKEstilo::Barra; I.Lado = [this, i](int32 d) { MexerVolume(i, Aj.Vol[i] + d * 0.05f); }; I.Ok = [] {}; if (L) L->Add(I); Y += 42; }
 		Y += 4; if (P) P->Texto(TEXT("Imagem"), X, Y + 19, A); static const TCHAR* Q[] = { TEXT("Baixa"), TEXT("Média"), TEXT("Alta"), TEXT("Épica") }; float Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(50 + i, Xq, Q[i], DKQualidade::Atual() == i, [this, i] { if (DKQualidade::Atual() != i) Modo->MudarQualidade(i); }) + 10; Y += 48;
 		if (P) P->Texto(TEXT("Ki no treino"), X, Y + 19, A); auto Infinito = [this](bool b) { Aj.bKiInfinito = b; Aj.Guardar(); Modo->Luta->op.kiInfinito = b; }; Xq = X + 144; Xq += Miudo(54, Xq, TEXT("Gasta"), !Aj.bKiInfinito, [Infinito] { Infinito(false); }) + 10; Miudo(55, Xq, TEXT("Infinito"), Aj.bKiInfinito, [Infinito] { Infinito(true); }); Y += 38; // vale também para a concentração
@@ -251,12 +265,18 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 	}
 	else if (J == EDKJanela::Fim)
 	{
-		Tit(TituloFim, bFinal ? 4 : 12); const FDKLetra T = Letra(EDKFonte::Barlow, 18, Tinta, bFinal ? 0.5f : 0.f); const float Wt = bFinal ? 2000 : Wi; if (P) P->Bloco(TextoFim, bFinal ? Larg / 2 - 1000 : X, Y, Wt, 24.3f, T); Y += 24.3f * FDKPincel::Quebra(TextoFim, Wt, T).Num();
+		Tit(TituloFim, bFinal ? 4 : 12); const FDKLetra T = Letra(EDKFonte::Barlow, 18, Creme, bFinal ? 0.5f : 0.f); const float Wt = bFinal ? 2000 : Wi; if (P) P->Bloco(TextoFim, bFinal ? Larg / 2 - 1000 : X, Y, Wt, 24.3f, T); Y += 24.3f * FDKPincel::Quebra(TextoFim, Wt, T).Num();
 		TArray<FBt> B = { { 30, BotaoFim, false, [this] { Revanche(); } } }; if (!bLutaDaTorre) B.Add({ 31, TEXT("Trocar lutadores"), true, [this] { AbrirMenu(0); } }); B.Add({ 32, TEXT("Menu principal"), true, [this] { AbrirMenu(-1); } }); Fila(B, bFinal ? 10 : 20);
 	}
 	else
 	{
-		Tit(TituloPainel, 6); float x = X; if (Modo->bPausado && Modo->Luta->treino) x += Miudo(18, x, TEXT("Testes"), bAbaTreino, [this] { bAbaTreino = true; bAbaCombos = false; }) + 10; x += Miudo(10, x, TEXT("Combos"), bAbaCombos, [this] { bAbaCombos = true; bAbaTreino = false; }) + 10; Miudo(11, x, TEXT("Todos os comandos"), !bAbaCombos && !bAbaTreino, [this] { bAbaCombos = bAbaTreino = false; }); Y += 48; const FDKLetra A = Letra(EDKFonte::Barlow, 18, Tinta);
+		if (P && Modo->bPausado) { const dk::Partida& Lu = *Modo->Luta; P->Texto(DK::Texto(Lu.a.cfg.nome) + TEXT(" contra ") + DK::Texto(Lu.b.cfg.nome), X + Wi, Y + 24, Letra(EDKFonte::Metal, 26, Creme.Com(0.8f), 1.f)); }
+		Tit(TituloPainel, 10); if (P) { const FDKParada G[2] = { { 0, Ouro }, { 1, Ouro.Com(0.1f) } }; P->Degrade(X, Y, Wi, 2, G); } Y += 20;
+		const float YAlto = Y, Coluna = 270, Vao = 50; float Yl = Y; auto Escolha = [&](int32 Id, const TCHAR* S, bool bLigado, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.X = X; I.Y = Yl; I.W = Coluna; I.H = 54; I.Estilo = EDKEstilo::Lateral; I.Texto = S; I.bLigado = bLigado; I.Ok = Ok; if (L) L->Add(I); Yl += 60; };
+		Escolha(20, Modo->bPausado ? TEXT("Continuar") : TEXT("Voltar"), false, [this] { Continuar(); }); if (Modo->bPausado && Modo->Luta->treino) Escolha(18, TEXT("Testes"), bAbaTreino, [this] { bAbaTreino = true; bAbaCombos = false; });
+		Escolha(10, TEXT("Combos"), bAbaCombos, [this] { bAbaCombos = true; bAbaTreino = false; }); Escolha(11, TEXT("Comandos"), !bAbaCombos && !bAbaTreino, [this] { bAbaCombos = bAbaTreino = false; });
+		if (Modo->bPausado) { Escolha(21, TEXT("Opções"), false, [this] { AbrirOpcoes(); }); Escolha(22, bLutaDaTorre ? TEXT("Voltar à torre") : TEXT("Menu principal"), false, [this] { SairDaLuta(); }); }
+		X += Coluna + Vao; Wi -= Coluna + Vao; const FDKLetra A = Letra(EDKFonte::Barlow, 18, Creme);
 		auto Rotulo = [&](const TCHAR* S) { if (P) P->Texto(S, X, Y + 19, A); return X + FDKPincel::Mede(S, A) + 14; }; const TCHAR* Marca2 = MarcaPS() ? TEXT("PlayStation") : TEXT("Xbox");
 		if (bAbaTreino)
 		{
@@ -266,7 +286,7 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 			auto Escolhe = [&](int32 Id, int32& V, std::initializer_list<const TCHAR*> N) { int32 i = 0; for (const TCHAR* S : N) { x2 += Miudo(Id + i, x2, S, V == i, [this, &V, i] { V = i; dk::Partida& Q = *Modo->Luta; const dk::RivalTreino Era = Q.op.rival; UsarTreino(Q.op); if (Q.op.rival != Era) Q.mudarRival(Q.op.rival); }) + 10; i++; } Y += 48; };
 			Linha(TEXT("Quem ataca")); for (int32 i = 0; i < 2; i++) x2 += Miudo(100 + i, x2, FString(i ? TEXT("Rival: ") : TEXT("Você: ")) + DK::Texto(Lu.l[i]->cfg.nome), LadoProva == i, [this, i] { LadoProva = i; }) + 10; Y += 48;
 			Linha(TEXT("Ver a cena")); Testa(Prova::especial, TEXT("Ataque especial")); Testa(Prova::ultimate, bTrans ? TEXT("Ultimate normal") : TEXT("Ultimate")); if (bTrans) { Testa(Prova::ultimateTrans, TEXT("Ultimate transformado")); Testa(Prova::transformar, TEXT("Transformação")); } Y += 48;
-			Linha(TEXT("Começar com")); Testa(Prova::choque, TEXT("Clash de raios")); if (bTrans) { Testa(Prova::transformado, TEXT("Já transformado")); Testa(Prova::chamas, TEXT("Chamas Negras")); Testa(Prova::puxao, TEXT("Puxão")); } Y += 62;
+			Linha(TEXT("Começar com")); Testa(Prova::choque, TEXT("Clash de raios")); Testa(Prova::socos, TEXT("Choque de socos")); if (bTrans) { Testa(Prova::transformado, TEXT("Já transformado")); Testa(Prova::chamas, TEXT("Chamas Negras")); Testa(Prova::puxao, TEXT("Puxão")); } Y += 62;
 			Linha(TEXT("O rival")); Escolhe(110, Aj.TreinoRival, { TEXT("Fica parado"), TEXT("Só defende"), TEXT("Solta raios"), TEXT("Luta") });
 			Linha(TEXT("Rival no clash")); Escolhe(120, Aj.TreinoForca, { TEXT("Não aperta"), TEXT("Fraco"), TEXT("Normal"), TEXT("Forte") });
 			Linha(TEXT("Velocidade")); Escolhe(130, Aj.TreinoVel, { TEXT("Normal"), TEXT("Metade"), TEXT("Bem lenta") });
@@ -277,15 +297,19 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 			if (Modo->bPausado && Modo->Luta->op.dois) { float x2 = Rotulo(TEXT("Combos de:")); for (int32 i = 0; i < 2; i++) x2 += Miudo(12 + i, x2, FString::Printf(TEXT("J%d %s"), i + 1, *DK::Texto(Modo->Luta->l[i]->cfg.nome)), CombosDe == i, [this, i] { CombosDe = i; VerPad = PadDe[i] >= 0 ? 1 : 0; }) + 10; Y += 46; }
 			float x2 = Rotulo(TEXT("Mostrar botões de:")); x2 += Miudo(14, x2, TEXT("Teclado"), !VendoPad(), [this] { VerPad = 0; }) + 10; Miudo(15, x2, Marca2, VendoPad(), [this] { VerPad = 1; }); Y += 46; Y += Combos(P, X, Y) - 8;
 		}
-		else { float x2 = Rotulo(TEXT("Controle:")); auto Usa = [this](bool b) { Aj.bClassico = b; Aj.Guardar(); for (dk::Entrada& En : Modo->Luta->entradas) En.classico = b; }; x2 += Miudo(16, x2, TEXT("Padrão"), !Aj.bClassico, [Usa] { Usa(false); }) + 10; Miudo(17, x2, TEXT("Clássico"), Aj.bClassico, [Usa] { Usa(true); }); if (P) { FString S; for (const FDKPad& Q : E->Pads) if (Q.C.ligado) S += (S.IsEmpty() ? TEXT("") : TEXT(", ")) + Q.Nome; FDKLetra D = Letra(EDKFonte::BarlowForte, 18, Tinta); D.Lado = 1; P->Texto(S.IsEmpty() ? TEXT("Nenhum controle ligado") : TEXT("Ligado: ") + S, X + Wi, Y + 19, D); } Y += 46; Y += Comandos(P, X, Y, Wi); }
-		TArray<FBt> B = { { 20, TEXT("Continuar"), false, [this] { Continuar(); } } }; if (Modo->bPausado) { B.Add({ 21, TEXT("Opções"), true, [this] { AbrirOpcoes(); } }); B.Add({ 22, bLutaDaTorre ? TEXT("Voltar à torre") : TEXT("Menu principal"), true, [this] { SairDaLuta(); } }); } Fila(B, 20);
+		else { float x2 = Rotulo(TEXT("Controle:")); auto Usa = [this](bool b) { Aj.bClassico = b; Aj.Guardar(); for (dk::Entrada& En : Modo->Luta->entradas) En.classico = b; }; x2 += Miudo(16, x2, TEXT("Padrão"), !Aj.bClassico, [Usa] { Usa(false); }) + 10; Miudo(17, x2, TEXT("Clássico"), Aj.bClassico, [Usa] { Usa(true); }); if (P) { FString S; for (const FDKPad& Q : E->Pads) if (Q.C.ligado) S += (S.IsEmpty() ? TEXT("") : TEXT(", ")) + Q.Nome; FDKLetra D = Letra(EDKFonte::BarlowForte, 18, Creme); D.Lado = 1; P->Texto(S.IsEmpty() ? TEXT("Nenhum controle ligado") : TEXT("Ligado: ") + S, X + Wi, Y + 19, D); } Y += 46; Y += Comandos(P, X, Y, Wi); }
+		Y = FMath::Max(Y, Yl - 6); if (P) P->Ret(X - Vao / 2, YAlto, 1, Y - YAlto, Fio);
 	}
 	return Y + Py - Topo;
 }
 void FDKTelas::DesenhaJanela(FDKPincel& Pi, EDKJanela J)
 {
-	const FMedida M = Medida(J); const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; if (!bFinal) Pi.Ret(0, 0, Pi.Larg, 1080, Tinta.Com(0.72f));
-	Pi.Aumenta(M.K, Pi.Larg / 2, 540); Pi.Ret(M.X + 10, M.Topo + 10, M.W, M.H, "#ff4b2b"); Pi.Ret(M.X, M.Topo, M.W, M.H, Tinta); Pi.Ret(M.X + 4, M.Topo + 4, M.W - 8, M.H - 8, Branco); TArray<FDKItem> L; Caixa(&Pi, &L, J, M.Topo); for (const FDKItem& I : L) Item(Pi, I, J); Pi.Volta();
+	const FMedida M = Medida(J); const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; const float K = J == Vista ? DKCurva::Sai(FMath::Min(TVista / 0.16f, 1.f)) : 1.f;
+	if (!bFinal) { const FDKParada G[3] = { { 0, FDKCor("#0a0304").Com(0.82f * K) }, { 0.5f, FDKCor("#0a0304").Com(0.6f * K) }, { 1, FDKCor("#0a0304").Com(0.88f * K) } }; Pi.Degrade(0, 0, Pi.Larg, 1080, G, false); }
+	Pi.Aumenta(M.K * (0.95f + 0.05f * K), Pi.Larg / 2, 540, K); const float X = M.X, Y = M.Topo, W = M.W, H = M.H; Pi.Brilho(X, Y, W, H, 4, 60, Preto); Pi.Ret(X - 2, Y - 2, W + 4, H + 4, Bronze);
+	const FDKParada Fundo[3] = { { 0, "#34100d" }, { 0.35f, "#1b0908" }, { 1, "#0e0506" } }; Pi.Degrade(X, Y, W, H, Fundo, false); const FDKParada Luz[2] = { { 0, Brasa.Com(0.22f) }, { 1, Brasa.Com(0) } }; Pi.Radial(X, Y, W, FMath::Min(H, 260.f), X + 200, Y, 620, 260, Luz);
+	Pi.Borda(X + 7, Y + 7, W - 14, H - 14, 1, Ouro.Com(0.5f)); for (int32 i = 0; i < 4; i++) { const float Xc = i & 1 ? X + W - 1 : X + 1, Yc = i & 2 ? Y + H - 1 : Y + 1; Pi.Roda(45, Xc, Yc); Pi.Ret(Xc - 9, Yc - 9, 18, 18, Bronze); Pi.Ret(Xc - 6, Yc - 6, 12, 12, Ouro); Pi.Volta(); }
+	TArray<FDKItem> L; Caixa(&Pi, &L, J, M.Topo); for (const FDKItem& I : L) Item(Pi, I, J); Pi.Volta();
 }
 
 void FDKTelas::DesenhaEspera(FDKPincel& Pi)
