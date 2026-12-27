@@ -54,6 +54,9 @@ struct V
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
+	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
+	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(puxaTonto) R(puxaDescanso) \
+	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
 struct Regras
 {
@@ -107,6 +110,7 @@ struct Ficha // um personagem
 	int couraca = 0;                  // quantos golpes leves ele aguenta sem parar o que está fazendo
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
+	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
@@ -173,7 +177,7 @@ private:
 };
 
 /* ---------- o que a luta pede para a tela e o som ---------- */
-enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, Congela, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana,
+enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura, outro = segundos */, Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, Congela, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana,
 	/* destruição do cenário, só nas cenas; tamanhos em metros, `tamanho` e `outro` são os dois últimos números de Saida::efeito */
 	Geiser,      // coluna que jorra do chão; tamanho = altura, outro = raio da boca
 	Detritos,    // blocos grandes arrancados do chão; tamanho = lado médio do bloco, outro = quantos; `ate` = para onde voam (igual a `onde`: para todo lado)
@@ -218,11 +222,12 @@ struct Corpo
 	virtual V rosto(int lado) = 0;
 	virtual V ponta() = 0;
 	virtual V cabo() { return ponta(); } // o cabo da espada
+	virtual V frente() { return V(); } // para onde o rosto aponta
 	virtual bool espadaFora() { return false; } // já está na mão: o golpe só corta o ar, sem o som de sacar
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera };
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras };
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou };
@@ -252,6 +257,10 @@ public:
 	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
 	const char* somEnergia() const { return cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;
+	bool transformado() const { return tTrans > 0; }
+	bool podeTransformar() const;
+	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
+	bool temHabilidade() const;
 	void sumirAtras(const char* txt = "Z COUNTER!");
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
 	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
@@ -262,6 +271,8 @@ public:
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
+	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam e golpes seguidos que acertaram
+	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
@@ -291,6 +302,14 @@ private:
 	bool sumirAtacar();
 	void estourar(double raio, double dano);
 	void vingar();
+	void transformar();
+	void raioDoCeu();
+	bool soltarRaioOuChamas();
+	void atualizarPuxao(double dt);
+	void atualizarChamas(double dt);
+	bool pegavel(Lutador* de, bool voando);
+	bool serPuxado(Lutador* de);
+	void queimar(double dt);
 	void rajada(bool rapida = false);
 	void atualizarTrovao(double dt);
 	bool podeCortar() const;

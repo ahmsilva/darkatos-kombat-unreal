@@ -32,6 +32,8 @@ public:
 	dk::Corpo* Corpo();
 	FVector Osso(FName Nome) const;
 	FVector Olho(int32 Lado) const;
+	/** para onde o rosto aponta */
+	FVector Rosto() const;
 	/** um ponto da lâmina; Longe em centímetros a partir do meio do cabo */
 	FVector Lamina(float Longe) const;
 	static constexpr float PontaDaLamina = 85.5f, BaseDaLamina = 23.5f;
@@ -57,6 +59,10 @@ private:
 	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
 	/** o rosto esquenta em volta dos olhos enquanto ele junta e solta a visão de calor, e esfria depois */
 	void CalorDosOlhos(float DtLuta);
+	/** transformação: os olhos se fecham, sangram e abrem mudados, e a tempestade gira em volta do corpo; depois, o vapor do cansaço */
+	void Tempestade(const FVector3f& Pes, float DtLuta);
+	/** o fogo negro no corpo de quem foi visto pelo olho vermelho */
+	void Queimando(float DtLuta);
 	/** o bloco de gelo sobe em volta de quem congelou e a geada cobre a pele, a capa e a espada; solto, ela derrete aos poucos */
 	void Gelar(float DtLuta);
 	void UsarEspada(float DtLuta);
@@ -70,6 +76,7 @@ private:
 	UPROPERTY() TObjectPtr<UDKRastro> Rastro;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGeada;
@@ -83,6 +90,9 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
+	float FogoVisto = 0.f; // quanto faltava das chamas negras no quadro passado
+	float PoderOlho = 0.f, Sangue = 0.f; // dos olhos da transformação: 0 apagado, 1 aceso, mais que isso no clarão; Sangue: quanto já escorreu
+	FVector LugarOlho[2]; // direito e esquerdo, a partir do osso da cabeça, com o modelo em repouso
 	float Gelado = 0.f; bool bGeada = false; // quanto a geada cobre o corpo, de 0 a 1; bGeada: os materiais dela estão vestidos
 	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo

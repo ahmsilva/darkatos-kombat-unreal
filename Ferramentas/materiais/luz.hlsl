@@ -6,7 +6,8 @@ else if (tipo == 2) { float e = 1 - q.x * q.x; e *= e * K.sv(0, 0.75, q.y) * (1 
 else if (tipo == 3) // relâmpago
 {
 	float x = abs(q.x), fio = 1 - K.sv(0.06, 0.17, x), halo = exp(-x * 5.5) * (1 - x);
-	if (U1.y > 0.5) { c = quente * K.sv(0.12, 0.2, x) * (1 - K.sv(0.2, 0.36, x)) * 2.4 + cor * halo * 1.2; a = 1 - K.sv(0.14, 0.24, x); } else { c = lerp(quente, float3(1, 1, 1), 0.6) * fio * 9 + cor * halo * 2.4; a = fio * 0.8; }
+	if (U1.y > 1.5) { float g = pow(saturate(1 - x), 2.4); c = (cor * 0.75 + quente * 0.35 * g) * g * 0.42; } // véu: o ar aceso em volta de um raio grande
+	else if (U1.y > 0.5) { c = quente * K.sv(0.12, 0.2, x) * (1 - K.sv(0.2, 0.36, x)) * 2.4 + cor * halo * 1.2; a = 1 - K.sv(0.14, 0.24, x); } else { c = lerp(quente, float3(1, 1, 1), 0.6) * fio * 9 + cor * halo * 2.4; a = fio * 0.8; }
 	c *= U2.x * q.y; a *= U2.x * q.y;
 }
 else if (tipo == 4) { a = U2.x; c = cor * U1.y * a; vale = 1; } // risco de um corte: aparece por cima de tudo

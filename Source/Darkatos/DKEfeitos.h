@@ -13,6 +13,10 @@ namespace dk { class Partida; enum class Fx; }
 /** cor da borda, cor do miolo quente e se é energia preta */
 struct FDKPaleta { FVector3f Cor, Quente; bool bPreto = false; explicit FDKPaleta(const FLinearColor& C = FLinearColor::White); };
 
+/* fora da classe: o compilador do Linux não aceita usá-los como valor padrão lá dentro */
+struct FDKPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1, Turb = 0; };
+struct FDKFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
+
 /** Todos os efeitos da luta, traduzidos de src/efeitos.js, energia.js e fogo.js. Por dentro as contas são em metros, com Z para cima; quem chama de fora usa centímetros. */
 UCLASS()
 class ADKEfeitos : public AActor
@@ -20,10 +24,9 @@ class ADKEfeitos : public AActor
 	GENERATED_BODY()
 public:
 	using V3 = FVector3f;
-	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem }; // os números são os de filme.hlsl; o 5 é a poeira
+	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem, ChamaNegra }; // os números são os de filme.hlsl; o 5 é a poeira
 	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0, Estica = 0; FLinearColor Luz = FLinearColor::Black; float Acende = 0; }; // Estica: quantas vezes mais comprido no rumo em que anda (0 = redondo); Luz e Acende: Terra e Nuvem clareadas por baixo
-	struct FPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1, Turb = 0; };
-	struct FFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
+	using FPontoOp = FDKPontoOp; using FFagulhaOp = FDKFagulhaOp;
 
 	ADKEfeitos();
 	virtual void BeginPlay() override;
@@ -37,6 +40,10 @@ public:
 	void Fagulha(const V3& P, const V3& Vel, const FLinearColor& Cor, const FFagulhaOp& O = FFagulhaOp());
 	void Chuva(const V3& P, const FLinearColor& Cor, int32 N, float Forca, const FFagulhaOp& O);
 	void Relampago(const V3& A, const V3& B, const FLinearColor& Cor, float Larg = 0.05f, float Dura = 0.12f, float Torto = 0.07f);
+	/** raio de tempestade de A até B: a descarga procura o caminho, estoura e pisca no mesmo traçado, com galhos. Acende as nuvens em A e, se B é no chão, queima ali */
+	void Raiao(const V3& A, const V3& B, const FLinearColor& Cor, float Larg, float Dura, float Torto = 0.05f);
+	/** labareda de chama negra com o pé em Pe, subindo com a velocidade Vel */
+	void Negra(const V3& Pe, const V3& Vel, float Tam, float Vida, float Brilho = 1.f, float Espera = 0.f);
 	void Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg);
 	/** risco de lâmina; Ang em radianos */
 	void Corte(const V3& P, const FLinearColor& Cor, float Ang, float Tam, float Dura);
@@ -115,7 +122,7 @@ private:
 	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };
 	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira, Estica; int32 Tipo; bool bFixo; };
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
-	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; };
+	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; bool bGrande = false, bCaiu = false; TArray<V3> Veu; float Golpe[3] = {}; }; // bGrande: raio de tempestade; Golpe: a hora de cada piscada
 	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; }; // bPuxa: fecha em vez de abrir e só entorta a imagem
 	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
 	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; float Paira = -9, Alto = 0, Espera = 0, Idade = 0; int32 Quem = 0; }; // Paira > 0: levita até a altura Alto, depois de tremer Espera segundos no chão
@@ -134,6 +141,11 @@ private:
 	void Dados(const FLasca& D, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, int32 i);
 	void AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt);
 	void Clareia(float Dt);
+	void AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem);
+	struct FQueda { V3 P; FLinearColor Cor; float G; }; // onde um raio bateu neste quadro e com que força
+	void Queimar(const FQueda& Q);
+	TArray<FQueda> Quedas;
+	float Luzeiro = 0.f; V3 OndeLuzeiro = V3::ZeroVector; // o raio mais forte deste quadro, para as nuvens
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
 	TArray<FLasca> Lascas, Blocos, Cacos; int32 VezLasca = 0, VezBloco = 0, VezCaco = 0; bool bHaLascas = false, bHaBlocos = false, bHaCacos = false; FGeada Geadas[4]; TArray<FFonte> Fontes;
 	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora, Dobras, Ares;

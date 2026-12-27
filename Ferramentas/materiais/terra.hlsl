@@ -1,5 +1,5 @@
 // A Terra das cenas finais: inteira, rachando e em pedaços. O que cada U guarda está em Ferramentas/cenas/terra.mjs. racha = 0 a 1 antes da explosão; ex = segundos depois dela
-float3 p0 = (WSDemote(Solto) - WSDemote(Centro)).xzy / 6000, P = float3(U0, U1.x), S = float3(U2, U3.x), cima = float3(0, 1, 0), n = normalize(Face.xzy), c = 0; float dentro = floor(U4.x);
+float3 p0 = (WSDemote(Solto) - WSDemote(Centro)).xzy / ASTRO, P = float3(U0, U1.x), S = float3(U2, U3.x), cima = float3(0, 1, 0), n = normalize(Face.xzy), c = 0; float dentro = floor(U4.x);
 #if !VERTEXSHADER
 float r = length(p0), bS = max(0, frac(U4.x) - 0.1) / 4, bP = max(0, U4.y), nuvem = 0; float3 q = p0 / r, w = pow(abs(n), 4); w /= w.x + w.y + w.z; float4 cor = 0, rel = 0;
 float2 uv = E.mapa(q), dx = ddx(uv), dy = ddy(uv); dx.x -= round(dx.x); dy.x -= round(dy.x); // sem isso aparece um risco onde o mapa dá a volta
@@ -7,9 +7,9 @@ float e = E.hora(normalize(P), ex);
 if (dentro < 0.5) { cor = tF.SampleGrad(tFSampler, uv, dx, dy); rel = tFn.SampleGrad(tFnSampler, uv, dx, dy); nuvem = tF.SampleGrad(tFSampler, uv + float2(t * 0.0006, 0), dx, dy).a; n = normalize(lerp(E.relevo(q, rel.xy), q, nuvem)); }
 else { float3 k = p0 * 2.3, x = tAn.Sample(tAnSampler, k.yz).xyz * 2 - 1, y = tAn.Sample(tAnSampler, k.xz).xyz * 2 - 1, z = tAn.Sample(tAnSampler, k.xy).xyz * 2 - 1; n = normalize(n + (float3(0, x.xy) * w.x + float3(y.x, 0, y.y) * w.y + float3(z.xy, 0) * w.z) * 1.3); }
 #endif
-float3 p = E.gira(E.anda(p0, P, U1.y, S, U3.y, racha, ex, n), cima, giro); Vai = (p - p0).xzy * 6000; n = E.gira(n, cima, giro);
+float3 p = E.gira(E.anda(p0, P, U1.y, S, U3.y, racha, ex, n), cima, giro); Vai = (p - p0).xzy * ASTRO; n = E.gira(n, cima, giro);
 #if !VERTEXSHADER
-float3 L = E.sol(), V = normalize((WSDemote(Olho) - WSDemote(Centro)).xzy / 6000 - p), pu = p / max(length(p), 0.01); float NL = dot(n, L), NV = saturate(dot(n, V)), d = E.frente(q), chega = racha * 3.6 - d, foi = K.sv(0, 0.4, chega), rug = E.fb(q * 14);
+float3 L = E.sol(), V = normalize((WSDemote(Olho) - WSDemote(Centro)).xzy / ASTRO - p), pu = p / max(length(p), 0.01); float NL = dot(n, L), NV = saturate(dot(n, V)), d = E.frente(q), chega = racha * 3.6 - d, foi = K.sv(0, 0.4, chega), rug = E.fb(q * 14);
 float3 fogoL = float3(1, 0.36, 0.09) * fogo * 5 / (0.35 + dot(p, p)) * (saturate(dot(n, -pu)) + 0.12); // a bola de fogo ilumina os pedaços por trás
 if (dentro < 0.5) // superfície: mapas da NASA
 {

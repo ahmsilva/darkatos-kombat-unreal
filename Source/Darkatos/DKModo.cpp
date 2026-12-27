@@ -228,7 +228,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
 	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre);
 
-	if (!bPausado) Dividir(bPronto && Luta->op.dois && !Luta->cena && !Luta->choque.ativo && (Luta->fase == dk::Fase::luta || (Luta->fase == dk::Fase::intro && Luta->anunciou)));
+	if (!bPausado) Dividir(bPronto && Luta->op.dois && !Luta->cena && !FDKPlacar::Transformando(*Luta) && !Luta->choque.ativo && (Luta->fase == dk::Fase::luta || (Luta->fase == dk::Fase::intro && Luta->anunciou)));
 	FVector2D Tela(1920, 1080); if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(Tela);
 	ADKArena::FVista Vistas[2]; const int32 N = bDividida ? 2 : 1;
 	for (int32 i = 0; i < N; i++)
@@ -246,6 +246,8 @@ void ADKModo::Lutar(float Dt, float Real)
 	}
 	if (bPronto) Ruina->Mostrar(Luta->cena.get(), Luta->entre, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector());
 	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Atualizar(DtFx);
-	Arena->Luz(Luta->cena.get()); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N)); Som->Reger(*this); Som->Tick(Real);
+	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->estado == dk::Est::transformando ? 1.f : Q->transformado() ? 0.5f : 0.f);
+	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
+	Arena->Luz(Luta->cena.get(), Breu); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N)); Som->Reger(*this); Som->Tick(Real);
 	if (Telas) Telas->Placar.Passo(*this, bPausado ? 0.f : Dt);
 }

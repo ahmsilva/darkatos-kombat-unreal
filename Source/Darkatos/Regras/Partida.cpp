@@ -155,8 +155,10 @@ void Partida::simular(double dt)
 		cmd[i] = gente ? h : ia[i]->pensar(dt, *l[i]);
 	}
 	// treino: com a barra infinita ligada o ki volta rápido; a vida enche 1,5 s depois do último golpe
-	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (q->tCombo < -0.4) q->vida = R.vida; }
+	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = R.vida; }
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
+	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
+	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < R.transRaio) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
 	disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
 	if (cena) return;
 	for (int i = static_cast<int>(projeteis.size()) - 1; i >= 0; i--)
@@ -188,7 +190,7 @@ void Partida::simular(double dt)
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;
 	}
 	// o relógio para nas cenas, na disputa de raios e enquanto alguém solta o especial
-	if (fase == Fase::luta && !semLimite && !choque.ativo && a.estado != Est::especial && b.estado != Est::especial && (tempo = std::fmax(0.0, tempo - dt)) <= 0) esgotou();
+	if (fase == Fase::luta && !semLimite && !choque.ativo && a.estado != Est::especial && b.estado != Est::especial && a.estado != Est::transformando && b.estado != Est::transformando && (tempo = std::fmax(0.0, tempo - dt)) <= 0) esgotou();
 	if (fase == Fase::ko && empate)
 	{
 		if (tFase > 1.7 && !falouEmpate) { falouEmpate = true; saida.letreiro("Empate!", 1.6); saida.narrador("empate"); }

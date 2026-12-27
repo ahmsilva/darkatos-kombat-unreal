@@ -53,7 +53,7 @@ public:
 	virtual void Tick(const float, FSlateApplication&, TSharedRef<ICursor>) override {}
 	virtual bool HandleKeyDownEvent(FSlateApplication&, const FKeyEvent& E) override;
 	virtual bool HandleKeyUpEvent(FSlateApplication&, const FKeyEvent& E) override;
-	virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent&) override { return true; }
+	virtual bool HandleAnalogInputEvent(FSlateApplication&, const FAnalogInputEvent& E) override;
 	virtual bool HandleMouseMoveEvent(FSlateApplication&, const FPointerEvent& E) override;
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication&, const FPointerEvent& E) override;
 	virtual bool HandleMouseButtonDoubleClickEvent(FSlateApplication& A, const FPointerEvent& E) override { return HandleMouseButtonDownEvent(A, E); }
@@ -62,6 +62,14 @@ public:
 	virtual const TCHAR* GetDebugName() const override { return TEXT("Darkatos"); }
 private:
 	void Foco(bool bTem);
+#if !PLATFORM_WINDOWS
+	void TeclaDoUnreal(const FKeyEvent& E, bool bDesce);
+	void BotaoDoUnreal(const FKeyEvent& E, bool bDesce);
+	/** os controles ligados agora, com o que está apertado */
+	TArray<struct FDKAparelho> DoUnreal();
+	TMap<int32, dk::Controle> Vindos; // pelo número que o Unreal dá a cada controle
+	bool bOuveTeclas = false; TSet<uint32> Embaixo; // Embaixo: as teclas que desceram e ainda não subiram
+#endif
 	TUniquePtr<class FDKTeclado> Teclado; TUniquePtr<class FDKControlesHid> Hid;
 	FDelegateHandle OuveFoco;
 	double UltimoPad = -9.0; bool bOuvindo = false; float Procura = 0.f;

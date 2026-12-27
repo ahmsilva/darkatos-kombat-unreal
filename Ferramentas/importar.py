@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), marcao, boris, raff ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), marcao, boris, raff ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
@@ -32,6 +32,33 @@ def importar(arquivos, destino):
     FERR.import_asset_tasks(tarefas)
 
 
+def em_repouso(m):
+    """onde o ponto fica no modelo em repouso; só existe por vértice, então precisa de um nó que o leve até o pixel"""
+    x = MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -1400, 900)
+    v = MEL.create_material_expression(m, unreal.MaterialExpressionVertexInterpolator, -1200, 900)
+    if not MEL.connect_material_expressions(x, '', v, ''):
+        erros.append('não liguei a posição em repouso')
+    return v
+
+
+def pele_do_boris():
+    """M_Boris: a pele de sempre, mais os olhos, as pálpebras e o sangue da transformação. O modelo não muda: quem veste e mexe nos números é DKLutador"""
+    fotos = {}
+    for c in E.list_assets('/Game/Boris/Bruto', recursive=True):
+        o = E.load_asset(c.split('.')[0])
+        if isinstance(o, unreal.Texture2D):
+            fotos[o.get_name().rsplit('_', 1)[1]] = o
+    if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        erros.append('M_Boris: faltam as texturas do Boris')
+        return
+    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    orm = foto(m, fotos['ORM'], 2100)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Boris: o relevo ou a sombra não ligou')
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Boris')
+
+
 def mover(de, para):
     if de == para:
         return
@@ -50,6 +77,8 @@ def lutador(quem):
     nomes = [a['name'] for a in glb['animations']]
     if quem == 'Dedos' and E.does_asset_exist('/Game/Materiais/M_Dedos'):  # usa as texturas que vão sair; pele_do_dedos faz de novo
         E.delete_asset('/Game/Materiais/M_Dedos')
+    if quem == 'Boris' and E.does_asset_exist('/Game/Materiais/M_Boris'):  # idem, com pele_do_boris
+        E.delete_asset('/Game/Materiais/M_Boris')
     if E.does_directory_exist(pasta):
         E.delete_directory(pasta)
     importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
@@ -522,16 +551,22 @@ def materiais_da_arena():
     m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     fosco(m, 0.97, 0.1)
     hlsl('M_Nevoa', ['nevoa'], ['Lugar', 'T'], [('Extincao', 3, PROP.MP_SUBSURFACE_COLOR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [R], dict(Tempestade=0.0, Fogo=0.0), dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1)), liga=COR, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME)  # DKArena mexe nos números
-    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0), dict(CorBrasa=(1, 0.05, 0, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    material_do_ceu()
 
 
-def materiais_dos_efeitos():
+def material_do_ceu():
+    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+
+
+def materiais_dos_efeitos(so_raios=False):
     N = ('tN', 'T_Ruido')
     luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
     prof = ['Vc', 'Fundo', 'FundoCena']
     hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
     hlsl('M_Luz', ['luz'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
+    if so_raios:
+        return
     hlsl('M_Raio', ['feixe', 'raio'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
     hlsl('M_Ar', ['ar', 'ar_veu'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
@@ -568,11 +603,18 @@ def materiais_do_gelo():
     hlsl('M_Caco', ['caco'], ['Face', 'Olhar'], gasto + brilho, [G], uvs=3, extra={'Quem': por_peca(2)}, liga=COR, used_with_instanced_static_meshes=True)
 
 
-def materiais_das_cenas():
+def materiais_das_cenas(so_lua=False):
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     recorte = dict(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, **solido)
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
     cobre, mascara, vai = [('Alfa', 1, PROP.MP_OPACITY)], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)]
+    # a lua que se parte: os mesmos pedaços, pedras e bola de fogo da Terra, no tamanho dela e com eletricidade no lugar da lava
+    lua = '#define ASTRO 850\n#define LUA'
+    hlsl('M_Lua_Partida', ['espaco', 'lua_partida'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, raios=0.0), uvs=5, antes=lua, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Cascalho_Lua', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0), uvs=2, antes=lua, two_sided=True, has_pixel_animation=True, **solido)
+    hlsl('M_Fogo_Lua', ['espaco', 'fogo_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0), antes=lua, disable_depth_test=True, **luz)
+    if so_lua:
+        return
     hlsl('M_Fera', ['fera'], ['Face', 'Olhar', 'Pixel'], mascara, [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=3, has_pixel_animation=True, **recorte)
     hlsl('M_Estrelas', ['espaco', 'estrelas'], ['Lugar', 'Centro'], [], [], dict(t=0.0, brilho=1.0), two_sided=True, **solido)
     hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Planeta'), ('tFn', 'T_Planeta_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=5, has_pixel_animation=True, two_sided=True, **solido)
@@ -690,6 +732,10 @@ if 'materiais' in partes or 'efeitos' in partes:
     materiais_da_ruina()
 if 'materiais' in partes or 'cenas' in partes:
     materiais_das_cenas()
+if 'raios' in partes:  # só o que a tempestade do Boris usa: fogo negro, relâmpagos, nuvens e a lua que se parte
+    material_do_ceu()
+    materiais_dos_efeitos(True)
+    materiais_das_cenas(True)
 if 'materiais' in partes or 'telas' in partes:
     materiais_das_telas()
 for quem in ('Dedos', 'Marcao', 'Boris', 'Raff'):
@@ -702,6 +748,8 @@ for p in partes:
         clipe(*p[6:].split('/'))
 if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
+if {'boris', 'olho', 'materiais', 'efeitos'} & set(partes):
+    pele_do_boris()
 if 'sons' in partes:
     # só os que faltam: importar de novo muda o arquivo mesmo com o som igual. Para trocar um som, apague antes o de Content/Sons
     todos = sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav')))

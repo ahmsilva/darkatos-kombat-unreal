@@ -109,15 +109,15 @@ namespace
 			}
 			}
 		}
-		/** 33 pontos do caminho e 5 galhos de 9 */
+		/** primeiro os pontos do caminho, depois os galhos, todos do mesmo comprimento */
 		void Fio(const FDKFio& F)
 		{
-			constexpr int32 NR = 33, PG = 9; const int32 NT = F.P.Num(); FDynamicMeshVertex V(V3::ZeroVector); V.Color = CorV(F.Cor);
-			V.TextureCoordinate[1] = V2(3, F.bPreto); V.TextureCoordinate[2] = V2(F.Alfa, 0); V.TextureCoordinate[5] = V2(0, F.Quente.X); V.TextureCoordinate[6] = V2(F.Quente.Y, F.Quente.Z); int32 Era = 0;
+			const int32 NR = F.Tronco, PG = F.Galho; const bool bGrande = NR != 33 && !F.bVeu; const int32 NT = F.P.Num(); FDynamicMeshVertex V(V3::ZeroVector); V.Color = CorV(F.Cor);
+			V.TextureCoordinate[1] = V2(3, F.bVeu ? 2.f : F.bPreto ? 1.f : 0.f); V.TextureCoordinate[2] = V2(F.Alfa, 0); V.TextureCoordinate[5] = V2(0, F.Quente.X); V.TextureCoordinate[6] = V2(F.Quente.Y, F.Quente.Z); int32 Era = 0;
 			for (int32 i = 0; i < NT; i++)
 			{
 				const bool g = i >= NR; const int32 k = g ? (i - NR) % PG : i, n = g ? PG : NR; const V3 Vai = F.P[k < n - 1 ? i + 1 : i] - F.P[k ? i - 1 : i];
-				const float W = FMath::Max(F.Larg * 3.2f, V3::Dist(F.P[i], Olho) * 0.006f) * (g ? 0.55f * (1.f - 0.7f * k / n) : FMath::Min(1.f, 0.3f + FMath::Min(k, n - 1 - k) * 0.25f));
+				const float W = FMath::Max(F.Larg * 3.2f, V3::Dist(F.P[i], Olho) * 0.006f) * (g ? 0.55f * (1.f - 0.7f * k / n) * (bGrande ? 0.35f + 0.65f * F.F[i] : 1.f) : FMath::Min(1.f, 0.3f + FMath::Min(k, n - 1 - k) * 0.25f));
 				const V3 Y = V3::CrossProduct(Olho - F.P[i], Vai).GetSafeNormal() * W; V.Position = F.P[i] + Y; V.TextureCoordinate[0] = V2(1, F.F[i]); const int32 A = B.AddVertex(V); V.Position = F.P[i] - Y; V.TextureCoordinate[0].X = -1; B.AddVertex(V);
 				if (k) { B.AddTriangle(Era, Era + 1, A); B.AddTriangle(Era + 1, A + 1, A); } Era = A;
 			}

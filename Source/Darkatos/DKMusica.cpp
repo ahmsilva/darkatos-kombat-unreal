@@ -68,6 +68,15 @@ void UDKSom::Reger(const ADKModo& M)
 		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && (C->i >= 6 || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
 	}
 	MusicaEsp.Reset();
+	/* a transformação toca a música do Ultimate de quem se transforma: os cortes da cena caem nela, e ela some em três segundos depois */
+	const dk::Lutador* Tr = bMenu || C || L.fase != dk::Fase::luta ? nullptr : L.a.estado == dk::Est::transformando ? &L.a : L.b.estado == dk::Est::transformando ? &L.b : nullptr;
+	if (Tr && TemMusica(Dele(TEXT("ultimate"), *Tr)))
+	{
+		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(TEXT("ultimate"), *Tr); FimTrans = L.t; Musica(MusicaTrans, Pausa, true, bNova);
+		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= L.R.transRaio && F->Onde < L.R.transRaio - 0.6) Buscar(Ativa, L.R.transRaio); return; // pulou a cena: a música vai junto
+	}
+	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }
+	MusicaTrans.Reset();
 	/* provando o volume da música nas Opções */
 	const FString Prova = T.ProvandoMusica() ? FString(TEXT("marcao")) : FString(); const bool bNova = Prova != Provando; Provando = Prova; if (TemMusica(Prova)) { Musica(Prova, 1.f, true, bNova); return; }
 	if (bMenu)

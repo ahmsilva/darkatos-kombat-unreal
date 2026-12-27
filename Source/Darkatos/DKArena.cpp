@@ -144,14 +144,19 @@ void ADKArena::Acender(bool bForcar)
 }
 
 /** a luz que vem do céu; a cor dela não muda na tempestade (M_Ceu mostra o céu de dia para quem mede a luz) */
-void ADKArena::ClaraoCeu(float X) { LuzCeu->SetIntensity(ForcaCeu * X); }
+void ADKArena::ClaraoCeu(float X) { CeuBase = X; LuzCeu->SetIntensity(ForcaCeu * (X + 1.1f * Raio)); }
+void ADKArena::Relampejar(const FVector& Onde, float Forca)
+{
+	if (Forca <= 0.f && Raio <= 0.f) return;
+	Raio = FMath::Min(Forca, 1.4f); LuzCeu->SetIntensity(ForcaCeu * (CeuBase + 1.1f * Raio)); if (MatCeu) { MatCeu->SetScalarParameterValue("Raio", Raio); if (Raio > 0.f) MatCeu->SetVectorParameterValue("OndeRaio", FLinearColor(Onde)); }
+}
 
 void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
 
-void ADKArena::Luz(const dk::Cena* C)
+void ADKArena::Luz(const dk::Cena* C, float Breu)
 {
 	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol;
-	Agora.Escuro = C ? C->nublado : 0.f; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
+	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
 	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }
 	const float Alvo = C && !bFora ? FMath::Clamp(float(C->brasa.forca), 0.f, 1.f) : 0.f; const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
 	if (Alvo > 0.f) { Agora.Cor = DK::Cor(C->brasa.cor); Agora.Onde = DK::Lugar(C->brasa.onde); Agora.Onde.Z = FMath::Max(Agora.Onde.Z, 0.0); }

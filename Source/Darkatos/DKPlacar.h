@@ -3,6 +3,7 @@
 
 class ADKModo;
 class FDKPincel;
+namespace dk { class Partida; }
 
 /** Vida, ki, habilidades, relógio, rounds, combos, avisos e legendas na tela. Traduzido de index.html, style.css e hud() de src/main.js. */
 class FDKPlacar
@@ -15,6 +16,8 @@ public:
 	void Anunciar(const FString& T, float S) { Letreiro = { T, S, 0.f, 0 }; }
 	/** luta nova: some com tudo o que é passageiro */
 	void Zerar();
+	/** a cena da transformação está no ar: o placar sai da frente */
+	static bool Transformando(const dk::Partida& P);
 	/** Dt: tempo de verdade; parado enquanto o jogo está pausado */
 	void Passo(const ADKModo& M, float Dt);
 	/** linhas de velocidade, divisória e clarão: por baixo de tudo */

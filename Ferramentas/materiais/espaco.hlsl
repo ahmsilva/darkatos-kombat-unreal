@@ -1,4 +1,7 @@
 // Contas das cenas finais. As estrelas vieram de src/astros.js; a Terra, a lua e o sol foram refeitos aqui. Os lugares são os do original: x para o lado, y para cima, z para a câmera.
+#ifndef ASTRO
+#define ASTRO 6000 // raio do astro em centímetros; a lua define o dela, e LUA troca a lava por eletricidade
+#endif
 struct FEspaco
 {
 	/** de onde vem o sol que ilumina a Terra */
@@ -13,11 +16,19 @@ struct FEspaco
 	float2 mapa(float3 q) { return float2(atan2(q.x, q.z) / 6.28318 + 0.5, 0.5 - asin(clamp(q.y, -1, 1)) / 3.14159); }
 	float2 rumo(float2 q) { return normalize(q + 1e-4); }
 	/** calor de 0 a 1, em luz: apagado, vermelho, laranja e quase branco */
+#ifdef LUA
+	float3 calor(float h) { h = saturate(h); float3 x = lerp(float3(0.26, 0.05, 1), float3(0.5, 0.3, 1), sv(0.28, 0.72, h)); x = lerp(x, float3(0.88, 0.84, 1), sv(0.72, 1, h)); return x * (exp2(h * 4.4) - 1) * 0.42; }
+#else
 	float3 calor(float h) { h = saturate(h); float3 x = lerp(float3(1, 0.06, 0.006), float3(1, 0.4, 0.07), sv(0.28, 0.72, h)); x = lerp(x, float3(1, 0.84, 0.58), sv(0.72, 1, h)); return x * (exp2(h * 4.4) - 1) * 0.42; }
+#endif
 	/** para que lado estão o leste e o norte num ponto q do astro; x traz a inclinação do mapa de relevo */
 	float3 relevo(float3 q, float2 x) { x = x * 2 - 1; float3 leste = normalize(float3(q.z, 0, -q.x) + float3(1e-5, 0, 0)); return normalize(q * sqrt(saturate(1 - dot(x, x))) + leste * x.x + cross(q, leste) * x.y); }
 	/** distância, em ângulo, até onde a visão de calor saiu: o Brasil. É dali que a Terra racha e explode */
+#ifdef LUA
+	float frente(float3 q) { return acos(clamp(dot(q, float3(0.21, 0.13, 0.969)), -1, 1)); } // na lua, de onde caem os raios
+#else
 	float frente(float3 q) { return acos(clamp(dot(q, float3(-0.735913, -0.139173, 0.662619)), -1, 1)); }
+#endif
 	/** segundos desde que a explosão chegou a este lado do planeta */
 	float hora(float3 q, float ex) { return max(0, ex - 0.1 * frente(q)); }
 	/** onde está, agora, um ponto da Terra partida. P e sP = meio da placa e a sorte dela; S e sS = do pedaço. As placas saem inteiras e se desfazem no caminho. n gira junto */
