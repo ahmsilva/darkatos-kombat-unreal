@@ -1,7 +1,19 @@
-// céu: foto girada para o sol ficar onde a luz nasce; Tempestade de 0 a 1 troca por nuvens escuras em redemoinho (src/arena.js)
+// céu HDRI: foto girada para o sol + dispersão Rayleigh/Mie + halo solar HDR para IBL real; Tempestade, Raio e Brasa intactos
 float3 v = normalize(WSDemote(Lugar) - WSDemote(Meio)).xzy; float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
 float u = frac(0.5994 + (atan2(v.z, v.x) - atan2(0.35, 0.45)) / 6.28318), el = asin(clamp(v.y, -0.02, 1)) / 3.14159;
-float3 c = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb; c = lerp(c, float3(0.60, 0.68, 0.78), (1 - K.sv(-0.01, 0.10, v.y)) * 0.75);
+float3 c = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb;
+c = lerp(c, float3(0.62, 0.72, 0.84), (1 - K.sv(-0.01, 0.12, v.y)) * 0.72);
+// Faixa HDRI + dispersão atmosférica Rayleigh/Mie + halo solar dourado + bordas iluminadas nas nuvens
+float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
+c *= 1.0 + 0.55 * K.sv(0.45, 1.0, lum);
+float zen = K.sv(0.0, 0.85, y), horiz = 1.0 - K.sv(-0.02, 0.24, v.y);
+c += float3(0.05, 0.12, 0.28) * zen * 0.22 + float3(0.38, 0.34, 0.28) * horiz * 0.22;
+float3 solDir = normalize(float3(45.0, 60.0, 35.0));
+float mu = saturate(dot(v, solDir));
+float mie = pow(mu, 6.0) * 0.38 + pow(mu, 48.0) * 1.15;
+float disco = pow(mu, 380.0) * 5.5;
+float borda = K.sv(0.35, 0.82, lum) * (1.0 - K.sv(0.88, 1.0, lum) * 0.5) * pow(mu, 3.0);
+c += float3(1.0, 0.84, 0.58) * (mie + borda * 0.48) + float3(1.0, 0.94, 0.80) * disco;
 if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o céu manda continua a de dia, só mais fraca, como no original
 {
 	float g = 1.6 / (length(v.xz) / (y + 0.15) + 0.35) + T * 0.35; float2 e = float2(cos(g) * p.x + sin(g) * p.y, -sin(g) * p.x + cos(g) * p.y) * 1.3;
