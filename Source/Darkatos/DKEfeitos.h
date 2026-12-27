@@ -137,6 +137,9 @@ private:
 	void AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt);
 	void Clareia(float Dt);
 	void AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem);
+	struct FQueda { V3 P; FLinearColor Cor; float G; }; // onde um raio bateu neste quadro e com que força
+	void Queimar(const FQueda& Q);
+	TArray<FQueda> Quedas;
 	float Luzeiro = 0.f; V3 OndeLuzeiro = V3::ZeroVector; // o raio mais forte deste quadro, para as nuvens
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
 	TArray<FLasca> Lascas, Blocos, Cacos; int32 VezLasca = 0, VezBloco = 0, VezCaco = 0; bool bHaLascas = false, bHaBlocos = false, bHaCacos = false; FGeada Geadas[4]; TArray<FFonte> Fontes;

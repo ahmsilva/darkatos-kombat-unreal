@@ -158,13 +158,8 @@ void ADKEfeitos::AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem)
 	if (Forca <= 0.f) return;
 	if (bVeio && !X.bCaiu)
 	{
-		X.bCaiu = true; const FLinearColor C(X.Cor.Cor.X, X.Cor.Cor.Y, X.Cor.Cor.Z); const float G = FMath::Clamp(X.Larg * 2.2f, 0.4f, 2.5f);
-		const V3 Pe = X.A.Z < X.B.Z ? X.A : X.B; // os que sobem também queimam o chão de onde saíram
-		if (Pe.Z < 200.f) // no espaço ele só risca
-		{
-			Pisca(Pe + V3(0, 0, 1.2f), C, 60.f * G, 16.f + 12.f * G, 0.3f); Faiscas(Pe, C, 0.9f + G, 3, 0.03f); Brilho(Pe, V3::ZeroVector, C, 3.5f * G, 0.16f); Chuva(Pe, C, FMath::RoundToInt32(9 * G), 9.f + 4 * G, { 0.6f, 0.02f, 16.f, 12.f });
-			if (Pe.Z < Chao(Pe) + 1.f) for (int32 i = FMath::RoundToInt32(3 * G); i > 0; i--) { FPontoOp O; O.Cresce = 2.4f; O.Alfa = 0.32f; O.Freio = 1.6f; const V3 D = Disco(1); Poeira(Pe + D * 0.4f, D * Ale(1.5f, 5.f) + V3(0, 0, Ale(0.5f, 2.2f)), Fuligem(), Ale(0.8f, 1.5f) * G, Ale(0.7f, 1.4f), O); }
-		}
+		X.bCaiu = true; const V3 Pe = X.A.Z < X.B.Z ? X.A : X.B; // os que sobem também queimam o chão de onde saíram
+		if (Pe.Z < 200.f) Quedas.Add({ Pe, FLinearColor(X.Cor.Cor.X, X.Cor.Cor.Y, X.Cor.Cor.Z), FMath::Clamp(X.Larg * 2.2f, 0.4f, 2.5f) }); // no espaço ele só risca
 	}
 	if (const float N = Forca * FMath::Clamp(X.Larg * 2.f, 0.25f, 1.5f); bVeio && X.B.Z < 200.f && N > Luzeiro) { Luzeiro = N; OndeLuzeiro = X.A.Z > X.B.Z ? X.A : X.B; }
 	FDKFio Y; Y.Tronco = GR; Y.Galho = GP; Y.Cor = X.Cor.Cor; Y.Quente = X.Cor.Quente; Y.bPreto = X.Cor.bPreto; Y.Larg = X.Larg * 100.f * (bVeio ? 0.7f + 0.3f * FMath::Min(1.f, Forca) : 0.35f); Y.Alfa = Forca; Y.P.Reserve(GT); Y.F.SetNumUninitialized(GT);
@@ -177,6 +172,12 @@ void ADKEfeitos::AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem)
 	}
 	if (bVeio && !Y.bPreto) { FDKFio V; V.bVeu = true; V.Cor = Y.Cor; V.Quente = Y.Quente; V.Larg = X.Larg * 100.f * 5.f; V.Alfa = FMath::Min(1.f, Forca); V.F.Init(1.f, NR); for (const V3& Q : X.Veu) V.P.Add(Q * 100.f); Saem.Add(MoveTemp(V)); }
 	Saem.Add(MoveTemp(Y));
+}
+void ADKEfeitos::Queimar(const FQueda& Q)
+{
+	const V3& Pe = Q.P; const FLinearColor& C = Q.Cor; const float G = Q.G;
+	Pisca(Pe + V3(0, 0, 1.2f), C, 60.f * G, 16.f + 12.f * G, 0.3f); Faiscas(Pe, C, 0.9f + G, 3, 0.03f); Brilho(Pe, V3::ZeroVector, C, 3.5f * G, 0.16f); Chuva(Pe, C, FMath::RoundToInt32(9 * G), 9.f + 4 * G, { 0.6f, 0.02f, 16.f, 12.f });
+	if (Pe.Z < Chao(Pe) + 1.f) for (int32 i = FMath::RoundToInt32(3 * G); i > 0; i--) { FPontoOp O; O.Cresce = 2.4f; O.Alfa = 0.32f; O.Freio = 1.6f; const V3 D = Disco(1); Poeira(Pe + D * 0.4f, D * Ale(1.5f, 5.f) + V3(0, 0, Ale(0.5f, 2.2f)), Fuligem(), Ale(0.8f, 1.5f) * G, Ale(0.7f, 1.4f), O); }
 }
 void ADKEfeitos::Negra(const V3& Pe, const V3& Vel, float Tam, float Vida, float Brilho_, float Espera)
 {
@@ -700,6 +701,7 @@ void ADKEfeitos::Atualizar(float Dt)
 		}
 		FDKFio Y; Y.P.Reserve(NT); for (const V3& Q : P) Y.P.Add(Q * 100.f); Y.F = X.F; Y.Cor = X.Cor.Cor; Y.Quente = X.Cor.Quente; Y.bPreto = X.Cor.bPreto; Y.Larg = X.Larg * 100.f; Y.Alfa = (1 - FMath::Square(X.T / X.Dura)) * X.Pisca; X.T += Dt; R.Add(MoveTemp(Y));
 	}
+	for (const FQueda& Q : Quedas) Queimar(Q); Quedas.Reset(); // só agora: as faíscas entram na mesma lista dos raios, e ela muda de lugar ao crescer
 	if (Arena) Arena->Relampejar(FVector(OndeLuzeiro) * 100.0, Luzeiro); Luzeiro = 0.f;
 	TArray<FDKPeca> S; for (int32 i = L.Num() - 1; i >= 0; i--) if (L[i].Tipo == ETipo::Sombra) { S.Add(L[i]); L.RemoveAtSwap(i); } // a energia preta fica atrás da aura e dos raios
 	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO)); Lotes[LAr]->Mandar(CopyTemp(Ares)); Lotes[LTortoAr]->Mandar(MoveTemp(Ares)); Ares.Reset();
