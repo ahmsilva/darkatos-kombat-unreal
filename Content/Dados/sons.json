@@ -539,6 +539,21 @@
    }
   },
   "raff": {
+   "provocacao_raff": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_raff": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_raff": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
    "provocacao_dedos": {
     "chance": 0.35,
     "prio": 1,
