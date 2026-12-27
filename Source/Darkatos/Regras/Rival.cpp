@@ -30,7 +30,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 	if (t <= 0) escolher(eu, o, d);
 	if (o.estado == Est::congelado && plano != "bater" && plano != "avancar") novo("avancar", 1.5);
 	if (eu.estado == Est::congelado || eu.estado == Est::preso) it.soco = sorte() < dt * 3 / n.ritmo;
-	if (eu.raio && eu.raio->choque) it.forca = n.choque;
+	if (eu.emChoque()) it.forca = n.choque;
 	else if (guarda > 0 && atraso <= 0)
 	{
 		if (desvio && superC) { it.z = 1; it.soco = true; antes["soco"] = false; guarda = 0; }

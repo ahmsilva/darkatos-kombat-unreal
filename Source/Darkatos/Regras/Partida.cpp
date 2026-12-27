@@ -234,22 +234,37 @@ Partida::~Partida() = default;
 void Partida::iniciarCena(Lutador* x, Lutador* v) { projeteis.clear(); cena = std::make_unique<Cena>(*this, *x, *v); if (cena->acabou) cena.reset(); }
 
 // dois raios ao mesmo tempo viram disputa de força
+void Partida::iniciarChoque()
+{
+	choque = {}; choque.ativo = true; choque.longe = (a.pos - b.pos).tam(); bool mao = false; for (Lutador* q : l) if (q->raio) q->raio->choque = true; else if (q->golpeT) { q->golpeT->choque = mao = true; q->golpeT->fase = 1; q->vel *= 0.1; }
+	saida.tocar("raio"); if (mao) saida.tocar("chidori"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0);
+}
+bool Partida::segurarNaMao(Lutador& q)
+{
+	Lutador& o = *q.alvo; if (choque.ativo || fase != Fase::luta || o.estado != Est::chidori || !o.golpeT || o.golpeT->fase > 1 || (o.golpeT->fase == 0 && o.t < 0.35) || q.dist < 3) return false; // com a mão já carregada ele segura mesmo parado
+	iniciarChoque(); return true;
+}
 void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 {
 	auto fogo = [](const Lutador& q) { return q.raio && q.raio->fogo; };
-	if (!choque.ativo) { if (!(fogo(a) && fogo(b)) || a.dist < 3) return; choque = {}; choque.ativo = true; a.raio->choque = b.raio->choque = true; saida.tocar("raio"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); }
-	choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k)
+	if (!choque.ativo) { if (fogo(a) && fogo(b) ? a.dist < 3 : !(a.correndoChidori() && b.correndoChidori() && (a.pos - b.pos).tam() < 5)) return; iniciarChoque(); }
+	const double antes = choque.t; choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k)
 	{
 		const double n = k.forca ? k.forca * dt * (0.7 + ale() * 0.6) : k.socoP || k.chuteP || k.raioP || k.kiP || k.esp2P ? 1 : 0; double& j = choque.junta[q.lado]; // o computador aperta em pedaços: junta até dar um aperto inteiro
 		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia;
 	};
-	const double fa = forca(a, ca), fb = forca(b, cb); choque.pos += fa - fb;
-	const double d = std::fmax(1.0, (a.raio->orig - b.raio->orig).tam()); a.raio->comp = d * choque.pos; b.raio->comp = d * (1 - choque.pos); a.raio->t = b.raio->t = 0.2;
-	V p = a.raio->orig; p.rumo(b.raio->orig, choque.pos); if (ale() < 0.5) saida.efeito(Fx::Impacto, p, {}, ale() < 0.5 ? a.cfg.corRaio : b.cfg.corRaio, 0.7, 0);
+	const double fa = forca(a, ca), fb = forca(b, cb); choque.pos += fa - fb; const bool ma = !a.raio, mb = !b.raio; // ma e mb: quem segura com a mão
+	V &p = choque.p, pa = ma ? a.corpo->mao(false) : a.raio->orig, pb = mb ? b.corpo->mao(false) : b.raio->orig; const double d = std::fmax(1.0, (pa - pb).tam());
+	p = ma && !mb ? pa : mb && !ma ? pb : pa; if (ma == mb) p.rumo(pb, ma ? 0.5 : choque.pos);
+	if (!ma) { a.raio->comp = mb ? d : d * choque.pos; a.raio->t = 0.2; } if (!mb) { b.raio->comp = ma ? d : d * (1 - choque.pos); b.raio->t = 0.2; }
+	if ((ma || mb) && std::floor(antes / 2.6) != std::floor(choque.t / 2.6)) saida.tocar("chidori"); // o chiado segue enquanto a disputa durar
+	if (ale() < 0.5) saida.efeito(Fx::Impacto, p, {}, ale() < 0.5 ? a.cfg.corRaio : b.cfg.corRaio, 0.7, 0);
 	if (choque.pos > 1 - CHOQUE_LIMITE || choque.pos < CHOQUE_LIMITE || choque.t > CHOQUE_TEMPO)
 	{
-		Lutador &g = choque.pos >= 0.5 ? a : b, &q = *g.alvo; choque.ativo = false; q.pararRaio(); g.raio->choque = false; g.raio->t = 0.1; q.atordoado = 1; q.muda(Est::atingido); q.nReacao++;
-		saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 4, 0); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
+		Lutador &g = choque.pos >= 0.5 ? a : b, &q = *g.alvo; choque.ativo = false; q.pararRaio(); if (q.golpeT) q.golpeT->choque = false;
+		if (g.raio) { g.raio->choque = false; g.raio->t = 0.1; } else { g.golpeT->choque = false; g.golpeT->anda = 0; saida.tocar("dash"); } // o Chidori rasga o raio e termina a corrida
+		q.atordoado = 1; q.muda(Est::atingido); q.nReacao++;
+		const V onde = p; saida.efeito(Fx::Quadro, onde, {}, "#ffffff", 1, 0); saida.efeito(Fx::Explosao, onde, {}, g.cfg.corRaio, 4, 0); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
 	}
 }
 

@@ -1,6 +1,7 @@
 // Tradução de src/lutador.js: movimento, golpes, energia e defesa. As contas seguem a ordem do original de propósito.
 #include "Regras.h"
 #include "Rocha.h"
+#include <algorithm>
 
 namespace dk
 {
@@ -624,6 +625,15 @@ void Lutador::atualizarChidori(double dt)
 		}
 		return;
 	}
+	if (g->choque) // a mão contra o raio: avança ganhando, recua perdendo. A distância é de quem está na frente na disputa
+	{
+		mirar(dt); g->dir = d3; tremor(0.25); const double s = lado ? 1 - jogo.choque.pos : jogo.choque.pos, d0 = jogo.choque.longe; V v;
+		if (o.raio) v = d3 * std::clamp((dist - (s > 0.5 ? d0 + (2.6 - d0) * (s - 0.5) / 0.38 : d0 + std::fmin(d0, 14.0) * (0.5 - s) / 0.38)) * 6, -26.0, 26.0);
+		else v = d3 * std::clamp((dist - 2.3) * 3, -12.0, 12.0) + d3 * ((s - 0.5) * 12); // Chidori contra Chidori: os dois escorregam para o lado de quem perde
+		vel.rumo(v, amort(14, dt)); g->ult = m;
+		if (!noAr()) { if (jogo.ale() < dt * 14) fx(Fx::Pedra, pos, 1, 3); if (jogo.ale() < dt * 10) fx(Fx::Po, pos, 1.4); }
+		return;
+	}
 	if (g->fase == 1)
 	{
 		const V p = meio(); a = o.meio(); a -= p; const double falta = a.tam(); a.normaliza(); if (!noAr() && a.y < 0.12) { a.y = 0; a.normaliza(); }
@@ -675,6 +685,7 @@ void Lutador::atualizarRaio(double dt)
 	const double ang = r->dir.angulo(a); if (ang > 0.001) r->dir.rumo(a, std::fmin(1.0, 0.3 * dt / ang)).normaliza();
 	dir.set(r->dir.x, 0, r->dir.z); if (dir.tam2() < 0.01) dir.set(0, 0, 1);
 	dir.normaliza(); V pt; bool bateu = tracarRaio(*r, dt, pt); const bool dobra = dobrarFeixe(*r, dt, bateu, pt); if (dobra) bateu = false; r->tick -= dt;
+	if (bateu && jogo.segurarNaMao(*this)) return;
 	if (r->tick <= 0)
 	{
 		r->tick += 0.08;
@@ -750,7 +761,7 @@ void Lutador::atualizarSopro(double dt)
 }
 void Lutador::congelar(Lutador* de, const V& para)
 {
-	if (derrotado() || invul > 0 || (raio && raio->choque) || e(estado, { Est::caido, Est::arremessado, Est::congelado })) return;
+	if (derrotado() || invul > 0 || (emChoque()) || e(estado, { Est::caido, Est::arremessado, Est::congelado })) return;
 	if (estado == Est::percepcao) { const V d = desviar(para, 8); fx(Fx::Congela, meio() + d * 1.2, 1, 0, "#d8f7ff", meio() + d * 2.2); return; } // o sopro também vai para o lado
 	if (estado == Est::defesa || cdGelo > 0) { vida = std::fmax(1.0, vida - (estado == Est::defesa ? jogo.R.soproDano * jogo.R.defesaPassa * de->multDano : 12)); tCombo = 1.1; vel.soma(para, 10); jogo.saida.tocar("defesa"); return; }
 	const Regras& R = jogo.R; pararRaio(); sopro.reset(); vida = std::fmax(1.0, vida - R.soproDano * de->multDano); tCombo = 1.1; agressor = de; de->stats.dano += R.soproDano * de->multDano; vel = V();
@@ -761,7 +772,7 @@ void Lutador::quebrarGelo() { congelouAgora = false; fx(Fx::GeloQuebra, meio(), 
 /* ---- agarrão ---- */
 bool Lutador::pegavel(Lutador* de, bool voando)
 {
-	const Regras& R = jogo.R; if (derrotado() || invul > 0 || (raio && raio->choque) || e(estado, { Est::caido, Est::vitoria, Est::cine, Est::preso }) || (estado == Est::arremessado && !voando)) return false;
+	const Regras& R = jogo.R; if (derrotado() || invul > 0 || (emChoque()) || e(estado, { Est::caido, Est::vitoria, Est::cine, Est::preso }) || (estado == Est::arremessado && !voando)) return false;
 	if (estado == Est::percepcao) { const V d = desviar(de->d3, R.percepGolpe); invul = 0.3; de->atordoado = 0.6; de->muda(Est::atingido); de->vel = d * 11; de->nReacao++; muda(Est::livre); return false; } // quem veio pegar é jogado para o lado
 	if (janela > 0 && ki >= R.desvioKi) { ki -= R.desvioKi; janela = 0; sumirAtras(); return false; }
 	return true;
@@ -943,7 +954,7 @@ Deu Lutador::receber(Pancada h)
 		chute ^= 1; nGuarda++; if (h.tipo != Tipo::corte) jogo.saida.tocar(h.golpe && h.de->estado == Est::ataque && h.de->golpe && h.de->golpe->esp ? "esp_aco" : "defesa");
 		return Deu::defendeu;
 	}
-	if (raio && raio->choque) return Deu::nada;
+	if (emChoque()) return Deu::nada;
 	if (aguentar(h, dano, p)) return Deu::acertou;
 	sentir(h);
 	vida = std::fmax(jogo.treino ? 1.0 : 0.0, vida - dano); brilhoHit = 0.08; tCombo = 1.1; agressor = h.de; h.de->stats.dano += dano;

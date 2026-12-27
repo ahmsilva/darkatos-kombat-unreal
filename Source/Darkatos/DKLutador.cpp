@@ -622,7 +622,8 @@ void ADKLutador::Pose(float DtLuta)
 		break;
 	case Est::chidori:
 	{
-		const dk::TrovaoE* G = L->golpeT.get(); const int32 Fase = G ? G->fase : 0; if (Fase == 1) TFogo += DtLuta; else TFogo = 0.f;
+		const dk::TrovaoE* G = L->golpeT.get(); const int32 Fase = G ? G->fase : 0; if (G && G->choque) { FDKPose P = X.Pose(TEXT("chidori_fura")); Treme(P, 2.f); Mira = 0.6f; TFogo = 0.f; Poe(TEXT("chidori3"), P, 0.03f); break; } // a mão segura o raio
+		if (Fase == 1) TFogo += DtLuta; else TFogo = 0.f;
 		if (Fase == 0) { FDKPose P = Seq(TEXT("chidori_carga"), T); Treme(P, 0.5f + 1.3f * T); Poe(TEXT("chidori0"), P, 0.05f); }
 		else if (Fase == 1) { FDKPose P = Seq(TEXT("chidori_corre"), TFogo); Treme(P, 0.8f); bNoChao = false; X.Mostra(TEXT("chidori1"), P, 0.03f); }
 		else { FDKPose P = Seq(TEXT("chidori_fura"), G->t); if (G->t < 0.35) Treme(P, 1.3f); Mira = 0.6f; Poe(TEXT("chidori2"), P, 0.012f); }
@@ -1122,6 +1123,17 @@ void ADKLutador::Chidori(float DtLuta)
 	ForcaChidori += (Quer - ForcaChidori) * DK::Amort(18.f, DtLuta); const float F = ForcaChidori; if (F < 0.02f) return;
 	static const FLinearColor Azul = DK::Cor("#3f94ff"), Claro = DK::Cor("#bfe2ff"); const FVector Mao = Osso("LeftHand") + (Osso("LeftHand") - Osso("LeftForeArm")).GetSafeNormal() * 9.0 * Escala; const V3 P = Metros(Mao); const float Chao = static_cast<float>(L->chao()), Pulsa = Ale(0.75f, 1.15f);
 	Efeitos->Ponto(P, Claro, 0.34f * F * Pulsa); Efeitos->Ponto(P, Azul, 1.05f * F * Pulsa); Efeitos->Luz(P, FVector3f(0.32f, 0.62f, 1.f), 26.f * F * Pulsa, 9.f); if (DtLuta <= 0.f) return;
+	if (G.choque) if (const dk::Lutador& O = *L->alvo; O.raio) // o raio do rival bate na mão e se abre em volta dele, em línguas que passam pelos lados
+	{
+		const V3 Vem(DK::Dir(O.raio->dir)); V3 Lado = FVector3f::CrossProduct(Vem, V3(0, 0, 1)).GetSafeNormal(1e-6f, V3(1, 0, 0)); const V3 Sobe = FVector3f::CrossProduct(Lado, Vem); const FLinearColor Dele = DK::Cor(O.cfg.corRaio);
+		for (int32 i = 0; i < 6; i++)
+		{
+			const float An = UE_TWO_PI * i / 6 + 0.35f * FMath::Sin(static_cast<float>(T) * 7.f + i * 2.1f), Abre = 0.75f + 0.18f * FMath::Sin(static_cast<float>(T) * 11.f + i * 1.7f); const V3 R = Lado * FMath::Cos(An) + Sobe * FMath::Sin(An);
+			if (R.Z < -0.6f && P.Z - Chao < 1.8f) continue; // a de baixo entraria no chão
+			Efeitos->Raio(P + R * 0.12f, (Vem + R * Abre).GetSafeNormal(), 5.f + 2.f * FMath::Sin(static_cast<float>(T) * 9.f + i), 0.15f, static_cast<float>(T), Dele, i * 0.17f, 0.f);
+		}
+		for (int32 i = Vezes(3.f, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.2f, 0.5f); Q.Larg = Ale(0.01f, 0.022f); Q.G = 5.f; Q.Brilho = 10.f; Efeitos->Fagulha(P, (Vem * 0.6f + Solto().GetSafeNormal()) * Ale(5.f, 14.f), FMath::RandBool() ? Dele : Claro, Q); }
+	}
 	auto Arco = [&](const V3& Ate, float Larg, float Dura) { Efeitos->Soltar(dk::Fx::Relampago, Mao, FVector(Ate) * 100.0, FMath::FRand() < 0.3f ? Claro : Azul, Larg, Dura); };
 	for (int32 i = Vezes(1.5f * F, DtLuta); i > 0; i--) Arco(P + Solto().GetSafeNormal() * Ale(0.25f, 0.85f) * (0.5f + 0.6f * F), Ale(0.012f, 0.028f), Ale(0.05f, 0.09f)); // o ouriço em volta da mão
 	if (P.Z - Chao < 1.6f) for (int32 i = Vezes(0.42f * F, DtLuta); i > 0; i--) // descarrega no chão

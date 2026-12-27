@@ -243,7 +243,7 @@ enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a pe
 
 struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras
 struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; };
-struct TrovaoE { uint64_t obj = 0; int fase = 0; V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
+struct TrovaoE { uint64_t obj = 0; int fase = 0; bool choque = false; /* o Chidori travado contra um raio ou outro Chidori */ V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
 class Partida;
 class Lutador;
@@ -258,6 +258,8 @@ public:
 	Deu receber(Pancada h);
 	void muda(Est e) { estado = e; t = 0; }
 	void pararRaio() { raio.reset(); laser.reset(); }
+	bool correndoChidori() const { return estado == Est::chidori && golpeT && golpeT->fase == 1; }
+	bool emChoque() const { return (raio && raio->choque) || (estado == Est::chidori && golpeT && golpeT->choque); }
 	/** um jato de lava do mapa destruído pegou: pouco dano, sem interromper nada e sem nunca nocautear. Devolve se queimou */
 	bool escaldar(double dano, const V& de);
 	V meio() const { return { pos.x, pos.y + cfg.altura * 0.6, pos.z }; }
@@ -433,7 +435,10 @@ public:
 	int vit[2] = { 0, 0 }, vitAlvo = 2, round = 1;
 	/** disputa de raios: pos vai de 0 (b ganha) a 1 (a ganha), mas acaba nos limites ou no fim do tempo, com quem estiver na frente. apertos: quantas vezes cada um já apertou, para o placar mostrar */
 	static constexpr double CHOQUE_LIMITE = 0.12, CHOQUE_TEMPO = 6;
-	struct { bool ativo = false; double pos = 0.5, t = 0, junta[2] = { 0, 0 }; int apertos[2] = { 0, 0 }; } choque;
+	struct { bool ativo = false; double pos = 0.5, t = 0, junta[2] = { 0, 0 }; int apertos[2] = { 0, 0 }; V p; double longe = 0; } choque; // p: onde as duas forças se encontram; longe: a distância entre os dois quando começou
+	/** o raio de q encostou no Chidori do rival: os dois travam */
+	bool segurarNaMao(Lutador& q);
+	void iniciarChoque();
 	/** choque de socos: os dois atacaram juntos e trocam golpes em alta velocidade. Aparece um botão por vez; quem errar ou demorar leva o golpe final.
 	    etapa: 0 preparo, 1 esperando o botão, 2 os dois acertaram. botao: 0 soco, 1 chute, 2 ki, 3 passo. resp: 0 nada ainda, 1 certo, 2 errado, 3 tarde. vence: 0 ou 1; -1 empate */
 	static constexpr int TROCA_PASSOS = 8; static constexpr double TROCA_PREPARO = 1.1;
