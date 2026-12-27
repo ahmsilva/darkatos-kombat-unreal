@@ -183,6 +183,24 @@ void ADKEfeitos::Negra(const V3& Pe, const V3& Vel, float Tam, float Vida, float
 {
 	constexpr float Alto = 1.9f; FFilmeOp O; O.Vel = Vel; O.Tam = Tam; O.Cresce = 1.18f; O.Vida = Vida; O.Sobe = 1.5f; O.Brilho = Brilho_; O.Espera = Espera; O.Estica = Alto; Filme(ChamaNegra, Pe + Vel.GetSafeNormal(1e-4f, V3(0, 0, 1)) * (Tam * Alto * 0.46f), FLinearColor::Black, O);
 }
+void ADKEfeitos::BolaNegra(const V3& P, float R, const V3& Vel, int32 N)
+{
+	Ponto(P, FLinearColor::Black, R * 3.2f); const V3 Tras = -Vel.GetSafeNormal(1e-4f, V3::ZeroVector); const bool bVoa = Vel.SizeSquared() > 1.f;
+	for (int32 i = 0; i < N; i++)
+	{
+		const V3 Onde = P + Solto().GetSafeNormal() * R * Ale(0.f, 0.55f) - Vel * (bVoa ? Ale(0.f, 0.016f) : 0.f), V = bVoa ? Tras * Ale(2.f, 4.f) + Solto() * 0.8f + V3(0, 0, Ale(0.2f, 0.9f)) : Solto() * 0.5f + V3(0, 0, Ale(0.8f, 2.f));
+		Negra(Onde - (bVoa ? V3::ZeroVector : V3(0, 0, R * 0.6f)), V, R * Ale(1.7f, 2.6f), Ale(0.18f, 0.36f), Ale(0.7f, 1.2f));
+		if (Sorte(0.12f)) { FFagulhaOp O; O.Vida = Ale(0.25f, 0.6f); O.Larg = 0.007f; O.G = -1.5f; O.Brilho = 5; Fagulha(Onde, V + Solto() * 2.f, FLinearColor(0.9f, 0.09f, 0.02f), O); }
+	}
+	Luz(P, V3(0.8f, 0.16f, 0.06f), 2.f + R * 4, 6);
+}
+void ADKEfeitos::EstouraNegro(const V3& P, float R)
+{
+	static const FLinearColor Fuligem(0.008f, 0.008f, 0.01f);
+	for (int32 i = 0, N = FMath::RoundToInt32(8 + R * 9); i < N; i++) { const V3 D = Solto().GetSafeNormal(1e-4f, V3(0, 0, 1)); Negra(P + D * R * Ale(0.05f, 0.4f), D * R * Ale(1.f, 2.6f) + V3(0, 0, Ale(0.5f, 1.6f)), R * Ale(0.5f, 0.95f), Ale(0.35f, 0.75f), 1.3f, Ale(0.f, 0.05f)); }
+	for (int32 i = 0, N = FMath::RoundToInt32(2 + R * 3); i < N; i++) { FPontoOp O; O.Cresce = 2.f; O.Alfa = 0.5f; O.Freio = 1.5f; Poeira(P + Solto() * R * 0.4f, Solto() * R + V3(0, 0, Ale(0.6f, 1.6f)), Fuligem, R * Ale(0.6f, 1.1f), Ale(0.7f, 1.3f), O); }
+	FFagulhaOp Q; Q.Vida = 0.5f; Chuva(P, FLinearColor(0.9f, 0.09f, 0.02f), FMath::RoundToInt32(3 + R * 5), 3 + R * 4, Q); Pisca(P, FLinearColor(1.f, 0.2f, 0.08f), 6 + R * 9, 5 + R * 3, 0.2f);
+}
 void ADKEfeitos::Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg) { for (int32 i = 0; i < N; i++) Relampago(P + Solto() * Raio * 0.4f, P + Solto() * Raio, Cor, Larg, 0.1f, 0.16f); }
 void ADKEfeitos::Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura) { if (Ondas.Num() >= 18) Ondas.RemoveAt(0); Ondas.Add({ P, FDKPaleta(Cor).Cor, Raio, Dura, 0.f, FMath::FRand(), FMath::Min3(Cor.R, Cor.G, Cor.B) > 0.55f }); }
 
@@ -510,7 +528,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Relampago: Relampago(P, Ate, Cor, Tam, Outro, Tam > 0.1f ? 0.06f : 0.15f); break;
 	case dk::Fx::Raiao: Raiao(P, Ate, Cor, Tam, Outro); break;
 	case dk::Fx::OlhosGolpe: { const V3 D = Ate - P, Lado = V3(-D.Y, D.X, 0).GetSafeNormal() * 0.031f; for (const float S : { 1.f, -1.f }) Relampago(P + Lado * S, Ate, Cor, 0.09f, 0.2f, 0.f); break; }
-	case dk::Fx::FogoGolpe: if (Tam > 2.f) { Explodir(P, CorFogoClaro(), Tam); Labareda(P, 1.3f, V3::ZeroVector, 18); } else Labareda(P, Tam, V3::ZeroVector, 18); break;
+	case dk::Fx::FogoGolpe: if (Escura(Cor)) EstouraNegro(P, Tam); else if (Tam > 2.f) { Explodir(P, CorFogoClaro(), Tam); Labareda(P, 1.3f, V3::ZeroVector, 18); } else Labareda(P, Tam, V3::ZeroVector, 18); break;
 	case dk::Fx::Congela: Congelar(P, Ate - P); break;
 	case dk::Fx::GeloQuebra: QuebrarGelo(P); break;
 	case dk::Fx::Marca: if (Arena) { static const FLinearColor Terra = Hex("#6e4a2c"), Queimado = Hex("#2a1a12"); Arena->Marcar(Lugar, Tam, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? Queimado : Terra); } break;
@@ -577,6 +595,7 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 	for (const dk::Projetil& T : P.projeteis)
 	{
 		dk::V Lugar = T.antes; Lugar.rumo(T.pos, P.entre); const V3 Onde = Metros(DK::Lugar(Lugar)), Vel(DK::Dir(T.vel)); const FLinearColor Cor = T.fogo ? CorFogo() : DK::Cor(T.de->cfg.corRaio); const float Bo = T.bola, Sorteio = FMath::Frac(T.obj * 0.618034);
+		if (T.negro) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f, N = (Bo ? 4 : 2) * Passos; BolaNegra(Onde, R, Vel, Passos > 0 ? FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)) : 0); continue; }
 		if (T.fogo) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f; Bola(Onde, R); if (Passos > 0) { const float N = (Bo ? 3 : 1) * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N))); } }
 		else if (T.esfera) { const float R = 0.42f * Bo; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.6f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // o mesmo tamanho que tinha na palma da mão
 		else if (T.laser) { const V3 Lado = V3(-Vel.Y, Vel.X, 0).GetSafeNormal(1e-6f, V3(1, 0, 0)) * 0.055f; for (const float S : { 1.f, -1.f }) Tiro(Onde + Lado * S, Vel, 0.036f, -1.1f, 1.1f, false, Cor, Sorteio); } // dois riscos paralelos, um de cada olho

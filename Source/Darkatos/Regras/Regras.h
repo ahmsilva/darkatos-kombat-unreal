@@ -342,7 +342,7 @@ private:
 	void tremor(double k);
 };
 
-struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false, esfera = false; uint64_t obj = 0; };
+struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false, esfera = false, negro = false; uint64_t obj = 0; }; // negro: o fogo de quem está transformado
 
 /** rival controlado pelo computador: devolve os mesmos comandos que um jogador daria */
 class Rival

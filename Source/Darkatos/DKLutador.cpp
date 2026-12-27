@@ -201,8 +201,8 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 		if (L->cfg.fogo) // bola de fogo gigante crescendo acima da cabeça; o tamanho é o mesmo do projétil
 		{
 			const float R = 0.3f + (0.5f + C) * 0.5f * FMath::Min(1.f, static_cast<float>(T) / 0.18f); static const FLinearColor Claro = DK::Cor("#ffc23d");
-			Fx.Bola(O, R * (1.f + FMath::Sin(T * 40) * 0.025f)); Fx.Labareda(O, R, V3::ZeroVector, Vezes(3.f, DtLuta));
-			for (int32 i = Vezes(0.5f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal() * (R + 1.6f); Fx.Brilho(O + D, D * -3.4f, Claro, 0.3f, 0.3f); }
+			const bool bNegro = L->transformado(); if (bNegro) Fx.BolaNegra(O, R, V3::ZeroVector, Vezes(3.5f, DtLuta)); else { Fx.Bola(O, R * (1.f + FMath::Sin(T * 40) * 0.025f)); Fx.Labareda(O, R, V3::ZeroVector, Vezes(3.f, DtLuta)); }
+			for (int32 i = bNegro ? 0 : Vezes(0.5f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal() * (R + 1.6f); Fx.Brilho(O + D, D * -3.4f, Claro, 0.3f, 0.3f); }
 			if (C > 0.95f) L->jogo.tremor = FMath::Max(L->jogo.tremor, 0.1);
 		}
 		else if (L->cfg.esfera) // cresce em cima da palma; o tamanho é o mesmo do projétil (bocaKi, em Lutador.cpp)

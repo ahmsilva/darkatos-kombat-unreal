@@ -43,6 +43,10 @@ public:
 	/** raio de tempestade de A até B: a descarga procura o caminho, estoura e pisca no mesmo traçado, com galhos. Acende as nuvens em A e, se B é no chão, queima ali */
 	void Raiao(const V3& A, const V3& B, const FLinearColor& Cor, float Larg, float Dura, float Torto = 0.05f);
 	/** labareda de chama negra com o pé em Pe, subindo com a velocidade Vel */
+	/** bola de fogo negro; N: quantas chamas soltar agora. Parada, elas sobem; voando, ficam para trás */
+	void BolaNegra(const V3& P, float R, const V3& Vel, int32 N);
+	/** o fogo negro estoura */
+	void EstouraNegro(const V3& P, float R);
 	void Negra(const V3& Pe, const V3& Vel, float Tam, float Vida, float Brilho = 1.f, float Espera = 0.f);
 	void Faiscas(const V3& P, const FLinearColor& Cor, float Raio, int32 N, float Larg);
 	/** risco de lâmina; Ang em radianos */
