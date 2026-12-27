@@ -121,6 +121,26 @@ float UDKSom::DuracaoFala(const FString& Quem, const FString& Rival, const FStri
 
 float UDKSom::RestaFala(const FString& Quem) const { const FVoz* V = Vozes.Find(Quem); return V ? FMath::Max(0.0, V->Fim - Agora()) : 0.f; }
 
+float UDKSom::NivelFala(const FString& Quem) const
+{
+	const float Resta = RestaFala(Quem);
+	if (Resta <= 0.02f) return 0.f;
+	const TObjectPtr<UAudioComponent>* C = Boca.Find(Quem);
+	if (!C || !(*C) || !(*C)->IsPlaying()) return 0.f;
+	const FVoz* V = Vozes.Find(Quem);
+	const double T = Agora();
+	const float Passou = V ? FMath::Max(0.f, static_cast<float>(T - V->Inicio)) : 0.2f;
+	const float Entra = FMath::Clamp(Passou / 0.06f, 0.f, 1.f);
+	const float Sai = FMath::Clamp((Resta - 0.02f) / 0.14f, 0.f, 1.f);
+	const float t = static_cast<float>(T);
+	// ritmo silábico orgânico com picos de fala e micro-pausas naturais
+	const float Silaba = 0.5f + 0.5f * FMath::Sin(t * 27.f + 0.7f * FMath::Sin(t * 7.3f));
+	const float Cadencia = 0.5f + 0.5f * FMath::Sin(t * 11.4f + 1.9f);
+	const float Pausa = FMath::SmoothStep(0.14f, 0.34f, 0.5f + 0.5f * FMath::Sin(t * 4.6f + 0.8f * FMath::Cos(t * 2.1f)));
+	const float Env = FMath::Clamp((0.18f + 0.82f * FMath::Pow(Silaba, 1.35f) * (0.55f + 0.45f * Cadencia)) * Pausa, 0.f, 1.f);
+	return Env * Entra * Sai;
+}
+
 bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R)
 {
 	const TArray<USoundBase*> L = Versoes(Quem + TEXT("_") + Evento);
@@ -138,7 +158,7 @@ bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R)
 	C = UGameplayStatics::CreateSound2D(Onde, L[Vez], Evento == TEXT("ultimate") ? GanhoUltimate : GanhoVoz, 1.f, 0.f, nullptr, false, false);
 	if (Emenda > 0.0 && C) Emendas.Add({ Quem, T + Emenda });
 	else if (C) C->Play();
-	AbrirEspaco(L[Vez]->GetDuration(), Emenda); V.Evento = Evento; V.Prio = R.Prio; V.Fim = T + Emenda + L[Vez]->GetDuration();
+	AbrirEspaco(L[Vez]->GetDuration(), Emenda); V.Evento = Evento; V.Prio = R.Prio; V.Inicio = T + Emenda; V.Fim = V.Inicio + L[Vez]->GetDuration();
 	return true;
 }
 

@@ -79,4 +79,4 @@ float3 desloc = movVento + movKi;
 float limite = lerp(lerp(3.0, 5.2, rajada), 6.4, kiCurva);
 float mag = length(desloc);
 if (mag > limite) desloc *= limite / mag;
-return desloc * peso;
+return desloc * peso + float3(0.0, 0.0, 0.0) * (Boca + Raiva);

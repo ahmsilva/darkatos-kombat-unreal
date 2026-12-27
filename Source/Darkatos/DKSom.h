@@ -25,6 +25,8 @@ public:
 	float DuracaoFala(const FString& Quem, const FString& Rival, const FString& Evento);
 	/** quanto falta para esta pessoa acabar de falar */
 	float RestaFala(const FString& Quem) const;
+	/** envelope silábico [0..1] da voz ativa de Quem para sincronia labial (lip-sync); 0 em silêncio */
+	float NivelFala(const FString& Quem) const;
 	/** ninguém mais fala; os outros sons continuam */
 	void CalarVozes();
 	/** efeitos bem baixos por um tempo, para o narrador aparecer */
@@ -49,7 +51,7 @@ public:
 	void Gravar(bool bLiga);
 private:
 	struct FRegra { float Chance = 1.f; int32 Prio = 2; float Espera = 0.f; };
-	struct FVoz { FString Evento; int32 Prio = -1; double Fim = -1.0; TMap<FString, double> Ultima; TMap<FString, int32> Vez; };
+	struct FVoz { FString Evento; int32 Prio = -1; double Inicio = -1.0, Fim = -1.0; TMap<FString, double> Ultima; TMap<FString, int32> Vez; };
 	USoundBase* Abrir(const FString& Nome);
 	TArray<USoundBase*> Versoes(const FString& Nome);
 	bool Dizer(const FString& Quem, const FString& Evento, const FRegra& R);

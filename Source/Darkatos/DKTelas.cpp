@@ -171,7 +171,7 @@ void FDKTelas::MenuInicial(TArray<FDKItem>& L)
 	static const TCHAR* N[] = { TEXT("Lutar"), TEXT("2 Jogadores"), TEXT("Torre"), TEXT("Treino"), TEXT("Controles"), TEXT("Opções"), TEXT("Sair do jogo") };
 	for (int32 i = 0; i < 7; i++)
 	{
-		FDKItem I; I.Id = i; I.X = 142; I.Y = 231.4f + 76 * i; I.W = 362; I.H = 76; I.Estilo = EDKEstilo::Lista; I.Texto = N[i];
+		FDKItem I; I.Id = i; I.X = 56.f; I.Y = 338.f + 82.f * i; I.W = 458.f; I.H = 68.f; I.Estilo = EDKEstilo::Lista; I.Texto = N[i];
 		I.Ok = [this, i] { switch (i) { case 0: AbrirModo(false, false, false); break; case 1: AbrirModo(true, false, false); break; case 2: if (Subida.ativa()) AbrirTorre(2); else AbrirModo(false, true, false); break; case 3: AbrirModo(false, false, true); break; case 4: AbrirPainel(TEXT("Controles"), false); break; case 5: AbrirOpcoes(); break; default: UKismetSystemLibrary::QuitGame(Modo, nullptr, EQuitPreference::Quit, false); } };
 		L.Add(I);
 	}

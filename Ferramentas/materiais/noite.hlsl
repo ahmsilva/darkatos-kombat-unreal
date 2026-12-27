@@ -1,24 +1,85 @@
-// céu noturno atrás do menu principal (src/vitrine.js). Os números já são cores de tela; no fim viram luz.
+// fundo vulcânico vivo do menu principal: nuvens em movimento, raios caindo no céu, lava pulsando/correndo, fumaça do vulcão e brasa subindo.
 #define mix lerp
 #define fract frac
-#define md(a,b) ((a)-(b)*floor((a)/(b)))
 #define passa(a,b,x) smoothstep(0.,1.,saturate(((x)-(a))/((b)-(a))))
 struct Noite {
-  float h3(float3 p){return fract(sin(dot(p,float3(41.3,289.1,97.7)))*43758.5);}
-  float n3(float3 p){float3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+float3(1,0,0)),f.x),mix(h3(i+float3(0,1,0)),h3(i+float3(1,1,0)),f.x),f.y),mix(mix(h3(i+float3(0,0,1)),h3(i+float3(1,0,1)),f.x),mix(h3(i+float3(0,1,1)),h3(i+float3(1,1,1)),f.x),f.y),f.z);}
-  float fb(float3 p){return n3(p)*.55+n3(p*2.1)*.3+n3(p*4.3)*.15;}
-  float serra(float x,float s,float a,float b){float i=floor(x*s),f=fract(x*s),h=h3(float3(i,s,3.)),g=h3(float3(i,s,9.));float w=.3+.18*g,c=.5+(h-.5)*.2;float e=passa(w+.05,w-.07,abs(f-c));return a+b*(.35+.65*h)*e+.012*n3(float3(x*30.,s,0.));}
+  float h2(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
+  float n2(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+float2(1,0)),f.x),mix(h2(i+float2(0,1)),h2(i+float2(1,1)),f.x),f.y);}
+  float fb(float2 p){float v=0.,a=.52;for(int k=0;k<4;k++){v+=a*n2(p);p=p*2.07+float2(13.1,7.7);a*=.5;}return v;}
 } N;
-float2 q=float2(U0.x,1.-U0.y); float t=Tempo,asp=Asp,raio=Raio; float3 pe=Pe.rgb,cor=Cor.rgb;
-float2 p=float2((q.x-.5)*asp,q.y); float hor=.3;
-float3 c=mix(float3(.10,.15,.36),float3(.012,.02,.075),passa(hor,1.,q.y)); c+=cor*.10*passa(.75,.25,q.y);
-float2 l=p-float2(-.23*min(asp,1.78),.79); float r=length(l),R=.125; float man=N.fb(float3(l*13.,2.)); float3 lua=mix(float3(.55,.68,.86),float3(.93,.97,1.),passa(.38,.6,man)); c+=float3(.32,.45,.8)*exp(-max(0.,r-R)*7.)*.75; c=mix(c,lua,passa(R,R-.004,r));
-float est=step(.9965,N.h3(float3(floor(p*170.),1.)))*step(.45,q.y); c+=est*.5*step(R*1.3,r);
-float n=N.fb(float3(p.x*1.7+t*.02,p.y*7.5+.5*N.fb(float3(p*2.4,t*.02)),t*.012)); float nu=passa(.47,.66,n)*passa(.32,.5,q.y); float bri=exp(-r*3.2); c=mix(c,mix(float3(.04,.06,.17),float3(.42,.52,.8),bri*.8+.16*passa(.6,.72,n))+cor*raio*.45,nu*.86); c+=raio*(float3(.16,.18,.32)+cor*.2)*(.4+n);
-float s1=N.serra(p.x+3.,2.3,hor+.02,.24),s2=N.serra(p.x+7.3,1.45,hor-.01,.17); float g=N.fb(float3(p.x*9.,p.y*3.,5.));
-c=mix(c,mix(float3(.17,.24,.46),float3(.07,.11,.27),passa(hor,s1+.0001,q.y))+(g-.5)*.07+raio*.1,passa(s1+.003,s1-.003,q.y)); c=mix(c,mix(float3(.12,.17,.34),float3(.035,.05,.13),passa(hor,s2+.0001,q.y))+(g-.5)*.05+raio*.05,passa(s2+.003,s2-.003,q.y));
-if(q.y<hor){ float d=.34/(hor+.035-q.y); float2 f=float2(p.x*d*1.5,d*1.9); f.x+=.5*md(floor(f.y),2.); float2 k=abs(fract(f)-.5); float j=max(passa(.462,.49,k.x),passa(.44,.49,k.y)); float laje=N.h3(float3(floor(f),4.)),gr=N.fb(float3(f*3.5,1.)); float3 pi=mix(float3(.10,.125,.2),float3(.21,.245,.35),gr*.8+laje*.25); pi*=mix(1.,.4,j*passa(6.,1.5,d)); float a=(p.x-(pe.x-.5)*asp)*1.6; pi*=.65+.75*exp(-a*a); pi=mix(pi,float3(.13,.18,.35),passa(1.6,8.,d)); pi+=cor*raio*.07;
-  float2 o=(p-float2((pe.x-.5)*asp+.03,pe.y-.004))/float2(.23,.034); pi*=1.-pe.z*.72*passa(1.,.25,length(o)); c=pi; }
-c+=float3(.12,.17,.34)*exp(-abs(q.y-hor)*26.)*.55*(.6+.6*N.fb(float3(p.x*3.-t*.05,q.y*9.,7.)));
-c*=1.-.55*passa(.36,-.02,q.x); c*=1.-.45*pow(abs(q.x-.5)*2.+1e-5,3.);
-c=saturate(c); Alfa=1; return c<=.04045?c/12.92:pow((c+.055)/1.055,2.4);
+
+float2 uv = U0;
+float t = Tempo, raio = Raio;
+float3 cor = Cor.rgb;
+
+// 1. Distorção sutil de calor sobre a lava no terço inferior
+float zonaLava = passa(0.42, 0.72, uv.y);
+float calor = (N.n2(float2(uv.x * 18.0, uv.y * 14.0 - t * 1.15)) - 0.5) * 0.0022 * zonaLava;
+float2 uvAmostra = saturate(uv + float2(calor, calor * 0.6));
+float3 base = Texture2DSample(tF, tFSampler, uvAmostra).rgb;
+
+// 2. Nuvens de tempestade se movendo no céu superior
+float ceu = passa(0.54, 0.08, uv.y);
+float nuv1 = N.fb(float2(uv.x * 3.6 + t * 0.022, uv.y * 5.2 - t * 0.008));
+float nuv2 = N.fb(float2(uv.x * 7.2 - t * 0.015, uv.y * 9.0 + t * 0.012));
+float nuv = passa(0.38, 0.78, nuv1 * 0.65 + nuv2 * 0.35) * ceu;
+base = mix(base, base * (0.76 + 0.42 * nuv) + float3(0.035, 0.028, 0.075) * nuv, 0.62 * ceu);
+
+// 3. Fumaça viva subindo da cratera do vulcão (cratera ~ (0.675, 0.35))
+float2 pVulc = uv - float2(0.675, 0.345);
+float sobe = saturate(-pVulc.y / 0.30);
+float funil = exp(-pow((pVulc.x - 0.015 * sin(t * 0.8 + sobe * 4.0) - sobe * 0.02) / (0.028 + 0.075 * sobe), 2.0));
+float fum = N.fb(float2(pVulc.x * 16.0 - t * 0.08, pVulc.y * 14.0 + t * 0.42));
+float masFum = funil * passa(0.0, 0.14, sobe) * passa(1.0, 0.18, sobe) * passa(0.35, 0.78, fum);
+base = mix(base, float3(0.045, 0.035, 0.042) + float3(0.18, 0.045, 0.012) * (1.0 - sobe), masFum * 0.58);
+
+// 4. Raios caindo periodicamente em 3 pontos diferentes do céu (puramente visual)
+float3 luzRaio = 0.0;
+for (int i = 0; i < 3; i++) {
+  float fi = (float)i;
+  float periodo = 3.8 + fi * 1.65;
+  float fase = frac((t + fi * 1.37) / periodo);
+  float pulso = (exp(-fase * 34.0) + 0.75 * exp(-abs(fase - 0.055) * 65.0)) * step(fase, 0.14);
+  if (pulso > 0.01) {
+    float xBase = i == 0 ? 0.81 : (i == 1 ? 0.54 : 0.28);
+    float zig = (N.n2(float2(uv.y * 16.0 + fi * 7.0, floor(t / periodo) * 3.1)) - 0.5) * 0.055
+              + (N.n2(float2(uv.y * 42.0, fi * 11.0 + floor(t / periodo))) - 0.5) * 0.018;
+    float dX = abs(uv.x - (xBase + zig * passa(0.02, 0.42, uv.y)));
+    float alc = passa(0.0, 0.05, uv.y) * passa(0.46, 0.24, uv.y);
+    float fio = exp(-dX * 320.0) * 1.8 + exp(-dX * 65.0) * 0.45;
+    float haloNuv = exp(-length((uv - float2(xBase, 0.18)) * float2(2.6, 4.2)) * 2.4) * (0.45 + 0.55 * nuv1);
+    luzRaio += (float3(0.88, 0.72, 1.0) * fio * alc + float3(0.32, 0.18, 0.62) * haloNuv) * pulso;
+  }
+}
+base += luzRaio + (cor * 0.18 + float3(0.14, 0.10, 0.24)) * raio * (0.4 + nuv1);
+
+// 5. Lava pulsando e escorrendo nas rachaduras do chão e no rio de magma
+float quente = saturate((base.r - max(base.g * 0.78, base.b * 1.45)) * 3.6) * passa(0.28, 0.48, uv.y);
+float fluxo = 0.72 + 0.45 * N.fb(float2(uv.x * 11.0, uv.y * 12.0 - t * 0.55)) + 0.16 * sin(t * 2.6 + uv.x * 12.0);
+base += float3(1.0, 0.28, 0.03) * quente * (fluxo - 0.55) * 0.65;
+
+// 6. Brilho esmeralda suave respirando no pedestal flutuante do Raff
+float2 pPed = (uv - float2(0.43, 0.50)) * float2(1.4, 2.6);
+float auraVerde = exp(-dot(pPed, pPed) * 4.2) * (0.72 + 0.28 * sin(t * 2.1 + N.n2(uv * 8.0 - float2(0.0, t * 0.6)) * 3.0));
+base += float3(0.04, 0.24, 0.08) * auraVerde * 0.45;
+
+// 7. Faíscas / brasas subindo devagar no ar
+float3 brasa = 0.0;
+for (int j = 0; j < 2; j++) {
+  float fj = (float)j;
+  float2 g = float2(uv.x * (22.0 + fj * 14.0) + sin(t * 0.7 + uv.y * 6.0 + fj) * 0.35, uv.y * (14.0 + fj * 9.0) + t * (0.65 + fj * 0.35));
+  float2 id = floor(g), f = fract(g) - 0.5;
+  float rnd = N.h2(id + fj * 31.7);
+  float2 off = (float2(N.h2(id + 5.1), N.h2(id + 17.3)) - 0.5) * 0.65;
+  float d = length(f - off);
+  float ponto = exp(-d * d * 190.0) * step(0.84, rnd) * (0.5 + 0.5 * sin(t * 6.0 + rnd * 40.0));
+  brasa += float3(1.0, 0.42, 0.10) * ponto * passa(0.18, 0.72, uv.y);
+}
+base += brasa * 0.75;
+
+// Leitura limpa dos botões à esquerda + vinheta suave
+base *= 1.0 - 0.38 * passa(0.38, 0.0, uv.x);
+base *= 1.0 - 0.22 * pow(abs(uv.x - 0.5) * 2.0, 3.0);
+
+Alfa = 1.0;
+return max(base, 0.0);
