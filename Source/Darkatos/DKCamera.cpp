@@ -44,6 +44,12 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 				const double h = a.cfg.altura, z = 1.9 - a.t * 0.75; qPos.set(A.x + fx * z + fz * -0.75, A.y + h * 0.76, A.z + fz * z + fx * 0.75); qOlha.set(A.x + fx * 0.12, A.y + h * 0.78, A.z + fz * 0.12); fov = 42;
 			}
 			else { const double z = 3.1 - a.t * 0.8; qPos.set(A.x + fx * z + fz * -1.5, A.y + 1.25, A.z + fz * z + fx * 1.5); qOlha.set(A.x, A.y + 1.2, A.z); fov = 50; } }
+		else if (a.estado == dk::Est::transformando && a.corpo && !P.op.demo) // primeiro o olho mudando, de perto; quando o raio cai, corta para o corpo inteiro
+		{
+			const bool bRaio = a.t >= P.R.transRaio; if (!bClose || bRaio != bAberto) corte = bClose = true; bAberto = bRaio;
+			if (bRaio) { qPos.set(A.x + fx * 4.2 + fz * 1.2, A.y + 0.9, A.z + fz * 4.2 - fx * 1.2); qOlha.set(A.x, A.y + 1.25, A.z); fov = 56; k = 5; }
+			else { const dk::V O = a.corpo->rosto(-1); const double z = 0.95 - 0.5 * FMath::SmoothStep(0.0, 0.8, a.t); qPos.set(O.x + a.dir.x * z + a.dir.z * z * 0.25, O.y + 0.02, O.z + a.dir.z * z - a.dir.x * z * 0.25); qOlha = O; fov = 30; k = 14; }
+		}
 		else if (bClose) { bClose = false; corte = true; }
 	}
 	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;

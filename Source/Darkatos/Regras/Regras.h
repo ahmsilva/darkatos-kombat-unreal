@@ -53,7 +53,8 @@ struct V
 	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
-	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto)
+	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
+	R(transPrep) R(transRaio) R(transDur) R(transVel) R(transDano) R(transCansa) R(transLento) R(correnteGolpes) R(correnteDano) R(trovaoLivre)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -100,6 +101,7 @@ struct Ficha // um personagem
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
+	std::string transforma;           // nome da transformação, que gasta todos os estoques; vazio = não tem
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
@@ -215,7 +217,7 @@ struct Corpo
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera };
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando };
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou };
@@ -245,6 +247,10 @@ public:
 	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
 	const char* somEnergia() const { return cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;
+	bool transformado() const { return tTrans > 0; }
+	bool podeTransformar() const;
+	/** a habilidade sai: há estoque ou, transformado, o Passo do Trovão de graça já voltou */
+	bool temHabilidade() const;
 	void sumirAtras(const char* txt = "Z COUNTER!");
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
 	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
@@ -255,6 +261,7 @@ public:
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
+	double tTrans = 0, cansaco = 0, cdLivre = 0; int nCorrente = 0; // transformação: quanto resta, quanto dura o cansaço depois, quando a habilidade de graça volta e golpes seguidos que acertaram
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
@@ -283,6 +290,8 @@ private:
 	bool sumirAtacar();
 	void estourar(double raio, double dano);
 	void vingar();
+	void transformar();
+	void raioDoCeu();
 	void rajada(bool rapida = false);
 	void atualizarTrovao(double dt);
 	bool podeCortar() const;

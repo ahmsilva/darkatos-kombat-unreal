@@ -29,6 +29,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Investida (some e ataca) | J + Shift juntos | X + A juntos |
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
+| Transformação do Boris (Olho da Tempestade), com os 5 losangos cheios e sem estar apanhando | F | apertar o analógico direito |
 | Olhar em volta | – | Analógico direito |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
 | Recomeçar o Treino | R | View |

@@ -68,7 +68,17 @@
   "geloDescanso": 4,
   "custoKiCombo": 8,
   "raioArena": 85,
-  "teto": 42
+  "teto": 42,
+  "transPrep": 1.9,
+  "transRaio": 1.2,
+  "transDur": 15,
+  "transVel": 1.25,
+  "transDano": 1.15,
+  "transCansa": 2,
+  "transLento": 0.7,
+  "correnteGolpes": 3,
+  "correnteDano": 22,
+  "trovaoLivre": 3
  },
  "niveis": [
   {

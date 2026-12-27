@@ -73,7 +73,8 @@
    "repouso": "maoNaEspada",
    "poderes": {
     "fogo": true,
-    "trovao": "Passo do Trovão"
+    "trovao": "Passo do Trovão",
+    "transformacao": "Olho da Tempestade"
    },
    "especial": {
     "nome": "Tempestade Final",

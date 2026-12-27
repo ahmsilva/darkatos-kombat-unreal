@@ -56,6 +56,8 @@ private:
 	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
 	/** o rosto esquenta em volta dos olhos enquanto ele junta e solta a visão de calor, e esfria depois */
 	void CalorDosOlhos(float DtLuta);
+	/** transformação: o olho acende e a tempestade gira em volta do corpo; depois, o vapor do cansaço */
+	void Tempestade(const FVector3f& Pes, float DtLuta);
 	void UsarEspada(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
@@ -67,6 +69,7 @@ private:
 	UPROPERTY() TObjectPtr<UDKRastro> Rastro;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TMap<FString, TObjectPtr<UAnimSequence>> Anims;
 	TSharedPtr<dk::Corpo> Pontos;
@@ -77,6 +80,7 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
+	float PoderOlho = 0.f; // do olho da transformação: 0 apagado, 1 aceso, mais que isso no clarão
 	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme

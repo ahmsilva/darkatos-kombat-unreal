@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), olho (só a pele do Boris com o Olho da Tempestade), marcao, boris ou sons depois do nome do script, dentro das aspas.
 """
 import glob
 import json
@@ -31,6 +31,33 @@ def importar(arquivos, destino):
     FERR.import_asset_tasks(tarefas)
 
 
+def em_repouso(m):
+    """onde o ponto fica no modelo em repouso; só existe por vértice, então precisa de um nó que o leve até o pixel"""
+    x = MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -1400, 900)
+    v = MEL.create_material_expression(m, unreal.MaterialExpressionVertexInterpolator, -1200, 900)
+    if not MEL.connect_material_expressions(x, '', v, ''):
+        erros.append('não liguei a posição em repouso')
+    return v
+
+
+def pele_do_boris():
+    """M_Boris: a pele de sempre, mais o olho da transformação. O modelo não muda: quem veste e mexe no número Poder é DKLutador"""
+    fotos = {}
+    for c in E.list_assets('/Game/Boris/Bruto', recursive=True):
+        o = E.load_asset(c.split('.')[0])
+        if isinstance(o, unreal.Texture2D):
+            fotos[o.get_name().rsplit('_', 1)[1]] = o
+    if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        erros.append('M_Boris: faltam as texturas do Boris')
+        return
+    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], (), dict(Poder=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    orm = foto(m, fotos['ORM'], 1500)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Boris: o relevo ou a aspereza não ligou')
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Boris')
+
+
 def mover(de, para):
     if de == para:
         return
@@ -49,6 +76,8 @@ def lutador(quem):
     nomes = [a['name'] for a in glb['animations']]
     if quem == 'Dedos' and E.does_asset_exist('/Game/Materiais/M_Dedos'):  # usa as texturas que vão sair; pele_do_dedos faz de novo
         E.delete_asset('/Game/Materiais/M_Dedos')
+    if quem == 'Boris' and E.does_asset_exist('/Game/Materiais/M_Boris'):  # idem, com pele_do_boris
+        E.delete_asset('/Game/Materiais/M_Boris')
     if E.does_directory_exist(pasta):
         E.delete_directory(pasta)
     importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
@@ -609,6 +638,8 @@ for quem in ('Dedos', 'Marcao', 'Boris'):
         relevo(quem)
 if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
+if {'boris', 'olho', 'materiais', 'efeitos'} & set(partes):
+    pele_do_boris()
 if 'sons' in partes:
     # só os que faltam: importar de novo muda o arquivo mesmo com o som igual. Para trocar um som, apague antes o de Content/Sons
     todos = sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav')))
