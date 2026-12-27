@@ -909,7 +909,7 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 			if (L->laser) TestarFeixe(L->laser.get());
 
 			// 2c. Onda explosiva / explosão de transformação
-			const bool bExplosao = (L->estado == dk::Est::onda && L->soltou) || (L->estado == dk::Est::transformando && L->t >= P.R.transRaio && L->t < P.R.transRaio + 0.45);
+			const bool bExplosao = (L->estado == dk::Est::onda && L->soltou) || (L->estado == dk::Est::transformando && L->t >= L->transHora() && L->t < L->transHora() + 0.45);
 			if (bExplosao)
 			{
 				const FVector Orig = DK::Dir(L->pos);

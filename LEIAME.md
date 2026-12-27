@@ -32,8 +32,11 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Transformação do Boris (Olho da Tempestade), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |
-| Transformado: Puxão, que traz o rival até a mão | O | RT + X |
-| Transformado: Chamas Negras, que queimam aos poucos | I | RT + Y |
+| Boris transformado: Puxão, que traz o rival até a mão | O | RT + X |
+| Boris transformado: Chamas Negras, que queimam aos poucos | I | RT + Y |
+| Transformação do Dedos (Soberano), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |
+| Soberano: o mesmo raio, muito maior, e o laser que não esquenta | I, K | RT + Y, Y |
+| Soberano: Sopro Polar, com o dobro do alcance, sem gastar losango | O | RT + X |
 | Pular a cena da transformação | L | RB |
 | Olhar em volta | – | Analógico direito |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
@@ -65,7 +68,8 @@ O fogo que fica ardendo no chão depois das explosões de fogo e o quadro preto 
 | `Content/Dados/*.json` | Números das regras, golpes, combos, níveis do rival, personagens e sons |
 | `Source/Darkatos/Regras/` | As regras, traduzidas arquivo por arquivo de `src/`, sem nada do Unreal |
 | `Content/Dados/movimentos.json` | As poses, os golpes e as sequências feitos à mão, em ângulos |
-| `Content/Dados/capa.json` | Onde a capa do Dedos gruda na pele e o contorno do corpo em que ela bate. Sai do modelo dele: se o modelo mudar, rode `node Ferramentas/animar/capa.mjs` |
+| `Content/Dados/capa.json` | Onde a capa do Dedos gruda na pele (só a linha do pescoço), onde ela descansa por cima dos ombros e o contorno do corpo em que ela bate. Sai do modelo dele: se o modelo mudar, rode `node Ferramentas/animar/capa.mjs` |
+| `Content/Dados/capa_soberano.json`, `capa_soberano.malha` | O mesmo para o Soberano, e a capa modelada dele, com cada ponto preso a uma grade de pano. Saem de `gerar_soberano.sh` |
 | `Source/Darkatos/DKMovimento.cpp` | O movimento: molas do voo, passadas, pés presos no chão e passagem entre poses |
 | `Source/Darkatos/DKPose.cpp` | Leva a pose para os ossos do modelo |
 | `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe o movimento de cada estado, o que cada poder pede aos efeitos, espada |
@@ -119,11 +123,13 @@ Os especiais e os finais continuam gravados, em `Fonte/Modelos/SK_*.glb`, a 60 q
 
 O corpo do Boris é outro desde dezembro de 2026: veio de um modelo pronto de 181 MB (fora do repositório) e foi reduzido, com o relevo assado na textura, por `Ferramentas/animar/corpo/gerar.sh`, que também põe o esqueleto e leva as animações antigas para ele. Os ossos são os mesmos de antes e mais três por dedo (`LeftHandThumb1` a `LeftHandPinky3` e os da direita).
 
-O do Dedos passou pelo mesmo caminho, com `Ferramentas/animar/corpo/gerar_dedos.sh`: esqueleto até os dedos e um osso em cada olho (`LeftEye` e `RightEye`), de onde saem os raios. O modelo vem sem capa; ela continua sendo a do jogo, com o mesmo pano, e só as medidas de `capa.json` foram refeitas no corpo novo.
+O do Dedos passou pelo mesmo caminho, com `Ferramentas/animar/corpo/gerar_dedos.sh`: esqueleto até os dedos e um osso em cada olho (`LeftEye` e `RightEye`), de onde saem os raios. O pedaço de capa que vem no modelo é tirado; ela continua sendo a do jogo, com o mesmo pano, e só as medidas de `capa.json` são refeitas no corpo novo.
+
+**Soberano**, a transformação do Dedos, é outro modelo com os mesmos ossos e as mesmas animações (`Ferramentas/animar/corpo/gerar_soberano.sh`; importar com `importar.py soberano`). Quem tem `"soberano": true` nos poderes, em `personagens.json`, troca de corpo no clarão da cena: `Lutador::ascender` conta o tempo, `ADKLutador::Trocar` muda o modelo e `Majestade` faz o ar e o chão em volta. As poses são `soberano_junta`, `soberano_abre`, `imponente`, `soberano_fogo` (no ar) e `soberano_grito` (no chão), em `movimentos.json`, e todos os números começam com `sober` no `regras.json`. A capa é a do próprio modelo: a grade de pano é que se mexe e a malha, com as dobras, vai junto; `UDKCapa::Engrandecer` diz o quanto ela cresce, para onde o vento a leva e o quanto ela se abre em volta do corpo (`ADKLutador::SoprarCapa` escolhe por estado). Só a linha do pescoço é presa; o manto todo, desde os ombros, é pano. O feixe, que o raio do Ultimate também usa, é `ADKLutador::FeixeSoberano`; é uma coluna cheia (bandeira 8 de `materiais/raio.hlsl`), da mesma grossura do começo ao fim: `Grosso` é o raio dela em metros. Se importa com `importar.py feixe`; a largura a cada distância, `DKAberto`, está lá e em `DKLote.h`: mudou numa, mude na outra.
 
 O do Marcão também, com `Ferramentas/animar/corpo/gerar_marcao.sh`: esqueleto até os dedos e um osso em cada peça solta da armadura, as ombreiras (`LeftOmbreira`, `RightOmbreira`) e as abas do saiote (`AbaFrente`, `AbaTras`, `LeftAba`, `RightAba`). A ombreira sobe com o braço e as abas abrem com a coxa. Na luta quem gira essas peças é `DKArmadura.cpp`; nos clipes gravados, `Ferramentas/animar/armadura.py`. As duas contas são a mesma: mudou numa, mude na outra.
 
-**Dano dos poderes.** Ki, ki segurado, RT + X, RT + Y e Ultimate tiram o mesmo com qualquer lutador, transformado ou não: `Pancada::poder` ignora força, energia, fúria e transformação, que só valem para soco e chute. Os números estão no `regras.json`; como cada poder acerta de um jeito, `laserDano`, `metralhaDano` (por tiro) e `bolaDano` somam 90 com o botão segurado até o fim, `negrasGolpe` + `negrasDano` somam o mesmo que o raio inteiro, e `ultDano` é a cena toda (`Cena::arremata` completa a conta).
+**Dano dos poderes.** Ki, ki segurado, RT + X, RT + Y e Ultimate tiram o mesmo com qualquer lutador, transformado ou não: `Pancada::poder` ignora força, energia, fúria e transformação, que só valem para soco e chute. Os números estão no `regras.json`; como cada poder acerta de um jeito, `laserDano`, `metralhaDano` (por tiro) e `bolaDano` somam 90 com o botão segurado até o fim, `negrasGolpe` + `negrasDano` somam o mesmo que o raio inteiro, e `ultDano` é a cena toda (`Cena::arremata` completa a conta). A exceção é o Soberano, que existe para ser mais forte: raio, laser, rajada e Ultimate dele tiram mais, pelos números `sober` do `regras.json`.
 
 **Visão de calor.** A pele do Dedos é o material `M_Dedos` (`Ferramentas/materiais/calor_olhos.hlsl`): igual à textura dele, mais o rosto que esquenta em volta dos olhos, com as veias avançando das pálpebras. O número `Calor` vai de 0 (nada aparece) a 1 (carregado) e 1,2 (soltando), e quem mexe nele é `ADKLutador::CalorDosOlhos`. O desenho das veias é `Fonte/Arena/T_Olhos.png`, feito por `Ferramentas/animar/corpo/dedos/10_olhos.py`; mudou o desenho, a cor ou a força, importe com `importar.py pele`.
 

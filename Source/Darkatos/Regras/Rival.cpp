@@ -16,7 +16,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 	if (o.estado == Est::ataque && d < 7) { am = o.golpe->obj; amAltura = o.golpe->altura; eGolpe = true; }
 	else if (o.estado == Est::raio && o.raio && o.raio->fogo) { am = o.raio->obj; eRaio = true; }
 	else if (o.estado == Est::laser) { if (o.laser) am = o.laser->obj; }
-	else if (o.estado == Est::sopro && d < 16) { if (o.sopro) am = o.sopro->obj; eSopro = true; }
+	else if (o.estado == Est::sopro && d < (o.soberano() ? R.soberSoproAlcance + 1 : 16)) { if (o.sopro) am = o.sopro->obj; eSopro = true; }
 	else if (o.estado == Est::especial && o.t > 0.8) { am = o.cfg.obj; amAltura = o.cfg.altura; eCfg = true; }
 	else if ((o.estado == Est::trovao || o.estado == Est::chidori) && o.golpeT) { am = o.golpeT->obj; eTrovao = true; }
 	if (am && am != viu)

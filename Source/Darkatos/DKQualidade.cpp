@@ -5,6 +5,9 @@
 #include "Misc/Parse.h"
 #include "PipelineStateCache.h"
 #include "ShaderPipelineCache.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 
 namespace
 {
@@ -18,7 +21,14 @@ const TCHAR* DKQualidade::Nome(int32 Nivel)
 	return Nomes[FMath::Clamp(Nivel, 0, 3)];
 }
 
-int32 DKQualidade::Faltam() { return static_cast<int32>(PipelineStateCache::NumActivePrecacheRequests() + FShaderPipelineCache::NumPrecompilesRemaining()); }
+int32 DKQualidade::Faltam()
+{
+	int32 N = static_cast<int32>(PipelineStateCache::NumActivePrecacheRequests() + FShaderPipelineCache::NumPrecompilesRemaining());
+#if WITH_EDITOR
+	if (GShaderCompilingManager) N += GShaderCompilingManager->GetNumRemainingJobs(); // enquanto um material compila, o Unreal desenha outro, cinza, no lugar dele
+#endif
+	return N;
+}
 
 int32 DKQualidade::Atual() { return Escolhido; }
 

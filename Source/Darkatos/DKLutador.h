@@ -69,6 +69,18 @@ private:
 	void CalorDosOlhos(float DtLuta);
 	/** transformação: os olhos se fecham, sangram e abrem mudados, e a tempestade gira em volta do corpo; depois, o vapor do cansaço */
 	void Tempestade(const FVector3f& Pes, float DtLuta);
+	/** a transformação do Dedos: o calor junta nos olhos, as pedras sobem, e depois o ar pesa em volta dele o tempo todo */
+	void Majestade(const FVector3f& Pes, float DtLuta);
+	/** o feixe colossal: sai fino dos dois olhos e vira uma coluna de força, com o ar dobrado, ondas de choque e o chão varrido embaixo */
+	void FeixeSoberano(const FVector3f& Meio, const FVector3f& Fim, float Grosso, float Tempo, float DtLuta);
+	/** veste o modelo de outro corpo sem mudar de lutador: a pose, as molas e a luta seguem de onde estavam */
+	void VestirCorpo(const FString& Nome);
+	/** vira o Soberano, com a capa dele, ou volta ao corpo de sempre */
+	void Trocar(bool bSoberano);
+	/** a capa certa para quem ele é agora: a da sombra do chefão, a do Soberano ou a de sempre */
+	UMaterialInterface* PanoDaCapa() const;
+	/** o quanto a capa cresce e para onde o vento dela sopra */
+	void SoprarCapa();
 	/** o fogo negro no corpo de quem foi visto pelo olho vermelho */
 	void Queimando(float DtLuta);
 	/** o bloco de gelo sobe em volta de quem congelou e a geada cobre a pele, a capa e a espada; solto, ela derrete aos poucos */
@@ -90,6 +102,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGeada;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaGeada;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatManto; // a capa do Soberano; nulo em quem não vira um
+	UPROPERTY() TObjectPtr<USkeletalMesh> OutroCorpo; // já carregado, para a troca não travar a imagem
 	UPROPERTY() TMap<FString, TObjectPtr<UAnimSequence>> Anims;
 	TSharedPtr<dk::Corpo> Pontos;
 	FString Pasta;
@@ -102,6 +116,7 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
+	bool bForma = false; float Altivo = 0.f; // bForma: está com o corpo do Soberano; Altivo: quanto da pose imponente ele mostra, de 0 a 1
 	float FogoVisto = 0.f; // quanto faltava das chamas negras no quadro passado
 	float PoderOlho = 0.f, Sangue = 0.f; // dos olhos da transformação: 0 apagado, 1 aceso, mais que isso no clarão; Sangue: quanto já escorreu
 	FVector LugarOlho[2]; // direito e esquerdo, a partir do osso da cabeça, com o modelo em repouso

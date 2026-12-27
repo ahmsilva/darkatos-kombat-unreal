@@ -81,6 +81,8 @@ private:
 	void Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T);
 	void Preparar(int32 i, float Larg, float Escala);
 	void PoseDeMenu(ADKBoneco* B);
+	/** os bonecos só se mexem quando alguém os fotografa: na luta eles continuariam calculando a pose a cada quadro, sem aparecer */
+	void Acordar(bool bSim);
 	void VestirDupla();
 	UTextureRenderTarget2D* Tela(int32 L, int32 A);
 	UPROPERTY() TObjectPtr<ADKBoneco> Bonecos[2];

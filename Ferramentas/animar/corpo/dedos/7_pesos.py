@@ -1,5 +1,6 @@
 # limpa os pesos: dedos, cabeça, gola do traje, cada lado só no seu lado; guarda rig.npz
-import bpy,sys,numpy as np,heapq
+import bpy,sys,os,numpy as np,heapq
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from medidas import M
 S=sys.argv[-1]; bpy.ops.wm.open_mainfile(filepath=S+'/rig0.blend'); o=bpy.data.objects['Body']; m=o.data; arm=bpy.data.objects['Armature']
 Z=np.load(S+'/pesos0.npz'); W=Z['W']; N=list(Z['N']); co=Z['co']; I={n:i for i,n in enumerate(N)}; nv=len(co)
 pos={b.name:np.array(b.head_local[:]) for b in arm.data.bones}; pai={b.name:(b.parent.name if b.parent else None) for b in arm.data.bones}
@@ -17,19 +18,19 @@ def geo(src,ok):
             if ok[b] and d+w<D[b]: D[b]=d+w; heapq.heappush(Q,(d+w,b))
     return D
 # --- dedos: do vão para a ponta, cada ponto é só do seu dedo (quem está mais perto da ponta dele andando pela pele)
-PONTA={'Index':(.479,-.149,.787),'Middle':(.497,-.129,.772),'Ring':(.508,-.101,.778),'Pinky':(.512,-.073,.795)}
+PONTA={k:M['PONTA'][f'Hand{k}3'] for k in('Index','Middle','Ring','Pinky')}; PX0,PX1,PZ=M['POLEGAR']
 for L,s in(('Left',1),('Right',-1)):
-    solto=(x*s>.44)&(z<.8605); DD=[]
+    solto=(x*s>M['DEDO_X'])&(z<.8605); DD=[]
     for k,p in PONTA.items(): i=np.argmin(((co-np.array((p[0]*s,p[1],p[2])))**2).sum(1)); DD.append(geo([i],solto))
     DD=np.array(DD); dono=DD.argmin(0); tem=solto&(DD.min(0)<9)
     for q,k in enumerate(PONTA):
         meus=[I[f'{L}Hand{k}{j}'] for j in(1,2,3)]; v=tem&(dono==q); t=W[np.ix_(v,meus)]; r=t.sum(1); t[r<.02]=(1,0,0); W[v]=0; W[np.ix_(v,meus)]=t/t.sum(1)[:,None]
-    pol=(x*s>.38)&(x*s<.437)&(z<.878); meus=[I[f'{L}HandThumb{j}'] for j in(1,2,3)]; t=W[np.ix_(pol,meus)]; t[t.sum(1)<.02]=(0,0,1); W[pol]=0; W[np.ix_(pol,meus)]=t/t.sum(1)[:,None]
+    pol=(x*s>PX0)&(x*s<PX1)&(z<PZ); meus=[I[f'{L}HandThumb{j}'] for j in(1,2,3)]; t=W[np.ix_(pol,meus)]; t[t.sum(1)<.02]=(0,0,1); W[pol]=0; W[np.ix_(pol,meus)]=t/t.sum(1)[:,None]
     print('LOG dedos',L,[int((tem&(dono==q)).sum()) for q in range(4)],'polegar',pol.sum())
 # --- cabeça dura do queixo para cima; o pescoço passa aos poucos
-cab=(abs(x)<.13)&(z>1.47); pele=cab&(cv[:,0]-cv[:,2]>.05)|(z>1.53); r=ss(1.505,1.575,z+np.clip(-y-.03,0,.08)*.95); q=pele&cab&(z>1.505); base=W[q].copy(); base[:,I['Head']]=0; base/=base.sum(1)[:,None]+1e-9; vaz=base.sum(1)<.5; base[vaz,I['Neck']]=1; W[q]=base*(1-r[q])[:,None]; W[q,I['Head']]+=r[q]
+cab=(abs(x)<.13)&(z>1.47); pele=cab&(cv[:,0]-cv[:,2]>.05)&(cv[:,1]>.45*cv[:,0])|(z>1.53)|cab&(z>1.505)&(y<M['CABECA']-.085); r=ss(1.505,1.575,z+np.clip(M['CABECA']-y-.03,0,.08)*.95); q=pele&cab&(z>1.505); base=W[q].copy(); base[:,I['Head']]=0; base/=base.sum(1)[:,None]+1e-9; vaz=base.sum(1)<.5; base[vaz,I['Neck']]=1; W[q]=base*(1-r[q])[:,None]; W[q,I['Head']]+=r[q]
 # --- gola e pregas do traje: vão com o peito e os ombros, quase nada com o pescoço
-traje=(z>1.40)&(z<1.53)&(abs(x)<.17)&(cv.max(1)<.30)&(cv[:,0]-cv[:,2]<.05)
+traje=(z>1.40)&(z<1.53)&(abs(x)<.17)&~pele&~((cv[:,0]-cv[:,2]>.05)&(cv[:,1]>.45*cv[:,0]))
 for _ in range(3):
     c=np.zeros(nv); n_=np.zeros(nv); np.add.at(c,E[:,0],traje[E[:,1]]); np.add.at(c,E[:,1],traje[E[:,0]]); np.add.at(n_,E.ravel(),1); traje=np.where(c/n_>.6,True,np.where(c/n_<.3,False,traje))
 k=W[:,I['Head']]+W[:,I['Neck']]*.8; W[traje,I['Spine2']]+=k[traje]; W[traje,I['Head']]=0; W[traje,I['Neck']]*=.2; print('LOG gola',traje.sum(),'pele do pescoço',q.sum())

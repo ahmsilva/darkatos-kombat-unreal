@@ -57,7 +57,9 @@ struct V
 	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
 	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
-	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
+	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
+	R(soberPunho) R(soberTroca) R(soberPose) R(soberRaio) R(soberPrep) R(soberPaira) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
+	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberSoproAlcance) R(soberSoproAngulo) R(soberSoproDescanso) R(soberGelo) R(soberRajada) R(soberCouraca) R(soberEspecial) R(soberChoque)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -113,6 +115,7 @@ struct Ficha // um personagem
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
 	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
+	bool soberano = false;            // a transformação troca o corpo e amplia os poderes que ele já tem, em vez de dar outros: a do Dedos
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
@@ -241,8 +244,8 @@ const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
 
-struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras
-struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; };
+struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0, larg = 1; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras; larg: quantas vezes mais grosso que o comum
+struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; double alcance = 15, angulo = 0, gelo = 0; };
 struct TrovaoE { uint64_t obj = 0; int fase = 0; bool choque = false; /* o Chidori travado contra um raio ou outro Chidori */ V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
 class Partida;
@@ -272,6 +275,11 @@ public:
 	const char* somEnergia() const { return cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;
 	bool transformado() const { return tTrans > 0; }
+	bool soberano() const { return transformado() && cfg.soberano; }
+	/** a cena da transformação: até quando o tempo fica parado para todo mundo e quando ele volta a obedecer */
+	double transHora() const;
+	double transFim() const;
+	int couraca() const;
 	bool podeTransformar() const;
 	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
 	bool temHabilidade() const;
@@ -291,6 +299,7 @@ public:
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
+	double ergueu = 0, tGelo = 0; // de que altura ele subiu na transformação do Soberano e quanto dura o gelo em que está preso
 	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam e golpes seguidos que acertaram
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
@@ -328,6 +337,9 @@ private:
 	void vingar();
 	void transformar();
 	void raioDoCeu();
+	void ascender(double dt, const Comandos& it);
+	void virarSoberano();
+	void soprar(const char* aviso);
 	bool soltarRaioOuChamas();
 	void atualizarPuxao(double dt);
 	void atualizarChamas(double dt);
@@ -343,7 +355,7 @@ private:
 	void iniciarLaser();
 	void atualizarLaser(double dt, const Comandos& it);
 	void atualizarSopro(double dt);
-	void congelar(Lutador* de, const V& dir);
+	void congelar(Lutador* de, const V& dir, double dura);
 	void quebrarGelo();
 	bool serAgarrado(Lutador* de);
 	void atualizarAgarrao(double dt);
@@ -364,7 +376,7 @@ private:
 	void tremor(double k);
 };
 
-struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false, esfera = false, negro = false, desviado = false; uint64_t obj = 0; }; // desviado: a percepção já o jogou para o lado e ele não acerta mais ninguém. // negro: o fogo de quem está transformado
+struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1, larg = 1; bool fogo = false, laser = false, esfera = false, negro = false, desviado = false; uint64_t obj = 0; }; // desviado: a percepção já o jogou para o lado e ele não acerta mais ninguém. // negro: o fogo de quem está transformado
 
 /** rival controlado pelo computador: devolve os mesmos comandos que um jogador daria */
 class Rival

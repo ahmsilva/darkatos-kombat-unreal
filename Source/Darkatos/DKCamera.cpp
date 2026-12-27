@@ -15,6 +15,21 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	{
 		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
 	}
+	else if (Tr && Tr->cfg.soberano) // o Soberano: o rosto esquentando, os pés saindo do chão, a capa se abrindo vista de trás e, por fim, ele lá no alto, visto de baixo
+	{
+		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.soberPunho ? 1 : T < R.soberTroca ? 2 : T < R.soberPose ? 3 : 4; corte = corte || Qual != Plano; Plano = Qual;
+		const dk::V Q = Onde(*Tr); dk::V F(Tr->dir.x, 0, Tr->dir.z); F.normaliza(); const dk::V S(F.z, 0, -F.x); const double Vira = Tr->lado ? -1 : 1; // S: a esquerda dele; a capa sopra para a direita de um e para a esquerda do outro
+		if (Qual == 1)
+		{
+			const dk::V O = Tr->corpo->rosto(0); const double q = FMath::SmoothStep(0.0, R.soberPunho, T); qPos = O; qPos.soma(F, 1.05 - 0.5 * q); qPos.soma(S, 0.16 * Vira); qPos.y -= 0.10; qOlha = O; qOlha.y -= 0.015; fov = 25; k = 60;
+		}
+		else if (Qual == 2) { const double q = (T - R.soberPunho) / (R.soberTroca - R.soberPunho); qPos = Q; qPos.soma(F, 1.7 + 0.25 * q); qPos.soma(S, 1.0 * Vira); qPos.y = FMath::Max(Tr->piso, Tr->ergueu) + 0.16; qOlha = Q; qOlha.y += 0.42 + 0.35 * q; fov = 48; k = 30; }
+		else if (Qual == 3) { const double q = (T - R.soberTroca) / (R.soberPose - R.soberTroca); qPos = Q; qPos.soma(F, -4.4 - 0.9 * q); qPos.soma(S, (2.6 - 1.0 * q) * Vira); qPos.y += 0.55 + 0.5 * q; qOlha = Q; qOlha.y += 1.15; fov = 56; k = 14; }
+		else // de baixo, chegando devagar enquanto o tempo está parado; quando ele volta, a câmera recua com a onda
+		{
+			const double q = FMath::Clamp((T - R.soberPose) / (R.soberRaio - R.soberPose), 0.0, 1.0), Sai = FMath::Max(0.0, T - R.soberRaio); qPos = Q; qPos.soma(F, 3.5 - 0.55 * q + 2.2 * Sai); qPos.soma(S, 0.7 * Vira); qPos.y = FMath::Max(0.32, Q.y - 1.7 + 0.2 * q); qOlha = Q; qOlha.y += 1.12; fov = 50; k = 9;
+		}
+	}
 	else if (Tr) // a transformação: os dois olhos fechados, um de cada vez abrindo, os dois juntos e, quando explode, o corpo inteiro
 	{
 		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.transOlhoD ? 1 : T < R.transOlhoE ? 2 : T < R.transDois ? 3 : T < R.transRaio ? 4 : 5; corte = corte || Qual != Plano; Plano = Qual;
@@ -53,7 +68,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		if (a.chao() > 0) qPos.y = FMath::Max(qPos.y, a.chao() + 0.9); // no alto de uma pedra, a câmera não desce para dentro dela
 		if (a.dashing) fov = bDividida ? 73 : 68;
 		if (a.vel.tam2() > 400) k = 20;
-		if (a.raio && a.raio->fogo) { qPos.x -= fx * 1.4 + fz * 1.1; qPos.z -= fz * 1.4 - fx * 1.1; qPos.y += 0.5; fov = 64; }
+		if (a.raio && a.raio->fogo) { const double g = a.raio->larg > 1 ? 1.9 : 1; qPos.x -= (fx * 1.4 + fz * 1.1) * g; qPos.z -= (fz * 1.4 - fx * 1.1) * g; qPos.y += 0.5 * g; fov = g > 1 ? 70 : 64; } // o feixe do Soberano é largo demais para a câmera de sempre
 		Alvo.set(A.x, A.y + 1.45, A.z); bNele = true;
 		if (P.troca.ativo) // de lado, bem perto, atrás dos dois quando mudam de lugar; se uma pedra tapa, filma do outro lado
 		{

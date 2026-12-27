@@ -322,25 +322,25 @@ void ADKEfeitos::Inspirar(const V3& Boca, const V3& Dir, float Dt)
 	}
 }
 
-void ADKEfeitos::Sopro(int32 Quem, const V3& Boca, const V3& Dir, float T, float Dt)
+void ADKEfeitos::Sopro(int32 Quem, const V3& Boca, const V3& Dir, float T, float Dt, float Amplo)
 {
-	const float F = FMath::SmoothStep(0.f, 0.08f, T) * (1 - FMath::SmoothStep(0.6f, 0.73f, T)), Longe = FMath::Min(15.f, T * 36.f); if (Dt <= 0.f || F <= 0.f) return;
-	V3 A, B; Dir.FindBestAxisVectors(A, B); auto Rumo = [&](float Abre) { const float G = Ale(0, UE_TWO_PI), R = Abre * FMath::Sqrt(FMath::FRand()); return (Dir + (A * FMath::Cos(G) + B * FMath::Sin(G)) * R).GetSafeNormal(); };
+	const float F = FMath::SmoothStep(0.f, 0.08f, T) * (1 - FMath::SmoothStep(0.6f, 0.73f, T)), Longe = FMath::Min(15.f, T * 36.f) * Amplo, Lg = 1.f + 0.4f * (Amplo - 1.f), Vz = 1.f + 0.75f * (Amplo - 1.f), Tm = 1.f + 0.6f * (Amplo - 1.f); if (Dt <= 0.f || F <= 0.f) return;
+	V3 A, B; Dir.FindBestAxisVectors(A, B); auto Rumo = [&](float Abre) { const float G = Ale(0, UE_TWO_PI), R = Abre * Lg * FMath::Sqrt(FMath::FRand()); return (Dir + (A * FMath::Cos(G) + B * FMath::Sin(G)) * R).GetSafeNormal(); };
 	auto Solta = [&](const V3& V) { return Boca + V * Ale(0, Dt); }; // espalha dentro do quadro: em jato rápido, nascer tudo junto faria degraus
 	for (int32 n = Vezes(70 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.1f) * Ale(9, 16); FPontoOp O; O.Alfa = 0.5f; O.Cresce = 4; O.Freio = 2; Poeira(Solta(V), V, VaporClaro, Ale(0.06f, 0.11f), Ale(0.1f, 0.18f), O); } // denso logo na boca
 	for (int32 n = Vezes(125 * F, Dt); n > 0; n--) // o jato: fios de vapor compridos
-	{ FFilmeOp O; O.Vel = Rumo(0.075f) * Ale(26, 37); O.Freio = 1.2f; O.Tam = Ale(0.15f, 0.26f); O.Cresce = Ale(6, 9); O.Vida = Ale(0.32f, 0.52f); O.Alfa = 0.4f; O.Estica = Ale(1.9f, 2.7f); Filme(Fumaca, Solta(O.Vel), VaporClaro, O); }
+	{ FFilmeOp O; O.Vel = Rumo(0.075f) * Ale(26, 37) * Vz; O.Freio = 1.2f; O.Tam = Ale(0.15f, 0.26f) * Tm; O.Cresce = Ale(6, 9); O.Vida = Ale(0.32f, 0.52f); O.Alfa = 0.4f; O.Estica = Ale(1.9f, 2.7f); Filme(Fumaca, Solta(O.Vel), VaporClaro, O); }
 	for (int32 n = Vezes(66 * F, Dt); n > 0; n--) // o corpo do sopro: nuvem que rola, abre e desce, porque ar frio pesa
-	{ FFilmeOp O; O.Vel = Rumo(0.2f) * Ale(16, 27); O.Freio = 1.9f; O.Tam = Ale(0.28f, 0.5f); O.Cresce = Ale(4.2f, 6.2f); O.Vida = Ale(0.55f, 1.f); O.Alfa = 0.4f; O.Sobe = -1.3f; O.Gira = Ale(-0.5f, 0.5f); O.Estica = 1.45f; Filme(Nuvem, Solta(O.Vel), Sorte(0.6f) ? VaporClaro : VaporFundo, O); }
+	{ FFilmeOp O; O.Vel = Rumo(0.2f) * Ale(16, 27) * Vz; O.Freio = 1.9f; O.Tam = Ale(0.28f, 0.5f) * Tm; O.Cresce = Ale(4.2f, 6.2f); O.Vida = Ale(0.55f, 1.f); O.Alfa = 0.4f; O.Sobe = -1.3f; O.Gira = Ale(-0.5f, 0.5f); O.Estica = 1.45f; Filme(Nuvem, Solta(O.Vel), Sorte(0.6f) ? VaporClaro : VaporFundo, O); }
 	for (int32 n = Vezes(24 * F, Dt); n > 0; n--) // a névoa que fica para trás e assenta
 	{
-		const float Ao = Ale(0.25f, 0.9f) * Longe; V3 P = Boca + Rumo(0.2f) * Ao; const float Tam = Ale(0.7f, 1.3f); P.Z = FMath::Max(P.Z, Chao(P) + Tam * 0.35f);
+		const float Ao = Ale(0.25f, 0.9f) * Longe; V3 P = Boca + Rumo(0.2f) * Ao; const float Tam = Ale(0.7f, 1.3f) * Tm; P.Z = FMath::Max(P.Z, Chao(P) + Tam * 0.35f);
 		FFilmeOp O; O.Vel = Dir * Ale(1.5f, 5) + V3(0, 0, Ale(-0.5f, 0)); O.Freio = 1.3f; O.Tam = Tam; O.Cresce = 2.1f; O.Vida = Ale(1.2f, 2.3f); O.Alfa = 0.2f; O.Sobe = -0.35f; O.Gira = Ale(-0.25f, 0.25f); Filme(Fumaca, P, VaporFundo, O);
 	}
-	for (int32 n = Vezes(230 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.17f) * Ale(20, 39); FFagulhaOp O; O.Vida = Ale(0.3f, 0.65f); O.Larg = Ale(0.0022f, 0.006f); O.G = 5; O.Brilho = Ale(0.8f, 2.2f); Fagulha(Solta(V), V, CristalCor, O); } // agulhas de gelo
-	for (int32 n = Vezes(150 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.26f) * Ale(8, 25); FPontoOp O; O.Freio = 2.3f; O.G = 0.8f; O.Turb = 4; O.Alfa = Ale(0.2f, 0.5f); Brilho(Solta(V), V, CristalCor, Ale(0.014f, 0.04f), Ale(0.8f, 2.4f), O); } // poeira de diamante, que cintila e cai devagar
-	for (int32 n = Vezes(26 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.15f) * Ale(13, 24); Caco(Solta(V), V, Ale(0.01f, 0.034f), Ale(1.4f, 2.8f)); }
-	for (int32 i = 0; i < 3; i++) { const float K = FMath::Frac(T * 2.6f + i / 3.f); Entorta(Boca + Dir * (0.8f + 9 * K), 0.3f + 1.5f * K, 0.55f * F * FMath::Sin(UE_PI * K)); } // o ar gelado dobra a imagem
+	for (int32 n = Vezes(230 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.17f) * Ale(20, 39) * Vz; FFagulhaOp O; O.Vida = Ale(0.3f, 0.65f); O.Larg = Ale(0.0022f, 0.006f); O.G = 5; O.Brilho = Ale(0.8f, 2.2f); Fagulha(Solta(V), V, CristalCor, O); } // agulhas de gelo
+	for (int32 n = Vezes(150 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.26f) * Ale(8, 25) * Vz; FPontoOp O; O.Freio = 2.3f; O.G = 0.8f; O.Turb = 4; O.Alfa = Ale(0.2f, 0.5f); Brilho(Solta(V), V, CristalCor, Ale(0.014f, 0.04f), Ale(0.8f, 2.4f), O); } // poeira de diamante, que cintila e cai devagar
+	for (int32 n = Vezes(26 * F, Dt); n > 0; n--) { const V3 V = Rumo(0.15f) * Ale(13, 24) * Vz; Caco(Solta(V), V, Ale(0.01f, 0.034f), Ale(1.4f, 2.8f)); }
+	for (int32 i = 0; i < 3; i++) { const float K = FMath::Frac(T * 2.6f + i / 3.f); Entorta(Boca + Dir * (0.8f + 9 * K * Amplo), 0.3f + 1.5f * K * Tm, 0.55f * F * FMath::Sin(UE_PI * K)); } // o ar gelado dobra a imagem
 	if (Boca.Z + Dir.Z * Longe - Longe * 0.27f < 0.6f) Gear(FMath::Clamp(Quem, 0, 1), Boca, Dir, 0.f, Longe);
 }
 
@@ -582,10 +582,10 @@ void ADKEfeitos::Tiro(const V3& P, const V3& Dir, float R, float De, float Ate, 
 	const FDKPaleta C(Cor); FDKPeca X; X.Tipo = ETipo::Raio; X.P = P * 100.f; X.Q = Dir.GetSafeNormal(1e-6f, V3(1, 0, 0)); X.Cor = C.Cor; X.Quente = C.Quente;
 	const float N[7] = { Relogio, R, De, Ate, 1.f, static_cast<float>(4 + C.bPreto + bCometa * 2), Sorteio }; FMemory::Memcpy(X.N, N, sizeof(N)); Raios.Add(X);
 }
-void ADKEfeitos::Raio(const V3& P, const V3& Dir, float Comp, float Larg, float T, const FLinearColor& Cor, float Sorteio, float Forca)
+void ADKEfeitos::Raio(const V3& P, const V3& Dir, float Comp, float Larg, float T, const FLinearColor& Cor, float Sorteio, float Forca, bool bSolido)
 {
 	const FDKPaleta C(Cor); const bool bTem = Comp > 0.1f; FDKPeca X; X.Tipo = ETipo::Raio; X.P = P * 100.f; X.Q = Dir.GetSafeNormal(1e-6f, V3(1, 0, 0)); X.Cor = C.Cor; X.Quente = C.Quente;
-	const float N[7] = { T, Larg * (1 + FMath::Sin(T * 60) * 0.05f) * (bTem ? 1.f : 1.1f), 0.f, bTem ? Comp : 0.f, 1.f, static_cast<float>(C.bPreto), Sorteio }; FMemory::Memcpy(X.N, N, sizeof(N)); Raios.Add(X); Tortos.Add(X); // comprimento zero = só a esfera de energia
+	const float N[7] = { T, Larg * (1 + FMath::Sin(T * 60) * 0.05f) * (bTem ? 1.f : 1.1f), 0.f, bTem ? Comp : 0.f, 1.f, static_cast<float>(C.bPreto + (bTem && bSolido ? 8 : 0)), Sorteio }; FMemory::Memcpy(X.N, N, sizeof(N)); Raios.Add(X); Tortos.Add(X); // comprimento zero = só a esfera de energia
 	if (Forca != 0.f) Luz(P + X.Q * FMath::Min(Comp * 0.5f, 5.f), C.Quente, Forca > 0 ? Forca : (C.bPreto ? 14 : 42) * Larg, 45);
 }
 void ADKEfeitos::Bola(const V3& P, float R) { Bola(P, R, CorFogo()); }
@@ -630,7 +630,7 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 		if (T.fogo) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f; Bola(Onde, R); if (Passos > 0) { const float N = (Bo ? 3 : 1) * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N))); } }
 		else if (T.esfera) { const float R = 0.42f * Bo; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.6f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // o mesmo tamanho que tinha na palma da mão
 		else if (Bo > 0.f && !T.laser) { const float R = 0.3f + Bo * 0.45f; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.4f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // bola de chi arremessada (Marcão)
-		else if (T.laser) { const V3 Lado = V3(-Vel.Y, Vel.X, 0).GetSafeNormal(1e-6f, V3(1, 0, 0)) * 0.055f; for (const float S : { 1.f, -1.f }) Tiro(Onde + Lado * S, Vel, 0.036f, -1.1f, 1.1f, false, Cor, Sorteio); } // dois riscos paralelos, um de cada olho
+		else if (T.laser) { const V3 Lado = V3(-Vel.Y, Vel.X, 0).GetSafeNormal(1e-6f, V3(1, 0, 0)) * 0.055f; const float G = static_cast<float>(T.larg); for (const float S : { 1.f, -1.f }) Tiro(Onde + Lado * S * G, Vel, 0.036f * G, -1.1f * G, 1.1f * G, false, Cor, Sorteio); } // dois riscos paralelos, um de cada olho
 		else Tiro(Onde, Vel, Bo ? 0.3f + Bo * 0.35f : 0.16f, Bo ? -3.4f - Bo * 2 : -2.4f, 0.f, true, Cor, Sorteio);
 		if (!T.fogo && Sorte(0.5f * Passos)) { FFagulhaOp O; O.Vida = 0.35f; O.Larg = 0.012f; O.G = 6; Fagulha(Onde, Vel * 0.25f + V3(Ale(-0.5f, 0.5f), Ale(-0.5f, 0.5f), Ale(-0.3f, 0.7f)) * 5, Cor, O); }
 		if (!T.laser && !T.esfera) Luz(Onde, FDKPaleta(Cor).Quente, 9 + Bo * 22, 16);
@@ -641,19 +641,19 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 /* ---------- quadro a quadro ---------- */
 void ADKEfeitos::AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt)
 {
-	static const FLinearColor Claro = Hex("#a98663"), Rasto = Hex("#b39372"); const bool bGrande = &Quais == &Blocos; const int32 Max = Quais.Num(); bool bHa = false; TArray<FTransform> T[3]; for (auto& X : T) X.Reserve(Max / 3);
+	static const FLinearColor Claro = Hex("#a98663"), Rasto = Hex("#b39372"); const bool bGrande = &Quais == &Blocos; const int32 Max = Quais.Num(); bool bHa = false;
 	for (int32 i = 0; i < Max; i++)
 	{
 		FLasca& D = Quais[i];
 		if (D.Vida > 0)
 		{
-			bHa = true; D.Vida -= Dt; const V3 Era = D.P; if (D.Paira > -9) D.Paira -= Dt;
+			bHa = D.bNaTela = true; D.Vida -= Dt; const V3 Era = D.P; if (D.Paira > -9) D.Paira -= Dt;
 			if (D.Paira > 0) // levitando: treme no chão, desprega devagar e paira
 			{
 				D.Idade += Dt; D.A += D.R * Dt; const float Base = Chao(D.P) + D.E * 0.4f, K = FMath::SmoothStep(D.Espera, D.Espera + 1.5f, D.Idade), t = Relogio + i * 1.7f;
 				if (D.Idade < D.Espera) D.P.Z = Base + 0.014f * FMath::Abs(FMath::Sin(t * 47.f)); // pulinhos no lugar
 				else if (Dt > 0) { const float Quer = Base + D.Alto * (0.4f + 0.6f * ForcaLevita[D.Quem]) * K + 0.04f * K * FMath::Sin(t * 1.6f), De = D.P.Z; D.P.Z += (Quer - De) * (1 - FMath::Exp(-7 * Dt)); D.P.X += 0.05f * K * FMath::Sin(t * 0.9f) * Dt; D.P.Y += 0.05f * K * FMath::Cos(t * 1.1f) * Dt; D.Vel = V3(0, 0, (D.P.Z - De) / Dt); }
-				T[i % 3].Emplace(FQuat(FQuat4f(D.A)), FVector(D.P) * 100.0, FVector(D.F) * D.E); continue;
+				continue;
 			}
 			D.Vel.Z -= (bGrande ? 22 : 26) * Dt; D.P += D.Vel * Dt; D.A += D.R * Dt;
 			const float EmPe = FMath::Max(FMath::Abs(FMath::Sin(FMath::DegreesToRadians(D.A.Pitch))), FMath::Abs(FMath::Sin(FMath::DegreesToRadians(D.A.Roll)))), Meia = D.E * D.F.Z * (bGrande ? 0.3f + 0.5f * EmPe : 0.55f); float Fundo = Chao(D.P) + Meia; // os blocos são achatados
@@ -678,11 +678,24 @@ void ADKEfeitos::AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedS
 				D.Calor *= FMath::Exp(-0.8f * Dt); if (D.Calor.GetMax() < 0.02f) D.Calor = V3::ZeroVector; Dados(D, Onde, i);
 			}
 		}
-		V3 P = D.P; if (D.Vida < 0.5f) P.Z -= (0.5f - FMath::Max(0.f, D.Vida)) * D.E * 2.4f; // some afundando, sem encolher no ar
-		T[i % 3].Emplace(FQuat(FQuat4f(D.A)), FVector(P) * 100.0, FVector(D.F) * (D.Vida > 0 ? D.E : 0.0001f));
 	}
 	if (!bHa && !bTinha) return;
-	for (int32 i = 0; i < 3; i++) { if (bHa != bTinha) Onde[i]->SetVisibility(bHa); Onde[i]->BatchUpdateInstancesTransforms(0, T[i], true, true, true); }
+	// só as pedras que se mexeram ou acabaram de sumir vão para a placa de vídeo, em trechos seguidos: mandar todas refaz a sombra até das que estão paradas
+	auto Viva = [&](int32 k) { return Quais[k * 3].bNaTela || Quais[k * 3 + 1].bNaTela || Quais[k * 3 + 2].bNaTela; }; const int32 Filas = Max / 3; TArray<FTransform> T[3];
+	for (int32 k = 0; k < Filas; k++)
+	{
+		if (!Viva(k)) continue;
+		int32 Fim = k; for (int32 j = k + 1; j < Filas && j - Fim <= 8; j++) if (Viva(j)) Fim = j; // um vão pequeno sai mais barato junto
+		for (TArray<FTransform>& X : T) X.Reset();
+		for (int32 i = k * 3; i < Fim * 3 + 3; i++)
+		{
+			FLasca& D = Quais[i]; V3 P = D.P; if (D.Vida < 0.5f) P.Z -= (0.5f - FMath::Max(0.f, D.Vida)) * D.E * 2.4f; // some afundando, sem encolher no ar
+			T[i % 3].Emplace(FQuat(FQuat4f(D.A)), FVector(P) * 100.0, FVector(D.F) * (D.Vida > 0 ? D.E : 0.0001f)); D.bNaTela = D.Vida > 0;
+		}
+		for (int32 i = 0; i < 3; i++) Onde[i]->BatchUpdateInstancesTransforms(k, T[i], true, true, true);
+		k = Fim;
+	}
+	if (bHa != bTinha) for (UInstancedStaticMeshComponent* C : Onde) C->SetVisibility(bHa);
 	bTinha = bHa;
 }
 
@@ -774,7 +787,7 @@ void ADKEfeitos::Atualizar(float Dt)
 void ADKEfeitos::Limpar()
 {
 	Pontos.Reset(); Filmes.Reset(); Fagulhas.Reset(); Fios.Reset(); Ondas.Reset(); Cortes.Reset(); Rapidas.Reset(); Fixas.Reset(); Agora.Reset(); Raios.Reset(); Tortos.Reset(); Auras.Reset(); Bolas.Reset(); Fontes.Reset(); Dobras.Reset(); Ares.Reset();
-	for (TArray<FLasca>* Q : { &Lascas, &Blocos, &Cacos }) for (FLasca& D : *Q) { D.Vida = 0; D.Paira = -9; }
+	for (TArray<FLasca>* Q : { &Lascas, &Blocos, &Cacos }) for (FLasca& D : *Q) { D.Vida = 0; D.Paira = -9; D.bNaTela = true; } // bNaTela: vão todas mais uma vez para a placa, já encolhidas
 	for (FGeada& G : Geadas) G = FGeada();
 	Pacotes->Limpar(); bQuadro = false; TQuadro = ClaraoDepois = 0.f;
 }
