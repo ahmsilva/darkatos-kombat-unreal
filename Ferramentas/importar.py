@@ -652,11 +652,15 @@ def materiais_da_arena():
     R = ('tR', 'T_Ruido_Chao')
     fosco = lambda m, v=0.93, brilho=0.25: [MEL.connect_material_property(constante(m, x), '', p) for x, p in ((v, PROP.MP_ROUGHNESS), (brilho, PROP.MP_SPECULAR))]
     m, _ = hlsl('M_Chao', ['buraco', 'chao'], ['Lugar'], relevo + gasto + [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), R], cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, **chapado)
-    MEL.connect_material_property(constante(m, 0.1), '', PROP.MP_SPECULAR)
+    MEL.connect_material_property(constante(m, 0.14), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Chao')
     mundo = 'float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);'
     for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
         m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=COR, **chapado)
         MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
     pedra_quebrada()
     m, no = hlsl('M_Lasca', ['calor', 'pedra'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tAr', 'T_Rocha_ARM'), ('tG', 'T_Grama'), R], dict(Escala=0.42, Topo=0.0), dict(Tinta=tinta('e8d2bd')), uvs=3,
                  antes='float3 p = float3(U0, U1.x) * Quem.x + Quem.y * 0.37, n = normalize(float3(U1.y, U2));', liga=COR, used_with_instanced_static_meshes=True, extra={'Quem': por_peca(2), 'Calor': por_peca(3, 3)}, **chapado)
@@ -669,7 +673,7 @@ def materiais_da_arena():
         erros.append('M_Lasca: o relevo não girou com a pedra')
     MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
-    m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo'], relevo + [('Aspereza', 1, PROP.MP_ROUGHNESS)], [R], liga=COR, **chapado)
+    material_do_mar()
     material_do_capim()
     materiais_das_arvores()
     m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
@@ -696,15 +700,22 @@ def material_da_arvore():
     E.save_asset('/Game/Materiais/M_Arvore')
 
 
+def material_do_mar():
+    m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tR', 'T_Ruido_Chao')], liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
+    MEL.connect_material_property(constante(m, 0.85), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Mar')
+
+
 def materiais_das_arvores():
-    """Texturas PBR CC0 e materiais AAA das árvores (M_Tronco, M_Folha, M_FolhaSolta) usados por ADKArvores"""
+    """Texturas PBR CC0 e materiais AAA dos coqueiros (M_Tronco, M_Folha, M_FolhaSolta) usados por ADKArvores"""
     pasta = os.path.join(FONTE, 'Texturas')
     specs = [
         ('T_Tronco_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
         ('T_Tronco_Normal', False, unreal.TextureCompressionSettings.TC_NORMALMAP),
         ('T_Tronco_ORM', False, unreal.TextureCompressionSettings.TC_BC7),
-        ('T_Folha_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
-        ('T_Folha_Normal', False, unreal.TextureCompressionSettings.TC_NORMALMAP),
+        ('T_Coqueiro_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
+        ('T_Coqueiro_Normal', False, unreal.TextureCompressionSettings.TC_NORMALMAP),
         ('T_FolhaSolta_Cor', True, unreal.TextureCompressionSettings.TC_BC7),
     ]
     tex = {}
@@ -804,23 +815,23 @@ def materiais_das_arvores():
     MEL.recompile_material(m)
     E.save_asset(c)
 
-    # 2) M_Folha: masked two-sided com translucidez solar e WPO em 2 camadas
+    # 2) M_Folha: folha de coqueiro masked two-sided com translucidez solar e WPO elástico
     m, c = abrir_mat('M_Folha')
     m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
     m.set_editor_property('two_sided', True)
-    cor_f = foto(m, tex['T_Folha_Cor'], 0)
-    norm_f = foto(m, tex['T_Folha_Normal'], 300)
+    cor_f = foto(m, tex['T_Coqueiro_Cor'], 0)
+    norm_f = foto(m, tex['T_Coqueiro_Normal'], 300)
     vc_f = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -1000, -250)
     base_f = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -550, 0)
     MEL.connect_material_expressions(cor_f, 'RGB', base_f, 'A')
     MEL.connect_material_expressions(vc_f, '', base_f, 'B')
-    emiss_f = vezes(m, base_f, constante(m, 0.14), -300, 180)
+    emiss_f = vezes(m, base_f, constante(m, 0.15), -300, 180)
     if not (
         MEL.connect_material_property(base_f, '', PROP.MP_BASE_COLOR)
         and MEL.connect_material_property(emiss_f, '', PROP.MP_EMISSIVE_COLOR)
         and MEL.connect_material_property(cor_f, 'A', PROP.MP_OPACITY_MASK)
         and MEL.connect_material_property(norm_f, 'RGB', PROP.MP_NORMAL)
-        and MEL.connect_material_property(constante(m, 0.58), '', PROP.MP_ROUGHNESS)
+        and MEL.connect_material_property(constante(m, 0.48), '', PROP.MP_ROUGHNESS)
     ):
         erros.append('M_Folha: falha ao ligar canais')
     ligar_wpo(m, 'M_Folha', 'folha.hlsl', True)
@@ -1080,6 +1091,22 @@ if 'vento' in partes:  # só o capim, árvores e as roupas (vento global)
     pele_do_raff()
 if 'arvores' in partes or 'arvore' in partes:
     materiais_das_arvores()
+if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar planar, chão e pedras PBR)
+    materiais_das_arvores()
+    material_do_ceu()
+    material_do_mar()
+    R = ('tR', 'T_Ruido_Chao')
+    relevo, gasto, chapado = [('Normal', 3, PROP.MP_NORMAL)], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION)], dict(tangent_space_normal=False)
+    m, _ = hlsl('M_Chao', ['buraco', 'chao'], ['Lugar'], relevo + gasto + [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), R], cores=BURACOS, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, **chapado)
+    MEL.connect_material_property(constante(m, 0.14), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Chao')
+    mundo = 'float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);'
+    for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
+        m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=PROP.MP_BASE_COLOR, **chapado)
+        MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
 if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:

@@ -7,6 +7,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PlanarReflectionComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -41,20 +42,30 @@ ADKArena::ADKArena()
 	Ceu = Peca(TEXT("Ceu"), false); Ceu->bAffectDistanceFieldLighting = false; Ceu->bAffectDynamicIndirectLighting = false; Ceu->SetReceivesDecals(false); Ceu->SetWorldScale3D(FVector(1800.0)); // 900 m de raio
 	Chao = Peca(TEXT("Chao"), false); Mar = Peca(TEXT("Mar"), false); Mar->SetReceivesDecals(false); Montanhas = Peca(TEXT("Montanhas"), false); Montanhas->SetReceivesDecals(false);
 	Mar->SetRelativeLocation(FVector(0, 0, -400)); Mar->SetRelativeScale3D(FVector(1780, 1780, 1));
+	ReflexoMar = CreateDefaultSubobject<UPlanarReflectionComponent>("ReflexoMar"); ReflexoMar->SetupAttachment(RootComponent);
+	ReflexoMar->SetRelativeLocation(FVector(0.f, 0.f, -400.f)); ReflexoMar->SetRelativeScale3D(FVector(1780.f, 1780.f, 1.f));
+#if WITH_EDITORONLY_DATA
+	ReflexoMar->bShowPreviewPlane = false;
+#endif
+	ReflexoMar->NormalDistortionStrength = 0.08f; ReflexoMar->PrefilterRoughness = 0.015f;
+	ReflexoMar->DistanceFromPlaneFadeoutStart = 2000.f; ReflexoMar->DistanceFromPlaneFadeoutEnd = 60000.f; ReflexoMar->ScreenPercentage = 60;
 	Capim = CreateDefaultSubobject<UInstancedStaticMeshComponent>("Capim"); Capim->SetupAttachment(RootComponent); Capim->SetCollisionEnabled(ECollisionEnabled::NoCollision); Capim->SetCastShadow(false); Capim->SetReceivesDecals(false); Capim->bAffectDistanceFieldLighting = false; Capim->bAffectDynamicIndirectLighting = false;
 	SomVento = CreateDefaultSubobject<UAudioComponent>("SomVento"); SomVento->SetupAttachment(RootComponent); SomVento->bAutoActivate = false; SomVento->bIsUISound = true; SomVento->bAllowSpatialization = false;
 
 	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable);
 	Sol->SetRelativeRotation(FVector(-45, -35, -60).Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(Hex("#fff1d0"));
-	Sol->LightSourceAngle = 1.5f; // sol um pouco maior que o de verdade: a sombra nasce firme no pé e amacia com a distância (uns 10 cm de borda a 4 m)
+	Sol->LightSourceAngle = 2.4f; // sombras suaves e naturais que amaciam com a distância
 	Sol->ContactShadowLength = 12.f; Sol->ContactShadowLengthInWS = true; Sol->ContactShadowCastingIntensity = 0.5f; Sol->ContactShadowNonCastingIntensity = 0.35f; // contato fino sob pés e pedras; o segundo número é do capim, que não projeta sombra comum
-	Sol->VolumetricScatteringIntensity = 2.2f; // raios de sol entre as pedras
+	Sol->bEnableLightShaftOcclusion = true; Sol->OcclusionMaskDarkness = 0.25f;
+	Sol->bEnableLightShaftBloom = true; Sol->BloomScale = 0.35f; Sol->BloomThreshold = 2.2f; Sol->BloomTint = FColor(255, 232, 185);
+	Sol->VolumetricScatteringIntensity = 3.4f; // raios volumétricos e dispersão solar entre pedras e coqueiros
 	LuzCeu = CreateDefaultSubobject<USkyLightComponent>("LuzCeu"); LuzCeu->SetupAttachment(RootComponent); LuzCeu->SetMobility(EComponentMobility::Movable); LuzCeu->bRealTimeCapture = true; LuzCeu->SetIntensity(ForcaCeu);
 	LuzCeu->bLowerHemisphereIsBlack = true; LuzCeu->LowerHemisphereColor = Hex(CorDoChao);
 	Nevoa = CreateDefaultSubobject<UExponentialHeightFogComponent>("Nevoa"); Nevoa->SetupAttachment(RootComponent);
-	Nevoa->SetFogDensity(0.046f); Nevoa->SetFogHeightFalloff(0.001f); Nevoa->SetStartDistance(14000.f); Nevoa->SetFogCutoffDistance(86000.f); Nevoa->SetFogInscatteringColor(Hex("#a9bccf")); Nevoa->SetDirectionalInscatteringColor(FLinearColor::Black);
-	// a volumétrica para em 80 m: assim ela nunca passa dos 140 m onde a de cima começa, e o fundo continua como foi calibrado. Quase tudo que se vê dela vem da Bruma
-	Nevoa->SetVolumetricFog(true); Nevoa->SetVolumetricFogDistance(8000.f); Nevoa->SetVolumetricFogExtinctionScale(0.1f); Nevoa->SetVolumetricFogScatteringDistribution(0.35f); Nevoa->SetVolumetricFogAlbedo(FColor(222, 230, 240));
+	Nevoa->SetFogDensity(0.046f); Nevoa->SetFogHeightFalloff(0.001f); Nevoa->SetStartDistance(14000.f); Nevoa->SetFogCutoffDistance(86000.f); Nevoa->SetFogInscatteringColor(Hex("#a9bccf"));
+	Nevoa->DirectionalInscatteringExponent = 6.f; Nevoa->DirectionalInscatteringStartDistance = 2000.f; Nevoa->SetDirectionalInscatteringColor(Hex("#ffe6b3") * 0.45f);
+	// névoa volumétrica com alcance de 120 m e dispersão direcional quente para luz volumétrica
+	Nevoa->SetVolumetricFog(true); Nevoa->SetVolumetricFogDistance(12000.f); Nevoa->SetVolumetricFogExtinctionScale(0.1f); Nevoa->SetVolumetricFogScatteringDistribution(0.55f); Nevoa->SetVolumetricFogAlbedo(FColor(222, 230, 240));
 	Bruma = Peca(TEXT("Bruma"), false); Bruma->SetReceivesDecals(false); Bruma->bAffectDistanceFieldLighting = false; Bruma->bAffectDynamicIndirectLighting = false;
 	Bruma->SetRelativeLocation(FVector(0, 0, 1000)); Bruma->SetRelativeScale3D(FVector(280, 280, 32)); // de 6 m abaixo do chão a 26 m de altura
 	LuzBrasa = CreateDefaultSubobject<UPointLightComponent>("LuzBrasa"); LuzBrasa->SetupAttachment(RootComponent); LuzBrasa->SetMobility(EComponentMobility::Movable); LuzBrasa->SetCastShadows(false); LuzBrasa->SetIntensityUnits(ELightUnits::Candelas); LuzBrasa->SetIntensity(0.f);
@@ -63,6 +74,11 @@ ADKArena::ADKArena()
 	FPostProcessSettings& S = Imagem->Settings;
 	S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureBias = S.bOverride_AutoExposureApplyPhysicalCameraExposure = true; S.AutoExposureMethod = AEM_Manual; S.AutoExposureBias = 0.f; S.AutoExposureApplyPhysicalCameraExposure = false;
 	S.bOverride_BloomMethod = S.bOverride_BloomIntensity = S.bOverride_BloomThreshold = true; S.BloomMethod = BM_SOG; S.BloomIntensity = 0.9f; S.BloomThreshold = 1.05f; // só o que passa do branco vira clarão
+	S.bOverride_AmbientOcclusionIntensity = S.bOverride_AmbientOcclusionRadius = true; S.AmbientOcclusionIntensity = 0.55f; S.AmbientOcclusionRadius = 180.f;
+	S.bOverride_MotionBlurAmount = S.bOverride_MotionBlurMax = S.bOverride_MotionBlurPerObjectSize = true; S.MotionBlurAmount = 0.42f; S.MotionBlurMax = 4.0f; S.MotionBlurPerObjectSize = 0.25f;
+	S.bOverride_ColorSaturation = S.bOverride_ColorContrast = S.bOverride_ColorGain = true; S.ColorSaturation = FVector4(1.08, 1.07, 1.05, 1.0); S.ColorContrast = FVector4(1.05, 1.05, 1.04, 1.0); S.ColorGain = FVector4(1.02, 1.01, 0.99, 1.0);
+	S.bOverride_FilmSlope = S.bOverride_FilmToe = S.bOverride_FilmShoulder = true; S.FilmSlope = 0.90f; S.FilmToe = 0.54f; S.FilmShoulder = 0.28f;
+	S.bOverride_WhiteTemp = S.bOverride_VignetteIntensity = true; S.WhiteTemp = 6350.f; S.VignetteIntensity = 0.18f;
 }
 
 void ADKArena::BeginPlay()
@@ -171,6 +187,8 @@ void ADKArena::Acender(bool bForcar)
 	Sol->SetIntensity(ForcaSol * (Agora.bPropria ? Agora.Sol : 1 - 0.654f * K) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K), Quente, 0.5f * B));
 	ClaraoCeu(Agora.bPropria ? Agora.Ceu : 1 - 0.467f * K); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, Quente, 0.75f * B)); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(Hex(CorDoChao), Agora.Cor * 0.6f, 0.6f * B));
 	Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bNoite ? Hex("#07040f") : FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K), Agora.Cor * 0.55f, 0.6f * B));
+	const FLinearColor SolNevoa = Agora.bNoite ? FLinearColor::Black : FMath::Lerp(Hex("#ffe6b3") * 0.45f, Hex("#524075") * 0.12f, K);
+	Nevoa->SetDirectionalInscatteringColor(FMath::Lerp(SolNevoa, Agora.Cor * 0.35f, 0.5f * B));
 	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
 	if (MatBruma) { MatBruma->SetScalarParameterValue("Tempestade", K); MatBruma->SetScalarParameterValue("Fogo", B); MatBruma->SetVectorParameterValue("CorFogo", Agora.Cor); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
 	const bool bBrasa = B > 0.f; if (LuzBrasa->IsVisible() != bBrasa) LuzBrasa->SetVisibility(bBrasa);
@@ -200,6 +218,7 @@ void ADKArena::Luz(const dk::Cena* C, float Breu)
 	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
 	if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
 	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim }) X->SetVisibility(bIlha); // a cratera de DKCena toma o lugar de tudo
+	const bool bReflexo = bIlha && !bFora; if (ReflexoMar && ReflexoMar->IsVisible() != bReflexo) ReflexoMar->SetVisibility(bReflexo);
 	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
 	if (SomVento && bFora) { VolVento = 0.f; SomVento->SetVolumeMultiplier(0.f); }
 }

@@ -9,6 +9,7 @@ class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UPlanarReflectionComponent;
 class UPointLightComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
@@ -48,6 +49,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Chao;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mar;
+	UPROPERTY() TObjectPtr<UPlanarReflectionComponent> ReflexoMar;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Montanhas;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Capim;
 	UPROPERTY() TObjectPtr<UAudioComponent> SomVento;
