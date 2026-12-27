@@ -55,7 +55,7 @@ struct V
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
 	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
-	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
+	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
 struct Regras
@@ -244,7 +244,7 @@ struct TrovaoE { uint64_t obj = 0; int fase = 0; V dir, de, ult; double anda = 0
 
 class Partida;
 class Lutador;
-struct Pancada { double dano = 0; V dir; Tipo tipo = Tipo::leve; double lanca = 0; bool quebra = false; int altura = 0; bool golpe = false; Lutador* de = nullptr; bool temN = false; int n = 0; bool fim = false, conta = true; };
+struct Pancada { double dano = 0; V dir; Tipo tipo = Tipo::leve; double lanca = 0; bool quebra = false; int altura = 0; bool golpe = false; Lutador* de = nullptr; bool temN = false; int n = 0; bool fim = false, conta = true, poder = false; }; // poder: ki, raio e habilidade tiram o mesmo de todos: nem ficha, nem fúria, nem transformação mudam
 
 class Lutador
 {

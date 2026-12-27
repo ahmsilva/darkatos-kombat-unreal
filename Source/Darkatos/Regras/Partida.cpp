@@ -270,6 +270,7 @@ void Partida::simular(double dt)
 		Projetil p = projeteis[i]; Lutador& o = *p.de->alvo; p.t += dt; bool fim = p.t > 2.2;
 		for (int k = 0; k < 2 && !fim; k++)
 		{
+			const double cheia = 0.4 + 0.6 * std::fmin(1.0, std::fmax(0.0, (p.bola - 0.5) / (p.esfera ? 1.1 : 1))); // quanto a bola foi carregada: o tamanho muda de um para outro, o dano não
 			p.pos.soma(p.vel, dt / 2); const std::string cor = p.fogo ? "#ff7a1a" : p.de->cfg.corRaio;
 			auto estoura = [&]
 			{
@@ -284,14 +285,14 @@ void Partida::simular(double dt)
 			};
 			if ((o.meio() - p.pos).tam() < 0.95 + p.bola * 0.45)
 			{
-				Pancada h; h.dir = p.vel; h.dir.normaliza(); h.de = p.de;
-				if (p.bola) { h.dano = R.bolaDano * (0.6 + p.bola * 0.6) * p.de->cfg.energia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = (p.dano >= 0 ? p.dano : R.rajadaDano) * p.de->cfg.energia; h.tipo = Tipo::rajada; }
+				Pancada h; h.dir = p.vel; h.dir.normaliza(); h.de = p.de; h.poder = true;
+				if (p.bola) { h.dano = R.bolaDano * cheia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = p.dano >= 0 ? p.dano : R.rajadaDano; h.tipo = Tipo::rajada; }
 				const Deu r = o.receber(h); if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); }
 			}
 			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1) { if (p.bola) estoura();
 				if (rocha) { V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, cor); else ferir(*rocha, pe, pe + d * 0.2, (p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, cor); } // o ki comum tira uma lasca; a bola, um rombo
 				 saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
-				if (const V d = o.meio() - p.pos; p.esfera && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.dano = R.bolaDano * p.bola * 0.45 * p.de->cfg.energia; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
+				if (const V d = o.meio() - p.pos; p.esfera && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
 		}
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;
 	}

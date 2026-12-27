@@ -18,8 +18,8 @@ const std::vector<double>& duracoes(Cena::Qual q, bool final)
 	static const std::vector<double> D[2][5] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.5, 1.2, 2.6, 1.4, 2.2, 2.9 }, { 1 } }, { { 2, 4.3, SEMPRE }, { 1.7, 3.5, 2.9, SEMPRE }, { 1.7, 3.9, SEMPRE }, { 1.9, 2.6, 2.4, SEMPRE }, { 1, 1.5, 1.6, SEMPRE } } }; // os do meteoro e os do olhar são os mesmos das sequências cena_meteoro e cena_olhar de movimentos.json
 	return D[final][q];
 }
-constexpr double DANO_TEMPESTADE = 35 + 9.5 * 10 + 55 + 120; // a tempestade inteira
-double danoFinal(Cena::Qual q) { return q == Cena::tempestade ? 120 : 45; }
+/** quanto pesa cada golpe do caminho: as cenas têm números diferentes deles, e o último sempre completa a mesma soma */
+double pesoDosGolpes(Cena::Qual q) { return q == Cena::aco ? 0.7 : 1; }
 const char* const LAVA = "#ff3a0a"; const char* const GELIDA = "#a99cff"; const char* const ROXO = "#7a2bff"; const char* const VERDE = "#35ff3a"; // a cor do chão aberto de cada um: Dedos, Marcão, Boris e Raff
 }
 
@@ -38,7 +38,7 @@ Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 {
 	qual = a.cfg.cena == "tempestade" ? tempestade : a.cfg.cena == "flash" ? flash : a.cfg.cena == "meteoro" ? meteoro : aco;
 	// sem transformação, se a tempestade fosse acabar com a luta, sai o Olhar Negro no lugar dela; transformado, a tempestade termina na lua
-	if (qual == tempestade && !a.transformado() && jogo.decide(&a) && v.vida - DANO_TEMPESTADE * a.multDano * a.cfg.energia <= 1) { qual = olhar_; final = true; temVoz = false; }
+	if (qual == tempestade && !a.transformado() && jogo.decide(&a) && v.vida - resto() <= 1) { qual = olhar_; final = true; temVoz = false; }
 	dir.set(a.d3.x, 0, a.d3.z); if (dir.tam2() < 0.01) dir = a.dir; dir.normaliza();
 	for (Lutador* q : { &a, &v }) { q->pararRaio(); q->sopro.reset(); q->muda(Est::cine); q->vel = V(); q->dashing = false; q->congelouAgora = false; }
 	// no Final Flash a fala termina em "Final..." bem na hora do "FLASH!", então começa mais tarde conforme a duração da gravação
@@ -50,7 +50,7 @@ void Cena::prox()
 {
 	i++; t = 0; const auto& D = duracoes(qual, final);
 	// o golpe que decide a luta troca o último trecho pela cena final
-	if (!final && !(qual == tempestade && !a.transformado()) && jogo.decide(&a) && i == static_cast<int>(D.size()) - 1 && v.vida - danoFinal(qual) * a.multDano * a.cfg.energia <= 1) { final = true; i = 0; relogio = relogioAntes = 0; }
+	if (!final && !(qual == tempestade && !a.transformado()) && jogo.decide(&a) && i == static_cast<int>(D.size()) - 1 && v.vida - resto() <= 1) { final = true; i = 0; relogio = relogioAntes = 0; }
 	if (i >= static_cast<int>(duracoes(qual, final).size())) { fim(); return; }
 	viraLado(); lado.normaliza(); ini();
 }
@@ -93,7 +93,13 @@ bool Cena::tampa(const Pedra& q) const
 }
 void Cena::dano(double q)
 {
-	const double d = q * a.multDano * a.cfg.energia; dado += d; v.vida = std::fmax(1.0, v.vida - d); v.brilhoHit = 0.1; v.comboTomado++; a.stats.golpes++; a.stats.dano += d; a.stats.maiorCombo = std::max(a.stats.maiorCombo, v.comboTomado); if (v.vida <= 1) matou = true;
+	const double tudo = jogo.R.ultDano * a.multDano; fere(std::fmin(q * pesoDosGolpes(qual) * a.multDano, std::fmax(0.0, tudo * 0.88 - dado)));
+}
+double Cena::resto() const { return std::fmax(0.0, jogo.R.ultDano * a.multDano - dado); }
+void Cena::arremata() { fere(resto()); }
+void Cena::fere(double d)
+{
+	dado += d; v.vida = std::fmax(1.0, v.vida - d); v.brilhoHit = 0.1; v.comboTomado++; a.stats.golpes++; a.stats.dano += d; a.stats.maiorCombo = std::max(a.stats.maiorCombo, v.comboTomado); if (v.vida <= 1) matou = true;
 }
 void Cena::bate(const V& p, double f, double gelo) { impacto(p, a.cfg.cor, f); tremor(0.5 * f); jogo.congelar(gelo); tocar("punho_forte"); }
 /** põe pedras da arena no caminho; elas voltam ao lugar no próximo round */
@@ -142,7 +148,7 @@ void Cena::iniTempestade()
 	case 4: fala("especial_grito"); tocar("tempestade_estalo"); bateu = foi = false; vez = 0; tick = 0; ang = -1; chao = no(alto, 0); limparPerto(v.pos, 34); break;
 	case 5: v.pos.y = 0.2 - ruina.fundo; tickR = 0; jogo.saida.lascasSomem(0.12); olhar(a, -dir); foi = false; break; // silêncio: guarda a espada de costas
 	case 6:
-		dano(120); clarao(1.2); explosao(chao, cor, 16); explosao(chao, "#c9a6ff", 11); explosao(chao, "#ffffff", 7); pedra(chao, 60, 3, 24); po(chao, 9); onda(chao, cor, 30, 0.9); jogo.tremor = 1.4; marcar(chao, 8, "#1c0f33"); tocar("explosao"); quebrarPerto(16);
+		arremata(); clarao(1.2); explosao(chao, cor, 16); explosao(chao, "#c9a6ff", 11); explosao(chao, "#ffffff", 7); pedra(chao, 60, 3, 24); po(chao, 9); onda(chao, cor, 30, 0.9); jogo.tremor = 1.4; marcar(chao, 8, "#1c0f33"); tocar("explosao"); quebrarPerto(16);
 		geiser(chao, 22, 3.5, ROXO); detritos(chao, chao, ROXO, 1.3, 14); caiu = false; vez = 0;
 		for (int k = 0; k < 7; k++) { const V de_{ v.pos.x + ale(-12, 12), 60, v.pos.z + ale(-12, 12) }; raiao(de_, V{ v.pos.x + ale(-7, 7), 0, v.pos.z + ale(-7, 7) }, k ? 0.4 : 1.3, 0.6); }
 		longeE = -1; break;
@@ -265,7 +271,7 @@ void Cena::iniAco()
 	case 5: fala("especial_grito"); tocar("olhos_maxabre"); clarao(0.9); jogo.tremor = 1; p0 = v.pos; tick = 0; va = v.pos - a.pos; va.y = 0; va.normaliza(); a1 = a.pos; y0 = a.pos.y; ang2 = -99; break;
 	case 6:
 	{
-		const V c = epicentro(), m = no(c, 1); apaga(); dano(45); clarao(1.3); explosao(m, a.cfg.corRaio, 13); explosao(m, "#ffb27a", 9); explosao(m, "#ffffff", 6); pedra(m, 60, 3, 22); po(c, 9); onda(c, "#ffffff", 26, 0.8); jogo.tremor = 1.4; marcar(c, 7, "#2c1810"); tocar("explosao"); quebrarPerto(16); p0 = a.pos;
+		const V c = epicentro(), m = no(c, 1); apaga(); arremata(); clarao(1.3); explosao(m, a.cfg.corRaio, 13); explosao(m, "#ffb27a", 9); explosao(m, "#ffffff", 6); pedra(m, 60, 3, 22); po(c, 9); onda(c, "#ffffff", 26, 0.8); jogo.tremor = 1.4; marcar(c, 7, "#2c1810"); tocar("explosao"); quebrarPerto(16); p0 = a.pos;
 		// o poço estoura: a coluna de lava traz o rival de volta à superfície
 		geiser(c, 36, 5.5, LAVA); detritos(c, c, LAVA, 1.7, 28); poRasteiro(c, 22, 1.6); fumaceira(c, 5, 2.4); caiu = false; de = v.pos; ate = soma(c, va, 12.5); jogo.dentro(ate, 84); break;
 	}
@@ -369,7 +375,7 @@ void Cena::iniFlash()
 	}
 	case 5:
 	{
-		const V c = no(v.pos, 0); apaga(); dano(45); clarao(1.3); longeE = -1; explosao(c, a.cfg.corRaio, 16); explosao(c, "#cfcbe0", 11); explosao(c, "#ffffff", 7); pedra(c, 60, 3, 24); po(c, 9); onda(c, a.cfg.corRaio, 30, 0.9); jogo.tremor = 1.4; marcar(c, 8, "#2c1210"); tocar("explosao"); quebrarPerto(18); y0 = a.pos.y;
+		const V c = no(v.pos, 0); apaga(); arremata(); clarao(1.3); longeE = -1; explosao(c, a.cfg.corRaio, 16); explosao(c, "#cfcbe0", 11); explosao(c, "#ffffff", 7); pedra(c, 60, 3, 24); po(c, 9); onda(c, a.cfg.corRaio, 30, 0.9); jogo.tremor = 1.4; marcar(c, 8, "#2c1210"); tocar("explosao"); quebrarPerto(18); y0 = a.pos.y;
 		detritos(c, c, GELIDA, 1.4, 14); poRasteiro(c, 20, 1.5); vez = 0; caiu = false; de = v.pos; ate = soma(c, dir, 10); jogo.dentro(ate, 84); break;
 	}
 	default: break;
@@ -460,7 +466,7 @@ void Cena::iniMeteoro()
 	}
 	case 6:
 	{
-		const V c = no(p0, 0), m = no(c, 1); apaga(); dano(45); clarao(1.3); longeE = -1; explosao(m, cor, 16); explosao(m, "#c8ffb0", 11); explosao(m, "#8dff6a", 7); pedra(c, 60, 3, 24); po(c, 9); onda(c, cor, 30, 0.9); onda(c, "#ffffff", 18, 0.6); jogo.tremor = 1.4; marcar(c, 8, "#142210"); tocar("explosao"); tocar("tempestade_explosao"); quebrarPerto(18); y0 = a.pos.y;
+		const V c = no(p0, 0), m = no(c, 1); apaga(); arremata(); clarao(1.3); longeE = -1; explosao(m, cor, 16); explosao(m, "#c8ffb0", 11); explosao(m, "#8dff6a", 7); pedra(c, 60, 3, 24); po(c, 9); onda(c, cor, 30, 0.9); onda(c, "#ffffff", 18, 0.6); jogo.tremor = 1.4; marcar(c, 8, "#142210"); tocar("explosao"); tocar("tempestade_explosao"); quebrarPerto(18); y0 = a.pos.y;
 		geiser(c, 34, 5, VERDE); detritos(c, c, VERDE, 1.6, 22); poRasteiro(c, 22, 1.6); fumaceira(c, 4.5, 2); vez = 0; caiu = false; de = v.pos; ate = soma(c, dir, 11); jogo.dentro(ate, 84); break;
 	}
 	default: break;
@@ -545,7 +551,7 @@ void Cena::passoMeteoro(double k, double dt)
 /* ---------- cenas finais (src/finais.js): entram no lugar do último trecho quando o golpe decide a luta ---------- */
 void Cena::estouro(double r1, double r2, double r3, const char* cor2, const char* marca)
 {
-	const V c = epicentro(), m = no(c, 1); apaga(); dano(danoFinal(qual)); v.vida = 0; clarao(1.2); explosao(m, a.cfg.corRaio, r1); explosao(m, cor2, r2); explosao(m, "#ffffff", r3); pedra(m, 60, 3, 22); onda(c, "#ffffff", 40, 1.2); jogo.tremor = 1.4; marcar(c, 7, marca); tocar("explosao"); p0 = c; tick = 0;
+	const V c = epicentro(), m = no(c, 1); apaga(); arremata(); v.vida = 0; clarao(1.2); explosao(m, a.cfg.corRaio, r1); explosao(m, cor2, r2); explosao(m, "#ffffff", r3); pedra(m, 60, 3, 22); onda(c, "#ffffff", 40, 1.2); jogo.tremor = 1.4; marcar(c, 7, marca); tocar("explosao"); p0 = c; tick = 0;
 	geiser(c, 34, qual == flash ? 3.5 : 5.5, ruina.cor); detritos(c, c, ruina.cor, 1.6, 18); poRasteiro(c, 24, 1.6); tickR = 0.2; brasa.forca = 1; ruina.calor = ruina.acende = 1; // nas cenas finais o chão não se fecha: ele fica aberto até o espaço aparecer
 }
 void Cena::mostrarAstro(Espaco e, const V& onde) { espaco = e; centro = onde; astro.brilho = 1; astro.furo = astro.desde = astro.apaga = astro.racha = astro.ex = astro.fogo = astro.raioF = astro.raios = 0; astro.lua = astro.clarao = e == Espaco::lua; astro.sol = e == Espaco::sol; }
@@ -631,7 +637,7 @@ void Cena::passoFinal(double k, double dt)
 		ceuFecha(0.65, 4.1 + t); luzPropria = true; sol = 1.6; luzCeu = 1.05; a.aura = 0; v.fogoNegro = 3; brasa.forca = 0.35; brasa.cor = LAVA; brasa.onde = no(v.pos, 0);
 		if (t < 4 && (tick -= dt) <= 0) { tick = 1.1; tocar("fogo"); }
 		if (t >= 1 && !berrou) { berrou = true; jogo.saida.fala(v.lado, "dano_forte"); }
-		if (t >= 3.2 && !caiu) { caiu = true; dano(danoFinal(qual)); v.vida = 0; matou = true; po(v.pos, 2); tremor(0.25); tocar("punho_forte"); }
+		if (t >= 3.2 && !caiu) { caiu = true; arremata(); v.vida = 0; matou = true; po(v.pos, 2); tremor(0.25); tocar("punho_forte"); }
 		cam.pos = soma(a.pos, a.dir, 2.7 - 0.3 * suave(lim(t / 6))); cam.pos.y = 1.4; cam.olha = soma(soma(a.pos, dir, 5), lado, 0.75); cam.olha.y = 1.25; cam.fov = 35; cam.k = 40; corta(t < 0.03); encerramento(4); break;
 	}
 	else if (qual == aco) switch (i)

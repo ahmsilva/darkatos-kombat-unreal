@@ -164,7 +164,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		dashing = true; invul = std::fmax(invul, 0.05); b = d3; b *= 82; vel.rumo(b, amort(20, dt)); mexe.set(0, 0, 40);
 		if (dist < 2.4)
 		{
-			vel *= 0.1; Pancada h; h.dano = 15; h.dir = d3; h.golpe = true; h.de = this; const Deu r = o.receber(h); muda(Est::livre);
+			vel *= 0.1; Pancada h; h.poder = true; h.dano = 15; h.dir = d3; h.golpe = true; h.de = this; const Deu r = o.receber(h); muda(Est::livre);
 			if (r == Deu::acertou && !o.derrotado()) jogo.iniciarCena(this, &o);
 			else if (r == Deu::defendeu) { jogo.saida.aviso(o.lado, "BLOQUEOU!"); o.vel = d3; o.vel *= 26; vel = d3; vel *= -8; }
 			break;
@@ -489,7 +489,7 @@ void Lutador::atualizarPuxao(double dt)
 		o.vel = d3; o.vel *= -R.puxaVel; if (Pedra* p = jogo.pedraEm(o.pos, 0.55)) { jogo.varar(*p, o.pos, -d3, 1.35, R.puxaVel); if (jogo.t - o.tVarou > 0.5) jogo.saida.tocar("explosao"); o.tVarou = jogo.t; }
 		if (dist < 1.8)
 		{
-			puxando = false; o.vel = V(); Pancada h; h.dano = R.puxaDano * cfg.forca; h.dir = d3; h.de = this; o.receber(h);
+			puxando = false; o.vel = V(); Pancada h; h.poder = true; h.dano = R.puxaDano; h.dir = d3; h.de = this; o.receber(h);
 			if (o.estado == Est::atingido) { o.vel = V(); o.atordoado = R.puxaTonto; } // chega tonto: dá para emendar um combo
 			jogo.congelar(0.08); jogo.saida.tocar("punho_forte"); jogo.saida.fala(lado, "habilidade_acerto"); muda(Est::livre); return;
 		}
@@ -505,7 +505,7 @@ void Lutador::atualizarChamas(double dt)
 		soltou = true; jogo.saida.tocar("olhos_abre"); jogo.saida.tocar("fogao"); tremor(0.4);
 		if (dist < R.negrasAlcance)
 		{
-			Pancada h; h.dano = R.negrasGolpe * cfg.energia; h.dir = d3; h.de = this; const Deu r = o.receber(h);
+			Pancada h; h.poder = true; h.dano = R.negrasGolpe; h.dir = d3; h.de = this; const Deu r = o.receber(h);
 			if (r == Deu::acertou || r == Deu::defendeu) { o.fogoNegro = R.negrasDur * (r == Deu::acertou ? 1 : 0.5); o.tFogo = 0; }
 		}
 	}
@@ -517,7 +517,7 @@ void Lutador::queimar(double dt)
 	if (derrotado() || jogo.fase != Fase::luta) { fogoNegro = 0; return; }
 	if (estado == Est::cine) return; // na cena o fogo espera
 	const Regras& R = jogo.R; fogoNegro -= dt; if ((tFogo -= dt) > 0) return;
-	tFogo = 0.25; const double d = std::fmin(R.negrasDano * 0.25 / R.negrasDur * alvo->cfg.energia * alvo->multDano, std::fmax(0.0, vida - 1)); vida -= d; alvo->stats.dano += d;
+	tFogo += 0.25; const double d = std::fmin(R.negrasDano * 0.25 / R.negrasDur * alvo->multDano, std::fmax(0.0, vida - 1)); vida -= d; alvo->stats.dano += d;
 }
 /** transformado, a cada tantos golpes seguidos um raio cai no rival; machuca, mas nunca derruba sozinho */
 void Lutador::raioDoCeu()
@@ -576,7 +576,7 @@ void Lutador::atualizarTrovao(double dt)
 	g->t += dt; vel *= 1 - amort(14, dt);
 	if (g->pegou && g->t > 0.1)
 	{
-		g->pegou = false; const V m = o.meio(); Pancada h; h.dano = R.trovaoDano * cfg.forca; h.dir = V(g->dir.x, 0.12, g->dir.z).normaliza(); h.tipo = Tipo::corte; h.lanca = 24; h.golpe = true; h.de = this; const Deu r = o.receber(h);
+		g->pegou = false; const V m = o.meio(); Pancada h; h.poder = true; h.dano = R.trovaoDano; h.dir = V(g->dir.x, 0.12, g->dir.z).normaliza(); h.tipo = Tipo::corte; h.lanca = 24; h.golpe = true; h.de = this; const Deu r = o.receber(h);
 		if (r == Deu::acertou || r == Deu::defendeu) { fx(Fx::Corte, m, 4.2, 0.5, cr); fx(Fx::Corte, m, 3.6, -0.6, cr); fx(Fx::Faiscas, m, 1.8, 7, cr); jogo.saida.tocar(r == Deu::defendeu ? "esp_aco" : "esp_forte"); }
 		if (r == Deu::acertou) { fx(Fx::Explosao, m, 2, 0, cr); jogo.congelar(0.12); jogo.saida.fala(lado, "habilidade_acerto"); }
 	}
@@ -607,8 +607,8 @@ void Lutador::atualizarRaio(double dt)
 	dir.normaliza(); V pt; const bool bateu = tracarRaio(*r, dt, pt); r->tick -= dt;
 	if (r->tick <= 0)
 	{
-		r->tick = 0.08;
-		if (bateu) { Pancada h; h.dano = R.raioDano * cfg.energia * 0.08 / R.raioDur; h.dir = r->dir; h.tipo = Tipo::raio; h.de = this; h.conta = (r->n = r->n + 1) % 4 == 1; o.receber(h); fx(Fx::Impacto, pt, 0.5, 0, cr); }
+		r->tick += 0.08;
+		if (bateu) { Pancada h; h.poder = true; h.dano = R.raioDano * 0.08 / R.raioDur; h.dir = r->dir; h.tipo = Tipo::raio; h.de = this; h.conta = (r->n = r->n + 1) % 4 == 1; o.receber(h); fx(Fx::Impacto, pt, 0.5, 0, cr); }
 		else if (r->solo) { fx(Fx::Impacto, pt, 0.6, 0, cr); fx(Fx::Po, pt, 1.6); fx(Fx::Pedra, pt, 1, 3); }
 	}
 	if (raio != r) return; // o golpe nocauteou o rival e já encerrou o raio
@@ -616,7 +616,7 @@ void Lutador::atualizarRaio(double dt)
 	if (r->t >= r->dur)
 	{
 		if (bateu || r->solo) { fx(Fx::Explosao, pt, 5, 0, cr); jogo.saida.tocar("explosao"); }
-		if (bateu) { Pancada h; h.dano = 20; h.dir = r->dir; h.tipo = Tipo::forte; h.lanca = 34; h.de = this; h.fim = true; o.receber(h); }
+		if (bateu) { Pancada h; h.poder = true; h.dano = 20; h.dir = r->dir; h.tipo = Tipo::forte; h.lanca = 34; h.de = this; h.fim = true; o.receber(h); }
 		pararRaio(); muda(Est::livre);
 	}
 }
@@ -657,8 +657,8 @@ void Lutador::atualizarLaser(double dt, const Comandos& it)
 	V pt; const bool bateu = tracarRaio(*r, dt, pt); r->tick -= dt;
 	if (r->tick <= 0)
 	{
-		r->tick = 0.1;
-		if (bateu) { Pancada h; h.dano = R.laserDano * cfg.energia * 0.1 / R.laserDur; h.dir = r->dir; h.tipo = Tipo::raio; h.de = this; h.conta = r->n++ % 4 == 0; o.receber(h); fx(Fx::Impacto, pt, 0.28, 0, cr); }
+		r->tick += 0.1;
+		if (bateu) { Pancada h; h.poder = true; h.dano = R.laserDano * 0.1 / R.laserDur; h.dir = r->dir; h.tipo = Tipo::raio; h.de = this; h.conta = r->n++ % 4 == 0; o.receber(h); fx(Fx::Impacto, pt, 0.28, 0, cr); }
 		else if (r->solo) { fx(Fx::Impacto, pt, 0.25, 0, cr); fx(Fx::Po, pt, 0.5); }
 	}
 	if (laser != r) return; // nocauteou o rival
@@ -679,7 +679,7 @@ void Lutador::congelar(Lutador* de, const V& para)
 {
 	if (derrotado() || invul > 0 || (raio && raio->choque) || e(estado, { Est::caido, Est::arremessado, Est::congelado })) return;
 	if (estado == Est::defesa || cdGelo > 0) { vida = std::fmax(1.0, vida - 12); vel.soma(para, 10); jogo.saida.tocar("defesa"); return; }
-	const Regras& R = jogo.R; pararRaio(); sopro.reset(); vida = std::fmax(1.0, vida - R.soproDano); tCombo = 1.1; agressor = de; de->stats.dano += R.soproDano; vel = V();
+	const Regras& R = jogo.R; pararRaio(); sopro.reset(); vida = std::fmax(1.0, vida - R.soproDano * de->multDano); tCombo = 1.1; agressor = de; de->stats.dano += R.soproDano * de->multDano; vel = V();
 	muda(Est::congelado); cdGelo = R.geloDur + R.geloDescanso; congelouAgora = true; fx(Fx::Congela, meio(), 1, 0, "#d8f7ff", meio().soma(para, 1)); jogo.saida.tocar("gelo");
 }
 void Lutador::quebrarGelo() { congelouAgora = false; fx(Fx::GeloQuebra, meio(), 1, 0, "#d8f7ff"); jogo.saida.tocar("gelo"); }
@@ -710,13 +710,13 @@ void Lutador::atualizarAgarrao()
 	o.pos = pos; o.pos.soma(dir, 0.78 + 0.35 * lim((t - 1.2) / 0.09)); o.pos.y = std::fmax(0.0, pos.y + sobe); o.dir = -dir;
 	if (nBate < 3 && t > 0.44 + nBate * 0.19) // três socos com a mão livre
 	{
-		nBate++; const double d = R.agarraSoco * cfg.forca * multDano; o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
+		nBate++; const double d = R.agarraSoco * multDano; o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
 		fx(Fx::Impacto, o.meio(), 0.5); jogo.congelar(0.05); jogo.saida.tocar("punho"); if (nBate == 1) jogo.saida.fala(lado, "ataque");
 	}
 	if (t > 1.29) // e esmaga no chão
 	{
 		muda(Est::livre); cdKi = 0.3; o.invul = 0; o.muda(Est::atingido); const V p = o.pos;
-		Pancada h; h.dano = R.agarraDano * cfg.forca; h.dir = V(dir.x, -0.5, dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 26; h.altura = -1; h.de = this; h.fim = true; o.receber(h);
+		Pancada h; h.poder = true; h.dano = R.agarraDano; h.dir = V(dir.x, -0.5, dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 26; h.altura = -1; h.de = this; h.fim = true; o.receber(h);
 		if (!noAr()) { fx(Fx::Explosao, p, 2.2); fx(Fx::Pedra, p, 0.9, 16); fx(Fx::Po, p, 4); fx(Fx::Marca, p, 2.2); tremor(0.7); jogo.saida.tocar("explosao"); }
 	}
 }
@@ -739,7 +739,7 @@ void Lutador::atualizarArrasto(double dt)
 		if (Pedra* q = jogo.pedraEm(o.pos + dir * 1.1, 0.6)) { jogo.varar(*q, o.pos, dir, 1.7, 26); if (jogo.t - o.tVarou > 0.5) { jogo.saida.tocar("explosao"); jogo.congelar(0.05); o.vida = std::fmax(1.0, o.vida - 20 * multDano); } o.tVarou = jogo.t; }
 		if (nBate < 3 && arrasto > 0.1 + nBate * 0.2)
 		{
-			nBate++; const double d = R.arrastaSoco * cfg.forca * multDano * (furioso ? R.furiaDano : 1); o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
+			nBate++; const double d = R.arrastaSoco * multDano; o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
 			fx(Fx::Impacto, rosto, 0.4); jogo.saida.tocar("punho"); if (nBate == 1) jogo.saida.fala(lado, "ataque");
 		}
 		fim = fim || arrasto > R.arrastaDur || hipo(pos.x + vel.x * dt, pos.z + vel.z * dt) > R.raioArena - 2;
@@ -748,7 +748,7 @@ void Lutador::atualizarArrasto(double dt)
 	if (!fim) return;
 	// a esfera estoura entre a mão e o rosto, e o rival sai voando
 	const V p = o.pos + dir * 0.7; vel = dir * -7; muda(Est::livre); cdKi = 0.3; o.invul = 0; o.muda(Est::atingido);
-	Pancada h; h.dano = R.arrastaDano * cfg.forca; h.dir = V(dir.x, 0.28, dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 30; h.de = this; h.fim = true; o.receber(h);
+	Pancada h; h.poder = true; h.dano = R.arrastaDano; h.dir = V(dir.x, 0.28, dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 30; h.de = this; h.fim = true; o.receber(h);
 	fx(Fx::Explosao, p, 3.6, 0, cr); fx(Fx::Onda, p, 6, 0.35, cr); fx(Fx::Onda, p, 3.6, 0.3, "#ffffff"); tremor(0.9); jogo.congelar(0.1); jogo.saida.tocar("explosao"); jogo.saida.tocar("blast_forte");
 	if (!noAr()) { fx(Fx::Pedra, p, 1.1, 20); fx(Fx::Po, p, 4); fx(Fx::PoRasteiro, p, 8, 1, "#a98663"); fx(Fx::Marca, p, 2.8); }
 }
@@ -801,9 +801,9 @@ Deu Lutador::receber(Pancada h)
 	}
 	// combo longo demais sempre termina em arremesso: ninguém fica preso
 	if (h.tipo == Tipo::leve && comboTomado >= 11 && estado != Est::defesa) h.lanca = 26;
-	double dano = h.dano * h.de->multDano * (h.de->transformado() ? R.transDano : 1); if (estado == Est::congelado) dano *= 1.15;
-	if (h.de->furioso) dano *= R.furiaDano;
-	if (leveRajada && cfg.resistencia && estado != Est::defesa) { dano *= cfg.resistencia; if (vida > dano) { vida -= dano; h.de->stats.dano += dano; tCombo = 0.6; fx(Fx::Impacto, p, 0.1, 0, "#ffffff"); jogo.saida.tocar("defesa"); return Deu::acertou; } }
+	double dano = h.dano * h.de->multDano * (h.de->transformado() && !h.poder ? R.transDano : 1); if (estado == Est::congelado) dano *= 1.15;
+	if (h.de->furioso && !h.poder) dano *= R.furiaDano;
+	if (leveRajada && cfg.resistencia && estado != Est::defesa) { if (vida > dano) { vida -= dano; h.de->stats.dano += dano; tCombo = 0.6; fx(Fx::Impacto, p, 0.1, 0, "#ffffff"); jogo.saida.tocar("defesa"); return Deu::acertou; } }
 	// golpe alto ou baixo carregado só para na guarda do mesmo lado
 	if (estado == Est::defesa && (!h.quebra || (h.altura && h.altura == altGuarda)))
 	{
