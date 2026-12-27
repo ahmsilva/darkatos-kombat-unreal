@@ -436,6 +436,8 @@ public:
 	Pedra* pedraEm(const V& p, double folga = 0.4);
 	/** quantos metros p está para dentro da pedra; negativo: fora */
 	double fundoNaPedra(const Pedra& q, const V& p) const;
+	/** de 0 a 1: quanto do caminho reto até `ate` fica livre de pedra, passando a pelo menos `folga` metros dela */
+	double livreAte(const V& de, const V& ate, double folga) const;
 	/** onde alguém em p pisaria: 0 é a terra. Sobe degraus de até 70 cm; parede não conta */
 	double pisoEm(const V& p) const;
 	/** a pedra que um tiro acertou de verdade, contando os buracos que ela já tem */

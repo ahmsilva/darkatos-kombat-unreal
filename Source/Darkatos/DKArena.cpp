@@ -108,7 +108,7 @@ void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 
 void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 {
-	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco; for (const FVista& V : Vistas) if (V.PC) V.PC->HiddenPrimitiveComponents.Reset();
+	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco;
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
 	Trocas.SetNum(Pedras.Num());
 	for (int32 i = 0; i < Pedras.Num(); i++)
@@ -117,10 +117,10 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 		if (bVe)
 		{
 			const FVector2D M(Q.x * 100, Q.z * 100); bVe = !(P.cena && P.cena->tampa(Q));
-			for (const FVista& V : Vistas) // o que fica entre a câmera e o lutador some; na tela dividida, só na metade dele
+			if (P.cena) for (const FVista& V : Vistas) // só nas cenas, em que a câmera tem lugar marcado, o que fica na frente dela some; na luta é a câmera que desvia (FDKCamera)
 			{
 				const FVector2D C(V.Camera), D = FVector2D(V.Foco) - C; const double T = FMath::Clamp(FVector2D::DotProduct(M - C, D) / FMath::Max(D.SizeSquared(), 1.0), 0.0, 1.0);
-				if (FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(V.Camera.Z, V.Foco.Z, T) < Q.h * 100 + (V.Foco.Z > Q.h * 100 - 60 ? -60 : 80)) { if (bDuas && V.PC) V.PC->HiddenPrimitiveComponents.Add(T2 ? T2 : static_cast<UPrimitiveComponent*>(Pedras[i])); else bVe = false; }
+				if (FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(V.Camera.Z, V.Foco.Z, T) < Q.h * 100 + (V.Foco.Z > Q.h * 100 - 60 ? -60 : 80)) bVe = false;
 			}
 			if (const FVector L = Pedras[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) Pedras[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
 		}

@@ -1,5 +1,5 @@
 #pragma once
-// O movimento feito à mão: junta as poses de Content/Dados/movimentos.json, as passadas capturadas e as molas do voo numa pose só por quadro.
+// O movimento feito à mão: junta as poses de Content/Dados/movimentos.json, as passadas e as reações capturadas e as molas do voo numa pose só por quadro.
 // Não há troca seca de clipe: toda passagem herda a posição e a velocidade de antes, e o voo é uma mistura contínua das poses conforme
 // a velocidade, a aceleração e a curva.
 #include "CoreMinimal.h"
@@ -15,6 +15,13 @@ struct FDKSequencia
 	FDKPose Em(float T) const;
 };
 
+/** captura de gente de verdade somada à pose: só a diferença, 30 quadros por segundo. Fora do tempo dela não muda nada */
+struct FDKReacao
+{
+	TArray<FDKPose> Quadros;
+	FDKPose Em(float T) const;
+};
+
 /** o que está no disco, lido uma vez */
 struct FDKAcervo
 {
@@ -23,6 +30,9 @@ struct FDKAcervo
 	bool Tem(const FString& Nome) const { return Poses.Contains(Nome); }
 	const FDKSequencia* Seq(const FString& Nome) const { return Seqs.Find(Nome); }
 	const FDKSequencia* Golpe(const FString& Id) const { return Golpes.Find(Id); }
+	/** as capturas de reacoes.json, e quais servem para cada dor (dor_rosto, dor_cabeca, dor_corpo, dor_perna, costas) */
+	const FDKReacao* Reacao(const FString& Nome) const { return Reacoes.Find(Nome); }
+	const TArray<FString>* Dores(const FString& Dor) const { return QuaisDores.Find(Dor); }
 	/** um quadro da passada; Fase de 0 a 1. Lado: 0 frente, 1 frente-direita ... 7 frente-esquerda */
 	FDKPose Passada(int32 Tipo, int32 Lado, float Fase) const;
 	enum { Andando, Trotando, Correndo };
@@ -30,7 +40,7 @@ struct FDKAcervo
 	int32 Faltando = 0;
 private:
 	struct FPassada { float Avanca = 300.f; TArray<FDKPose> Quadros; };
-	mutable TMap<FString, FDKPose> Poses; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8];
+	mutable TMap<FString, FDKPose> Poses; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8]; TMap<FString, FDKReacao> Reacoes; TMap<FString, TArray<FString>> QuaisDores;
 	void Ler();
 };
 

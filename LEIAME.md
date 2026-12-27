@@ -80,7 +80,7 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/DKPalco.cpp` | Os lutadores em 3D do menu e da escolha, e os retratos |
 | `Source/Darkatos/DKEntrada.cpp`, `DKAjustes.cpp` | Teclado, mouse e controles; o que fica guardado de um dia para o outro |
 | `Source/Darkatos/DKSom.cpp`, `DKMusica.cpp` | Sons e falas; mesa de som e qual música toca em cada momento |
-| `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp` | Câmera e placar |
+| `Source/Darkatos/DKCamera.cpp`, `DKPlacar.cpp` | Câmera e placar. Na luta as pedras nunca somem: a câmera dá a volta ou chega mais perto (`Partida::livreAte` diz até onde o caminho está livre). Só nas cenas, em que ela tem lugar marcado, a pedra da frente some (`ADKArena::Atualizar`) |
 | `Source/Darkatos/Regras/Torre.cpp` | As três torres e o chefão |
 | `Content/Fontes/` | As letras do jogo e as licenças delas |
 | `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Mostra a pose à mão ou o clipe da cena, pano da capa e fita da lâmina |
@@ -104,6 +104,7 @@ Na luta nada é clipe gravado. Uma pose é uma lista curta de ângulos (quanto o
 
 - **Voo:** a pose sai da velocidade, da aceleração e da curva, com uma mola por ângulo: o quadril responde primeiro, braços e pernas chegam depois. Há pairar, seis direções, arrancada (encolhe e estica), cruzeiro, turbo, freada e procura do chão. No voo rápido a cabeça vai na frente e o corpo se inclina para dentro da curva. De lado e de ré ninguém vira as costas: valem as poses `veloz_lado_<nome>` e `veloz_tras_<nome>`, e o corpo continua encarando o rival.
 - **Chão:** as passadas (andar, trotar e correr, oito direções) vêm de `Content/Dados/passadas.json`, tirado das animações que acompanham o Unreal por `Ferramentas/animar/capturas.py` e `capturas.mjs`. Parado, cada pé fica preso no lugar e só muda dando um passo.
+- **Reações e pouso:** ao apanhar, a pose `dor_…` é só o instante do impacto; quem leva o corpo dali até a guarda é uma captura de `Content/Dados/reacoes.json`, sorteada entre as que servem para aquele lugar do corpo (`costas` para quem leva por trás). O pouso comum também é captura (`Aterrissa`). São diferenças somadas à guarda de cada lutador, então o Boris reage com a mão na bainha. Exagero demais ou de menos: mude o `ganho` da captura no JSON, sem compilar. O arquivo sai de `capturas.py` e `reacoes.mjs`; a conta das juntas, comum às passadas, está em `juntas.mjs`.
 - **Golpes:** em `golpes`, o tempo 1 é o impacto e 2 é o fim, com os números de `golpes.json`; mudou lá, o movimento acompanha. O quanto passa do ponto e a volta à guarda saem sozinhos.
 - **Trocas:** todo movimento novo herda a posição e a velocidade do anterior.
 

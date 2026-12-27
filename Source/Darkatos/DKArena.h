@@ -27,8 +27,8 @@ public:
 	void Reiniciar();
 	/** mancha de terra revirada no chão; Onde em centímetros, Raio em metros */
 	void Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor);
-	/** some com as pedras quebradas e com as que ficam entre a câmera e o lutador; o céu acompanha quem luta */
-	struct FVista { FVector Camera, Foco; class APlayerController* PC = nullptr; };
+	/** some com as pedras quebradas e, só nas cenas, com as que ficam na frente da câmera; o céu acompanha quem luta */
+	struct FVista { FVector Camera, Foco; };
 	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);

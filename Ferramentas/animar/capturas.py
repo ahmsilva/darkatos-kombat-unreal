@@ -1,4 +1,4 @@
-"""Tira das animações que vêm com o Unreal (o boneco Manny) o lugar de cada junta, quadro a quadro, para capturas.mjs virar poses nossas.
+"""Tira das animações que vêm com o Unreal (o boneco Manny) o lugar de cada junta, quadro a quadro, para capturas.mjs (passadas) e reacoes.mjs (reações a golpe e pouso) virarem poses nossas.
 Uso, com um projeto vazio que tenha em Content/Characters/Mannequins as pastas Meshes e Anims de Templates/TemplateResources/High/Characters e o plugin MoverExamples ligado:
   UnrealEditor-Cmd.exe <projeto> -run=pythonscript -script="<este arquivo> <saida.json>" -unattended
 """
@@ -15,6 +15,7 @@ QUAIS |= {'Corrida': M + 'MM_Run_Fwd', 'Parado': A + 'MM_Idle', 'Voo': M + 'MM_F
 QUAIS |= {f'Arranca_{d}': f'{M}MM_Dash_{d}' for d in ('Forward', 'Backward', 'Left', 'Right')}
 QUAIS |= {f'Soco_{i}': f'{A}Attack/MM_Attack_0{i}' for i in (1, 2, 3)}
 QUAIS |= {'Soco_Carregado': A + 'Attack/MM_ChargedAttack', 'Aterrissa': A + 'Jump/MM_Land'}
+QUAIS |= {f'Dor_{d}': f'/Game/Characters/Mannequins/Anims/Rifle/HitReact/MM_HitReact_{d}' for d in ('Back_Med_01', 'Front_Hvy_01', 'Front_Lgt_01', 'Front_Lgt_02', 'Front_Lgt_03', 'Front_Lgt_04', 'Front_Med_01', 'Front_Med_02')}
 OSSOS = ['pelvis', 'spine_01', 'spine_03', 'spine_05', 'neck_01', 'head'] + [f'{o}_{l}' for l in 'rl' for o in ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot', 'ball')]
 X = unreal.AnimPoseExtensions
 MUNDO = unreal.AnimPoseSpaces.WORLD

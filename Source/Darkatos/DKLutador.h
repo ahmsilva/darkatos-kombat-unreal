@@ -105,7 +105,7 @@ private:
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
-	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo");
+	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo"), Captura; float PousoForca = 1.f; bool bCostas = false; // Captura: a de reacoes.json que toca nesta dor
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;
 	const void* GolpeVisto = nullptr;
 	// agarrado: quanto o corpo saiu do lugar das regras para ficar na mão do outro, em centímetros; Massa: o peso que pende da mão, a partir de quem segura

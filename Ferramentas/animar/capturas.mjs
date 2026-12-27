@@ -1,24 +1,8 @@
 // Transforma as juntas do boneco Manny (capturas.py) nos ângulos da FDKPose e guarda um ciclo de cada andar em Content/Dados/passadas.json.
 // Uso: node capturas.mjs <capturas.json> <saida.json>
 import fs from 'node:fs';
-const [, , ENTRA, SAI] = process.argv, { ossos, repouso, clipes } = JSON.parse(fs.readFileSync(ENTRA)), I = Object.fromEntries(ossos.map((o, i) => [o, i])), G = 180 / Math.PI;
-const p = (f, o) => f[I[o]].slice(0, 3), r = (f, o) => f[I[o]].slice(3), sub = (a, b) => a.map((v, i) => v - b[i]), tam = (a) => Math.hypot(...a), un = (a) => a.map((v) => v / tam(a));
-const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
-const inv = (q) => [-q[0], -q[1], -q[2], q[3]], gira = (q, v) => mul(mul(q, [...v, 0]), inv(q)).slice(0, 3), eixo = (e, g) => { const s = Math.sin(g / 2); return [e === 0 ? s : 0, e === 1 ? s : 0, e === 2 ? s : 0, Math.cos(g / 2)]; };
-const desde = (f, o) => mul(r(f, o), inv(r(repouso, o))); // giro a partir do repouso
-/** giro = Gz(gira) Gx(-frente) Gy(-lado) */
-const corpo = (q) => { const y = gira(q, [0, 1, 0]), x = gira(q, [1, 0, 0]), z = gira(q, [0, 0, 1]); return { f: -Math.asin(Math.max(-1, Math.min(1, y[2]))) * G, g: Math.atan2(-y[0], y[1]) * G, l: Math.atan2(x[2], z[2]) * G }; };
-const PERNA = 82, dele = tam(sub(p(repouso, 'calf_r'), p(repouso, 'thigh_r'))) + tam(sub(p(repouso, 'foot_r'), p(repouso, 'calf_r'))), ESC = PERNA / dele, chaoPe = p(repouso, 'foot_r')[2];
-function pose(f) {
-  const q = desde(f, 'pelvis'), t = desde(f, 'spine_05'), P = p(f, 'pelvis'), P0 = p(repouso, 'pelvis'), a = corpo(q), b = corpo(mul(inv(q), t)), s = { q: [-P[0] * ESC, P[1] * ESC, (P[2] - P0[2]) * ESC, a.f, a.g, a.l], t: [b.f, b.g, b.l] };
-  for (const l of 'de') {
-    const m = l === 'd' ? '_r' : '_l', S = l === 'd' ? -1 : 1, d = gira(inv(t), un(sub(p(f, 'lowerarm' + m), p(f, 'upperarm' + m)))), ba = Math.asin(Math.max(-1, Math.min(1, S * d[0]))), bf = Math.atan2(d[1], -d[2]);
-    let e = gira(inv(t), un(sub(p(f, 'hand' + m), p(f, 'lowerarm' + m)))); e = gira(eixo(1, S * ba), gira(eixo(0, -bf), e));
-    s['b' + l] = [bf * G, ba * G, S * Math.atan2(-e[0], e[1]) * G, Math.acos(Math.max(-1, Math.min(1, -e[2]))) * G];
-    const pe = p(f, 'foot' + m), w = desde(f, 'foot' + m), x = gira(w, [1, 0, 0]), y = gira(w, [0, 1, 0]), g = Math.atan2(x[1], x[0]); s['i' + l] = [S * pe[0] * ESC, pe[1] * ESC, (pe[2] - chaoPe) * ESC, -S * g * G, Math.atan2(-y[2], y[1] * Math.cos(g) - y[0] * Math.sin(g)) * G]; // pelo eixo do lado: com o pé em pé na ponta, a frente dele não diz para onde vira
-  }
-  return s;
-}
+import { juntas, sub } from './juntas.mjs';
+const [, , ENTRA, SAI] = process.argv, dados = JSON.parse(fs.readFileSync(ENTRA)), { clipes } = dados, { p, pose, ESC } = juntas(dados);
 const N = 32, sai = { _leia: 'Um ciclo de cada andar, tirado das animações que vêm com o Unreal por Ferramentas/animar/capturas.py e .mjs. Cada quadro: quadril[x,y,z,frente,gira,lado], tronco[3], braço direito[4], pé direito[5], braço esquerdo[4], pé esquerdo[5]. O ciclo começa com o pé direito pousando', passadas: {} };
 for (const [nome, c] of Object.entries(clipes)) {
   if (!/^(Trote|Passo|Corrida)/.test(nome)) continue;

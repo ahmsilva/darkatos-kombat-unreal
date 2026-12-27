@@ -9,8 +9,8 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	const dk::Lutador &a = *P.l[Quem], &b = *P.l[1 - Quem]; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[Quem];
 	if (bCena && !P.cena) { bCena = false; Soltar(); }
 	const dk::Lutador* Tr = P.cena || P.fase != dk::Fase::luta ? nullptr : a.estado == dk::Est::transformando && a.corpo ? &a : b.estado == dk::Est::transformando && b.corpo ? &b : nullptr; if (!Tr && Plano) { Plano = 0; Soltar(); }
-	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta;
-	if (P.cena && !P.cena->final && P.cena->relogio <= 0.0 && bPronta) { qPos = Pos; qOlha = Olha; fov = Fov; } // o golpe que abre a cena para a imagem antes de ela dizer onde filma: até lá, a câmera espera
+	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta, bNele = false; dk::V Alvo; // Alvo: quem a câmera não pode perder atrás de uma pedra
+	if (P.cena && !P.cena->final && P.cena->relogio <= 0.0 && bPronta) { qPos = Pos; qOlha = Olha; fov = Fov; Alvo.set(A.x, A.y + 1.45, A.z); bNele = true; } // o golpe que abre a cena para a imagem antes de ela dizer onde filma: até lá, a câmera espera
 	else if (P.cena) // a cena diz onde a câmera fica
 	{
 		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
@@ -50,21 +50,46 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		const double atras = 4.3 + perto * 1.1 - FMath::Abs(inc) * 0.9, ld = (0.95 + perto * 1.9) * (bDividida ? 0.62 : 1.0);
 		qPos.set(A.x - fx * atras - fz * ld, FMath::Max(0.35, A.y + 2.15 - inc * 4.2 + Alto), A.z - fz * atras + fx * ld);
 		const double m = FMath::Min(dist, 16.0) * 0.5 / dist; qOlha.set(A.x + dx * m, A.y + 1.15 + dy * m, A.z + dz * m);
+		if (a.chao() > 0) qPos.y = FMath::Max(qPos.y, a.chao() + 0.9); // no alto de uma pedra, a câmera não desce para dentro dela
 		if (a.dashing) fov = bDividida ? 73 : 68;
 		if (a.vel.tam2() > 400) k = 20;
 		if (a.raio && a.raio->fogo) { qPos.x -= fx * 1.4 + fz * 1.1; qPos.z -= fz * 1.4 - fx * 1.1; qPos.y += 0.5; fov = 64; }
-		if (P.troca.ativo) { const double z = 5.4 - 0.18 * P.troca.passo; qPos.set((A.x + B.x) / 2 - fz * z - fx * 0.5, FMath::Max(0.6, (A.y + B.y) / 2 + 1.5), (A.z + B.z) / 2 + fx * z - fz * 0.5); qOlha.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 0.75, (A.z + B.z) / 2); fov = 52; k = 11; } // de lado, bem perto, atrás dos dois quando mudam de lugar
-		else if (P.choque.ativo) { const double l = FMath::Min(dist * 0.75 + 5, 40.0); qPos.set(A.x + dx * 0.4 - fz * l, FMath::Max(1.0, (A.y + B.y) / 2 + 3 + l * 0.12), A.z + dz * 0.4 + fx * l); qOlha.set(A.x + dx / 2, A.y + dy / 2 + 1, A.z + dz / 2); k = 5; }
+		Alvo.set(A.x, A.y + 1.45, A.z); bNele = true;
+		if (P.troca.ativo) // de lado, bem perto, atrás dos dois quando mudam de lugar; se uma pedra tapa, filma do outro lado
+		{
+			const double z = 5.4 - 0.18 * P.troca.passo; Alvo.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 1.2, (A.z + B.z) / 2);
+			auto Filma = [&](double s) { return dk::V(Alvo.x - fz * z * s - fx * 0.5, FMath::Max(0.6, (A.y + B.y) / 2 + 1.5), Alvo.z + fx * z * s - fz * 0.5); };
+			qPos = Filma(P.livreAte(Alvo, Filma(1), 0.3) < 1 && P.livreAte(Alvo, Filma(-1), 0.3) >= 1 ? -1 : 1); qOlha.set(Alvo.x, Alvo.y - 0.45, Alvo.z); fov = 52; k = 11;
+		}
+		else if (P.choque.ativo)
+		{
+			const double l = FMath::Min(dist * 0.75 + 5, 40.0); auto Filma = [&](int32 i) { const double s = i % 2 ? 1 : -1; return dk::V(A.x + dx * 0.4 - fz * l * s, FMath::Max(1.0, (A.y + B.y) / 2 + 3 + l * 0.12) + (i - 1) / 2 * 7.0, A.z + dz * 0.4 + fx * l * s); };
+			if (!Choque) for (Choque = 1; Choque < 6; Choque++) if (const dk::V F = Filma(Choque); P.livreAte(A + dk::V(0, 1.4, 0), F, 0.3) >= 1 && P.livreAte(B + dk::V(0, 1.4, 0), F, 0.3) >= 1) break; // o primeiro lugar, dos dois lados e cada vez mais alto, de onde se veem os dois
+			qPos = Filma(Choque); qOlha.set(A.x + dx / 2, A.y + dy / 2 + 1, A.z + dz / 2); k = 5;
+		}
 		else if (((a.raio && !a.raio->fogo) || (a.estado == dk::Est::especial && a.t < 0.78)) && !P.op.demo) { if (!bClose) corte = bClose = true; if (a.cfg.olhos && a.raio) // o calor nasce em volta dos olhos: a câmera chega no rosto
 			{
 				const double h = a.cfg.altura, z = 1.9 - a.t * 0.75; qPos.set(A.x + fx * z + fz * -0.75, A.y + h * 0.76, A.z + fz * z + fx * 0.75); qOlha.set(A.x + fx * 0.12, A.y + h * 0.78, A.z + fz * 0.12); fov = 42;
 			}
 			else { const double z = 3.1 - a.t * 0.8; qPos.set(A.x + fx * z + fz * -1.5, A.y + 1.25, A.z + fz * z + fx * 1.5); qOlha.set(A.x, A.y + 1.2, A.z); fov = 50; } }
 		else if (bClose) { bClose = false; corte = true; }
+		if (!P.choque.ativo) Choque = 0;
+		if (!P.choque.ativo && !P.troca.ativo && !bClose) // pedra atrás dele: dá a volta até um lado de onde se veja o lutador
+		{
+			auto Gira = [&](double g) { const double x = qPos.x - A.x, z = qPos.z - A.z; return dk::V(A.x + x * cos(g) - z * sin(g), qPos.y, A.z + x * sin(g) + z * cos(g)); };
+			const double l = (qPos - Alvo).tam(); double Melhor = 1e9, Vai = 0;
+			for (const double g : { 0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.5, -1.5 }) if (const double c = FMath::Max(0.0, 3.4 - P.livreAte(Alvo, Gira(g), 0.6) * l) * 1.6 + FMath::Abs(g) * 0.9 - (g * QuerGiro > 0 || g == QuerGiro ? 0.3 : 0.0); c < Melhor) { Melhor = c; Vai = g; } // prefere o lado em que já está, para não ficar trocando
+			QuerGiro = Vai; const bool bAperto = P.livreAte(Alvo, Gira(GiroPedra), 0.3) * l < 1.4; GiroPedra += (QuerGiro - GiroPedra) * (corte ? 1 : 1 - exp(-Dt * (bAperto ? 14.0 : 5.0)));
+			if (FMath::Abs(GiroPedra) > 0.002) { qPos = Gira(GiroPedra); qOlha.rumo(dk::V(A.x, A.y + 1.15, A.z), FMath::Min(0.6, FMath::Abs(GiroPedra) * 0.45)); }
+		}
 	}
+	const bool bPedras = !P.cena || (!P.cena->final && P.cena->relogio <= 0.0), bSolta = !P.choque.ativo || !bNele; if (!bNele) Alvo = qOlha; // nas cenas é a pedra que sai da frente (ADKArena::Atualizar)
+	if (bPedras && !corte && (Pos - qPos).tam() > 6 && P.livreAte(qPos, Pos, 0.2) < 1) corte = true; // muito longe, com pedra no caminho: pula em vez de atravessar
 	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
 	if (!P.pedraEm(Pos, 0.2)) Pos.y = FMath::Max(0.3, Pos.y);
-	if (Quem == 0) P.camera = Pos; TTremor += Dt; const double t = P.tremor * 0.35; dk::V C = Pos;
+	dk::V C = Pos;
+	if (bPedras && bSolta) { const double Ate = P.livreAte(Alvo, Pos, 0.3); Livre = corte ? Ate : FMath::Min(Ate, Livre + (Ate - Livre) * (1 - exp(-Dt * 4.0))); C = Alvo + (Pos - Alvo) * Livre; } else Livre = 1; // chega para a frente da pedra na hora e recua devagar
+	if (Quem == 0) P.camera = C; TTremor += Dt; const double t = P.tremor * 0.35;
 	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;
 	if (P.gelo > 0.1 && !P.cena) fov -= 7; // nos golpes fortes a câmera entra no impacto
 	Fov += (fov - Fov) * (corte ? 1 : 1 - exp(-Dt * 7.0));

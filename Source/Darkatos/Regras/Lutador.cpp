@@ -336,21 +336,14 @@ void Lutador::concentrar()
 	if (passou(0.17)) { jogo.saida.tocar("campo_mao"); fx(Fx::PoRasteiro, pos, 2.6, 0.8, "#a98663"); fx(Fx::Marca, pos, 1.2); tremor(0.3); } // a palma encosta
 	if (t > 0.17) tremor(0.05 + 0.1 * cheio);
 }
-/** o Raff junta energia encolhido, estoura aos berros e continua soltando ondas enquanto a barra enche. O corpo está em ki_raff; os raios e as pedras, em ADKLutador::Energia */
+/** o Raff junta energia encolhido e estoura uma vez só; daí até soltar o botão ele fica firme e o ki corre para dentro dele. O corpo está em ki_raff_abre; o ki, os raios e as pedras, em ADKLutador::Energia */
 void Lutador::explodirKi(double dt)
 {
-	constexpr double ABRE = 0.26, CADA = 0.8; const double cheio = ki / jogo.R.ki; const char* cr = cfg.corRaio.c_str(); const bool chao = !noAr();
+	constexpr double ABRE = 0.26; const double cheio = ki / jogo.R.ki; const char* cr = cfg.corRaio.c_str(); const bool chao = !noAr();
 	if (t < ABRE) { aura = 0.3; tremor(0.12 * t / ABRE); return; } // prende a energia: a aura só abre no estouro
-	tremor(0.05 + 0.13 * cheio);
-	if (t - dt < ABRE)
-	{
-		jogo.saida.tocar("barreira_forte"); tremor(0.8); fx(Fx::Onda, meio(), 5.5, 0.4, cr); fx(Fx::Onda, meio(), 3.2, 0.28, "#ffffff"); fx(Fx::Faiscas, meio(), 1.6, 7, cr);
-		if (chao) { fx(Fx::PoRasteiro, pos, 7, 1, "#a98663"); fx(Fx::Pedra, pos, 0.8, 14); fx(Fx::Marca, pos, 2.2); }
-		return;
-	}
-	const double h = t - ABRE; if (std::floor(h / CADA) == std::floor((h - dt) / CADA)) return;
-	jogo.saida.tocar("flash_maos"); tremor(0.3 + 0.25 * cheio); fx(Fx::Onda, meio(), 3 + 2.5 * cheio, 0.38, cr); fx(Fx::Faiscas, meio(), 1.4, 4, cr);
-	if (chao) { fx(Fx::PoRasteiro, pos, 4 + 2 * cheio, 0.8, "#a98663"); fx(Fx::Pedra, pos, 0.6, 6); }
+	tremor(0.04 + 0.08 * cheio); if (t - dt >= ABRE) return;
+	jogo.saida.tocar("barreira_forte"); tremor(0.8); fx(Fx::Onda, meio(), 5.5, 0.4, cr); fx(Fx::Onda, meio(), 3.2, 0.28, "#ffffff"); fx(Fx::Faiscas, meio(), 1.6, 7, cr);
+	if (chao) { fx(Fx::PoRasteiro, pos, 7, 1, "#a98663"); fx(Fx::Pedra, pos, 0.8, 14); fx(Fx::Marca, pos, 2.2); }
 }
 void Lutador::largarConcentracao()
 {

@@ -140,6 +140,17 @@ double Partida::fundoNaPedra(const Pedra& q, const V& p) const
 {
 	const V l(p.x - q.x, p.y, p.z - q.z); if (q.rocha) return q.rocha->campo(l); if (q.forma) return q.forma->campo(l); return std::fmin(q.r - hipo(l.x, l.z), q.h - p.y);
 }
+double Partida::livreAte(const V& de, const V& ate, double folga) const
+{
+	const V d = ate - de; const double l = d.tam(), h2 = std::fmax(1e-9, d.x * d.x + d.z * d.z); if (l < 1e-6) return 1; double livre = l;
+	for (const Pedra& q : pedras)
+	{
+		if (!q.viva) continue; const double u = std::fmin(1.0, std::fmax(0.0, ((q.x - de.x) * d.x + (q.z - de.z) * d.z) / h2)); if (hipo(de.x + d.x * u - q.x, de.z + d.z * u - q.z) > (q.forma ? q.forma->rmax : q.r) + folga) continue;
+		bool fora = false; for (double s = 0; s < livre; s += 0.12) // quem está encostado na pedra começa com menos folga
+			if (fundoNaPedra(q, de + d * (s / l)) <= -std::fmin(folga, 0.1 + s * 0.5)) fora = true; else if (fora) { livre = s; break; }
+	}
+	return livre / l;
+}
 double Partida::pisoEm(const V& p) const
 {
 	double piso = 0;

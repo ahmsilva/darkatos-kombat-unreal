@@ -55,6 +55,12 @@ FDKPose FDKSequencia::Em(float T) const
 	S.Limita(); return S;
 }
 
+FDKPose FDKReacao::Em(float T) const
+{
+	FDKPose S; const float x = T * 30.f; const int32 i = FMath::FloorToInt32(x); if (i < 0 || i + 1 >= Quadros.Num()) return S;
+	S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); return S;
+}
+
 const FDKAcervo& FDKAcervo::Pegar() { static FDKAcervo A; static bool bLido = false; if (!bLido) { bLido = true; A.Ler(); } return A; }
 
 const FDKPose& FDKAcervo::Pose(const FString& Nome) const
@@ -143,6 +149,26 @@ void FDKAcervo::Ler()
 			for (int32 s = 0; s < 2; s++) { const int32 b = 9 + s * 9, o = s * PorLado; for (int32 i = 0; i < 4; i++) P[BracoFrente + o + i] = N0(b + i); P[Planta + o] = 1.f; for (int32 i = 0; i < 5; i++) P[PlantaX + o + i] = N0(b + 4 + i); }
 			X.Quadros.Add(P);
 		}
+	}
+	// reações: cada quadro é uma diferença, na ordem quadril, tronco, cabeça e, de cada lado, ombro, braço e pé
+	const TSharedPtr<FJsonObject> Re = Json(TEXT("reacoes.json")); if (!Re) { Faltando++; return; }
+	static const int32 Lugar[11] = { OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta }, Parte[11] = { 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5 };
+	for (const auto& Par : Re->GetObjectField(TEXT("capturas"))->Values)
+	{
+		const TSharedPtr<FJsonObject> O = Par.Value->AsObject(); float Ganho[6]; const TArray<TSharedPtr<FJsonValue>>& Ga = O->GetArrayField(TEXT("ganho")); for (int32 i = 0; i < 6; i++) Ganho[i] = Ga.IsValidIndex(i) ? static_cast<float>(Ga[i]->AsNumber()) : 1.f;
+		FDKReacao R; for (const TSharedPtr<FJsonValue>& Q : O->GetArrayField(TEXT("quadros")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& V = Q->AsArray(); if (V.Num() < 34) { Faltando++; break; } FDKPose P;
+			for (int32 i = 0; i < 12; i++) P[QuadrilX + (i < 6 ? i : i - 6 + TroncoFrente)] = V[i]->AsNumber() * Ganho[i < 6 ? 0 : i < 9 ? 1 : 2];
+			for (int32 l = 0; l < 2; l++) for (int32 i = 0; i < 11; i++) P[Lugar[i] + l * PorLado] = V[12 + l * 11 + i]->AsNumber() * Ganho[Parte[i]];
+			R.Quadros.Add(P);
+		}
+		Reacoes.Add(FString(Par.Key), R);
+	}
+	for (const auto& Par : Re->GetObjectField(TEXT("dor"))->Values)
+	{
+		TArray<FString>& L = QuaisDores.Add(FString(Par.Key));
+		for (const TSharedPtr<FJsonValue>& N : Par.Value->AsArray()) { if (Reacoes.Contains(N->AsString())) L.Add(N->AsString()); else { Faltando++; UE_LOG(LogTemp, Error, TEXT("Falta a captura %s em reacoes.json"), *N->AsString()); } }
 	}
 }
 
