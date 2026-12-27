@@ -59,6 +59,4 @@ float3 desloc = movVento + movKi;
 float limite = lerp(3.0, 6.0, kiCurva);
 float mag = length(desloc);
 if (mag > limite) desloc *= limite / mag;
-float mBoca = smoothstep(150.2, 151.8, z) * (1.0 - smoothstep(153.6, 154.8, z)) * smoothstep(4.8, 6.4, Antes.y) * (1.0 - smoothstep(2.6, 4.5, ax));
-float mRaiva = smoothstep(160.2, 161.0, z) * (1.0 - smoothstep(162.0, 162.8, z)) * smoothstep(6.0, 7.2, Antes.y) * (1.0 - smoothstep(1.2, 3.0, ax));
-return desloc * peso + float3(0.0, 0.0, -1.3 * saturate(Boca) * mBoca - 0.35 * saturate(Raiva) * mRaiva);
+return desloc * peso + float3(0.0, 0.0, 0.0) * (Boca + Raiva);
