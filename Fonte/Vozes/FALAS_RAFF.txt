@@ -1,0 +1,55 @@
+# Falas do Raff, e as dos outros contra ele, aprovadas pelo André em 27/12/2026. Ainda sem gravação.
+# Uma por linha: nome do arquivo .wav nesta pasta | como dizer | texto. Os textos de raff_entrada* estão também em Partida.cpp e o de raff_final em Cena.h: mudou num, mude no outro.
+raff_entrada_dedos|começa baixo, termina gritando|Esse sorriso calmo... EU VOU ARRANCAR!
+raff_entrada_marcao|grito|CALA A BOCA, MARCÃO!
+raff_entrada_boris|começa baixo, termina gritando|Pode vir com a espada. EU QUEBRO ELA E VOCÊ!
+raff_entrada_raff|grito|SÓ VAI SOBRAR UM!
+raff_entrada|desprezo, depois grito; contra o Darkatos|Sombra? EU TE RASGO NO MEIO!
+raff_ataque_1|grito curto|RÁ!
+raff_ataque_2|rosnado curto|GRÁ!
+raff_ataque_3|grito curto|MORRE!
+raff_forte_1|grito|SAI DA FRENTE!
+raff_forte_2|grito|QUEBRA!
+raff_rajadas|grito|ENGOLE ISSO!
+raff_ki|força crescendo|TÁ... SUBINDOOO!
+raff_raio_carga|baixo, ameaça; curto, a próxima emenda nela|Nem corre...
+raff_raio_fogo|berro longo|SOOOOME!
+raff_habilidade|grito|VEM CÁ!
+raff_habilidade_acerto|grito|COME TERRA!
+raff_contra|grito|MINHA VEZ!
+raff_dano_1|gemido de raiva|Grr!
+raff_dano_2|gemido curto|Ngh!
+raff_dano_3|gemido curto|Argh!
+raff_dano_forte_1|urro de dor|GRAAAAH!
+raff_dano_forte_2|grito de raiva|VOCÊ VAI PAGAR!
+raff_vinganca|berro longo; vale para a Fúria e para a Vingança|CHEGAAAA!
+raff_vida_baixa|grito ofegante|AGORA EU FIQUEI COM RAIVA!
+raff_provocacao_1|grito|LEVANTA! EU NÃO TERMINEI!
+raff_provocacao_2|grito, deboche|JÁ QUEBROU?!
+raff_provocacao_dedos|grito, deboche|CADÊ O HERÓI?!
+raff_provocacao_marcao|grito|RI AGORA, MARCÃO! RI!
+raff_provocacao_boris|grito, deboche|PEGA A ESPADA! EU QUEBRO DE NOVO!
+raff_provocacao_raff|grito|LEVANTA, CÓPIA!
+raff_especial_inicio|grito|NÃO VAI SOBRAR NADA!
+raff_especial_acerto|grito, esforço; até 3 s|PEGUEI VOCÊ! PRO CHÃO!
+raff_especial_grito|berro longo; até 2 s|DESAPAREEEECE!
+raff_especial_fim|gargalhando; até 1,8 s|VIROU PÓ!
+raff_final|começa baixo, termina gritando|Uma galáxia inteira... E EU AINDA TÔ COM RAIVA!
+raff_vitoria_1|gargalhando|MAIS UM! TRAZ MAIS UM!
+raff_vitoria_2|grito, desprezo|FRACO! TODOS FRACOS!
+raff_vitoria_dedos|grito|HOMEM DE AÇO? EU AMASSEI!
+raff_vitoria_marcao|grito|ACABOU A RISADA, MARCÃO!
+raff_vitoria_boris|grito|NEM COM DEZ ESPADAS!
+raff_vitoria_raff|grito|SÓ EXISTE UM RAFF!
+raff_derrota|fraco, sem ar|Eu volto... e te... ESMAGO...
+narrador_raff|locutor|Raff!
+narrador_vence_raff|locutor|Raff vence!
+narrador_ult_raff|locutor, solene|Galáxia Apagada!
+dedos_entrada_raff|calmo|Calma, Raff. Ninguém precisa se machucar hoje.
+dedos_provocacao_raff|calmo|Respira, Raff. Já passou.
+dedos_vitoria_raff|calmo|Descansa, Raff. A raiva passa.
+marcao_entrada_raff|deboche|Tamanho não é documento, Raff. Ajoelha!
+marcao_provocacao_raff|deboche|Caiu, grandão? Fez até buraco!
+marcao_vitoria_raff|deboche|Quanto maior, mais bonito o tombo!
+boris_provocacao_raff|frio|Grande demais pra errar.
+boris_vitoria_raff|frio|Força sem direção é só barulho.

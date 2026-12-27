@@ -93,7 +93,7 @@ public:
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
 	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : "tempestade"; }
 	const char* nomeFinal() const { return qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Noite sem Lua"; }
-	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == meteoro ? "Acabou rápido. E eu nem estava com raiva." : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
+	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == meteoro ? "Uma galáxia inteira... E EU AINDA TÔ COM RAIVA!" : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
