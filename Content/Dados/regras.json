@@ -18,6 +18,7 @@
   "raioCarga": 0.75,
   "raioDur": 1.35,
   "raioDano": 242.6,
+  "defesaPassa": 0.3,
   "ultDano": 320,
   "raioVel": 150,
   "desvioKi": 12,

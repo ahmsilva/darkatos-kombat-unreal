@@ -166,7 +166,9 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		{
 			vel *= 0.1; Pancada h; h.poder = true; h.dano = 15; h.dir = d3; h.golpe = true; h.de = this; const Deu r = o.receber(h); muda(Est::livre);
 			if (r == Deu::acertou && !o.derrotado()) jogo.iniciarCena(this, &o);
-			else if (r == Deu::defendeu) { jogo.saida.aviso(o.lado, "BLOQUEOU!"); o.vel = d3; o.vel *= 26; vel = d3; vel *= -8; }
+			else if (r == Deu::defendeu) // a cena não acontece, mas a força do Ultimate ainda passa pela guarda
+			{
+				const double d = std::fmax(0.0, R.ultDano - 15) * R.defesaPassa * multDano; o.vida = std::fmax(1.0, o.vida - d); stats.dano += d; fx(Fx::Explosao, o.meio(), 2.4, 0, cfg.corRaio.c_str()); jogo.saida.tocar("explosao"); tremor(0.8); jogo.congelar(0.1); jogo.saida.aviso(o.lado, "BLOQUEOU!"); o.vel = d3; o.vel *= 26; vel = d3; vel *= -8; }
 			break;
 		}
 		if (t > 1.75) muda(Est::livre);
@@ -704,7 +706,7 @@ void Lutador::congelar(Lutador* de, const V& para)
 {
 	if (derrotado() || invul > 0 || (raio && raio->choque) || e(estado, { Est::caido, Est::arremessado, Est::congelado })) return;
 	if (estado == Est::percepcao) { const V d = desviar(para, 8); fx(Fx::Congela, meio() + d * 1.2, 1, 0, "#d8f7ff", meio() + d * 2.2); return; } // o sopro também vai para o lado
-	if (estado == Est::defesa || cdGelo > 0) { vida = std::fmax(1.0, vida - 12); vel.soma(para, 10); jogo.saida.tocar("defesa"); return; }
+	if (estado == Est::defesa || cdGelo > 0) { vida = std::fmax(1.0, vida - (estado == Est::defesa ? jogo.R.soproDano * jogo.R.defesaPassa * de->multDano : 12)); tCombo = 1.1; vel.soma(para, 10); jogo.saida.tocar("defesa"); return; }
 	const Regras& R = jogo.R; pararRaio(); sopro.reset(); vida = std::fmax(1.0, vida - R.soproDano * de->multDano); tCombo = 1.1; agressor = de; de->stats.dano += R.soproDano * de->multDano; vel = V();
 	muda(Est::congelado); cdGelo = R.geloDur + R.geloDescanso; congelouAgora = true; fx(Fx::Congela, meio(), 1, 0, "#d8f7ff", meio().soma(para, 1)); jogo.saida.tocar("gelo");
 }
@@ -883,7 +885,8 @@ Deu Lutador::receber(Pancada h)
 	// golpe alto ou baixo carregado só para na guarda do mesmo lado
 	if (estado == Est::defesa && (!h.quebra || (h.altura && h.altura == altGuarda)))
 	{
-		dano *= h.tipo == Tipo::raio || h.tipo == Tipo::corte ? 0.35 : 0.18; vida = std::fmax(1.0, vida - dano); vel.soma(h.dir, h.lanca ? 14 : h.tipo == Tipo::raio ? 1.5 : 4); fx(Fx::Impacto, p, 0.1, 0, "#cfe6ff");
+		dano *= R.defesaPassa; vida = std::fmax(1.0, vida - dano); brilhoHit = 0.05; tCombo = 1.1; comboTomado = 0; h.de->stats.dano += dano; // a guarda corta boa parte do dano, nunca tudo; sozinha ela não deixa ninguém ser nocauteado
+		 vel.soma(h.dir, h.lanca ? 14 : h.tipo == Tipo::raio ? 1.5 : 4); fx(Fx::Impacto, p, 0.1, 0, "#cfe6ff");
 		chute ^= 1; nGuarda++; if (h.tipo != Tipo::corte) jogo.saida.tocar(h.golpe && h.de->estado == Est::ataque && h.de->golpe && h.de->golpe->esp ? "esp_aco" : "defesa");
 		return Deu::defendeu;
 	}
