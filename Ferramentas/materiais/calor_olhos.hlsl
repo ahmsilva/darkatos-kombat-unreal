@@ -14,6 +14,7 @@ Brilho = tom * float3(1.5, 0.07, 0.02) * halo + float3(2.4, 0.38, 0.05) * (1 + s
 Brilho = lerp(Brilho * (1 - 0.78 * veia) + tom * veia * corre * float3(1.7, 0.15, 0.03) * Calor, lerp(float3(4.5, 1.5, 0.7), float3(14, 6.5, 4.2), solta) * K.sv(0.05, 0.7, Calor) * pulsa, mapa.b);
 float3 cor = Pele * lerp(1, float3(0.4, 0.09, 0.08), 0.9 * veia) * (1 - float3(0.25, 0.72, 0.8) * saturate(halo * 1.6));
 float asp = Orm.g;
+cor = DanoCorpo.Aplicar(cor, Antes, Dano, Queimado, Corte, 1.0, asp);
 cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, Brilho);
 Aspereza = asp;
 return cor;

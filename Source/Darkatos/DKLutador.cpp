@@ -103,7 +103,7 @@ void ADKLutador::Trocar(bool bSoberano)
 		if (SlotCorpo != INDEX_NONE && SlotCorpo != SlotRosto) MatSoberano = Malha->CreateDynamicMaterialInstance(SlotCorpo);
 	}
 	if (MatPele) MatPele->SetScalarParameterValue("Calor", Calor);
-	for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatSoberano.Get() })
+	for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatSoberano.Get(), MatManto.Get() })
 	{
 		if (!M) continue;
 		M->SetScalarParameterValue("Boca", BocaAgora);
@@ -114,6 +114,7 @@ void ADKLutador::Trocar(bool bSoberano)
 		M->SetScalarParameterValue("Corte", CorteVisual);
 	}
 	Capa->Vestir(bForma); Capa->SetMaterial(0, bGeada && !bForma && MatCapaGeada ? static_cast<UMaterialInterface*>(MatCapaGeada) : PanoDaCapa());
+	if (L->cfg.capa) Capa->DefinirDano(DanoVisual, QueimadoVisual, CorteVisual);
 }
 
 void ADKLutador::SoprarCapa()
@@ -177,7 +178,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	Reiniciar();
 }
 
-void ADKLutador::Reiniciar() { Desfazer(0.f); Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = TErgue = TFreia = 9.f; VelPico = 0.f; PoderOlho = Sangue = FogoVisto = Altivo = 0.f; Trocar(L && L->soberano()); DanoVisual = QueimadoVisual = CorteVisual = 0.f; BocaAgora = RaivaAgora = DorAgora = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; auto ZerarRostoEDano = [](UMaterialInstanceDynamic* M) { if (!M) return; for (const TCHAR* N : { TEXT("Boca"), TEXT("Raiva"), TEXT("Dor"), TEXT("Dano"), TEXT("Queimado"), TEXT("Corte") }) M->SetScalarParameterValue(N, 0.f); }; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); } Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatOlho.Get(), MatRaff.Get(), MatMarcao.Get(), MatSoberano.Get() }) ZerarRostoEDano(M); Puxa = V3::ZeroVector; Inclina = AuraAgora = SolAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = ReacaoDanoVista = L->nReacao; GuardaVista = L->nGuarda; VidaVista = L->vida; } }
+void ADKLutador::Reiniciar() { Desfazer(0.f); Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = TErgue = TFreia = 9.f; VelPico = 0.f; PoderOlho = Sangue = FogoVisto = Altivo = 0.f; Trocar(L && L->soberano()); DanoVisual = QueimadoVisual = CorteVisual = 0.f; BocaAgora = RaivaAgora = DorAgora = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; auto ZerarRostoEDano = [](UMaterialInstanceDynamic* M) { if (!M) return; for (const TCHAR* N : { TEXT("Boca"), TEXT("Raiva"), TEXT("Dor"), TEXT("Dano"), TEXT("Queimado"), TEXT("Corte") }) M->SetScalarParameterValue(N, 0.f); }; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); } Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatOlho.Get(), MatRaff.Get(), MatMarcao.Get(), MatSoberano.Get(), MatManto.Get() }) ZerarRostoEDano(M); Puxa = V3::ZeroVector; Inclina = AuraAgora = SolAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = ReacaoDanoVista = L->nReacao; GuardaVista = L->nGuarda; VidaVista = L->vida; } }
 
 /* ---------- quadro a quadro ---------- */
 void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
@@ -218,20 +219,20 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	Malha->SetRelativeLocation(Treme + GetActorRotation().UnrotateVector(Desvio));
 	Gelar(DtLuta); Desfazer(C && &C->v == L ? static_cast<float>(C->some) : 0.f);
 	{
-		// Degradação progressiva em batalha (capa + roupas/corpo) e expressões faciais / lip-sync
+		// Degradação progressiva em batalha (3 barras de vida: capa + roupas/corpo) e expressões faciais / lip-sync
 		const float VidaMax = FMath::Max(1.f, static_cast<float>(L->jogo.R.vida));
-		const float QuerDano = FMath::Clamp(1.f - static_cast<float>(L->vida) / VidaMax, 0.f, 1.f);
+		const float QuerDano = FMath::Pow(FMath::Clamp(1.f - static_cast<float>(L->vida) / VidaMax, 0.f, 1.f), 0.85f);
 		const float Perdeu = FMath::Max(0.f, static_cast<float>(VidaVista - L->vida));
 		const bool bNovoImpacto = L->nReacao != ReacaoDanoVista;
 		ReacaoDanoVista = L->nReacao; VidaVista = L->vida;
 		DanoVisual += (QuerDano - DanoVisual) * DK::Amort(6.f, DtLuta);
-		if (L->fogoNegro > 0.0) QueimadoVisual = FMath::Clamp(QueimadoVisual + DtLuta * 0.22f, 0.f, 1.f);
+		if (L->fogoNegro > 0.0) QueimadoVisual = FMath::Clamp(QueimadoVisual + DtLuta * 0.25f, 0.f, 1.f);
 		if (Perdeu > 0.f || bNovoImpacto)
 		{
 			const dk::Lutador* O = L->alvo;
 			const bool bFogoOuRaio = O && (O->raio || O->laser || O->cfg.fogo || E(O->estado, { dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::especial, dk::Est::onda, dk::Est::negras, dk::Est::chidori }));
-			if (bFogoOuRaio) QueimadoVisual = FMath::Clamp(QueimadoVisual + FMath::Max(Perdeu / VidaMax * 1.6f, bNovoImpacto ? 0.14f : 0.f), 0.f, 1.f);
-			if (O && O->cfg.espada && !O->raio && O->estado != dk::Est::negras && O->estado != dk::Est::chidori) CorteVisual = FMath::Clamp(CorteVisual + FMath::Max(Perdeu / VidaMax * 2.0f, bNovoImpacto ? 0.16f : 0.f), 0.f, 1.f);
+			if (bFogoOuRaio) QueimadoVisual = FMath::Clamp(QueimadoVisual + FMath::Max(Perdeu / VidaMax * 1.9f, bNovoImpacto ? 0.16f : 0.f), 0.f, 1.f);
+			if (O && O->cfg.espada && !O->raio && O->estado != dk::Est::negras && O->estado != dk::Est::chidori) CorteVisual = FMath::Clamp(CorteVisual + FMath::Max(Perdeu / VidaMax * 2.3f, bNovoImpacto ? 0.18f : 0.f), 0.f, 1.f);
 		}
 		if (QuerDano < 0.02f) { const float S = FMath::Exp(-DtLuta * 3.f); QueimadoVisual *= S; CorteVisual *= S; }
 
@@ -249,7 +250,7 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		RaivaAgora += (RaivaAlvo - RaivaAgora) * DK::Amort(12.f, DtRosto);
 		DorAgora += (DorAlvo - DorAgora) * DK::Amort(18.f, DtRosto);
 
-		for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatOlho.Get(), MatRaff.Get(), MatMarcao.Get(), MatSoberano.Get() })
+		for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatOlho.Get(), MatRaff.Get(), MatMarcao.Get(), MatSoberano.Get(), MatManto.Get() })
 		{
 			if (!M) continue;
 			M->SetScalarParameterValue("Boca", BocaAgora);

@@ -84,7 +84,7 @@ UDKCapa::UDKCapa(const FObjectInitializer& Init) : Super(Init)
 
 void UDKCapa::Vestir(bool bSoberano)
 {
-	if (Soberano() != bSoberano) { Molda = bSoberano; ClearAllMeshSections(); } // cada capa tem o seu número de pontos
+	if (Soberano() != bSoberano) { Molda = bSoberano; ClearAllMeshSections(); MatDano.Reset(); } // cada capa tem o seu número de pontos e material
 	Reiniciar();
 }
 double UDKCapa::Comprido() const { return Molde(Molda).Comprimento * Escala * (1.0 + (0.5 - 0.22 * Envolve) * Grandeza); } // em volta do corpo ela só encosta no chão; ao vento, pode ser mais comprida

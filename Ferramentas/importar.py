@@ -82,7 +82,7 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['pele_realista', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Boca=0.0, Raiva=0.0, Dor=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    m, _ = hlsl('M_Boris', ['dano_corpo', 'pele_realista', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Boris: o relevo ou a sombra não ligou')
@@ -139,7 +139,7 @@ def pele_do_raff():
         erros.append('M_Raff: faltam o modelo ou as texturas do Raff')
         return
     c = '/Game/Materiais/M_Raff'
-    m, _ = hlsl('M_Raff', ['pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = RostoReal.Aplicar(Pele, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    m, _ = hlsl('M_Raff', ['dano_corpo', 'pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, 0.0, asp); cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Raff: o relevo ou a oclusão não ligou')
@@ -201,7 +201,7 @@ def pele_do_marcao():
         erros.append('M_Marcao: faltam o modelo ou as texturas do Marcão')
         return
     c = '/Game/Materiais/M_Marcao'
-    m, _ = hlsl('M_Marcao', ['pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = RostoReal.Aplicar(Pele, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    m, _ = hlsl('M_Marcao', ['dano_corpo', 'pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, 0.0, asp); cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Marcao: o relevo ou a oclusão não ligou')
@@ -369,8 +369,8 @@ def fotos_de(quem):
 
 
 def pele_com_calor(nome, olhos, fotos):
-    """pele/cabelo realista, lip-sync/expressões e a visão de calor em volta dos olhos"""
-    m, _ = hlsl(nome, ['pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    """pele/cabelo realista, trajes técnicos, desgaste de batalha, lip-sync/expressões e a visão de calor em volta dos olhos"""
+    m, _ = hlsl(nome, ['dano_corpo', 'pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append(f'{nome}: o relevo ou a oclusão não ligou')
@@ -417,8 +417,8 @@ def capa_do_soberano():
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
     if not E.does_asset_exist('/Game/Arena/T_Geada'):
         textura(os.path.join(FONTE, 'Arena', 'T_Geada.png'))
-    hlsl('M_Capa_Soberano', ['capa_soberano'], ['Face', 'Olhar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL)],
-         [('tCor', 'T_Capa_Soberano'), ('tNor', 'T_Capa_Soberano_N'), ('tArm', 'T_Capa_Soberano_ARM'), ('tF', 'T_Geada')], dict(Poder=0.0, Cobre=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True)
+    hlsl('M_Capa_Soberano', ['capa_soberano'], ['Face', 'Olhar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
+         [('tCor', 'T_Capa_Soberano'), ('tNor', 'T_Capa_Soberano_N'), ('tArm', 'T_Capa_Soberano_ARM'), ('tF', 'T_Geada')], dict(Poder=0.0, Cobre=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
 
 
 def material(nome, montar, dois_lados=False, energia=False):
@@ -1312,12 +1312,14 @@ if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:
     material_da_capa()
-if 'rostos' in partes:  # recompila todos os materiais com pele/cabelo realista, lip-sync e expressões faciais
+if 'rostos' in partes or 'dano_trajes' in partes:  # recompila todos os lutadores (trajes + desgaste + rostos/lip-sync) e as capas
     pele_do_boris()
     pele_do_dedos()
     pele_do_dedos('Soberano')
     pele_do_raff()
     pele_do_marcao()
+    material_da_capa()
+    capa_do_soberano()
 if 'melhorias' in partes:  # reimporta apenas os materiais das melhorias (árvores, capa e corpos)
     material_da_arvore()
     material_da_capa()
