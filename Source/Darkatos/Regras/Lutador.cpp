@@ -854,6 +854,13 @@ void Lutador::cavarDobra(const FeixeE& r, double raio, double forca)
 	if (Pedra* q = jogo.pedraNoTiro(p)) jogo.ferir(*q, p, p + r.dirR * 1.2, raio, 1, forca, r.dirR * (forca > 0.5 ? 9 : 2), cfg.corRaio);
 }
 /** devolve o que aconteceu com a pancada */
+bool Lutador::escaldar(double dano, const V& de)
+{
+	if (derrotado() || invul > 0 || e(estado, { Est::caido, Est::vitoria, Est::espera, Est::cine, Est::preso, Est::especial, Est::transformando, Est::percepcao })) return false; // a percepção sente o jato vindo
+	const double d = std::fmin(estado == Est::defesa ? dano * jogo.R.defesaPassa : dano, std::fmax(0.0, vida - 1)); vida -= d; brilhoHit = 0.08; if (jogo.treino) tCombo = std::fmax(tCombo, 1.1); // no Treino a vida não volta na hora
+	if (estado == Est::livre || estado == Est::defesa) { V fora(pos.x - de.x, 0, pos.z - de.z); if (fora.tam2() < 0.01) fora = -dir; fora.normaliza(); vel.soma(fora, 6); }
+	fx(Fx::Impacto, meio(), 0.3, 0, "#ff7a1a"); jogo.saida.tocar("fogo"); return true;
+}
 Deu Lutador::receber(Pancada h)
 {
 	const Regras& R = jogo.R; const V p = meio().soma(h.dir, -0.35); const bool leveRajada = h.tipo == Tipo::rajada;

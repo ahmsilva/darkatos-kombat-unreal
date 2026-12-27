@@ -10,6 +10,7 @@
 
 namespace
 {
+	constexpr float QueimaTudo = 400.f, RLava = 190.f; // metros: passam da ilha inteira, de qualquer ponto dela
 	constexpr double RDisco = 15.5, Comp = 72, Larg = 25, Antes = 12; // metros: a roda de placas e a faixa, que começa Antes metros atrás da ponta da vala
 	float Sv(float A, float B, float X) { const float T = FMath::Clamp((X - A) / (B - A), 0.f, 1.f); return T * T * (3 - 2 * T); }
 
@@ -88,6 +89,7 @@ ADKRuina::ADKRuina()
 	auto Malha = [this](const TCHAR* Nome, bool bMarcas) { UProceduralMeshComponent* C = CreateDefaultSubobject<UProceduralMeshComponent>(Nome); C->SetupAttachment(RootComponent); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetReceivesDecals(bMarcas); C->bAffectDistanceFieldLighting = false; C->SetVisibility(false); return C; };
 	Poco = Malha(TEXT("Poco"), false); Placas[0] = Malha(TEXT("Roda"), true); Placas[1] = Malha(TEXT("Faixa"), true); for (UProceduralMeshComponent* C : { Placas[0].Get(), Placas[1].Get() }) C->SetBoundsScale(1.3f);
 	Rachas = CreateDefaultSubobject<UDecalComponent>("Rachas"); Rachas->SetupAttachment(RootComponent); Rachas->DecalSize = FVector(100); Rachas->SetRelativeRotation(FRotator(-90, 0, 0)); Rachas->SetFadeScreenSize(0.f); Rachas->SortOrder = 1000; Rachas->SetVisibility(false); // por cima das queimaduras comuns da arena
+	Lava = CreateDefaultSubobject<UDecalComponent>("Lava"); Lava->SetupAttachment(RootComponent); Lava->DecalSize = FVector(100); Lava->SetRelativeRotation(FRotator(-90, 0, 0)); Lava->SetFadeScreenSize(0.f); Lava->SortOrder = 999; Lava->SetVisibility(false);
 	for (int32 i = 0; i < 3; i++) // uma no fundo, uma no meio e uma na boca; na vala, ao longo dela
 	{
 		UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Luz%d"), i)); L->SetupAttachment(RootComponent); L->SetMobility(EComponentMobility::Movable); L->SetCastShadows(false); L->SetIntensityUnits(ELightUnits::Candelas);
@@ -102,6 +104,7 @@ void ADKRuina::BeginPlay()
 	auto Mat = [this](const TCHAR* Nome) -> UMaterialInstanceDynamic* { UMaterialInterface* X = DK::Material(Nome); if (!X) { Faltando++; return nullptr; } UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(X, this); Mats.Add(M); return M; };
 	UMaterialInstanceDynamic *Fundo = Mat(TEXT("M_Poco")), *Topo = Mat(TEXT("M_Placa")), *Lado = Mat(TEXT("M_Placa_Lado")), *Racha = Mat(TEXT("M_Racha"));
 	Poco->SetMaterial(0, Fundo); for (UProceduralMeshComponent* C : { Placas[0].Get(), Placas[1].Get() }) { C->SetMaterial(0, Topo); C->SetMaterial(1, Lado); } Rachas->SetDecalMaterial(Racha);
+	if (UMaterialInterface* X = DK::Material(TEXT("M_Racha"))) { MatLava = UMaterialInstanceDynamic::Create(X, this); Lava->SetDecalMaterial(MatLava); }
 }
 
 void ADKRuina::Preparar(ADKArena* Arena)
@@ -131,7 +134,7 @@ void ADKRuina::Aplicar(const dk::Ruina& R, const FVector& Rumo)
 	const FLinearColor Buraco[4] = { FLinearColor(A.X / 100, A.Y / 100, B.X / 100, B.Y / 100), FLinearColor(bAberto ? Regiao : 0.f, Corte, Fundo, R.semente), FLinearColor(R.queima, R.queimado, R.arranca * Calma, R.ergue * Calma), FLinearColor(Torto.X, Torto.Y, R.piso, R.raso) };
 	static const FName Nomes[4] = { "Buraco0", "Buraco1", "Buraco2", "Buraco3" };
 	auto Poe = [&](UMaterialInstanceDynamic* M) { for (int32 i = 0; i < 4; i++) M->SetVectorParameterValue(Nomes[i], Buraco[i]); };
-	for (UMaterialInstanceDynamic* M : Chaos) if (M) Poe(M);
+	for (UMaterialInstanceDynamic* M : Chaos) if (M) { Poe(M); if (bDevasta) M->SetVectorParameterValue("Buraco2", FLinearColor(QueimaTudo, 1, Buraco[2].B, Buraco[2].A)); } bQueimou = false; // no mapa destruído o capim não volta
 	const FLinearColor Cor = DK::Cor(R.cor), Quente = Cor.R > 0.9f && Cor.G < 0.1f ? FLinearColor(1.f, 0.36f, 0.07f) : FMath::Lerp(Cor, FLinearColor::White, 0.5f); // fogo amarela; energia clareia
 	const TPair<FName, float> Numeros[] = { { "t", Relogio }, { "Calor", Calor }, { "Racha", R.racha }, { "Acende", R.acende * Resfria }, { "Queimado", R.queimado }, { "Vidro", R.vidro }, { "Eletrico", R.eletrico } };
 	for (UMaterialInstanceDynamic* M : Mats) { Poe(M); M->SetVectorParameterValue("Cor", Cor); M->SetVectorParameterValue("Quente", Quente); M->SetVectorParameterValue("Giro", FLinearColor(Eixo.X, Eixo.Y, 0)); for (const auto& N : Numeros) M->SetScalarParameterValue(N.Key, N.Value); }
@@ -164,8 +167,24 @@ void ADKRuina::Mostrar(const dk::Cena* C, double Entre, float Dt)
 	if (bSujo) Limpar();
 }
 
+void ADKRuina::Devastar(const dk::Partida& P)
+{
+	const dk::Cena* C = P.cena.get(); bDevasta = P.lava.ativo; const bool bVe = bDevasta && !(C && (C->espaco != dk::Espaco::nenhum || C->cratera.ativa));
+	if (Lava->IsVisible() != bVe) Lava->SetVisibility(bVe); if (!bVe || !MatLava) return;
+	const FVector A = DK::Lugar(P.lava.centro); const FLinearColor Buraco0(A.X / 100, A.Y / 100, A.X / 100, A.Y / 100);
+	if (!bQueimou && !(C && C->ruina.viva)) // durante uma cena quem manda no chão é a ruína dela (Aplicar)
+	{
+		bQueimou = true; for (UMaterialInstanceDynamic* M : Chaos) if (M) { M->SetVectorParameterValue("Buraco0", Buraco0); M->SetVectorParameterValue("Buraco1", FLinearColor(0, 0, 0, 0)); M->SetVectorParameterValue("Buraco2", FLinearColor(QueimaTudo, 1, 0, 0)); M->SetVectorParameterValue("Buraco3", FLinearColor(0, 0, 1, 1)); }
+	}
+	Lava->SetWorldLocation(FVector(A.X, A.Y, 0)); Lava->SetWorldScale3D(FVector(4.5, RLava, RLava));
+	MatLava->SetVectorParameterValue("Buraco0", Buraco0); MatLava->SetVectorParameterValue("Buraco1", FLinearColor(0, 0.01f, 0, P.lava.semente)); MatLava->SetVectorParameterValue("Buraco2", FLinearColor(RLava * 0.95f, 0.9f, 0, 0)); MatLava->SetVectorParameterValue("Buraco3", FLinearColor(0, 0, 1, 1));
+	MatLava->SetVectorParameterValue("Cor", DK::Cor("#ff3a0a")); MatLava->SetVectorParameterValue("Quente", FLinearColor(1.f, 0.36f, 0.07f));
+	MatLava->SetScalarParameterValue("t", Relogio); MatLava->SetScalarParameterValue("Racha", RLava); MatLava->SetScalarParameterValue("Queimado", 0.9f); MatLava->SetScalarParameterValue("Acende", 0.8f + 0.12f * FMath::Sin(Relogio * 0.8f)); // a lava respira devagar
+}
+
 void ADKRuina::Limpar()
 {
+	bDevasta = bQueimou = false; if (Lava->IsVisible()) Lava->SetVisibility(false);
 	bMarca = bSujo = false; Resfria = 1.f; Ult = dk::Ruina(); for (UMaterialInstanceDynamic* M : Chaos) if (M) for (const TCHAR* N : { TEXT("Buraco0"), TEXT("Buraco1"), TEXT("Buraco2"), TEXT("Buraco3") }) M->SetVectorParameterValue(N, FLinearColor(0, 0, 0, 0));
 	Apagar(false);
 }

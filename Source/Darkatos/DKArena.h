@@ -13,7 +13,7 @@ class UPointLightComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
-namespace dk { class Cena; class Partida; }
+namespace dk { class Cena; class Partida; struct V; }
 
 /** O cenário: ilha de grama e terra, mar, montanhas, pedras que quebram, céu, luz e a imagem final. Traduzido de src/arena.js. */
 UCLASS()
@@ -34,7 +34,7 @@ public:
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
-	void Luz(const dk::Cena* C, float Breu = 0.f); // Breu: quanto a transformação escurece o céu
+	void Luz(const dk::Cena* C, float Breu = 0.f, const dk::V* Lava = nullptr); // Breu: quanto a transformação escurece o céu; Lava: o centro do mapa destruído, que fica escuro e em brasa
 	/** um raio acende as nuvens por dentro e clareia a ilha; pedir a cada quadro, Forca 0 = nenhum */
 	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */

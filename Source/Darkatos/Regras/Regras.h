@@ -50,7 +50,7 @@ struct V
 	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(voarVertical) R(dash) R(dashKi) \
 	R(rajadaDano) R(rajadaKi) R(rajadaVel) R(raioKi) R(raioCarga) R(raioDur) R(raioDano) R(raioVel) \
 	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
-	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(defesaPassa) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
+	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(defesaPassa) R(lavaDano) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
@@ -257,6 +257,8 @@ public:
 	Deu receber(Pancada h);
 	void muda(Est e) { estado = e; t = 0; }
 	void pararRaio() { raio.reset(); laser.reset(); }
+	/** um jato de lava do mapa destruído pegou: pouco dano, sem interromper nada e sem nunca nocautear. Devolve se queimou */
+	bool escaldar(double dano, const V& de);
 	V meio() const { return { pos.x, pos.y + cfg.altura * 0.6, pos.z }; }
 	V bocaKi();
 	double chao() const { return estado == Est::cine ? 0 : piso; } // a altura do que está debaixo dos pés: a terra ou o alto de uma pedra
@@ -439,6 +441,11 @@ public:
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
 
+	/** o mapa destruído pelo especial de quem está transformado: chão rachado em lava até o fim da luta, com jatos que machucam pouco. Atravessa os rounds; só comecar() devolve o mapa inteiro */
+	struct Jorro { V p; double t = 0, alt = 6, raio = 0.8; bool saiu = false, pegou[2] = { false, false }; }; // borbulha, jorra e só então queima
+	static constexpr double JORRO_AVISO = 0.9, JORRO_DURA = 0.7;
+	struct { bool ativo = false; V centro; double semente = 0, prox = 2.5, fundo = 0.3; int vez = 0; std::vector<Jorro> jorros; } lava;
+	void devastar(const V& centro);
 	void congelar(double s) { gelo = std::fmax(gelo, s); }
 	void nocaute(Lutador* quem, Lutador* de);
 	void iniciarCena(Lutador* a, Lutador* v);
@@ -478,6 +485,7 @@ private:
 	void iniciarProva();
 	void comandosDoTreino(Comandos* cmd, double dt);
 	void simular(double dt);
+	void passoLava(double dt);
 	void conversar();
 	double descansoTroca = 0; // para o choque de socos não virar rotina
 	bool podeTrocar() const;

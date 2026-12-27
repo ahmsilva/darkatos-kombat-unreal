@@ -19,6 +19,7 @@
   "raioDur": 1.35,
   "raioDano": 242.6,
   "defesaPassa": 0.3,
+  "lavaDano": 20,
   "ultDano": 320,
   "raioVel": 150,
   "desvioKi": 12,

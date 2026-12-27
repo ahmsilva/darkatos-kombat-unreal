@@ -765,7 +765,11 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 		if (M) M->SetVectorParameterValue("Vento", ParamVento);
 	}
 
-	const bool bLonge = P.cena && P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite;
+	const bool bLonge = P.cena && ((P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite) || P.cena->cratera.ativa); // a cratera toma o lugar da ilha
+	if (P.lava.ativo) for (FArvore& A : Arvores) if (A.bEmPe && CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx]) // no mapa destruído só sobram os tocos
+	{
+		A.bEmPe = false; A.TocoZ = FMath::FRandRange(0.7f, 2.4f); ConstruirFatia(CompsArvores[A.CompIdx], A, -0.35f, A.TocoZ, false, true, false, FVector::ZeroVector, nullptr);
+	}
 	for (const FArvore& A : Arvores)
 	{
 		if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx])

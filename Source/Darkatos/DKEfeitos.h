@@ -171,5 +171,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grandes;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Gelos;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> ChaoGelado;
-	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 780, MaxBlocos = 120, MaxCacos = 210, MaxFontes = 10;
+	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 780, MaxBlocos = 120, MaxCacos = 210, MaxFontes = 24;
 };

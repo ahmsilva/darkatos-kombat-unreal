@@ -15,14 +15,14 @@ Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida
 }
 void Partida::comecar()
 {
-	const Nivel& n = *D.nivel(op.nivel); treino = !op.dois && n.parado; vit[0] = vit[1] = 0; round = 1; vitAlvo = treino ? 1 : (op.rounds + 1) / 2; semLimite = treino || op.tempo <= 0; empate = false;
+	const Nivel& n = *D.nivel(op.nivel); treino = !op.dois && n.parado; vit[0] = vit[1] = 0; round = 1; lava = {}; vitAlvo = treino ? 1 : (op.rounds + 1) / 2; semLimite = treino || op.tempo <= 0; empate = false;
 	for (Entrada& e : entradas) { e.limpar(); e.prender(); }
 	saida.tocar("gongo"); iniciarRound();
 }
 void Partida::iniciarRound()
 {
 	const bool segue = round > 1 || empate; const auto sa = a.stats; const auto sb = b.stats;
-	pedras = D.pedras; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
+	if (!lava.ativo) pedras = D.pedras; lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
 	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; troca = {}; descansoTroca = 3; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
@@ -331,6 +331,41 @@ void Partida::fimDaTroca(int vence)
 	Pancada h; h.poder = true; h.golpe = true; h.fim = true; h.dano = 90; h.dir = V(g.dir.x, 0.12, g.dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 38; h.de = &g; q.receber(h); congelar(0.18);
 }
 
+/* ---- o mapa destruído ---- */
+void Partida::devastar(const V& c)
+{
+	if (lava.ativo) return; lava = {}; lava.ativo = true; lava.centro = V(c.x, 0, c.z); lava.semente = ale() * 30;
+}
+void Partida::passoLava(double dt)
+{
+	static const char* const COR = "#ff3a0a"; auto volta = [&](const V& c, double d) { const double g = ale() * 6.2831853; return V(c.x + std::cos(g) * d, 0, c.z + std::sin(g) * d); };
+	if ((lava.fundo -= dt) <= 0) // no fundo, fora de onde se luta: colunas, pedaços em brasa voando e fumaça, sem parar
+	{
+		lava.fundo = 0.4 + 0.6 * ale(); const bool mar = ale() < 0.3; V p = volta(V(), mar ? 115 + ale() * 45 : R.raioArena + 6 + ale() * 12); if (mar) p.y = -4;
+		if (lava.vez % 3 < 2) { saida.efeito(Fx::Geiser, p, {}, COR, 16 + ale() * 22, 2 + ale() * 3); if (lava.vez % 2) saida.efeito(Fx::Detritos, p, volta(p, 12 + ale() * 16), COR, 2.4, 6); }
+		else { saida.efeito(Fx::Fumaceira, p, {}, COR, 6, 5); saida.efeito(Fx::Brasas, p, {}, COR, 9, 40); }
+		lava.vez++;
+	}
+	if (fase == Fase::luta && (lava.prox -= dt) <= 0 && lava.jorros.size() < 4)
+	{
+		lava.prox = 0.9 + 1.5 * ale(); const bool perto = ale() < 0.5; const Lutador& q = *l[ale() < 0.5]; // metade nasce em volta de alguém, metade espalhada
+		V p = perto ? volta(q.pos, 0.5 + ale() * 6) : volta((a.pos + b.pos) * 0.5, 8 + ale() * 28); dentro(p, R.raioArena - 1);
+		if (!pedraEm(p, 0.6)) { Jorro j; j.p = p; j.alt = 5 + ale() * 5; j.raio = 0.6 + ale() * 0.5; lava.jorros.push_back(j); saida.efeito(Fx::Brasas, p, {}, COR, 0.9, 30); saida.efeito(Fx::Po, p, {}, "#5a3a2a", 0.5, 0); }
+	}
+	for (size_t i = lava.jorros.size(); i-- > 0;)
+	{
+		Jorro& j = lava.jorros[i]; j.t += dt; if (j.t < JORRO_AVISO) continue;
+		if (!j.saiu)
+		{
+			j.saiu = true; saida.efeito(Fx::Geiser, j.p, {}, COR, j.alt, j.raio); saida.efeito(Fx::Detritos, j.p, j.p, COR, 0.35, 6);
+			if (std::fmin(hipo(a.pos.x - j.p.x, a.pos.z - j.p.z), hipo(b.pos.x - j.p.x, b.pos.z - j.p.z)) < 14) { saida.tocar("fogao"); tremor = std::fmax(tremor, 0.15); }
+		}
+		if (fase == Fase::luta && !choque.ativo && !troca.ativo) for (int k = 0; k < 2; k++)
+			if (Lutador& q = *l[k]; !j.pegou[k] && q.pos.y < j.alt * 0.75 && hipo(q.pos.x - j.p.x, q.pos.z - j.p.z) < j.raio + 0.6) j.pegou[k] = q.escaldar(R.lavaDano, j.p);
+		if (j.t > JORRO_AVISO + JORRO_DURA) lava.jorros.erase(lava.jorros.begin() + static_cast<std::ptrdiff_t>(i));
+	}
+}
+
 void Partida::simular(double dt)
 {
 	for (Pedra& q : pedras) if (q.rocha) q.rocha->passo(dt);
@@ -357,6 +392,7 @@ void Partida::simular(double dt)
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
 	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < R.transRaio) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
+	if (lava.ativo) passoLava(dt);
 	descansoTroca -= dt; if (podeTrocar()) iniciarTroca();
 	if (troca.ativo) { passoTroca(dt, cmd); return; }
 	disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);

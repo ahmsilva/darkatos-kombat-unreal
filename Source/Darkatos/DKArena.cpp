@@ -187,13 +187,14 @@ void ADKArena::Relampejar(const FVector& Onde, float Forca)
 
 void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
 
-void ADKArena::Luz(const dk::Cena* C, float Breu)
+void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava)
 {
 	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol;
 	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
+	if (E != dk::Espaco::nenhum) Lava = nullptr; if (Lava) Agora.Escuro = FMath::Max(Agora.Escuro, 0.55f);
 	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }
-	const float Alvo = C && !bFora ? FMath::Clamp(float(C->brasa.forca), 0.f, 1.f) : 0.f; const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
-	if (Alvo > 0.f) { Agora.Cor = DK::Cor(C->brasa.cor); Agora.Onde = DK::Lugar(C->brasa.onde); Agora.Onde.Z = FMath::Max(Agora.Onde.Z, 0.0); }
+	const float DaCena = C && !bFora ? FMath::Clamp(float(C->brasa.forca), 0.f, 1.f) : 0.f, Alvo = FMath::Max(DaCena, Lava ? 0.45f : 0.f); const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
+	if (Alvo > 0.f) { const bool bCena = DaCena >= Alvo; Agora.Cor = DK::Cor(bCena ? C->brasa.cor : "#ff3a0a"); Agora.Onde = DK::Lugar(bCena ? C->brasa.onde : *Lava); Agora.Onde.Z = FMath::Max(Agora.Onde.Z, 0.0); }
 	Agora.Brasa += (Alvo - Agora.Brasa) * (1 - FMath::Exp(-Dt / (Alvo > Agora.Brasa ? 0.12f : 0.35f))); // acende depressa e esfria devagar, mesmo se a força pular
 	if (bFora || FMath::Abs(Alvo - Agora.Brasa) < 0.004f) Agora.Brasa = Alvo;
 	Acender();
