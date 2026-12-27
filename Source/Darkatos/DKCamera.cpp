@@ -5,7 +5,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 {
 	using std::sin; using std::cos; using std::exp;
 	// lugares entre um passo e outro das regras, como na imagem
-	auto Onde = [&P](const dk::Lutador& L) { dk::V V = L.pos; if ((L.pos - L.posAntes).tam() < 1.8) { V = L.posAntes; V.rumo(L.pos, P.entre); } return V; };
+	auto Onde = [&P](const dk::Lutador& L) { dk::V V = L.pos; if (!L.pulou()) { V = L.posAntes; V.rumo(L.pos, P.entre); } return V; };
 	const dk::Lutador &a = *P.l[Quem], &b = *P.l[1 - Quem]; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[Quem];
 	if (bCena && !P.cena) { bCena = false; Soltar(); }
 	const dk::Lutador* Tr = P.cena || P.fase != dk::Fase::luta ? nullptr : a.estado == dk::Est::transformando && a.corpo ? &a : b.estado == dk::Est::transformando && b.corpo ? &b : nullptr; if (!Tr && Plano) { Plano = 0; Soltar(); }
@@ -15,19 +15,36 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	{
 		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
 	}
-	else if (Tr && Tr->cfg.soberano) // o Soberano: o rosto esquentando, os pés saindo do chão, a capa se abrindo vista de trás e, por fim, ele lá no alto, visto de baixo
+	else if (Tr && Tr->cfg.soberano) // o Soberano: a raiva no rosto, o salto visto do chão, a silhueta de braços abertos contra o sol, a luz varrendo o peito, os olhos, a capa enorme de costas, o mergulho e o meteoro chegando na ilha
 	{
-		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.soberPunho ? 1 : T < R.soberTroca ? 2 : T < R.soberPose ? 3 : 4; corte = corte || Qual != Plano; Plano = Qual;
-		const dk::V Q = Onde(*Tr); dk::V F(Tr->dir.x, 0, Tr->dir.z); F.normaliza(); const dk::V S(F.z, 0, -F.x); const double Vira = Tr->lado ? -1 : 1; // S: a esquerda dele; a capa sopra para a direita de um e para a esquerda do outro
-		if (Qual == 1)
+		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < 0.95 ? 1 : T < R.soberEspaco ? 2 : T < R.soberCarga + 0.6 ? 3 : T < R.soberOlhar ? 4 : T < R.soberTroca ? 5 : T < R.soberDesce ? 6 : T < R.soberCai ? 7 : 8; corte = corte || Qual != Plano; Plano = Qual;
+		const dk::V Q = Onde(*Tr), F = Tr->rumoSol, S(F.z, 0, -F.x), Base(Tr->decolou.x, Tr->piso, Tr->decolou.z); auto Suave = [T](double De, double Ate) { return FMath::SmoothStep(De, Ate, T); }; // S: a esquerda dele, que é a de quem filma de trás. Base: de onde saiu e onde cai
+		auto DoChao = [&](double Frente, double Lado, double Alto, const dk::V& Meio) // escolhe o lado sem pedra na frente; se os dois têm, chega mais perto
 		{
-			const dk::V O = Tr->corpo->rosto(0); const double q = FMath::SmoothStep(0.0, R.soberPunho, T); qPos = O; qPos.soma(F, 1.05 - 0.5 * q); qPos.soma(S, 0.16 * Vira); qPos.y -= 0.10; qOlha = O; qOlha.y -= 0.015; fov = 25; k = 60;
+			auto Poe = [&](double s) { dk::V V = Meio; V.soma(F, Frente); V.soma(S, Lado * s); V.y += Alto; return V; };
+			const double a1 = P.livreAte(Meio, Poe(1), 0.3), a2 = P.livreAte(Meio, Poe(-1), 0.3); const bool b2 = a2 > a1 + 0.01; return Meio + (Poe(b2 ? -1 : 1) - Meio) * FMath::Max(0.35, b2 ? a2 : a1);
+		};
+		auto DeTras = [&](double d, double Lado, double e = 0.27) { qPos = Q; qPos.soma(F, -d * cos(e)); qPos.soma(S, Lado); qPos.y += 1.12 + d * sin(e); qOlha = Q; qOlha.y += 1.12; }; // de cima o bastante para o horizonte passar na altura do peito e o sol ficar atrás dele
+		if (Qual == 1) { const dk::V O = Tr->corpo->rosto(0); const double q = Suave(0.0, 0.95); qPos = O; qPos.soma(F, 0.98 - 0.36 * q); qPos.soma(S, 0.20); qPos.y -= 0.12; qOlha = O; qOlha.y -= 0.02; fov = 26; k = 60; }
+		else if (Qual == 2) // do chão: ele treme, agacha e some no céu; quem filma só levanta a cabeça
+		{
+			dk::V Meio = Base; Meio.y = FMath::Max(Tr->piso, Tr->ergueu) + 1.05; qPos = DoChao(2.5 - 0.3 * Suave(0.95, R.soberPunho), 1.5, -0.78, Meio); qOlha = Q; qOlha.y += 0.95; fov = 52 - 20 * Suave(R.soberPunho + 0.4, R.soberEspaco); k = 40;
 		}
-		else if (Qual == 2) { const double q = (T - R.soberPunho) / (R.soberTroca - R.soberPunho); qPos = Q; qPos.soma(F, 1.7 + 0.25 * q); qPos.soma(S, 1.0 * Vira); qPos.y = FMath::Max(Tr->piso, Tr->ergueu) + 0.16; qOlha = Q; qOlha.y += 0.42 + 0.35 * q; fov = 48; k = 30; }
-		else if (Qual == 3) { const double q = (T - R.soberTroca) / (R.soberPose - R.soberTroca); qPos = Q; qPos.soma(F, -4.4 - 0.9 * q); qPos.soma(S, (2.6 - 1.0 * q) * Vira); qPos.y += 0.55 + 0.5 * q; qOlha = Q; qOlha.y += 1.15; fov = 56; k = 14; }
-		else // de baixo, chegando devagar enquanto o tempo está parado; quando ele volta, a câmera recua com a onda
+		else if (Qual == 3) // sobe colada nele, olhando para cima; lá no alto nivela, a curva da Terra e o sol entram no quadro, e sem cortar vira o quadro da cena: ele de costas, os braços se abrindo, o sol e a Terra na frente
 		{
-			const double q = FMath::Clamp((T - R.soberPose) / (R.soberRaio - R.soberPose), 0.0, 1.0), Sai = FMath::Max(0.0, T - R.soberRaio); qPos = Q; qPos.soma(F, 3.5 - 0.55 * q + 2.2 * Sai); qPos.soma(S, 0.7 * Vira); qPos.y = FMath::Max(0.32, Q.y - 1.7 + 0.2 * q); qOlha = Q; qOlha.y += 1.12; fov = 50; k = 9;
+			const double Falta = 1 - Suave(R.soberEspaco + 0.55, R.soberEspaco + 2.0), Fugiu = Suave(R.soberEspaco, R.soberEspaco + 0.8); // Fugiu: sai na frente e quem filma o alcança
+			DeTras(3.6 + 4.2 * Suave(R.soberOrbita - 0.4, R.soberCarga + 0.4) + Falta * (1.1 * Fugiu - 0.9), 0.55 * (1 - Suave(R.soberOrbita, R.soberCarga)) + 1.25 * Falta, 0.27 - 1.22 * Falta); fov = 40 + 14 * Falta; k = T < R.soberOrbita ? 400 : 30; // ele passa de 100 m/s: qualquer atraso o tiraria do quadro
+		}
+		else if (Qual == 4) // pela frente, de lado, dando a volta: o sol bate no peito e os braços jogam sombra
+		{
+			const double q = (T - R.soberCarga - 0.6) / (R.soberOlhar - R.soberCarga - 0.6), g = 1.12 - 0.42 * q, d = 3.7 - 0.9 * q; qPos = Q; qPos.soma(F, cos(g) * d); qPos.soma(S, -sin(g) * d); qPos.y += 0.75 + 0.25 * q; qOlha = Q; qOlha.y += 1.22 + 0.10 * q; fov = 38; k = 30;
+		}
+		else if (Qual == 5) { const dk::V O = Tr->corpo->rosto(0); const double q = Suave(R.soberOlhar, R.soberOlhar + 0.6); qPos = O; qPos.soma(F, 0.86 - 0.24 * q); qPos.soma(S, 0.40 - 0.06 * q); qPos.y -= 0.07; qOlha = O; qOlha.y -= 0.008; fov = 20 + 5 * Suave(R.soberOlhar + 0.6, R.soberTroca); k = 60; } // de lado o bastante para os feixes cruzarem o quadro, e não a lente
+		else if (Qual == 6) { DeTras(3.4 + 4.6 * (1 - exp(-(T - R.soberTroca) * 1.5)), -0.7 * (1 - Suave(R.soberTroca, R.soberDesce))); fov = 42; k = 30; } // já é o Soberano: o clarão, e a capa enorme se abrindo contra o sol
+		else if (Qual == 7) { qPos.set(Base.x, dk::Lutador::ORBITA + 6.2, Base.z); qPos.soma(F, -5.6); qPos.soma(S, 1.2); qOlha = Q; qOlha.y += 0.9; fov = 46; k = 30; } // fica parada vendo ele cair na direção da Terra
+		else // na arena: o meteoro cresce no céu, bate, e ele se levanta de frente para a câmera
+		{
+			dk::V Meio = Base; Meio.y += 1.0; const double Sai = Suave(R.soberRaio + 0.25, R.soberPrep); qPos = DoChao(3.9 - 0.7 * Sai, 4.6 - 1.7 * Sai, -0.45, Meio); qOlha = Q; qOlha.y += 0.8 + 0.25 * Sai; fov = 50 - 6 * Sai; k = 24;
 		}
 	}
 	else if (Tr) // a transformação: os dois olhos fechados, um de cada vez abrindo, os dois juntos e, quando explode, o corpo inteiro
@@ -98,7 +115,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 			if (FMath::Abs(GiroPedra) > 0.002) { qPos = Gira(GiroPedra); qOlha.rumo(dk::V(A.x, A.y + 1.15, A.z), FMath::Min(0.6, FMath::Abs(GiroPedra) * 0.45)); }
 		}
 	}
-	const bool bPedras = !P.cena || (!P.cena->final && P.cena->relogio <= 0.0), bSolta = !P.choque.ativo || !bNele; if (!bNele) Alvo = qOlha; // nas cenas é a pedra que sai da frente (ADKArena::Atualizar)
+	const bool bPedras = P.cena ? !P.cena->final && P.cena->relogio <= 0.0 : !(Tr && Tr->cfg.soberano), bSolta = !P.choque.ativo || !bNele; if (!bNele) Alvo = qOlha; // nas cenas é a pedra que sai da frente (ADKArena::Atualizar), e a transformação do Soberano escolhe os lugares dela
 	if (bPedras && !corte && (Pos - qPos).tam() > 6 && P.livreAte(qPos, Pos, 0.2) < 1) corte = true; // muito longe, com pedra no caminho: pula em vez de atravessar
 	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
 	if (!P.pedraEm(Pos, 0.2)) Pos.y = FMath::Max(0.3, Pos.y);

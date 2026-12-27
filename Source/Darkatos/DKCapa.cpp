@@ -146,7 +146,7 @@ void UDKCapa::Medir(USkeletalMeshComponent* Corpo)
 	}
 	auto NaPele = [&](const FMolde::FPonto& Q, FVector& Lugar, FVector& Fora) { Lugar = Fora = FVector::ZeroVector; for (const auto& O : Q.Pesos) { const FTransform& T = Osso(O.Key); Lugar += T.TransformPosition(Q.Lugar) * O.Value; Fora += T.TransformVectorNoScale(Q.Fora) * O.Value; } Fora = Fora.GetSafeNormal(); };
 	Agora.Pele.SetNumUninitialized(M.Costas.Num()); Agora.Fora.SetNumUninitialized(M.Costas.Num()); for (int32 i = 0; i < M.Costas.Num(); i++) NaPele(M.Costas[i], Agora.Pele[i], Agora.Fora[i]);
-	Agora.Ombros.SetNumUninitialized(M.Ombros.Num()); for (int32 i = 0; i < M.Ombros.Num(); i++) { FVector Sai; NaPele(M.Ombros[i], Agora.Ombros[i], Sai); Agora.Ombros[i] += Sai * (0.8 * Corpo->GetComponentScale().X); }
+	Agora.Ombros.SetNumUninitialized(M.Ombros.Num()); Agora.Sai.SetNumUninitialized(M.Ombros.Num()); for (int32 i = 0; i < M.Ombros.Num(); i++) { NaPele(M.Ombros[i], Agora.Ombros[i], Agora.Sai[i]); Agora.Ombros[i] += Agora.Sai[i] * (0.8 * Corpo->GetComponentScale().X); }
 	// a gola anda macia por cima dos ombros; onde um músculo sobe mais que ela, a pele a empurra, e os vizinhos acompanham
 	TArray<FVector, TInlineAllocator<160>> Fora; TArray<double, TInlineAllocator<160>> Sobe; Fora.SetNumUninitialized(M.Gola.Num()); Sobe.SetNumUninitialized(M.Gola.Num());
 	for (int32 i = 0; i < M.Gola.Num(); i++)
@@ -203,7 +203,7 @@ void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 	// o corpo de antes vem junto: sobra só o que ele mexeu, e o pano o encontra aos poucos em vez de já acordar dentro dele
 	const FQuat QC = bSalto ? Vira : FQuat::Slerp(FQuat::Identity, Vira, 0.85);
 	for (TArray<FVector>* L : { &Antes.Bolas, &Antes.Gola, &Antes.Ombros, &Antes.Pele }) for (FVector& X : *L) Carrega(X, QC);
-	for (TArray<FVector>* L : { &Antes.Costas, &Antes.Fora }) for (FVector& X : *L) X = QC.RotateVector(X);
+	for (TArray<FVector>* L : { &Antes.Costas, &Antes.Fora, &Antes.Sai }) for (FVector& X : *L) X = QC.RotateVector(X);
 	Carrega(Antes.Bacia, QC); Carrega(Antes.Peito, QC); Antes.CostasBacia = QC.RotateVector(Antes.CostasBacia); Antes.CostasPeito = QC.RotateVector(Antes.CostasPeito);
 	if (bSalto) Antes = Agora; else VelCorpo += (Pulo / Dt - VelCorpo) * (1.0 - FMath::Exp(-15.0 * Dt));
 	const float TaxaKi = EnergiaAlvo > EnergiaKi ? 22.f : 8.f;
@@ -220,7 +220,7 @@ void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 void UDKCapa::Passo(float H, float Parte)
 {
 	const FMolde& M = Molde(Molda); const int32 Col = M.Col, Lin = M.Lin, K = M.Presas; const double Dl = Comprido() / (Lin - K); Tempo += H;
-	Mistura(Meio.Bolas, Antes.Bolas, Agora.Bolas, Parte); Mistura(Meio.Costas, Antes.Costas, Agora.Costas, Parte); Mistura(Meio.Gola, Antes.Gola, Agora.Gola, Parte); Mistura(Meio.Ombros, Antes.Ombros, Agora.Ombros, Parte); Mistura(Meio.Pele, Antes.Pele, Agora.Pele, Parte); Mistura(Meio.Fora, Antes.Fora, Agora.Fora, Parte);
+	Mistura(Meio.Bolas, Antes.Bolas, Agora.Bolas, Parte); Mistura(Meio.Costas, Antes.Costas, Agora.Costas, Parte); Mistura(Meio.Gola, Antes.Gola, Agora.Gola, Parte); Mistura(Meio.Ombros, Antes.Ombros, Agora.Ombros, Parte); Mistura(Meio.Sai, Antes.Sai, Agora.Sai, Parte); Mistura(Meio.Pele, Antes.Pele, Agora.Pele, Parte); Mistura(Meio.Fora, Antes.Fora, Agora.Fora, Parte);
 	Meio.Bacia = FMath::Lerp(Antes.Bacia, Agora.Bacia, Parte); Meio.Peito = FMath::Lerp(Antes.Peito, Agora.Peito, Parte); Meio.CostasBacia = FMath::Lerp(Antes.CostasBacia, Agora.CostasBacia, Parte).GetSafeNormal(); Meio.CostasPeito = FMath::Lerp(Antes.CostasPeito, Agora.CostasPeito, Parte).GetSafeNormal();
 	for (int32 i = 0; i < Meio.Gola.Num(); i++) P[i] = Meio.Gola[i];
 
@@ -290,6 +290,11 @@ void UDKCapa::Passo(float H, float Parte)
 		}
 	}
 	for (int32 i = K * Col; i < P.Num(); i++) { const FVector& Pn = P[(K - 1) * Col + i % Col]; P[i] = Pn + (P[i] - Pn).GetClampedToMaxSize((i / Col - K + 1) * Dl * 1.04); } // o pano não estica como borracha
+	if (!Molda) for (int32 q = 0; q < Macias; q++) for (int32 k = 0; k < Col; k++) // em cima dos ombros o vento não levanta o pano do Dedos: ele escorrega um pouco, mas não se afasta da pele. Quando a capa cresce, afrouxa
+	{
+		FVector& X = P[(K + q) * Col + k]; const FVector &C = Meio.Ombros[q * Col + k], &Sai = Meio.Sai[q * Col + k], D = X - C; const double Frouxo = Escala * (1.0 + 2.5 * Grandeza), Alto = FVector::DotProduct(D, Sai);
+		X = C + (D - Sai * Alto).GetClampedToMaxSize((1.5 + 2.0 * q) * Frouxo) + Sai * FMath::Min(Alto, (0.5 + 0.5 * q) * Frouxo);
+	}
 	static TArray<FVector> Livre; Livre = P; Desviar();
 	for (int32 i = K * Col; i < P.Num(); i++)
 	{

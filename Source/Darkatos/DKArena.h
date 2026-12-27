@@ -3,7 +3,6 @@
 #include "GameFramework/Actor.h"
 #include "DKArena.generated.h"
 
-class UAudioComponent;
 class UDecalComponent;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
@@ -16,6 +15,7 @@ class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
 namespace dk { class Cena; class Partida; struct V; }
+struct FDKOrbita;
 
 /** O cenário: ilha de grama e terra, mar, montanhas, pedras que quebram, céu, luz e a imagem final. Traduzido de src/arena.js. */
 UCLASS()
@@ -38,7 +38,7 @@ public:
 	/** o planeta destruído: outro chão, mar de lava, montanhas queimadas, outro céu e pedaços do mundo no ar. Falso: tudo de volta */
 	void Fim(bool bSim);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
-	void Luz(const dk::Cena* C, float Breu = 0.f, const dk::V* Lava = nullptr); // Breu: quanto a transformação escurece o céu; Lava: o centro do mapa destruído, que fica escuro e em brasa
+	void Luz(const dk::Cena* C, float Breu = 0.f, const dk::V* Lava = nullptr, const FDKOrbita* O = nullptr); // O: em órbita, só existe a luz do sol da cena, que vem de lá e faz as sombras. Breu: quanto a transformação escurece o céu; Lava: o centro do mapa destruído, que fica escuro e em brasa
 	/** um raio acende as nuvens por dentro e clareia a ilha; pedir a cada quadro, Forca 0 = nenhum */
 	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
@@ -56,7 +56,6 @@ private:
 	UPROPERTY() TObjectPtr<UPlanarReflectionComponent> ReflexoMar;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Montanhas;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Capim;
-	UPROPERTY() TObjectPtr<UAudioComponent> SomVento;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sol;
 	UPROPERTY() TObjectPtr<USkyLightComponent> LuzCeu;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Nevoa;
@@ -77,11 +76,12 @@ private:
 	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
 	struct FEstado
 	{
-		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector;
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f;
 		bool operator==(const FEstado&) const = default;
 	};
 	FEstado Agora, Aceso;
 	void Acender(bool bForcar = false);
 	void ClaraoCeu(float X);
-	float CeuBase = 1.f, Raio = 0.f, VolVento = 0.f;
+	bool bSolFora = false; // a luz do sol está virada para a cena em órbita
+	float CeuBase = 1.f, Raio = 0.f;
 };

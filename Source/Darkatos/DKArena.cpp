@@ -2,7 +2,6 @@
 #include "DKPonte.h"
 #include "DKVento.h"
 #include "Regras/Cena.h"
-#include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -18,16 +17,14 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
-#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
-#include "Sound/SoundBase.h"
-#include "Sound/SoundWave.h"
 
 namespace
 {
-	constexpr float ForcaSol = 2.6f, ForcaCeu = 1.25f;
+	constexpr float ForcaSol = 2.6f, ForcaCeu = 1.25f, ForcaRaiosSol = 0.35f;
+	FVector RumoSol() { return FVector(-45, -35, -60); } // para onde vai a luz do sol da arena
 	FLinearColor Hex(const char* H) { return DK::Cor(H); }
 	const char* const CorDoChao = "#8a8468"; // a luz que volta do chão
 }
@@ -50,14 +47,13 @@ ADKArena::ADKArena()
 	ReflexoMar->NormalDistortionStrength = 0.08f; ReflexoMar->PrefilterRoughness = 0.015f;
 	ReflexoMar->DistanceFromPlaneFadeoutStart = 2000.f; ReflexoMar->DistanceFromPlaneFadeoutEnd = 60000.f; ReflexoMar->ScreenPercentage = 60;
 	Capim = CreateDefaultSubobject<UInstancedStaticMeshComponent>("Capim"); Capim->SetupAttachment(RootComponent); Capim->SetCollisionEnabled(ECollisionEnabled::NoCollision); Capim->SetCastShadow(false); Capim->SetReceivesDecals(false); Capim->bAffectDistanceFieldLighting = false; Capim->bAffectDynamicIndirectLighting = false;
-	SomVento = CreateDefaultSubobject<UAudioComponent>("SomVento"); SomVento->SetupAttachment(RootComponent); SomVento->bAutoActivate = false; SomVento->bIsUISound = true; SomVento->bAllowSpatialization = false;
 
 	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable);
-	Sol->SetRelativeRotation(FVector(-45, -35, -60).Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(Hex("#fff1d0"));
+	Sol->SetRelativeRotation(RumoSol().Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(Hex("#fff1d0"));
 	Sol->LightSourceAngle = 2.4f; // sombras suaves e naturais que amaciam com a distância
 	Sol->ContactShadowLength = 12.f; Sol->ContactShadowLengthInWS = true; Sol->ContactShadowCastingIntensity = 0.5f; Sol->ContactShadowNonCastingIntensity = 0.35f; // contato fino sob pés e pedras; o segundo número é do capim, que não projeta sombra comum
 	Sol->bEnableLightShaftOcclusion = true; Sol->OcclusionMaskDarkness = 0.25f;
-	Sol->bEnableLightShaftBloom = true; Sol->BloomScale = 0.35f; Sol->BloomThreshold = 2.2f; Sol->BloomTint = FColor(255, 232, 185);
+	Sol->bEnableLightShaftBloom = true; Sol->BloomScale = ForcaRaiosSol; Sol->BloomThreshold = 2.2f; Sol->BloomTint = FColor(255, 232, 185);
 	Sol->VolumetricScatteringIntensity = 3.4f; // raios volumétricos e dispersão solar entre pedras e coqueiros
 	LuzCeu = CreateDefaultSubobject<USkyLightComponent>("LuzCeu"); LuzCeu->SetupAttachment(RootComponent); LuzCeu->SetMobility(EComponentMobility::Movable); LuzCeu->bRealTimeCapture = true; LuzCeu->SetIntensity(ForcaCeu);
 	LuzCeu->bLowerHemisphereIsBlack = true; LuzCeu->LowerHemisphereColor = Hex(CorDoChao);
@@ -104,15 +100,6 @@ void ADKArena::BeginPlay()
 		}
 	}
 	if (MatCapim) { const FVector3f V = DKVento::Vetor(); MatCapim->SetVectorParameterValue("Vento", FLinearColor(V.X, V.Y, V.Z, DKVento::Forca())); }
-	const FString PacoteVento = TEXT("/Game/Sons/vento_arvores_laco");
-	if (FPackageName::DoesPackageExist(PacoteVento))
-	{
-		if (USoundBase* S = LoadObject<USoundBase>(nullptr, *(PacoteVento + TEXT(".vento_arvores_laco"))))
-		{
-			if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true;
-			SomVento->SetSound(S); VolVento = 0.08f; SomVento->SetVolumeMultiplier(VolVento); SomVento->Play();
-		}
-	}
 	if (DK::Material(TEXT("M_Nevoa"))) { Vestir(Bruma, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), TEXT("M_Nevoa")); MatBruma = Bruma->CreateDynamicMaterialInstance(0); } else Faltando++; // sem o material a caixa apareceria inteira: fica sem forma
 	if (UMaterialInterface* M = DK::Material(TEXT("M_Imagem"))) Imagem->Settings.AddBlendable(M, 1.f); else Faltando++;
 
@@ -168,15 +155,6 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 		DKVento::Atualizar(W->GetTimeSeconds(), Agora.Escuro);
 		const FVector3f V = DKVento::Vetor(); const float F = DKVento::Forca(); const FLinearColor ParamVento(V.X, V.Y, V.Z, F);
 		if (MatCapim) MatCapim->SetVectorParameterValue("Vento", ParamVento);
-		if (SomVento && SomVento->Sound)
-		{
-			const bool bAtivo = Nevoa->IsVisible();
-			const float K = FMath::Clamp((F - 0.3f) / 1.7f, 0.f, 1.f);
-			const float Alvo = bAtivo ? FMath::Lerp(0.05f, 0.24f, K) : 0.f;
-			VolVento += (Alvo - VolVento) * DK::Amort(4.f, FMath::Min(W->GetDeltaSeconds(), 0.1f));
-			SomVento->SetVolumeMultiplier(VolVento);
-			SomVento->SetPitchMultiplier(FMath::Lerp(0.92f, 1.16f, K));
-		}
 	}
 	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco;
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
@@ -218,6 +196,13 @@ void ADKArena::Acender(bool bForcar)
 	else Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bNoite ? Hex("#07040f") : FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K), Agora.Cor * 0.55f, 0.6f * B));
 	const FLinearColor SolNevoa = Agora.bNoite ? FLinearColor::Black : FMath::Lerp(Hex("#ffe6b3") * 0.45f, Hex("#524075") * 0.12f, K);
 	Nevoa->SetDirectionalInscatteringColor(FMath::Lerp(SolNevoa, Agora.Cor * 0.35f, 0.5f * B));
+	if (Agora.bOrbita) // quase só o sol, dourado e forte: um lado do corpo aceso, o outro em sombra funda, e os braços jogam sombra no peito
+	{
+		const float Q = Agora.Carga, Dia = 1.f - FMath::SmoothStep(0.06f, 0.5f, Agora.Altura), Nasce = FMath::SmoothStep(0.42f, 0.7f, Agora.Altura); bSolFora = true; // na subida ainda há céu; a luz dele acaba antes de o sol nascer
+		 Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetIntensity(ForcaSol * ((1.9f + 1.5f * Q) * Nasce + 0.5f * Dia + 0.1f * (1.f - Nasce))); Sol->SetLightColor(FMath::Lerp(FLinearColor(1.f, 0.72f, 0.42f), FLinearColor(0.80f, 0.88f, 1.f), Dia)); Sol->SetBloomScale(0.42f + 0.25f * Q);
+		ClaraoCeu(0.10f + 0.05f * Q + 0.5f * Dia); LuzCeu->SetLightColor(FLinearColor(0.62f, 0.78f, 1.f)); LuzCeu->SetLowerHemisphereColor(FLinearColor(0.10f, 0.16f, 0.26f));
+	}
+	else if (bSolFora) { bSolFora = false; Sol->SetRelativeRotation(RumoSol().Rotation()); Sol->SetBloomScale(ForcaRaiosSol); }
 	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
 	if (MatBruma && !Agora.bFim) { MatBruma->SetScalarParameterValue("Tempestade", K); MatBruma->SetScalarParameterValue("Fogo", B); MatBruma->SetVectorParameterValue("CorFogo", Agora.Cor); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
 	const bool bBrasa = B > 0.f; if (LuzBrasa->IsVisible() != bBrasa) LuzBrasa->SetVisibility(bBrasa);
@@ -234,11 +219,12 @@ void ADKArena::Relampejar(const FVector& Onde, float Forca)
 
 void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
 
-void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava)
+void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOrbita* O)
 {
-	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bFora = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol;
+	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bAstro = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (C) O = nullptr; const bool bFora = bAstro || O;
+	Agora.bOrbita = O != nullptr; Agora.Rumo = O ? O->Sol : FVector::ZeroVector; Agora.Carga = O ? O->Carga : 0.f; Agora.Altura = O ? O->Altura : 1.f;
 	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
-	if (E != dk::Espaco::nenhum) Lava = nullptr; Agora.bFim = Lava != nullptr;
+	if (E != dk::Espaco::nenhum || O) Lava = nullptr; Agora.bFim = Lava != nullptr;
 	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }
 	const float DaCena = C && !bFora ? FMath::Clamp(float(C->brasa.forca), 0.f, 1.f) : 0.f, Alvo = FMath::Max(DaCena, Lava ? 0.3f : 0.f); const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
 	if (Alvo > 0.f) { const bool bCena = DaCena >= Alvo; Agora.Cor = DK::Cor(bCena ? C->brasa.cor : "#ff3a0a"); Agora.Onde = DK::Lugar(bCena ? C->brasa.onde : *Lava); Agora.Onde.Z = FMath::Max(Agora.Onde.Z, 0.0); }
@@ -246,9 +232,8 @@ void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava)
 	if (bFora || FMath::Abs(Alvo - Agora.Brasa) < 0.004f) Agora.Brasa = Alvo;
 	Acender();
 	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
-	if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
+	if (bFora) Ceu->SetWorldLocation(O ? O->Centro : DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
 	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim }) X->SetVisibility(bIlha && !(bFim && X == Capim)); // a cratera de DKCena toma o lugar de tudo
 	const bool bReflexo = bIlha && !bFora; if (ReflexoMar && ReflexoMar->IsVisible() != bReflexo) ReflexoMar->SetVisibility(bReflexo);
 	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
-	if (SomVento && bFora) { VolVento = 0.f; SomVento->SetVolumeMultiplier(0.f); }
 }

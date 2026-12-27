@@ -33,7 +33,7 @@ public:
 	virtual void TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao) override;
 private:
 	/** o corpo num instante: bolas, para onde ficam as costas em cada uma, a gola, onde o pano descansa nos ombros e a pele das costas, com o lado de fora dela */
-	struct FCorpo { TArray<FVector> Bolas, Costas, Gola, Ombros, Pele, Fora; FVector Bacia, Peito, CostasBacia, CostasPeito; };
+	struct FCorpo { TArray<FVector> Bolas, Costas, Gola, Ombros, Sai, Pele, Fora; FVector Bacia, Peito, CostasBacia, CostasPeito; };
 	void Medir(USkeletalMeshComponent* Corpo);
 	void Nascer();
 	void Passo(float H, float Parte);

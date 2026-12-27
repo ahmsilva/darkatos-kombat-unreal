@@ -241,29 +241,31 @@ void ADKModo::Lutar(float Dt, float Real)
 	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
 	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre); Jogador->Pegar(*Rival, Dt, DtLuta); Rival->Pegar(*Jogador, Dt, DtLuta);
 
+	const dk::Lutador* Ascende = nullptr; if (!Luta->cena && Luta->fase == dk::Fase::luta) for (const dk::Lutador* Q : Luta->l) if (Q->estado == dk::Est::transformando && Q->cfg.soberano) Ascende = Q; // a transformação do Soberano, que tem cenário próprio
 	if (!bPausado) Dividir(bPronto && Luta->op.dois && !Luta->cena && !FDKPlacar::Transformando(*Luta) && !Luta->choque.ativo && !Luta->troca.ativo && (Luta->fase == dk::Fase::luta || (Luta->fase == dk::Fase::intro && Luta->anunciou)));
 	FVector2D Tela(1920, 1080); if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->GetViewportSize(Tela);
 	ADKArena::FVista Vistas[2]; const int32 N = bDividida ? 2 : 1;
 	for (int32 i = 0; i < N; i++)
 	{
 		FDKCamera& C = *Cams[i]; if (i) C.TTremor = Cams[0]->TTremor - Dt; C.Atualizar(*Luta, i, Dt, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, bDividida); UCameraComponent* Olho = Olhos[i]->GetCameraComponent();
-		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Olho->PostProcessSettings.bOverride_MotionBlurMax = Luta->cena != nullptr; Olho->PostProcessSettings.MotionBlurMax = 0.f; // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
+		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Olho->PostProcessSettings.bOverride_MotionBlurMax = Luta->cena != nullptr || Ascende; Olho->PostProcessSettings.MotionBlurMax = 0.f; // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
 		APlayerController* PC = UGameplayStatics::GetPlayerController(this, i); if (C.bCortou && PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 		Vistas[i] = { C.Lugar, DK::Lugar(Luta->fase == dk::Fase::ko && Luta->vencedor ? Luta->vencedor->alvo->pos : Luta->l[i]->pos) };
 	}
 	const float DtFx = Antes > 0 ? Dt * 0.3f : DtLuta; const FDKCamera& C0 = *Cams[0];
 	Luta->tremor *= FMath::Exp(-DtFx * 6.0); Efeitos->Clarao *= FMath::Exp(-FMath::Min(Dt, 0.05f) * 5.f);
-	Cena->Mostrar(Luta->cena.get(), Luta->entre); if (const FVector P = C0.Lugar; !Luta->b.cfg.sombra.empty() && !(Luta->cena && !Luta->cena->visivel[1])) for (int32 l : { 1, -1 }) // os olhos do chefão, em brasa quando estão de frente para a câmera
+	FDKOrbita Orbita; const FDKOrbita* const Fora = Ascende && Ascende->naOrbita() ? &Orbita : nullptr; if (Fora) { Orbita.Centro = C0.Lugar; Orbita.Sol = DK::Dir(Ascende->solDaCena()).GetSafeNormal(); Orbita.T = static_cast<float>(Ascende->t - Luta->R.soberEspaco); Orbita.Altura = static_cast<float>(Ascende->altura()); Orbita.Carga = static_cast<float>(Ascende->cargaSolar()); }
+	Cena->Mostrar(Luta->cena.get(), Luta->entre, Fora); if (const FVector P = C0.Lugar; !Luta->b.cfg.sombra.empty() && !(Luta->cena && !Luta->cena->visivel[1])) for (int32 l : { 1, -1 }) // os olhos do chefão, em brasa quando estão de frente para a câmera
 	{
 		const FVector O = Rival->Olho(l), D = P - O; if (FVector::DotProduct(D, Rival->GetActorForwardVector()) > 0) Efeitos->Ponto(FVector3f((O + D * FMath::Min(0.3, 9.0 / FMath::Max(D.Size(), 1.0))) / 100), DK::Cor(Luta->b.cfg.corRaio), 0.16f);
 	}
 	if (bPronto) Ruina->Mostrar(Luta->cena.get(), Luta->entre, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Fim(bPronto ? Luta->lava.ativo : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::tengai && Q->visivel[Q->a.lado]) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->a.pos) / 100.0) + FVector3f(0, 0, 0.95f)); // a fumaça da cratera nunca tampa o Boris
 	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Olho = C0.Lugar; Efeitos->Atualizar(DtFx);
-	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->estado == dk::Est::transformando ? (Q->cfg.soberano ? 0.75f : 1.f) : Q->soberano() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
+	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->estado == dk::Est::transformando ? (Q->cfg.soberano ? (Q->t < Luta->R.soberCai ? 0.75f : 0.4f) : 1.f) : Q->soberano() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
 	Pedras->Mostrar(*Luta, DtFx); if (!bPronto) Pedras->Aquecer(C0.Lugar, C0.Giro.Vector());
 	if (Arvores) Arvores->Mostrar(*Luta, DtFx);
-	Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N)); Som->Reger(*this); Som->Tick(Real);
+	Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N)); Som->Reger(*this); Som->Tick(Real);
 	if (Telas) Telas->Placar.Passo(*this, bPausado ? 0.f : Dt);
 }

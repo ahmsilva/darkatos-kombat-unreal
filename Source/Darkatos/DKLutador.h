@@ -71,6 +71,8 @@ private:
 	void Tempestade(const FVector3f& Pes, float DtLuta);
 	/** a transformação do Dedos: o calor junta nos olhos, as pedras sobem, e depois o ar pesa em volta dele o tempo todo */
 	void Majestade(const FVector3f& Pes, float DtLuta);
+	/** a transformação do Soberano enquanto o tempo está parado: o ar da raiva, a força do sol entrando nele e o fogo da volta */
+	void Ascensao(const FVector3f& Pes, float DtLuta);
 	/** o feixe colossal: sai fino dos dois olhos e vira uma coluna de força, com o ar dobrado, ondas de choque e o chão varrido embaixo */
 	void FeixeSoberano(const FVector3f& Meio, const FVector3f& Fim, float Grosso, float Tempo, float DtLuta);
 	/** veste o modelo de outro corpo sem mudar de lutador: a pose, as molas e a luta seguem de onde estavam */
@@ -81,6 +83,7 @@ private:
 	UMaterialInterface* PanoDaCapa() const;
 	/** o quanto a capa cresce e para onde o vento dela sopra */
 	void SoprarCapa();
+	float CalorDaCena() const;
 	/** o fogo negro no corpo de quem foi visto pelo olho vermelho */
 	void Queimando(float DtLuta);
 	/** o bloco de gelo sobe em volta de quem congelou e a geada cobre a pele, a capa e a espada; solto, ela derrete aos poucos */

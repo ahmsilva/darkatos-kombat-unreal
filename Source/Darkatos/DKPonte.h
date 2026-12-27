@@ -6,6 +6,9 @@
 class UMaterialInterface;
 class UStaticMesh;
 
+/** o espaço da transformação do Soberano, para DKCena e DKArena. Sol: para onde ele fica; T: há quanto tempo a cena está em órbita; Carga: de 0 a 1, quanto o sol se acende */
+struct FDKOrbita { FVector Centro = FVector::ZeroVector, Sol = FVector::ForwardVector; float T = 0.f, Carga = 0.f, Altura = 1.f; };
+
 namespace DK
 {
 	inline FVector Dir(const dk::V& V) { return FVector(V.x, V.z, V.y); }

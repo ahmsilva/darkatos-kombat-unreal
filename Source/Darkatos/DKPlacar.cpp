@@ -93,7 +93,7 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 void FDKPlacar::Alvo(FDKPincel& P, const ADKModo& M, int32 i) const
 {
 	const dk::Partida& L = *M.Luta; const dk::Lutador &Q = *L.l[i], &R = *Q.alvo; if (L.fase != dk::Fase::luta || L.cena || L.choque.ativo || L.troca.ativo || (Q.raio && !Q.raio->fogo) || (L.op.dois && !M.bDividida)) return;
-	const FDKCamera& C = *M.Cams[i]; dk::V Onde = R.pos; if ((R.pos - R.posAntes).tam() < 1.8) { Onde = R.posAntes; Onde.rumo(R.pos, L.entre); }
+	const FDKCamera& C = *M.Cams[i]; dk::V Onde = R.pos; if (!R.pulou()) { Onde = R.posAntes; Onde.rumo(R.pos, L.entre); }
 	const float W = M.bDividida ? P.Larg / 2 : P.Larg; const FVector D = C.Giro.UnrotateVector(DK::Lugar(Onde) + FVector(0, 0, (R.cfg.altura + 0.45) * 100) - C.Lugar); if (D.X < 10) return;
 	const double T = FMath::Tan(FMath::DegreesToRadians(C.Abertura / 2.0)), Nx = D.Y / D.X / T, Ny = D.Z / D.X / T * (W / P.Alt); if (FMath::Abs(Nx) > 1.02 || FMath::Abs(Ny) > 1.02) return;
 	const float X = W * (i && M.bDividida ? 1 : 0) + W * (Nx + 1) / 2, Y = P.Alt * (1 - Ny) / 2; const FVector2f F[3] = { { X - 13, Y - 26 }, { X + 13, Y - 26 }, { X, Y - 13 } };

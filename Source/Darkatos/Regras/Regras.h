@@ -58,7 +58,7 @@ struct V
 	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
-	R(soberPunho) R(soberTroca) R(soberPose) R(soberRaio) R(soberPrep) R(soberPaira) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
+	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
 	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberSoproAlcance) R(soberSoproAngulo) R(soberSoproDescanso) R(soberGelo) R(soberRajada) R(soberCouraca) R(soberEspecial) R(soberChoque)
 struct Regras
 {
@@ -279,6 +279,17 @@ public:
 	/** a cena da transformação: até quando o tempo fica parado para todo mundo e quando ele volta a obedecer */
 	double transHora() const;
 	double transFim() const;
+	/** a transformação do Soberano se passa em três lugares: na arena, em órbita, de frente para o sol, e de novo na arena, onde ele cai como um meteoro */
+	static constexpr double ORBITA = 3000; // a que altura fica o espaço da cena, em metros
+	bool naOrbita() const;
+	/** a subida, de 0 (furando as nuvens) a 1 (parado em órbita): o céu escurece, a Terra se curva e o sol nasce atrás dela */
+	double altura() const;
+	/** quanto da força do sol já entrou nele, de 0 a 1 */
+	double cargaSolar() const;
+	/** de onde vem o sol da cena: bem na frente dele, logo acima do horizonte da Terra, que lá do alto fica 14,5 graus para baixo */
+	V solDaCena() const { return V(rumoSol.x * 0.982, -0.19, rumoSol.z * 0.982); }
+	/** trocou de lugar de uma vez, sem caminho entre um passo e o outro */
+	bool pulou() const { return (pos - posAntes).tam() >= (estado == Est::transformando && cfg.soberano ? 12.0 : 1.8); }
 	int couraca() const;
 	bool podeTransformar() const;
 	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
@@ -299,7 +310,7 @@ public:
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
-	double ergueu = 0, tGelo = 0; // de que altura ele subiu na transformação do Soberano e quanto dura o gelo em que está preso
+	double ergueu = 0, tGelo = 0; V decolou, rumoSol{ 0, 0, 1 }; // de que altura e de onde ele saiu na transformação do Soberano, e para onde olhava; e quanto dura o gelo em que está preso
 	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam e golpes seguidos que acertaram
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão

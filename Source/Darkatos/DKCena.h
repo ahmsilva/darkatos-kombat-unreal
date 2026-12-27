@@ -9,6 +9,7 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
 class UStaticMeshComponent;
+struct FDKOrbita;
 
 /** O que só aparece nos especiais e nas cenas finais: o dragão de raios, a Terra, a lua, o sol e as estrelas. Não decide nada: lê o que Regras/Cena.cpp calculou e mostra. */
 UCLASS()
@@ -19,13 +20,13 @@ public:
 	ADKCena();
 	virtual void BeginPlay() override;
 	/** C nula: nada no ar. Entre: quanto falta para o próximo passo das regras */
-	void Mostrar(const dk::Cena* C, double Entre);
+	void Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O = nullptr); // O: a transformação do Soberano, em órbita
 	/** deixa tudo à vista atrás do aviso de preparo, para os efeitos compilarem antes da luta */
 	void Aquecer(const FVector& Olho, const FVector& Frente);
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
-	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, NPecas };
+	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, Orbita, NPecas };
 	/** a cratera que toma o lugar da ilha, e os estilhaços: pedra partida em faces, nunca um bloco */
 	void FazerCratera();
 	void Destrocos(const dk::Cena* C, double Entre);

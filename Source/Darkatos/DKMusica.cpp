@@ -71,10 +71,12 @@ void UDKSom::Reger(const ADKModo& M)
 	MusicaEsp.Reset();
 	/* a transformação toca a música do Ultimate de quem se transforma: os cortes da cena caem nela, e ela some em três segundos depois */
 	const dk::Lutador* Tr = bMenu || C || L.fase != dk::Fase::luta ? nullptr : L.a.estado == dk::Est::transformando ? &L.a : L.b.estado == dk::Est::transformando ? &L.b : nullptr;
-	if (Tr && TemMusica(Dele(TEXT("ultimate"), *Tr)))
+	const TCHAR* const DaTrans = Tr && Tr->cfg.soberano && TemMusica(Dele(TEXT("especial"), *Tr)) ? TEXT("especial") : TEXT("ultimate"); // no Soberano, a virada do especial (10,7 s) cai na hora em que ele bate no chão: soberRaio
+	const double Espera = Tr && DaTrans[0] == TEXT('e') ? FMath::Max(0.0, Tr->transHora() - 10.7) : 0.0; if (Tr && Tr->t < Espera) { MusicaTrans.Reset(); Musica(FString()); return; } // até lá, a raiva e o salto são em silêncio, e a música entra com ele no céu
+	if (Tr && TemMusica(Dele(DaTrans, *Tr)))
 	{
-		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(TEXT("ultimate"), *Tr); FimTrans = L.t; Musica(MusicaTrans, Pausa, true, bNova);
-		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= Tr->transHora() && F->Onde < Tr->transHora() - 0.6) Buscar(Ativa, Tr->transHora()); return; // pulou a cena: a música vai junto
+		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(DaTrans, *Tr); FimTrans = L.t; Musica(MusicaTrans, Pausa, true, bNova);
+		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= Tr->transHora() && F->Onde < Tr->transHora() - Espera - 0.6) Buscar(Ativa, Tr->transHora() - Espera); return; // pulou a cena: a música vai junto
 	}
 	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }
 	MusicaTrans.Reset();

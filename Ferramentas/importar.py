@@ -179,6 +179,8 @@ def lutador(quem):
     nomes = [a['name'] for a in glb['animations']]
     if quem in ('Dedos', 'Soberano') and E.does_asset_exist('/Game/Materiais/M_' + quem):  # usa as texturas que vão sair; pele_do_dedos faz de novo
         E.delete_asset('/Game/Materiais/M_' + quem)
+    if quem in ('Dedos', 'Soberano') and E.does_asset_exist('/Game/Materiais/M_Rosto_Soberano'):  # este usa o relevo do Dedos
+        E.delete_asset('/Game/Materiais/M_Rosto_Soberano')
     if quem == 'Boris' and E.does_asset_exist('/Game/Materiais/M_Boris'):  # idem, com pele_do_boris
         E.delete_asset('/Game/Materiais/M_Boris')
     if quem == 'Raff' and E.does_asset_exist('/Game/Materiais/M_Raff'):  # idem, com pele_do_raff
@@ -299,32 +301,53 @@ def foto(m, t, y):
     return x
 
 
-def pele_do_dedos(quem='Dedos'):
-    """M_Dedos e M_Soberano: a pele de sempre, mais a visão de calor em volta dos olhos. Quem mexe no número Calor é DKLutador"""
-    olhos = 'T_Olhos' if quem == 'Dedos' else 'T_Olhos_' + quem
+def fotos_de(quem):
+    """as texturas que vieram dentro do modelo: Cor, Normal e ORM"""
     fotos = {}
     for c in E.list_assets(f'/Game/{quem}/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
         if isinstance(o, unreal.Texture2D):
             fotos[o.get_name().rsplit('_', 1)[1]] = o
+    return fotos
+
+
+def pele_com_calor(nome, olhos, fotos):
+    """a pele de sempre, mais a visão de calor em volta dos olhos"""
+    m, _ = hlsl(nome, ['calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200)}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    orm = foto(m, fotos['ORM'], 1500)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append(f'{nome}: o relevo ou a aspereza não ligou')
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/' + nome)
+    return m
+
+
+def pele_do_dedos(quem='Dedos'):
+    """M_Dedos e M_Soberano, e M_Rosto_Soberano: a cabeça dele é a do Dedos, com o relevo do Dedos e uma foto só dela, com os lados e o bigode grisalhos (animar/corpo/dedos/11_cabeca.py). Quem mexe no número Calor é DKLutador"""
+    fotos, rosto = fotos_de(quem), None
     corpo = E.load_asset(f'/Game/{quem}/SK_{quem}')
     if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append(f'M_{quem}: faltam o modelo ou as texturas')
         return
-    if {'pele', quem.lower()} & set(partes) or not E.does_asset_exist('/Game/Arena/' + olhos):
-        textura(os.path.join(FONTE, 'Arena', olhos + '.png'))
-    m, _ = hlsl('M_' + quem, ['calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200)}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
-    orm = foto(m, fotos['ORM'], 1500)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append(f'M_{quem}: o relevo ou a aspereza não ligou')
-    MEL.recompile_material(m)
-    E.save_asset('/Game/Materiais/M_' + quem)
+    if {'pele', 'dedos'} & set(partes) or not E.does_asset_exist('/Game/Arena/T_Olhos'):
+        textura(os.path.join(FONTE, 'Arena', 'T_Olhos.png'))
+    m = pele_com_calor('M_' + quem, 'T_Olhos', fotos)
+    if quem == 'Soberano':
+        do_dedos = fotos_de('Dedos')
+        if {'pele', 'soberano'} & set(partes) or not E.does_asset_exist('/Game/Arena/T_Rosto_Soberano'):
+            textura(os.path.join(FONTE, 'Arena', 'T_Rosto_Soberano.png'))
+        cor = E.load_asset('/Game/Arena/T_Rosto_Soberano')
+        if not cor or not {'Normal', 'ORM'} <= set(do_dedos):
+            erros.append('M_Rosto_Soberano: faltam as texturas; importe o Dedos antes')
+            return
+        rosto = pele_com_calor('M_Rosto_Soberano', 'T_Olhos', {**do_dedos, 'Cor': cor})
     pecas = []
     for p in corpo.get_editor_property('materials'):  # cada peça vem como cópia: muda e devolve a lista inteira
-        p.set_editor_property('material_interface', m)
+        p.set_editor_property('material_interface', rosto if rosto and 'Rosto' in str(p.get_editor_property('material_slot_name')) else m)
         pecas.append(p)
     corpo.set_editor_property('materials', pecas)
-    if any(p.get_editor_property('material_interface') != m for p in corpo.get_editor_property('materials')):
+    vestiu = [p.get_editor_property('material_interface') for p in corpo.get_editor_property('materials')]
+    if m not in vestiu or (rosto and rosto not in vestiu):
         erros.append(f'M_{quem}: o modelo não vestiu a pele')
     E.save_asset(f'/Game/{quem}/SK_{quem}', only_if_is_dirty=False)
 
@@ -399,7 +422,7 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Olhos_Soberano', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.endswith(('_N', '_ARM', '_E'))))
+    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.endswith(('_N', '_ARM', '_E'))))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
     astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda', 'T_Saturno', 'T_Saturno_Anel', 'T_Galaxia')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome == 'T_Ceu'
@@ -974,6 +997,12 @@ def materiais_das_cenas(so_lua=False):
     hlsl('M_Clarao_Lua', ['espaco', 'clarao_lua'], [], cobre, [], uvs=1, **luz)
     materiais_do_sol()
     materiais_da_galaxia()
+    material_da_orbita()
+
+
+def material_da_orbita():
+    """o espaço da transformação do Soberano: a Terra lá embaixo, a linha do ar, o sol e as estrelas, tudo numa bola só em volta da câmera (DKCena)"""
+    hlsl('M_Orbita', ['espaco', 'orbita'], ['Lugar', 'Olho'], [], [('tF', 'T_Planeta')], dict(t=0.0, carga=0.0, altura=1.0), dict(sol=(0, -0.19, 0.98, 1)), two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
 
 
 def materiais_da_galaxia():
@@ -1084,6 +1113,8 @@ if 'sol' in partes:  # só o sol da cena final do Marcão
     for a in ('T_Sol', 'T_Sol_Borda'):
         textura(os.path.join(FONTE, 'Arena', a + '.png'))
     materiais_do_sol()
+if 'orbita' in partes:  # só o espaço da transformação do Soberano
+    material_da_orbita()
 if 'galaxia' in partes:  # só o que o especial e o final do Raff usam
     for a in ('T_Saturno', 'T_Saturno_Anel', 'T_Galaxia'):
         textura(os.path.join(FONTE, 'Arena', a + '.png'))
@@ -1174,7 +1205,7 @@ for p in partes:
         clipe(*p[6:].split('/'))
 if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
-if {'soberano', 'pele', 'materiais', 'efeitos'} & set(partes):
+if {'soberano', 'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos('Soberano')
 if {'soberano', 'capa', 'materiais', 'efeitos'} & set(partes):
     capa_do_soberano()
