@@ -95,7 +95,7 @@ private:
 	FVector3f Puxa = FVector3f::ZeroVector, Antes = FVector3f::ZeroVector; // o movimento puxa as chamas da aura para trás, em metros
 	FVector3f VentoAgora = FVector3f(0.85f, 0.32f, 0.12f); float VentoForca = 0.25f; // vento e turbulência das roupas (M_Boris e M_Raff)
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
-	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, Relogio = 0.f;
+	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho

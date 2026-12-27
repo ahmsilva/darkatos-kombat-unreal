@@ -605,6 +605,7 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 		if (T.negro) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f, N = (Bo ? 4 : 2) * Passos; BolaNegra(Onde, R, Vel, Passos > 0 ? FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)) : 0); continue; }
 		if (T.fogo) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f; Bola(Onde, R); if (Passos > 0) { const float N = (Bo ? 3 : 1) * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N))); } }
 		else if (T.esfera) { const float R = 0.42f * Bo; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.6f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // o mesmo tamanho que tinha na palma da mão
+		else if (Bo > 0.f && !T.laser) { const float R = 0.3f + Bo * 0.45f; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.4f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // bola de chi arremessada (Marcão)
 		else if (T.laser) { const V3 Lado = V3(-Vel.Y, Vel.X, 0).GetSafeNormal(1e-6f, V3(1, 0, 0)) * 0.055f; for (const float S : { 1.f, -1.f }) Tiro(Onde + Lado * S, Vel, 0.036f, -1.1f, 1.1f, false, Cor, Sorteio); } // dois riscos paralelos, um de cada olho
 		else Tiro(Onde, Vel, Bo ? 0.3f + Bo * 0.35f : 0.16f, Bo ? -3.4f - Bo * 2 : -2.4f, 0.f, true, Cor, Sorteio);
 		if (!T.fogo && Sorte(0.5f * Passos)) { FFagulhaOp O; O.Vida = 0.35f; O.Larg = 0.012f; O.G = 6; Fagulha(Onde, Vel * 0.25f + V3(Ale(-0.5f, 0.5f), Ale(-0.5f, 0.5f), Ale(-0.3f, 0.7f)) * 5, Cor, O); }

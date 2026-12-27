@@ -141,7 +141,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		{
 			if (conectou && !g.lanca && segura > 0.22) { muda(Est::segurando); jogo.saida.tocar(somEnergia()); }
 			else if (!conectou && segura > 0.3) { muda(Est::segurando); jogo.saida.tocar(somEnergia()); }
-			else if (buffer && conectou && !eraForte && seguirCombo()) break;
+			else if (buffer && !eraForte && seguirCombo()) break;
 			else if (buffer && conectou && !eraForte && g.altura > 0 && subirAtras()) break;
 			else if (buffer && std::string("sftcub").find(buffer) != std::string::npos && podePerseguir()) perseguir(pe);
 			else muda(Est::livre);
@@ -190,7 +190,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (it.defesaP) muda(Est::defesa);
 		else if (!it.ki || t > (cfg.esfera ? R.esferaDur : cfg.fogo ? 1.6 : 1.1))
 		{
-			ki -= R.bolaKi; tRajada = 0; jogo.saida.tocar(cfg.fogo ? "fogao" : "raio"); if (cfg.fogo || cfg.esfera) { grande = true; jogo.saida.fala(lado, "rajadas"); }
+			ki -= R.bolaKi; tRajada = 0; jogo.saida.tocar(cfg.fogo ? "fogao" : "raio"); grande = true; jogo.saida.fala(lado, "rajadas");
 			a = o.meio(); a.soma(o.vel, dist / rapida * 0.5); a -= de; a.normaliza(); jogo.projetil(this, de, a * rapida, 0.5 + c * (cfg.esfera ? 1.1 : 1)); cdKi = 0.35; muda(Est::livre);
 		}
 		break;
@@ -551,6 +551,7 @@ void Lutador::vingar() { hab -= jogo.R.vingaCusto; invul = 0.5; comboTomado = 0;
 V Lutador::bocaKi()
 {
 	if (cfg.fogo && estado == Est::bola) { const double r = 0.3 + (0.5 + std::fmin(1.0, t / 0.7)) * 0.5; return corpo->rosto(0) - UP * 0.09 + d3 * (0.28 + r * 0.65); } // Jutsu Bola de Fogo: sai direto da boca!
+	if (!cfg.fogo && !cfg.esfera && estado == Est::bola) { const double r = 0.3 + (0.5 + std::fmin(1.0, t / 0.7)) * 0.45; return corpo->mao(true) + UP * (0.22 + r * 0.65); } // Marcão: bola de chi em cima da mão erguida!
 	if (cfg.esfera && estado == Est::bola) return corpo->mao(true) + UP * (0.1 + 0.42 * (0.5 + 1.1 * std::fmin(1.0, t / 1.25))); // flutua em cima da palma
 	if (cfg.peito && estado == Est::raio) return { pos.x + dir.x * 0.42, pos.y + cfg.altura * 0.735, pos.z + dir.z * 0.42 };
 	if (cfg.espada && estado == Est::raio) return corpo->ponta();
