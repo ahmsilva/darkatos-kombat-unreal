@@ -234,6 +234,15 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 	}
 
 	if (L->estado == Est::especial && T < 0.8 && !L->noAr()) for (int32 i = Vezes(0.6f, DtLuta); i > 0; i--) { Fx.Po(Pes, 0.5f); Fx.Pedra(Pes, 1, 1.4f, 5.f); }
+	if (L->cfg.espada && L->estado == Est::ki && T > 0.16 && L->estado != Est::cine) // Chidori na mão esquerda do Boris carregando ki
+	{
+		const V3 Mao = Metros(Osso("LeftHand")); const float K = FMath::SmoothStep(0.16f, 0.42f, static_cast<float>(T));
+		const FLinearColor CorC = L->transformado() ? DK::Cor("#b79cff") : DK::Cor("#5ec2ff"), CorC2 = L->transformado() ? DK::Cor("#7a2bff") : CorR;
+		Fx.Ponto(Mao, CorC, (0.28f + 0.16f * FMath::Sin(Relogio * 47.f)) * K);
+		Fx.Luz(Mao, V3(CorC.R, CorC.G, CorC.B), (8.f + 10.f * K) * (0.85f + 0.15f * FMath::Sin(Relogio * 53.f)), 8.f);
+		for (int32 i = Vezes(0.75f * K, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal(1e-6f, V3(0, 0, 1)); Fx.Relampago(Mao, Mao + D * Ale(0.28f, 0.72f) + V3(0, 0, Ale(0.05f, 0.35f)), i % 2 ? CorC : CorC2, Ale(0.012f, 0.024f), Ale(0.06f, 0.11f), 0.2f); }
+		for (int32 i = Vezes(1.4f * K, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.16f, 0.38f); Q.Larg = Ale(0.007f, 0.015f); Q.G = -1.5f; Q.Brilho = 11.f; Fx.Fagulha(Mao + Solto() * 0.1f, Solto() * Ale(1.8f, 4.5f) + V3(0, 0, Ale(0.8f, 2.8f)), i % 2 ? CorC : CorC2, Q); }
+	}
 	if (L->cfg.furia && L->estado != Est::cine)
 	{
 		const V3 V(DK::Dir(L->vel)); const float R = V.Size();
@@ -524,6 +533,15 @@ void ADKLutador::Pose(float DtLuta)
 		Treme(P, 0.45f + 0.35f * Cheio); if (bAr) P[QuadrilZ] += FMath::Sin(Relogio * 2.2f) * 2.f;
 		Poe(TEXT("ki_raff"), P, 0.045f); break;
 	}
+	if (L->cfg.espada) // pose do Sasuke (Chidori): monta a base devagar, agacha aberto com a mão direita à frente e a esquerda recuada carregando raios
+	{
+		const float t = static_cast<float>(T), Cheio = FMath::Clamp(static_cast<float>(L->ki / L->jogo.R.ki), 0.f, 1.f);
+		FDKPose P = Seq(TEXT("ki_boris"), t);
+		Treme(P, 0.25f + 0.65f * FMath::SmoothStep(0.18f, 0.45f, t) + 0.45f * Cheio);
+		P[TroncoFrente] += FMath::Sin(Relogio * 5.5f) * 1.4f;
+		if (bAr) P[QuadrilZ] += FMath::Sin(Relogio * 2.2f) * 2.f;
+		Poe(TEXT("ki_boris"), P, 0.085f); break;
+	}
 	[[fallthrough]];
 	case Est::onda: { FDKPose P = Seq(TEXT("ki"), T); Treme(P, T < 0.27 ? 0.6f : 1.4f + 0.7f * FMath::Sin(Relogio * 7.f)); P[TroncoFrente] += FMath::Sin(Relogio * 6.f) * 2.f; Poe(TEXT("ki"), P, 0.045f); break; }
 	case Est::transformando: // de cabeça baixa enquanto junta; ergue o rosto com o olho aceso e abre o peito quando o raio cai
@@ -794,7 +812,9 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	case Est::segurando: Duas(M(TEXT("punho")), 30.f, FMath::Min(1.6f, 0.5f + tE * 1.3f)); break;
 	case Est::defesa: Duas(M(TEXT("punho")), 30.f, TGuarda < 0.3f ? 1.2f : 0.35f); break;
 	case Est::percepcao: Duas(M(TEXT("faca")), 12.f); Respira(1.6f, 2.3f); break;
-	case Est::ki: if (L->cfg.furia) { Duas(Mistura(TEXT("garra"), TEXT("punho"), (tE - 0.02f) / 0.14f), 38.f, 1.5f); break; } [[fallthrough]];
+	case Est::ki: if (L->cfg.furia) { Duas(Mistura(TEXT("garra"), TEXT("punho"), (tE - 0.02f) / 0.14f), 38.f, 1.5f); break; }
+	if (L->cfg.espada) { const float K = FMath::SmoothStep(0.1f, 0.36f, tE); Uma(0, Mistura(TEXT("pronta"), TEXT("aberta"), K), 16.f, 0.35f + 0.5f * K); Uma(1, Mistura(TEXT("pronta"), TEXT("garra"), K), 20.f, 0.5f + 1.1f * K); break; }
+	[[fallthrough]];
 	case Est::onda: case Est::transformando: Duas(Mistura(TEXT("garra"), TEXT("punho"), (tE - 0.1f) / 0.16f), 30.f, tE < 0.1f ? 0.5f : 1.f + 0.35f * FMath::Sin(t * 7.f)); break;
 	case Est::bola: Duas(M(TEXT("garra")), 22.f, 1.f); if (L->cfg.esfera) { Uma(0, Mistura(TEXT("garra"), TEXT("aberta"), tE * 2.f), 22.f, 0.9f); Uma(1, M(TEXT("punho")), 22.f, 0.8f); } break;
 	case Est::puxar: Uma(0, Mistura(TEXT("aberta"), TEXT("garra"), (tE - 0.3f) * 4.f), 34.f, 1.f); Uma(1, M(TEXT("punho")), 26.f, 0.6f); break;
