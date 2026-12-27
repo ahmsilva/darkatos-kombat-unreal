@@ -426,6 +426,11 @@ void ADKEfeitos::Geiser(const V3& P, const FLinearColor& Cor, float Alt, float R
 	PoeFonte(dk::Fx::Geiser, P, Cor, Alt, Raio, FMath::Min(0.9f + Alt * 0.08f, 2.4f));
 }
 
+void ADKEfeitos::Lava(const V3& P, const FLinearColor& Cor, float Alt, float Raio)
+{
+	Alt = FMath::Clamp(Alt, 1.f, 70.f); Raio = FMath::Clamp(Raio, 0.2f, 8.f); PoeFonte(dk::Fx::Lava, P, Cor, Alt, Raio, 1.8f + Alt * 0.07f);
+}
+
 void ADKEfeitos::Detritos(const V3& P, const V3& Ate, const FLinearColor& Cor, float Lado, int32 N)
 {
 	N = FMath::Clamp(N, 1, 32); Lado = FMath::Clamp(Lado, 0.15f, 6.f); const bool bLuz = Acesa(Cor), bMira = V3::Dist(P, Ate) > 0.3f; const V3 Calor = bLuz ? FDKPaleta(Cor).Cor * 7.f : V3::ZeroVector;
@@ -488,6 +493,24 @@ void ADKEfeitos::AndaFontes(float Dt)
 		FFonte& F = Fontes[i]; const float K = F.T / F.Dura; const bool bLuz = Acesa(F.Cor); const FDKPaleta C(F.Cor); const V3 CorLuz = C.bPreto ? C.Cor : C.Quente;
 		if (F.Qual == dk::Fx::Brasas) { for (int32 n = Quantas(F.Sobra[0], F.B * 0.75f / F.Dura, Dt); n > 0; n--) Brasa(F); continue; }
 		if (F.Qual == dk::Fx::Fumaceira) { for (int32 n = Quantas(F.Sobra[0], 4.5f, Dt); n > 0; n--) Fumo(F); if (bLuz) Luz(F.P + V3(0, 0, F.A * 0.6f), CorLuz, 9 * F.A * (1 - K) * (0.8f + 0.2f * FMath::Sin(Relogio * 13 + i)), 6 + F.A * 4); continue; }
+		if (F.Qual == dk::Fx::Lava)
+		{
+			const float Alt = F.A, R = F.B, G = 11, Pulso = 0.62f + 0.55f * FMath::PerlinNoise1D(F.T * 2.3f + F.P.X), Forca = FMath::Min(1.f, K * 7 + 0.15f) * FMath::Pow(1 - K, 0.55f) * Pulso, V = FMath::Sqrt(2 * G * Alt) * 1.3f * FMath::Sqrt(FMath::Max(Forca, 0.05f)), Sobe = V / G;
+			auto Jato = [&] { const V3 L = Disco(1); return V3(L.X, L.Y, 0) * V * 0.17f + V3(0, 0, V * Ale(0.4f, 1.05f)); };
+			for (int32 n = Vezes(FMath::Min(420.f, 150 + Alt * 9) * Forca, Dt); n > 0; n--) // muitas gotas finas e poucas grossas
+			{ FFagulhaOp O; O.Vida = Sobe * Ale(1.1f, 2.1f) + 0.3f; O.Larg = (0.018f + Alt * 0.0045f + R * 0.02f) * (0.35f + 1.4f * FMath::Pow(FMath::FRand(), 3.f)); O.G = G; O.Brilho = Ale(3.f, 6.5f); Fagulha(F.P + Disco(R * 0.55f), Jato(), F.Cor, O); }
+			for (int32 n = Vezes(12 * Forca, Dt); n > 0; n--) // coágulos que saem em brasa, rodam e escurecem no ar
+			{
+				VezLasca = (VezLasca + 1) % MaxLascas; FLasca& D = Lascas[VezLasca]; D = FLasca(); D.P = F.P + Disco(R * 0.5f) + V3(0, 0, 0.3f); D.Vel = Jato() * 0.9f; D.E = (0.06f + R * 0.10f + Alt * 0.006f) * (0.5f + 1.5f * FMath::Square(FMath::FRand())); D.F = V3(Ale(0.8f, 1.5f), Ale(0.7f, 1.1f), Ale(0.6f, 1.f));
+				D.R = FRotator3f(Ale(-420, 420), Ale(-420, 420), Ale(-240, 240)); D.Vida = Sobe * 2 + Ale(1.2f, 2.8f); D.Calor = C.Cor * Ale(7.f, 12.f); Dados(D, Rochas, VezLasca);
+			}
+			for (int32 n = Vezes(16 * Forca, Dt); n > 0; n--) // a boca borbulha
+			{ FFilmeOp O; O.Tam = R * Ale(1.1f, 1.9f); O.Cresce = 1.5f; O.Vida = Ale(0.25f, 0.5f); O.Vel = V3(0, 0, V * Ale(0.12f, 0.3f)); O.Freio = 1; O.Gira = Ale(-1.5f, 1.5f); O.Brilho = Ale(0.35f, 0.65f); Filme(Fogo, F.P + Disco(R * 0.5f) + V3(0, 0, R * 0.2f), F.Cor, O); }
+			for (int32 n = Vezes(3.5f * (1 - K), Dt); n > 0; n--) // fumaça escura, acesa por baixo
+			{ FFilmeOp O; O.Tam = R * Ale(1.8f, 2.8f) + Alt * 0.08f; O.Cresce = 2.6f; O.Vida = Ale(2.2f, 3.6f); O.Vel = V3(Ale(0.f, 1.2f), Ale(-0.5f, 0.5f), 1.5f + V * Ale(0.12f, 0.25f)); O.Freio = 0.5f; O.Alfa = 0.5f; O.Gira = Ale(-0.15f, 0.15f); O.Luz = F.Cor; O.Acende = 1.8f * Forca; Filme(Nuvem, F.P + Disco(R * 0.5f) + V3(0, 0, R + Alt * 0.25f), Fuligem(), O); }
+			if (Sorte(Dt * 14)) Brasa({ dk::Fx::Brasas, F.P, F.Cor, R * 2 + 0.5f, 0.f, 1.f });
+			Luz(F.P + V3(0, 0, R + Alt * 0.25f), CorLuz, (16 + Alt * 4) * Forca, 9 + Alt * 2.2f); continue;
+		}
 		// geiser: sobe com tudo e vai perdendo a força
 		const float Alt = F.A, R = F.B, Forca = FMath::Min(1.f, K * 8 + 0.35f) * FMath::Pow(1 - K, 0.7f), V = FMath::Sqrt(2 * 14 * Alt) * 1.2f * (0.45f + 0.55f * Forca);
 		if (bLuz)
@@ -540,6 +563,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Marca: if (Arena) { static const FLinearColor Terra = Hex("#6e4a2c"), Queimado = Hex("#2a1a12"); Arena->Marcar(Lugar, Tam, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? Queimado : Terra); } break;
 	case dk::Fx::Emana: Emanar(P, Cor, Tam); break;
 	case dk::Fx::Geiser: Geiser(P, Cor, Tam, Outro); break;
+	case dk::Fx::Lava: Lava(P, Cor, Tam, Outro); break;
 	case dk::Fx::Detritos: Detritos(P, Ate, Cor, Tam, FMath::RoundToInt32(Outro)); break;
 	case dk::Fx::Brasas: Brasas(P, Cor, Tam, FMath::RoundToInt32(Outro)); break;
 	case dk::Fx::Fumaceira: Fumaceira(P, Cor, Tam, Outro); break;

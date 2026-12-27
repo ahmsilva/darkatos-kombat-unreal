@@ -828,9 +828,10 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 	}
 
 	const bool bLonge = P.cena && ((P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite) || P.cena->cratera.ativa); // a cratera toma o lugar da ilha
-	if (P.lava.ativo) for (FArvore& A : Arvores) if (A.bEmPe && CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx]) // no mapa destruído só sobram os tocos
+	if (P.lava.ativo && (Folhas.Num() || Caidas.Num() || Arvores.ContainsByPredicate([](const FArvore& A) { return A.bEmPe || A.TocoZ > 0.f; }))) // o fogo levou tudo: nem toco sobra
 	{
-		A.bEmPe = false; A.TocoZ = FMath::FRandRange(0.7f, 2.4f); ConstruirFatia(CompsArvores[A.CompIdx], A, -0.35f, A.TocoZ, false, true, false, FVector::ZeroVector, nullptr);
+		while (Caidas.Num()) LiberarCaida(Caidas.Num() - 1); Folhas.Reset();
+		for (FArvore& A : Arvores) { A.bEmPe = false; A.TocoZ = 0.f; if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx]) CompsArvores[A.CompIdx]->ClearAllMeshSections(); }
 	}
 	for (const FArvore& A : Arvores)
 	{

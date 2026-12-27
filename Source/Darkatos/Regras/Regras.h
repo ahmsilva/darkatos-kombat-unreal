@@ -52,7 +52,7 @@ struct V
 	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
 	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(defesaPassa) R(lavaDano) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
-	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
+	R(chidoriVel) R(chidoriAlcance) R(chidoriDano) R(chidoriGira) R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
 	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
 	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
@@ -103,7 +103,7 @@ struct Ficha // um personagem
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
 	bool usaKi = false;               // só quem vem de anime, ou quem o criador quiser: os outros enchem a mesma barra concentrando
-	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
+	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false, chidori = false;
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
 	bool peito = false;               // o raio sai do peito, com os braços abertos
 	bool furia = false;               // com pouca vida ele perde o controle e bate mais forte até o fim do round
@@ -186,6 +186,7 @@ private:
 /* ---------- o que a luta pede para a tela e o som ---------- */
 enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura, outro = segundos */, Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Relampago, Quebrar, Marca, Clarao, Congela, GeloQuebra, Romper, OlhosGolpe, FogoGolpe, Emana,
 	/* destruição do cenário, só nas cenas; tamanhos em metros, `tamanho` e `outro` são os dois últimos números de Saida::efeito */
+	Lava,        // fonte de lava: só rocha derretida, sem terra; tamanho = altura, outro = raio da boca
 	Geiser,      // coluna que jorra do chão; tamanho = altura, outro = raio da boca
 	Detritos,    // blocos grandes arrancados do chão; tamanho = lado médio do bloco, outro = quantos; `ate` = para onde voam (igual a `onde`: para todo lado)
 	Brasas,      // brasas e cinza subindo devagar; tamanho = raio da área, outro = quantas
@@ -235,7 +236,7 @@ struct Corpo
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras };
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori };
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
@@ -332,7 +333,7 @@ private:
 	bool serPuxado(Lutador* de);
 	void queimar(double dt);
 	void rajada(bool rapida = false);
-	void atualizarTrovao(double dt);
+	void atualizarTrovao(double dt), atualizarChidori(double dt);
 	bool podeCortar() const;
 	void iniciarRaio();
 	void atualizarRaio(double dt);
@@ -384,7 +385,7 @@ private:
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 /** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
-enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos };
+enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans };
 enum class RivalTreino { parado, defende, raio, luta };
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente

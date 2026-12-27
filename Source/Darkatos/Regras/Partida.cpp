@@ -52,7 +52,7 @@ void Partida::iniciarProva()
 {
 	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); anunciou = true; fase = Fase::luta; tFase = tProva = 0; a.muda(Est::livre); b.muda(Est::livre);
 	Lutador &x = *l[ladoProva], &o = *x.alvo; a.ki = b.ki = R.ki; a.hab = b.hab = R.habMax;
-	if (prova == Prova::ultimateTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao) x.tTrans = 1;
+	if (prova == Prova::ultimateTrans || prova == Prova::especialTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao) x.tTrans = 1;
 	if (prova == Prova::ultimate || prova == Prova::ultimateTrans) { provaFinal = true; o.vida = o.vidaFantasma = 120; } // tão pouca vida que o especial sempre decide
 	if (prova == Prova::chamas || prova == Prova::puxao) { a.pos.z = 4; b.pos.z = -4; a.guardar(); b.guardar(); }
 }
@@ -67,7 +67,7 @@ void Partida::comandosDoTreino(Comandos* cmd, double dt)
 	Comandos& c = cmd[ladoProva]; c = Comandos();
 	switch (prova)
 	{
-	case Prova::especial: case Prova::ultimate: case Prova::ultimateTrans: c.ultP = true; break;
+	case Prova::especial: case Prova::especialTrans: case Prova::ultimate: case Prova::ultimateTrans: c.ultP = true; break;
 	case Prova::transformar: c.vingaP = true; break;
 	case Prova::choque: cmd[0] = cmd[1] = Comandos(); cmd[0].raioP = cmd[1].raioP = true; break;
 	case Prova::socos: iniciarTroca(); break;
@@ -341,8 +341,8 @@ void Partida::passoLava(double dt)
 	static const char* const COR = "#ff3a0a"; auto volta = [&](const V& c, double d) { const double g = ale() * 6.2831853; return V(c.x + std::cos(g) * d, 0, c.z + std::sin(g) * d); };
 	if ((lava.fundo -= dt) <= 0) // no fundo, fora de onde se luta: colunas, pedaços em brasa voando e fumaça, sem parar
 	{
-		lava.fundo = 0.4 + 0.6 * ale(); const bool mar = ale() < 0.3; V p = volta(V(), mar ? 115 + ale() * 45 : R.raioArena + 6 + ale() * 12); if (mar) p.y = -4;
-		if (lava.vez % 3 < 2) { saida.efeito(Fx::Geiser, p, {}, COR, 16 + ale() * 22, 2 + ale() * 3); if (lava.vez % 2) saida.efeito(Fx::Detritos, p, volta(p, 12 + ale() * 16), COR, 2.4, 6); }
+		lava.fundo = 0.6 + 0.8 * ale(); V p = volta(V(), 114 + ale() * 60); p.y = -4;
+		if (lava.vez % 4 < 3) { saida.efeito(Fx::Lava, p, {}, COR, 22 + ale() * 38, 1.8 + ale() * 2.4); if (lava.vez % 4 == 1) saida.efeito(Fx::Detritos, p, volta(p, 12 + ale() * 16), COR, 2.4, 5); }
 		else { saida.efeito(Fx::Fumaceira, p, {}, COR, 6, 5); saida.efeito(Fx::Brasas, p, {}, COR, 9, 40); }
 		lava.vez++;
 	}
@@ -350,14 +350,14 @@ void Partida::passoLava(double dt)
 	{
 		lava.prox = 0.9 + 1.5 * ale(); const bool perto = ale() < 0.5; const Lutador& q = *l[ale() < 0.5]; // metade nasce em volta de alguém, metade espalhada
 		V p = perto ? volta(q.pos, 0.5 + ale() * 6) : volta((a.pos + b.pos) * 0.5, 8 + ale() * 28); dentro(p, R.raioArena - 1);
-		if (!pedraEm(p, 0.6)) { Jorro j; j.p = p; j.alt = 5 + ale() * 5; j.raio = 0.6 + ale() * 0.5; lava.jorros.push_back(j); saida.efeito(Fx::Brasas, p, {}, COR, 0.9, 30); saida.efeito(Fx::Po, p, {}, "#5a3a2a", 0.5, 0); }
+		if (!pedraEm(p, 0.6)) { Jorro j; j.p = p; j.alt = 5 + ale() * 5; j.raio = 0.6 + ale() * 0.5; lava.jorros.push_back(j); saida.efeito(Fx::Lava, p, {}, COR, 1, 0.35); saida.efeito(Fx::Brasas, p, {}, COR, 0.9, 30); } // o aviso: a lava borbulha baixinho
 	}
 	for (size_t i = lava.jorros.size(); i-- > 0;)
 	{
 		Jorro& j = lava.jorros[i]; j.t += dt; if (j.t < JORRO_AVISO) continue;
 		if (!j.saiu)
 		{
-			j.saiu = true; saida.efeito(Fx::Geiser, j.p, {}, COR, j.alt, j.raio); saida.efeito(Fx::Detritos, j.p, j.p, COR, 0.35, 6);
+			j.saiu = true; saida.efeito(Fx::Lava, j.p, {}, COR, j.alt, j.raio);
 			if (std::fmin(hipo(a.pos.x - j.p.x, a.pos.z - j.p.z), hipo(b.pos.x - j.p.x, b.pos.z - j.p.z)) < 14) { saida.tocar("fogao"); tremor = std::fmax(tremor, 0.15); }
 		}
 		if (fase == Fase::luta && !choque.ativo && !troca.ativo) for (int k = 0; k < 2; k++)

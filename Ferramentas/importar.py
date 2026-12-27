@@ -445,7 +445,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -861,6 +861,24 @@ def material_do_ceu():
     hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
+def materiais_do_fim():
+    """o planeta destruído, que fica no lugar da arena depois do especial de quem está transformado"""
+    COR = PROP.MP_BASE_COLOR
+    solido = [('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)]
+    rocha = [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')]
+    def fecha(nome, m, brilho):
+        MEL.connect_material_property(constante(m, brilho), '', PROP.MP_SPECULAR)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
+    m, _ = hlsl('M_Chao_Fim', ['buraco', 'fim', 'chao_fim'], ['Lugar', 'T'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha, cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    fecha('M_Chao_Fim', m, 0.2)
+    m, _ = hlsl('M_Mar_Fim', ['fim', 'mar_fim'], ['Lugar', 'T', 'Fundo'], solido, liga=COR, tangent_space_normal=False)
+    fecha('M_Mar_Fim', m, 0.15)
+    m, _ = hlsl('M_Montanhas_Fim', ['fim', 'monte_fim'], ['Lugar', 'Face', 'T'], solido, [('tA', 'T_Paredao'), ('tAn', 'T_Paredao_N')], dict(Escala=0.022, Tam=1.0), antes='float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);', liga=COR, tangent_space_normal=False)
+    fecha('M_Montanhas_Fim', m, 0.2)
+    hlsl('M_Ceu_Fim', ['fim', 'ceu_fim'], ['Lugar', 'Meio', 'T'], antes='float Medindo = View.RenderingReflectionCaptureMask;', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+
+
 def materiais_dos_efeitos(so_raios=False):
     N = ('tN', 'T_Ruido')
     luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
@@ -1107,6 +1125,8 @@ if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar 
         MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
         MEL.recompile_material(m)
         E.save_asset('/Game/Materiais/' + nome)
+if {'fim', 'materiais', 'efeitos'} & set(partes):  # o planeta destruído
+    materiais_do_fim()
 if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:

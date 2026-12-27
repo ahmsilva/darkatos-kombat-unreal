@@ -67,7 +67,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 			if (!Choque) for (Choque = 1; Choque < 6; Choque++) if (const dk::V F = Filma(Choque); P.livreAte(A + dk::V(0, 1.4, 0), F, 0.3) >= 1 && P.livreAte(B + dk::V(0, 1.4, 0), F, 0.3) >= 1) break; // o primeiro lugar, dos dois lados e cada vez mais alto, de onde se veem os dois
 			qPos = Filma(Choque); qOlha.set(A.x + dx / 2, A.y + dy / 2 + 1, A.z + dz / 2); k = 5;
 		}
-		else if (((a.raio && !a.raio->fogo) || (a.estado == dk::Est::especial && a.t < 0.78)) && !P.op.demo) { if (!bClose) corte = bClose = true; if (a.cfg.olhos && a.raio) // o calor nasce em volta dos olhos: a câmera chega no rosto
+		else if (((a.raio && !a.raio->fogo) || (a.estado == dk::Est::chidori && a.golpeT && !a.golpeT->fase) || (a.estado == dk::Est::especial && a.t < 0.78)) && !P.op.demo) { if (!bClose) corte = bClose = true; if (a.cfg.olhos && a.raio) // o calor nasce em volta dos olhos: a câmera chega no rosto
 			{
 				const double h = a.cfg.altura, z = 1.9 - a.t * 0.75; qPos.set(A.x + fx * z + fz * -0.75, A.y + h * 0.76, A.z + fz * z + fx * 0.75); qOlha.set(A.x + fx * 0.12, A.y + h * 0.78, A.z + fz * 0.12); fov = 42;
 			}

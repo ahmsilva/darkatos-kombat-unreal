@@ -62,6 +62,7 @@ private:
 	/** o que se vê em volta de quem não tem ki: campo magnético no chão, ar suprimido no voo. F de 0 a 1 */
 	void Campo(const FVector3f& Pes, float F, float DtLuta);
 	void Raio(float DtLuta);
+	void Chidori(float DtLuta); float ForcaChidori = 0.f;
 	/** visão de calor: dois feixes finos que se encontram em Fim, em metros */
 	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
 	/** o rosto esquenta em volta dos olhos enquanto ele junta e solta a visão de calor, e esfria depois */

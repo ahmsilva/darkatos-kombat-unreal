@@ -2,7 +2,6 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Regras/Cena.h"
-#include "Regras/Regras.h"
 #include "DKRuina.generated.h"
 
 class ADKArena;
@@ -24,8 +23,6 @@ public:
 	void Preparar(ADKArena* Arena);
 	/** C nula: a luta voltou e fica só a marca no chão. Entre: quanto falta para o próximo passo das regras */
 	void Mostrar(const dk::Cena* C, double Entre, float Dt);
-	/** o mapa destruído: rachaduras de lava na ilha inteira e o capim queimado. Chamar depois de Mostrar */
-	void Devastar(const dk::Partida& P);
 	/** chão inteiro de novo, sem marca */
 	void Limpar();
 	/** deixa tudo à vista atrás do aviso de preparo, para os materiais compilarem antes da luta */
@@ -40,9 +37,6 @@ private:
 	/** as placas de chão partido: em roda para as crateras, em faixa para a vala */
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Placas[2];
 	UPROPERTY() TObjectPtr<UDecalComponent> Rachas;
-	UPROPERTY() TObjectPtr<UDecalComponent> Lava; // as do mapa destruído, à parte das que cada cena abre
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatLava;
-	bool bDevasta = false, bQueimou = false;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Luzes;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats; // os da ruína
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Chaos; // os do cenário

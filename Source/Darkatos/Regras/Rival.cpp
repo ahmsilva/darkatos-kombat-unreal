@@ -18,7 +18,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 	else if (o.estado == Est::laser) { if (o.laser) am = o.laser->obj; }
 	else if (o.estado == Est::sopro && d < 16) { if (o.sopro) am = o.sopro->obj; eSopro = true; }
 	else if (o.estado == Est::especial && o.t > 0.8) { am = o.cfg.obj; amAltura = o.cfg.altura; eCfg = true; }
-	else if (o.estado == Est::trovao) { am = o.golpeT->obj; eTrovao = true; }
+	else if ((o.estado == Est::trovao || o.estado == Est::chidori) && o.golpeT) { am = o.golpeT->obj; eTrovao = true; }
 	if (am && am != viu)
 	{
 		const double s = sorte(); zGuarda = amAltura != 0 && sorte() < n.defende ? amAltura : 0; usaPercep = sorte() < n.desvia * 1.6 && eu.ki > 35;
@@ -81,7 +81,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 	if (eu.estado == Est::arremessado && sorte() < dt * 4 / n.ritmo) it.dash = true;
 	if (((o.raio && o.raio->fogo) || (o.laser && !n.mole)) && !it.defesa && sorte() < n.defende) { it.x = lado; it.dash = true; }
 	if (o.estado == Est::agarrar && o.t > 0.15 && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.defesa = false; }
-	if (o.estado == Est::trovao && o.t > 0.2 && o.golpeT->fase < 2 && !it.defesa && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.z = 0; }
+	if (((o.estado == Est::trovao && o.t > 0.2) || (o.estado == Est::chidori && o.golpeT && o.golpeT->fase == 1 && d < 16)) && o.golpeT->fase < 2 && !it.defesa && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.z = 0; }
 	// bordas: transforma "segurando" em "apertou agora"
 	auto borda = [this](const char* k, bool v, bool& p) { p = v && !antes[k]; antes[k] = v; };
 	borda("soco", it.soco, it.socoP); borda("chute", it.chute, it.chuteP); borda("ki", it.ki, it.kiP); borda("defesa", it.defesa, it.defesaP); borda("dash", it.dash, it.dashP); borda("raio", it.raio, it.raioP);
