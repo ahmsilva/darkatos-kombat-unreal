@@ -11,6 +11,7 @@
 - Mapas `_ARM` de `grama`, `terra`, `paredao` e `rocha`: os mesmos itens da Poly Haven da primeira linha, CC0. https://polyhaven.com/a/rocky_terrain_02, https://polyhaven.com/a/dry_ground_rocks, https://polyhaven.com/a/cliff_side e https://polyhaven.com/a/rock_face_03 (licença: https://polyhaven.com/license)
 - `SM_Bloco1`, `SM_Bloco2` e `SM_Bloco3` (blocos dos destroços): Poly Haven, itens moon_rock_01, moon_rock_03 e moon_rock_04, licença CC0, só a forma, simplificada para uns 2.600 triângulos. https://polyhaven.com/a/moon_rock_01, https://polyhaven.com/a/moon_rock_03 e https://polyhaven.com/a/moon_rock_04
 - `fx_terra` (terra que voa) e `fx_nuvem` (fumaça densa): Unity Labs, na mesma página acima, licença CC0. Originais: Explosion01-light-nofire e Cloud01.
+- `T_Geada`, `T_Gelo`, `T_Gelo_N` e `SM_Bloco_Gelo` são nossos, feitos por `Ferramentas/arena/gelo.py`.
 
 Os arquivos `_ARM` guardam três mapas: vermelho = oclusão, verde = aspereza, azul = metal. `T_Lava_E` é o brilho, em cinza. Nos `_N` o verde aponta para cima (padrão OpenGL).
 

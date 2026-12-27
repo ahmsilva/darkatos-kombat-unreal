@@ -546,7 +546,7 @@ void Lutador::congelar(Lutador* de, const V& para)
 	if (derrotado() || invul > 0 || (raio && raio->choque) || e(estado, { Est::caido, Est::arremessado, Est::congelado })) return;
 	if (estado == Est::defesa || cdGelo > 0) { vida = std::fmax(1.0, vida - 12); vel.soma(para, 10); jogo.saida.tocar("defesa"); return; }
 	const Regras& R = jogo.R; pararRaio(); sopro.reset(); vida = std::fmax(1.0, vida - R.soproDano); tCombo = 1.1; agressor = de; de->stats.dano += R.soproDano; vel = V();
-	muda(Est::congelado); cdGelo = R.geloDur + R.geloDescanso; congelouAgora = true; fx(Fx::Impacto, meio(), 0.8, 0, "#bdf0ff"); jogo.saida.tocar("gelo");
+	muda(Est::congelado); cdGelo = R.geloDur + R.geloDescanso; congelouAgora = true; fx(Fx::Congela, meio(), 1, 0, "#d8f7ff", meio().soma(para, 1)); jogo.saida.tocar("gelo");
 }
 void Lutador::quebrarGelo() { congelouAgora = false; fx(Fx::GeloQuebra, meio(), 1, 0, "#d8f7ff"); jogo.saida.tocar("gelo"); }
 

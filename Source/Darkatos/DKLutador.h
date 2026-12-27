@@ -56,6 +56,8 @@ private:
 	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
 	/** o rosto esquenta em volta dos olhos enquanto ele junta e solta a visão de calor, e esfria depois */
 	void CalorDosOlhos(float DtLuta);
+	/** o bloco de gelo sobe em volta de quem congelou e a geada cobre a pele, a capa e a espada; solto, ela derrete aos poucos */
+	void Gelar(float DtLuta);
 	void UsarEspada(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
@@ -68,6 +70,9 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGeada;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaGeada;
 	UPROPERTY() TMap<FString, TObjectPtr<UAnimSequence>> Anims;
 	TSharedPtr<dk::Corpo> Pontos;
 	FString Pasta;
@@ -77,6 +82,7 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
+	float Gelado = 0.f; bool bGeada = false; // quanto a geada cobre o corpo, de 0 a 1; bGeada: os materiais dela estão vestidos
 	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme

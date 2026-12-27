@@ -5,6 +5,7 @@
 #include "DKEfeitos.generated.h"
 
 class ADKArena;
+class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
 namespace dk { class Partida; enum class Fx; }
@@ -20,7 +21,7 @@ class ADKEfeitos : public AActor
 public:
 	using V3 = FVector3f;
 	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem }; // os números são os de filme.hlsl; o 5 é a poeira
-	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0; FLinearColor Luz = FLinearColor::Black; float Acende = 0; }; // Luz e Acende: Terra e Nuvem clareadas por baixo
+	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0, Estica = 0; FLinearColor Luz = FLinearColor::Black; float Acende = 0; }; // Estica: quantas vezes mais comprido no rumo em que anda (0 = redondo); Luz e Acende: Terra e Nuvem clareadas por baixo
 	struct FPontoOp { float G = 0, Freio = 0, Cresce = 0, Alfa = 1, Turb = 0; };
 	struct FFagulhaOp { float Vida = 0, Larg = 0, G = 15, Brilho = 9; };
 
@@ -66,6 +67,18 @@ public:
 	void Barreira(const V3& P, const V3& Dir, float Raio);
 	/** energia que sai do corpo enquanto carrega; F de 0 a 1 */
 	void Emanar(const V3& Pes, const FLinearColor& Cor, float F);
+	/* gelo: o Sopro Congelante */
+	/** um quadro do sopro, T segundos depois de começar. Quem = de que lutador é, 0 ou 1 */
+	void Sopro(int32 Quem, const V3& Boca, const V3& Dir, float T, float Dt);
+	/** antes de soprar ele puxa o ar */
+	void Inspirar(const V3& Boca, const V3& Dir, float Dt);
+	/** o sopro pega em alguém: o vapor bate no corpo e abre para os lados */
+	void Congelar(const V3& P, const V3& Rumo);
+	/** o ar frio que escorre de quem está congelado; F de 0 a 1 */
+	void Frio(int32 Quem, const V3& Pes, float Alt, float F, float Dt);
+	void QuebrarGelo(const V3& P);
+	/** pedaços de gelo de verdade, que quicam e ficam um pouco no chão */
+	void Caco(const V3& P, const V3& Vel, float Tam, float Vida);
 	/** clarão que apaga sozinho */
 	void Pisca(const V3& P, const FLinearColor& Cor, float Forca, float Alcance, float Dura);
 
@@ -95,13 +108,17 @@ public:
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 private:
 	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };
-	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira; int32 Tipo; bool bFixo; };
+	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira, Estica; int32 Tipo; bool bFixo; };
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
 	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; };
 	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; }; // bPuxa: fecha em vez de abrir e só entorta a imagem
 	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
 	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; float Paira = -9, Alto = 0, Espera = 0, Idade = 0; int32 Quem = 0; }; // Paira > 0: levita até a altura Alto, depois de tremer Espera segundos no chão
 	struct FLuz { V3 P, Cor; float Forca, Alcance, Dura, T = 0; };
+	/** chão congelado (Ferramentas/materiais/geada_chao.hlsl): cresce enquanto alguém pedir, espera e derrete, deixando a terra molhada. 0 e 1 = cone do sopro de cada lutador, 2 e 3 = em volta de quem congelou */
+	struct FGeada { V3 Boca = V3::ZeroVector, Rumo = V3(1, 0, 0); float Raio = 0, Avanca = 0, Cobre = 0, Molha = 0, Parada = 0; bool bPediu = false; };
+	void Gear(int32 Qual, const V3& Boca, const V3& Rumo, float Raio, float Avanca);
+	void AndaGeada(float Dt);
 	/** efeito que continua soltando peças sozinho; A e B são os dois números do pedido */
 	struct FFonte { dk::Fx Qual; V3 P; FLinearColor Cor; float A, B, Dura, T = 0; float Sobra[5] = {}; };
 	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
@@ -113,7 +130,7 @@ private:
 	void AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt);
 	void Clareia(float Dt);
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
-	TArray<FLasca> Lascas, Blocos; int32 VezLasca = 0, VezBloco = 0; bool bHaLascas = false, bHaBlocos = false; TArray<FFonte> Fontes;
+	TArray<FLasca> Lascas, Blocos, Cacos; int32 VezLasca = 0, VezBloco = 0, VezCaco = 0; bool bHaLascas = false, bHaBlocos = false, bHaCacos = false; FGeada Geadas[4]; TArray<FFonte> Fontes;
 	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora, Dobras, Ares;
 	float ForcaLevita[2] = {}, SobraLevita[2] = {};
 	float Relogio = 0.f;
@@ -122,5 +139,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rochas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grandes;
-	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 780, MaxBlocos = 120, MaxFontes = 10;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Gelos;
+	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> ChaoGelado;
+	static constexpr int32 MaxPontos = 4000, MaxFilmes = 420, MaxFagulhas = 800, MaxLascas = 780, MaxBlocos = 120, MaxCacos = 210, MaxFontes = 10;
 };

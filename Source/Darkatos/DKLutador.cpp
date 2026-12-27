@@ -50,7 +50,7 @@ ADKLutador::ADKLutador()
 	Capa->SetupAttachment(RootComponent);
 
 	Gelo = CreateDefaultSubobject<UStaticMeshComponent>("Gelo");
-	Gelo->SetupAttachment(RootComponent); Gelo->SetCollisionEnabled(ECollisionEnabled::NoCollision); Gelo->SetCastShadow(false); Gelo->SetVisibility(false); Gelo->SetRelativeRotation(FRotator(0.f, -23.f, 0.f));
+	Gelo->SetupAttachment(RootComponent); Gelo->SetCollisionEnabled(ECollisionEnabled::NoCollision); Gelo->SetCastShadow(false); Gelo->SetVisibility(false); Gelo->SetTranslucentSortPriority(2); // por cima da geada do corpo, por baixo do vapor
 	auto Ferro = [this](const TCHAR* Nome, FName OssoDono)
 	{
 		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Nome);
@@ -103,11 +103,12 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 		const FLinearColor Luz = DK::CorLuz(F->corRaio); Rastro->Cor = Luz; Rastro->SetMaterial(0, Mat(TEXT("M_Rastro")));
 		MatAco = Mat(TEXT("M_Aco")); if (MatAco) { MatAco->SetVectorParameterValue("Cor", Luz); Espada->SetMaterial(FMath::Max(0, Espada->GetMaterialIndex("M_Espada_Aco")), MatAco); }
 	}
-	Gelo->SetStaticMesh(DK::Forma(TEXT("SM_Gelo"))); Gelo->SetMaterial(0, DK::Material(TEXT("M_Gelo"))); Gelo->SetRelativeScale3D(FVector(0.72, 0.62, 1.12) * Escala); Gelo->SetRelativeLocation(FVector(0, 0, F->altura * 52));
+	MatGelo = Mat(TEXT("M_Bloco_Gelo")); MatGeada = Mat(TEXT("M_Geada")); MatCapaGeada = F->capa ? Mat(TEXT("M_Capa_Geada")) : nullptr;
+	Gelo->SetStaticMesh(DK::Forma(TEXT("SM_Bloco_Gelo"))); Gelo->SetMaterial(0, MatGelo); Gelo->SetRelativeScale3D(FVector(Escala)); // o bloco é feito para 1,80 m, com os pés em zero
 	Reiniciar();
 }
 
-void ADKLutador::Reiniciar() { Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
+void ADKLutador::Reiniciar() { Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
 
 /* ---------- quadro a quadro ---------- */
 void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
@@ -141,10 +142,22 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	if (DtLuta <= 0.f && E(L->estado, { dk::Est::atingido, dk::Est::arremessado })) Treme.X = FMath::Sin(GetWorld()->GetRealTimeSeconds() * 170.f) * 2.f;
 	Malha->SetRelativeScale3D(FVector(Escala));
 	Malha->SetRelativeLocation(Treme);
-	if (L->cfg.capa) Capa->Agendar(Malha, DtLuta);
+	Gelar(DtLuta); if (L->cfg.capa) Capa->Agendar(Malha, L->estado == dk::Est::congelado && T > 0.25 ? 0.f : DtLuta); // a capa endurece junto
 	if (L->cfg.espada) Rastro->Passo(Lamina(BaseDaLamina), Lamina(PontaDaLamina), bFora && bRisca, DtLuta);
-	Gelo->SetVisibility(L->estado == dk::Est::congelado);
 	if (Efeitos) Energia(Dt, DtLuta);
+}
+
+void ADKLutador::Gelar(float DtLuta)
+{
+	const bool bPreso = L && L->estado == dk::Est::congelado; Gelado = FMath::Clamp(Gelado + (bPreso ? DtLuta / 0.4f : -DtLuta / 1.7f), 0.f, 1.f);
+	if (Gelo->IsVisible() != bPreso) Gelo->SetVisibility(bPreso);
+	if (bPreso && MatGelo) MatGelo->SetScalarParameterValue("Nasce", FMath::SmoothStep(0.03f, 0.36f, static_cast<float>(T)));
+	if (const bool bTem = Gelado > 0.f; bTem != bGeada)
+	{
+		bGeada = bTem; UMaterialInterface* M = bTem ? MatGeada.Get() : nullptr; Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M);
+		if (MatCapaGeada) Capa->SetMaterial(0, bTem ? static_cast<UMaterialInterface*>(MatCapaGeada) : DK::Material(TEXT("M_Capa")));
+	}
+	if (bGeada) for (UMaterialInstanceDynamic* M : { MatGeada.Get(), MatCapaGeada.Get() }) if (M) M->SetScalarParameterValue("Cobre", Gelado);
 }
 
 void ADKLutador::Energia(float Dt, float DtLuta)
@@ -176,15 +189,12 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 		}
 		else for (int32 i = Vezes(1.f, DtLuta); i > 0; i--) Fx.Brilho(O, V3::ZeroVector, CorR, 0.5f + C * 1.6f, 0.06f);
 	}
-	if (L->estado == Est::sopro && T > 0.32 && L->sopro)
+	if (L->estado == Est::sopro && L->sopro)
 	{
-		static const FLinearColor Claro = DK::Cor("#e9fbff"), Azul = DK::Cor("#a9e4ff"); const V3 Boca = Metros(Olho(0)) - V3(0, 0, 0.09f), D(DK::Dir(L->sopro->dir)); ADKEfeitos::FPontoOp O; O.Cresce = 3; O.Alfa = 0.55f; O.Freio = 1;
-		for (int32 i = Vezes(7.f, DtLuta); i > 0; i--)
-		{
-			const V3 V = (Solto() * 0.275f + D).GetSafeNormal() * Ale(18, 32); const FLinearColor& C = i % 2 ? Claro : Azul; const float Tam = Ale(0.16f, 0.36f), Vida = Ale(0.34f, 0.59f);
-			if (i % 3) Fx.Poeira(Boca, V, C, Tam, Vida, O); else Fx.Brilho(Boca, V, C, Tam, Vida, O);
-		}
+		const V3 Rumo = V3(DK::Dir(T > 0.32 ? L->sopro->dir : L->d3)).GetSafeNormal(1e-6f, V3(GetActorForwardVector())), Boca = Metros(Olho(0)) - V3(0, 0, 0.09f) + Rumo * 0.06f;
+		if (T > 0.32) Fx.Sopro(L->lado, Boca, Rumo, static_cast<float>(T) - 0.32f, DtLuta); else if (T > 0.05) Fx.Inspirar(Boca, Rumo, DtLuta);
 	}
+	if (Gelado > 0.f) Fx.Frio(L->lado, Pes, L->cfg.altura, L->estado == Est::congelado ? Gelado : Gelado * 0.6f, DtLuta);
 	if (L->estado == Est::arremessado && L->vel.tam() > 14) { ADKEfeitos::FPontoOp O; O.Alfa = 0.5f; O.Cresce = 0.8f; for (int32 i = Vezes(0.8f, DtLuta); i > 0; i--) Fx.Poeira(Meio, V3(0, 0, 0.4f), Branco, 0.3f, 0.35f, O); }
 }
 

@@ -8,7 +8,7 @@ struct FDKPeca
 {
 	enum class ETipo : uint8 { Ponto, Sombra, Poeira, Filme, Fagulha, Corte, Onda, Aura, Bola, Raio };
 	ETipo Tipo = ETipo::Ponto;
-	FVector3f P = FVector3f::ZeroVector, Q = FVector3f::ZeroVector; // lugar; velocidade, puxão da aura ou direção do raio
+	FVector3f P = FVector3f::ZeroVector, Q = FVector3f::ZeroVector; // lugar; velocidade, puxão da aura, direção do raio ou para onde o filme se estica (tamanho = quantas vezes)
 	FVector3f Cor = FVector3f::OneVector, Quente = FVector3f::OneVector;
 	float Tam = 1.f, N[8] = {};
 };

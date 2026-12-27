@@ -53,7 +53,9 @@ namespace
 			case ETipo::Filme: // N = avanço, giro, alfa, tipo, brilho, idade, espelho, dentro de um buraco
 			{
 				if (Z < 5.f) return;
-				const float S = FMath::Sin(N[1]), C = FMath::Cos(N[1]), R = P.Tam * 0.5f; const V3 X = (Dir * C + Cima * S) * R, Y = (Cima * C - Dir * S) * R;
+				const float S = FMath::Sin(N[1]), C = FMath::Cos(N[1]), R = P.Tam * 0.5f; V3 X = (Dir * C + Cima * S) * R, Y = (Cima * C - Dir * S) * R;
+				if (const float E = P.Q.Size(); E > 0.f) // vapor em jato: deita no rumo em que corre e se estica, menos quando vem de frente para a câmera
+				{ const V2 D(V3::DotProduct(P.Q, Dir) / E, V3::DotProduct(P.Q, Cima) / E); if (const float L = D.Size(); L > 0.02f) { const V3 Vai = (Dir * D.X + Cima * D.Y) / L; X = Vai * R * (1.f + (E - 1.f) * L); Y = V3::CrossProduct(Vai, Frente) * -R; } }
 				FDynamicMeshVertex V(P.P); V.Color = Cor; const V2 U[8] = { V2(0, 0), V2(N[0], N[1]), V2(N[2], N[3]), V2(N[4], N[5]), V2(0, P.Tam * 0.01f), V2(Z * 0.01f, H.X), V2(H.Y, H.Z), V2(N[6], N[7]) };
 				for (int32 i = 0; i < 8; i++) V.TextureCoordinate[i] = U[i];
 				int32 I[4]; const float K[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };

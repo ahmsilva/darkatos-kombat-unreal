@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), marcao, boris ou sons depois do nome do script, dentro das aspas.
 """
 import glob
 import json
@@ -182,20 +182,6 @@ def cena_pronta(qual):
     return faz
 
 
-def gelo(m):
-    """cristal em volta de quem congelou"""
-    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
-    m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
-    for cor, p in (('aee9ff', PROP.MP_BASE_COLOR), ('3a86b8', PROP.MP_EMISSIVE_COLOR)):
-        c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 0)
-        v = tinta(cor)
-        k = 0.5 if p == PROP.MP_EMISSIVE_COLOR else 1
-        c.set_editor_property('constant', unreal.LinearColor(v[0] * k, v[1] * k, v[2] * k, 1))
-        MEL.connect_material_property(c, '', p)
-    for v, p in ((0.12, PROP.MP_ROUGHNESS), (0.55, PROP.MP_OPACITY)):
-        MEL.connect_material_property(constante(m, v), '', p)
-
-
 def textura(arquivo):
     """fotos do cenário, mapas de relevo (_N), de oclusão, aspereza e metal (_ARM) e de brilho (_E), filmes de fogo e fumaça (T_Fx_) e ruídos"""
     nome = os.path.splitext(os.path.basename(arquivo))[0]
@@ -205,7 +191,7 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome == 'T_Olhos' or nome.endswith(('_N', '_ARM', '_E'))))
+    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Geada', 'T_Gelo') or nome.endswith(('_N', '_ARM', '_E'))))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
     astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome == 'T_Ceu'
@@ -260,7 +246,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
     m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -494,7 +480,31 @@ def materiais_dos_efeitos():
         MEL.connect_material_property(constante(m, 0.0), '', PROP.MP_OPACITY)
     m, _ = hlsl('M_Imagem', ['imagem'], ['Pixel'], [], [], dict(Forca=1.0), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER,
                  extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Clarao': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT2)})
-    material('M_Gelo', gelo)
+    materiais_do_gelo()
+
+
+def repouso(face):
+    """onde cada ponto do corpo fica quando ele está na pose de fábrica (ou para onde a pele olha nela)"""
+    def faz(m):
+        a = MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedNormal if face else unreal.MaterialExpressionPreSkinnedPosition, -1200, 900 + 200 * face)
+        x = MEL.create_material_expression(m, unreal.MaterialExpressionVertexInterpolator, -1000, 900 + 200 * face)  # só existe nos vértices: isto leva até os pontos da tela
+        if not MEL.connect_material_expressions(a, '', x, ''):
+            erros.append('M_Geada: não achei a pose de fábrica')
+        return x
+    return faz
+
+
+def materiais_do_gelo():
+    """tudo o que o Sopro Congelante deixa: geada no corpo, na capa e no chão, o bloco de gelo e os cacos. Quem mexe nos números é DKLutador e DKEfeitos"""
+    COR = PROP.MP_BASE_COLOR
+    gasto, brilho, cobre, relevo = [('Aspereza', 1, PROP.MP_ROUGHNESS)], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('Alfa', 1, PROP.MP_OPACITY)], [('Normal', 3, PROP.MP_NORMAL)]
+    vidro = dict(liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING, tangent_space_normal=False)
+    F, G = ('tF', 'T_Geada'), ('tG', 'T_Gelo')
+    hlsl('M_Bloco_Gelo', ['gelo'], ['Lugar', 'Centro', 'Face', 'Olhar'], cobre + gasto + brilho + relevo + [('Quebra', 1, PROP.MP_REFRACTION)], [G, ('tGn', 'T_Gelo_N'), F], dict(Nasce=1.0), refraction_method=unreal.RefractionMode.RM_INDEX_OF_REFRACTION, **vidro)
+    hlsl('M_Geada', ['geada'], ['Lugar', 'Face', 'Olhar'], cobre + gasto + brilho + relevo, [F], dict(Cobre=0.0), extra={'Rep': repouso(False), 'RepFace': repouso(True)}, used_with_skeletal_mesh=True, **vidro)
+    hlsl('M_Capa_Geada', ['geada'], ['Face', 'Olhar'], gasto + brilho, [F], dict(Cobre=0.0), uvs=1, antes='#define PANO', liga=COR, two_sided=True)
+    hlsl('M_Geada_Chao', ['geada_chao'], ['Lugar'], cobre + gasto, [F, ('tR', 'T_Ruido_Chao')], dict(Cobre=0.0, Molha=0.0, Raio=0.0, Avanca=0.0), dict(Boca=(0, 0, 0, 0), Rumo=(1, 0, 0, 0)), liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    hlsl('M_Caco', ['caco'], ['Face', 'Olhar'], gasto + brilho, [G], uvs=3, extra={'Quem': por_peca(2)}, liga=COR, used_with_instanced_static_meshes=True)
 
 
 def materiais_das_cenas():
@@ -575,16 +585,22 @@ def aco(m):
 
 
 partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'marcao', 'boris', 'sons']
+INTEIRAS = ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb', 'SM_Bloco_Gelo.glb')
 if 'arena' in partes:
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_*'))):
         textura(a)
 if 'arena' in partes or 'formas' in partes:
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'SM_*.glb'))):
-        forma(a, os.path.basename(a) in ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb'))
+        forma(a, os.path.basename(a) in INTEIRAS)
 if 'novos' in partes:  # só o que está em Fonte/Arena e ainda não entrou, sem mexer no resto
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_*')) + glob.glob(os.path.join(FONTE, 'Arena', 'SM_*.glb'))):
         if not E.does_asset_exist('/Game/Arena/' + os.path.splitext(os.path.basename(a))[0]):
-            (forma if a.endswith('.glb') else textura)(a)
+            forma(a, os.path.basename(a) in INTEIRAS) if a.endswith('.glb') else textura(a)
+if 'gelo' in partes:  # só o do Sopro Congelante
+    for a in ('T_Geada', 'T_Gelo', 'T_Gelo_N'):
+        textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    forma(os.path.join(FONTE, 'Arena', 'SM_Bloco_Gelo.glb'), True)
+    materiais_do_gelo()
 if 'cenas' in partes and 'arena' not in partes:
     for a in ['T_Planeta.png', 'T_Planeta_N.png', 'T_Lua.png', 'T_Lua_N.png']:
         textura(os.path.join(FONTE, 'Arena', a))
