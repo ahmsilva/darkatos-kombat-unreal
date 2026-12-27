@@ -163,8 +163,8 @@ void ADKArvores::ConstruirFatia(
 				const int32 i1 = i0 + 1;
 				const int32 i2 = i0 + Cols;
 				const int32 i3 = i2 + 1;
-				T0.Add(i0); T0.Add(i1); T0.Add(i2);
-				T0.Add(i1); T0.Add(i3); T0.Add(i2);
+				T0.Add(i0); T0.Add(i2); T0.Add(i1);
+				T0.Add(i1); T0.Add(i2); T0.Add(i3);
 			}
 		}
 		auto AddTampa = [&](int32 Anel, bool bCima)
@@ -189,8 +189,8 @@ void ADKArvores::ConstruirFatia(
 			}
 			for (int32 s = 0; s < SegR; s++)
 			{
-				if (bCima) { T0.Add(IdxC); T0.Add(IdxC + 1 + s); T0.Add(IdxC + 2 + s); }
-				else { T0.Add(IdxC); T0.Add(IdxC + 2 + s); T0.Add(IdxC + 1 + s); }
+				if (bCima) { T0.Add(IdxC); T0.Add(IdxC + 2 + s); T0.Add(IdxC + 1 + s); }
+				else { T0.Add(IdxC); T0.Add(IdxC + 1 + s); T0.Add(IdxC + 2 + s); }
 			}
 		};
 		if (bCapB) AddTampa(0, false);
