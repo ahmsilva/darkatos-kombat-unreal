@@ -31,4 +31,9 @@ private:
 	void Painel(FDKPincel& P, const ADKModo& M, int32 i) const;
 	void Alvo(FDKPincel& P, const ADKModo& M, int32 i) const;
 	void Dica(FDKPincel& P, const ADKModo& M) const;
+	/** a disputa de raios: a barra dos dois raios, o botão a apertar com o tempo em volta e, no fim, quem venceu */
+	void Choque(FDKPincel& P, const ADKModo& M) const;
+	/** o botão grande, afundando; Afunda de 0 a 1 */
+	void Tecla(FDKPincel& P, const ADKModo& M, int32 Quem, float Cx, float Cy, float Afunda) const;
+	struct { bool bNoAr = false; float T = 0.f, Fim = 99.f, Pos = 0.5f, Pulso[2] = { 9.f, 9.f }; int32 Visto[2] = { 0, 0 }; } Duelo; // Fim: há quanto tempo acabou; Pulso: há quanto tempo cada um apertou
 };

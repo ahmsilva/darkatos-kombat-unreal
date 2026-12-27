@@ -30,7 +30,7 @@ namespace
 	}
 }
 
-void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = Corre[0] = Corre[1] = 0.f; }
+void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = Corre[0] = Corre[1] = 0.f; Duelo = {}; }
 
 bool FDKPlacar::Transformando(const dk::Partida& P) { return P.a.estado == dk::Est::transformando || P.b.estado == dk::Est::transformando; }
 
@@ -42,6 +42,9 @@ void FDKPlacar::Passo(const ADKModo& M, float Dt)
 		const int32 N = P.l[i]->alvo->comboTomado; if (N >= 2) Combo[i] = N;
 		VeCombo[i] = FMath::Clamp(VeCombo[i] + (N >= 2 ? Dt : -Dt) / 0.25f, 0.f, 1.f); Corre[i] = FMath::Clamp(Corre[i] + (P.l[i]->dashing && !P.cena && (i == 0 || M.bDividida) ? Dt : -Dt) / 0.15f, 0.f, 1.f);
 	}
+	const auto& H = P.choque; if (H.ativo && !Duelo.bNoAr) Duelo = {}; if (!H.ativo && Duelo.bNoAr) Duelo.Fim = 0.f; Duelo.bNoAr = H.ativo; Duelo.T += Dt; Duelo.Fim += H.ativo ? 0.f : Dt;
+	for (int32 i = 0; i < 2; i++) { Duelo.Pulso[i] += Dt; if (H.ativo && H.apertos[i] != Duelo.Visto[i]) { Duelo.Visto[i] = H.apertos[i]; Duelo.Pulso[i] = 0.f; } }
+	const float Lim = dk::Partida::CHOQUE_LIMITE, Quer = H.ativo ? FMath::Clamp((float(H.pos) - Lim) / (1 - 2 * Lim), 0.f, 1.f) : H.pos >= 0.5 ? 1.f : 0.f; Duelo.Pos += (Quer - Duelo.Pos) * (1 - FMath::Exp(-Dt * 14.f));
 	const dk::Cena* C = P.cena.get(); Faixa = FMath::Clamp(Faixa + ((C && C->cartao < 3) || Transformando(P) ? Dt : -Dt) / 0.25f, 0.f, 1.f);
 	const int32 Cartao = C ? C->cartao : 0; TCartao = Cartao == CartaoVisto ? TCartao + Dt : 0.f; CartaoVisto = Cartao;
 }
@@ -87,7 +90,7 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 /** seta em cima do rival, com a distância */
 void FDKPlacar::Alvo(FDKPincel& P, const ADKModo& M, int32 i) const
 {
-	const dk::Partida& L = *M.Luta; const dk::Lutador &Q = *L.l[i], &R = *Q.alvo; if (L.fase != dk::Fase::luta || L.cena || (Q.raio && !Q.raio->fogo) || (L.op.dois && !M.bDividida)) return;
+	const dk::Partida& L = *M.Luta; const dk::Lutador &Q = *L.l[i], &R = *Q.alvo; if (L.fase != dk::Fase::luta || L.cena || L.choque.ativo || (Q.raio && !Q.raio->fogo) || (L.op.dois && !M.bDividida)) return;
 	const FDKCamera& C = *M.Cams[i]; dk::V Onde = R.pos; if ((R.pos - R.posAntes).tam() < 1.8) { Onde = R.posAntes; Onde.rumo(R.pos, L.entre); }
 	const float W = M.bDividida ? P.Larg / 2 : P.Larg; const FVector D = C.Giro.UnrotateVector(DK::Lugar(Onde) + FVector(0, 0, (R.cfg.altura + 0.45) * 100) - C.Lugar); if (D.X < 10) return;
 	const double T = FMath::Tan(FMath::DegreesToRadians(C.Abertura / 2.0)), Nx = D.Y / D.X / T, Ny = D.Z / D.X / T * (W / P.Alt); if (FMath::Abs(Nx) > 1.02 || FMath::Abs(Ny) > 1.02) return;
@@ -113,6 +116,88 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	for (int32 l = 0; l < Linhas.Num(); l++) { float W = 0; for (int32 i : Linhas[l]) W += Um(nullptr, T[i], 0, 0); float x = (P.Larg - W) / 2 - 7; for (int32 i : Linhas[l]) x += Um(&P, T[i], x, P.Alt - 22 - 27 * (Linhas.Num() - l - 0.5f)); }
 }
 
+void FDKPlacar::Tecla(FDKPincel& P, const ADKModo& M, int32 Quem, float Cx, float Cy, float Afunda) const
+{
+	const bool bDois = M.Luta->op.dois; const int32 Pad = M.Telas ? M.Telas->PadDe[Quem] : -1; const bool bPad = bDois ? Pad >= 0 : M.Entrada->bControle, bPS = bPad && (bDois ? M.Entrada->Pads[Pad] : M.Entrada->EmUso()).bPlaystation;
+	const float Desce = 15.f * Afunda, R = 50.f, Topo = Cy - 15 + Desce; const FDKCor Base("#0c0a18");
+	if (bPad)
+	{
+		const FDKCor Lado = bPS ? FDKCor("#17171d") : FDKCor("#083c69"); P.Circulo(Cx, Cy + 9, R + 11, Base); P.Circulo(Cx, Cy + 5, R + 7, "#3a3650"); P.Circulo(Cx, Cy + 5, R + 3, Base); // o encaixe onde ele afunda
+		for (float Y = Cy + 4; Y > Topo; Y -= 3) P.Circulo(Cx, Y, R, Lado);
+		P.Aumenta(R / 13, Cx, Topo); DKBotoes::Botao(&P, TEXT("X"), Cx - 13, Topo, bPS); P.Volta();
+	}
+	else
+	{
+		const FVector4f C(16, 16, 16, 16); P.Redondo(Cx - 60, Cy - 50, 120, 116, C, Base); P.Redondo(Cx - 56, Cy - 46, 112, 108, C, "#3a3650"); P.Redondo(Cx - 52, Cy - 42, 104, 100, C, Base);
+		P.Redondo(Cx - 48, Topo - 40, 96, 80 + (Cy + 12 - Topo), C, "#8d88a6"); P.Redondo(Cx - 48, Topo - 44, 96, 88, C, "#ffffff"); P.Redondo(Cx - 41, Topo - 39, 82, 74, C, "#e9e6f4");
+		const bool bNumero = bDois && Quem == 1 && Pad < 0 && M.Telas && M.Telas->Controles == TEXT("tt"); P.Texto(bNumero ? TEXT("1") : TEXT("J"), Cx, Topo - 2, Letra(EDKFonte::BarlowForte, 56, Tinta, 0, 0.5f)); if (bNumero) P.Texto(TEXT("NUM"), Cx, Topo - 31, Letra(EDKFonte::BarlowForte, 13, Tinta, 0, 0.5f));
+	}
+	if (Afunda < 0.4f) P.Radial(Cx - 34, Topo - 42, 68, 34, Cx, Topo - 28, 32, 13, TArray<FDKParada>{ { 0.f, Branco.Com(0.3f) }, { 1.f, Branco.Com(0.f) } }); // reflexo
+}
+
+void FDKPlacar::Choque(FDKPincel& P, const ADKModo& M) const
+{
+	const dk::Partida& L = *M.Luta; const bool bVai = L.choque.ativo; constexpr float Dura = 1.3f; if (!bVai && Duelo.Fim >= Dura) return;
+	const float T = Duelo.T, Cx = P.Larg / 2, Entra = DKCurva::Sai(FMath::Min(T / 0.2f, 1.f)), Some = bVai ? 1.f : 1 - FMath::Clamp((Duelo.Fim - 0.9f) / 0.4f, 0.f, 1.f), W = FMath::Min(0.58f * P.Larg, 1060.f), X0 = Cx - W / 2, H = 44, Yc = 948, V = Duelo.Pos, Xm = X0 + W * V; const bool bDois = L.op.dois;
+	auto Frac = [](float X) { return X - FMath::FloorToFloat(X); }; auto Sorteio = [&](float N) { return Frac(FMath::Sin(N * 12.9898f) * 43758.5453f); };
+	FDKCor C[2] = { Cor(L.a.cfg.corUI), Cor(L.b.cfg.corUI) }; if (L.a.cfg.corUI == L.b.cfg.corUI) C[1] = C[1].Mistura(Branco, 0.45f); // luta de espelho: dá para saber quem é quem
+	P.Degrade(0, 600, P.Larg, 480, TArray<FDKParada>{ { 0.f, FDKCor(0, 0, 0, 0) }, { 0.55f, FDKCor(0, 0, 0, 0.42f * Entra * Some) }, { 1.f, FDKCor(0, 0, 0, 0.72f * Entra * Some) } }, false);
+
+	/* os dois raios se empurrando */
+	P.Aumenta(0.75f + 0.25f * Entra, Cx, Yc, Entra * Some); const float Perigo = bVai && !bDois && V < 0.3f ? 0.5f + 0.5f * FMath::Sin(T * 16) : 0.f;
+	P.Inclina(-20, Yc); P.Brilho(X0, Yc - H / 2, W * V, H, 5, 26, C[0].Com(0.8f)); P.Brilho(Xm, Yc - H / 2, W * (1 - V), H, 5, 26, C[1].Com(0.8f));
+	P.Ret(X0 - 8, Yc - H / 2 - 8, W + 16, H + 16, Tinta); P.Ret(X0 - 4, Yc - H / 2 - 4, W + 8, H + 8, Branco.Mistura("#ff2a1c", Perigo)); P.Ret(X0, Yc - H / 2, W, H, "#0d0a1c");
+	for (int32 i = 0; i < 2; i++)
+	{
+		const float X = i ? Xm : X0, Wi = i ? W * (1 - V) : W * V, Treme = 0.04f * FMath::Sin(T * 31 + i * 2); if (Wi < 1) continue; const FDKCor Fundo = C[i].Mistura("#000000", 0.45f), Claro = C[i].Mistura(Branco, 0.75f);
+		P.Degrade(X, Yc - H / 2, Wi, H, TArray<FDKParada>{ { 0.f, Fundo }, { 0.2f, C[i] }, { 0.4f + Treme, Claro }, { 0.5f, Branco }, { 0.6f - Treme, Claro }, { 0.8f, C[i] }, { 1.f, Fundo } }, false);
+		for (int32 k = 0; k < 7; k++) // riscos de energia correndo para o encontro
+		{
+			const float U = Frac(T * (1.1f + 0.5f * Sorteio(k + i * 9.f)) + Sorteio(k * 3.f + i)), Lr = 60 + 70 * Sorteio(k + 4.f), De = i ? X0 + W - U * (Wi + Lr) : X0 + U * (Wi + Lr) - Lr, A = FMath::Max(De, X), B = FMath::Min(De + Lr, X + Wi);
+			if (B > A) P.Ret(A, Yc - H / 2 + 5 + (H - 13) * Sorteio(k * 7.f + i), B - A, 3, Branco.Com(0.55f));
+		}
+	}
+	P.Volta();
+	/* o encontro: uma estrela que treme e incha a cada aperto */
+	const float Bate = FMath::Max(FMath::Exp(-Duelo.Pulso[0] * 12), FMath::Exp(-Duelo.Pulso[1] * 12)), Re = (bVai ? 1.f : 1.f + 0.8f * FMath::Exp(-Duelo.Fim * 5)) * (62 + 26 * Bate);
+	P.Radial(Xm - Re * 1.7f, Yc - Re * 1.7f, Re * 3.4f, Re * 3.4f, Xm, Yc, Re * 1.7f, Re * 1.7f, TArray<FDKParada>{ { 0.f, Branco.Com(0.95f) }, { 0.25f, FDKCor("#fff2b0").Com(0.6f) }, { 1.f, FDKCor("#ffd21f").Com(0.f) } });
+	const float Quadro = FMath::FloorToFloat(T * 24); for (int32 k = 0; k < 12; k++)
+	{
+		const float A = k * UE_TWO_PI / 12 + 0.3f * Sorteio(Quadro + k), Rp = Re * (0.65f + 0.75f * Sorteio(Quadro * 1.7f + k * 5.f)), G = 0.13f; const FVector2f F[3] = { { Xm + FMath::Cos(A) * Rp, Yc + FMath::Sin(A) * Rp }, { Xm + FMath::Cos(A + G * 5) * Re * 0.22f, Yc + FMath::Sin(A + G * 5) * Re * 0.22f }, { Xm + FMath::Cos(A - G * 5) * Re * 0.22f, Yc + FMath::Sin(A - G * 5) * Re * 0.22f } };
+		P.Forma(F, k % 2 ? FDKCor("#ffffff") : FDKCor("#ffe98a"));
+	}
+	/* o rosto de cada um na ponta do raio dele */
+	for (int32 i = 0; i < 2; i++)
+	{
+		const dk::Ficha& Q = L.l[i]->cfg; const float S = 92, X = i ? X0 + W + 26 : X0 - 26 - S, Y = Yc - S / 2, G = 1 + 0.14f * FMath::Exp(-Duelo.Pulso[i] * 12); const bool bGanha = i ? V < 0.5f : V > 0.5f;
+		P.Aumenta(G, X + S / 2, Yc); P.Inclina(-8, Yc); if (bGanha) P.Brilho(X, Y, S, S, 3, 18, C[i]); P.Ret(X - 4, Y - 4, S + 8, S + 8, Tinta); P.Ret(X, Y, S, S, C[i]);
+		if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Retrato(Q.sombra.empty() ? DK::Texto(Q.id) : TEXT("darkatos_") + DK::Texto(Q.modelo))) P.Foto(F, X + 3, Y + 3, S - 6, S - 6, FBox2f(FVector2f(0.1f, 0), FVector2f(0.9f, 1)));
+		P.Volta(); P.Volta();
+	}
+	P.Volta();
+
+	if (!bVai) // quem venceu
+	{
+		float E, A; Pula(Duelo.Fim / Dura, E, A); const bool bA = L.choque.pos >= 0.5; const FString S = bDois ? FString::Printf(TEXT("J%d VENCEU!"), bA ? 1 : 2) : bA ? TEXT("VOCÊ VENCEU!") : TEXT("VOCÊ PERDEU!");
+		P.Aumenta(E, Cx, 800, A); P.Texto(S, Cx, 800, Letra(EDKFonte::Metal, 88, bA || bDois ? Sol : FDKCor("#ff5a3c"), 12, 0.5f)); P.Volta(); return;
+	}
+	/* o botão: afunda sozinho no ritmo certo, para mostrar o que fazer, e na hora em que o jogador aperta */
+	const float Resta = 1 - FMath::Clamp(float(L.choque.t / dk::Partida::CHOQUE_TEMPO), 0.f, 1.f), Ritmo = Frac(T * 6), Mostra = Ritmo < 0.5f ? FMath::SmoothStep(0.f, 0.2f, Ritmo) : 1 - FMath::SmoothStep(0.5f, 0.75f, Ritmo);
+	for (int32 i = 0; i < (bDois ? 2 : 1); i++)
+	{
+		const float Bx = bDois ? (i ? X0 + W - 90 : X0 + 90) : Cx, By = 800, Q = Duelo.Pulso[i], Apertou = FMath::Exp(-Q * 16), Afunda = FMath::Max(0.8f * Mostra, FMath::Min(1.f, Apertou * 1.3f)), Ra = 84; P.Aumenta(0.6f + 0.4f * Entra, Bx, By, Entra);
+		P.Radial(Bx - 150, By - 150, 300, 300, Bx, By, 150, 150, TArray<FDKParada>{ { 0.f, C[i].Mistura(Branco, 0.3f).Com(0.35f + 0.45f * Apertou) }, { 1.f, C[i].Com(0.f) } });
+		if (Q < 0.3f) P.Anel(Bx, By, Ra + 90 * DKCurva::Sai(Q / 0.3f), 9 * (1 - Q / 0.3f), Branco.Com(1 - Q / 0.3f)); // cada aperto seu solta uma onda
+		P.Anel(Bx, By, Ra, 13, Tinta); TArray<FVector2f, TInlineAllocator<64>> Arco; const int32 N = FMath::CeilToInt32(60 * Resta); for (int32 k = 0; k <= N; k++) { const float A = -UE_HALF_PI + UE_TWO_PI * Resta * k / FMath::Max(N, 1); Arco.Add(FVector2f(Bx + FMath::Cos(A) * Ra, By + FMath::Sin(A) * Ra)); } // o tempo que falta
+		if (Resta > 0.01f) P.Linha(Arco, 7, Resta < 0.34f ? FDKCor("#ff4b2b") : Sol);
+		Tecla(P, M, i, Bx, By, Afunda); P.Seta(Bx, By - 116 + 12 * Mostra, 30, 3, Sol);
+		if (Duelo.Visto[i] > 0) { const float Xn = Bx + (bDois && i ? -1 : 1) * 112, G = 1 + 0.35f * Apertou; P.Aumenta(G, Xn, By); P.Texto(FString::Printf(TEXT("×%d"), Duelo.Visto[i]), Xn, By, Letra(EDKFonte::Oswald, 44, Sol, 8, bDois && i ? 1.f : 0.f)); P.Volta(); }
+		P.Volta();
+	}
+	const bool bGanha = !bDois && V > 0.7f, bPerde = !bDois && V < 0.3f; const FString S = bGanha ? TEXT("SÓ MAIS UM POUCO!") : bPerde ? TEXT("NÃO DESISTA!") : TEXT("APERTE SEM PARAR!"); const float G = (1.5f - 0.5f * Entra) * (1 + 0.05f * Mostra), Yt = bDois ? 800 : 636;
+	P.Aumenta(G, Cx, Yt, Entra); P.Texto(S, Cx, Yt, Letra(EDKFonte::Metal, 58, bPerde ? FDKCor("#ff6a4a") : bGanha ? Sol : Branco, 10, 0.5f)); P.Volta();
+}
+
 void FDKPlacar::Desenha(FDKPincel& P, const ADKModo& M) const
 {
 	const dk::Partida& L = *M.Luta; const dk::Cena* C = L.cena.get(); const float Cx = P.Larg / 2; float E, A;
@@ -130,18 +215,14 @@ void FDKPlacar::Desenha(FDKPincel& P, const ADKModo& M) const
 			const FDKLetra N = Letra(EDKFonte::Oswald, 54, Sol, 9), T = Letra(EDKFonte::Oswald, 22, Branco, 6); const FString S = FString::FromInt(Combo[i]); const float Wn = P.Mede(S, N), W = Wn + P.Mede(TEXT(" golpes"), T), X = i ? P.Larg - 28 - W : 28.f, Y = 0.32f * P.Alt + 27;
 			P.Roda(i ? 5 : -5, X + W / 2, Y, DKCurva::Suave(VeCombo[i])); P.Texto(S, X, Y, N); P.Texto(TEXT(" golpes"), X + Wn, Y + 12, T); P.Volta();
 		}
-		if (Aviso.Vale())
+		if (Aviso.Vale() && !L.choque.ativo)
 		{
 			Pula(Aviso.Idade / Aviso.Dura, E, A); const bool b = M.bDividida; const float Tam = b ? 38 : 56, X = b ? P.Larg * (Aviso.Lado ? 0.75f : 0.25f) : Cx, Y = P.Alt * 0.83f - Tam * 0.675f;
 			P.Aumenta(E, X, Y, A); P.Texto(Aviso.Texto, X, Y, Letra(EDKFonte::Metal, Tam, Aviso.Lado ? "#ffc4b8" : "#ffffff", b ? 7 : 10, 0.5f)); P.Volta();
 		}
-		if (L.treino && !bLimpa) Dica(P, M);
+		if (L.treino && !bLimpa && !L.choque.ativo) Dica(P, M);
 		if (!bLimpa) for (int32 i = 0; i < (L.op.dois ? 2 : 1); i++) Alvo(P, M, i);
-		if (L.choque.ativo)
-		{
-			const float Y = 0.64f * P.Alt; P.Texto(TEXT("APERTE SOCO SEM PARAR!"), Cx, Y + 20.5f, Letra(EDKFonte::Oswald, 28, Branco, 7, 0.5f)); const float Yb = Y + 49.5f, V = 592 * FMath::Clamp(float(L.choque.pos), 0.f, 1.f);
-			P.Inclina(-20, Yb + 15); P.Ret(Cx - 300, Yb, 600, 30, Tinta); P.Ret(Cx - 296, Yb + 4, 592, 22, Cor(L.b.cfg.corUI)); P.Ret(Cx - 296, Yb + 4, V, 22, Cor(L.a.cfg.corUI)); P.Ret(Cx - 296 + FMath::Max(0.f, V - 6), Yb + 4, FMath::Min(6.f, V), 22, Branco); P.Volta();
-		}
+		if (!bLimpa) Choque(P, M);
 	}
 	if (Letreiro.Vale()) { Pula(Letreiro.Idade / Letreiro.Dura, E, A); const float Tam = FMath::Clamp(0.13f * P.Larg, 60.f, 190.f); P.Aumenta(E, Cx, P.Alt / 2, A); P.Texto(Letreiro.Texto, Cx, P.Alt / 2, Letra(EDKFonte::Metal, Tam, Sol, Tam * 0.14f, 0.5f)); P.Volta(); }
 }

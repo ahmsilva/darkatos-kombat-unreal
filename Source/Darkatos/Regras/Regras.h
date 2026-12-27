@@ -413,7 +413,9 @@ public:
 	Fase fase = Fase::intro; double t = 0, tFase = 0, gelo = 0, lento = 1, tempo = 0, introFim = 0, anuncio = 0, fimNarra = 0, tremor = 0, sobra = 0, entre = 0;
 	bool semLimite = false, treino = false, acabou = false, empate = false, falouEmpate = false, faltaFalaFim = false, anunciou = false;
 	int vit[2] = { 0, 0 }, vitAlvo = 2, round = 1;
-	struct { bool ativo = false; double pos = 0.5, t = 0; } choque;
+	/** disputa de raios: pos vai de 0 (b ganha) a 1 (a ganha), mas acaba nos limites ou no fim do tempo, com quem estiver na frente. apertos: quantas vezes cada um já apertou, para o placar mostrar */
+	static constexpr double CHOQUE_LIMITE = 0.12, CHOQUE_TEMPO = 6;
+	struct { bool ativo = false; double pos = 0.5, t = 0, junta[2] = { 0, 0 }; int apertos[2] = { 0, 0 }; } choque;
 	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz

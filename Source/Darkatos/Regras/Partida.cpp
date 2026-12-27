@@ -226,11 +226,15 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 {
 	auto fogo = [](const Lutador& q) { return q.raio && q.raio->fogo; };
 	if (!choque.ativo) { if (!(fogo(a) && fogo(b)) || a.dist < 3) return; choque = {}; choque.ativo = true; a.raio->choque = b.raio->choque = true; saida.tocar("raio"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); }
-	choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k) { return (k.forca ? k.forca * dt * (0.7 + ale() * 0.6) : k.socoP || k.chuteP || k.raioP || k.kiP || k.esp2P ? 1 : 0) * 0.03 * q.cfg.energia; };
+	choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k)
+	{
+		const double n = k.forca ? k.forca * dt * (0.7 + ale() * 0.6) : k.socoP || k.chuteP || k.raioP || k.kiP || k.esp2P ? 1 : 0; double& j = choque.junta[q.lado]; // o computador aperta em pedaços: junta até dar um aperto inteiro
+		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia;
+	};
 	const double fa = forca(a, ca), fb = forca(b, cb); choque.pos += fa - fb;
 	const double d = std::fmax(1.0, (a.raio->orig - b.raio->orig).tam()); a.raio->comp = d * choque.pos; b.raio->comp = d * (1 - choque.pos); a.raio->t = b.raio->t = 0.2;
 	V p = a.raio->orig; p.rumo(b.raio->orig, choque.pos); if (ale() < 0.5) saida.efeito(Fx::Impacto, p, {}, ale() < 0.5 ? a.cfg.corRaio : b.cfg.corRaio, 0.7, 0);
-	if (choque.pos > 0.88 || choque.pos < 0.12 || choque.t > 6)
+	if (choque.pos > 1 - CHOQUE_LIMITE || choque.pos < CHOQUE_LIMITE || choque.t > CHOQUE_TEMPO)
 	{
 		Lutador &g = choque.pos >= 0.5 ? a : b, &q = *g.alvo; choque.ativo = false; q.pararRaio(); g.raio->choque = false; g.raio->t = 0.1; q.atordoado = 1; q.muda(Est::atingido); q.nReacao++;
 		saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 4, 0); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
