@@ -238,7 +238,7 @@ void ADKCena::Destrocos(const dk::Cena* C, double Entre)
 		if (Y.noEspaco) { R = 0.5 + 5 * Q; const FVector D = (Lado + FVector(S.GetUnitVector()) * 0.95).GetSafeNormal(); P = Meio + D * (R + T * S.FRandRange(9.f, 42.f) / (1 + Q)) * 100; }
 		else
 		{
-			R = 1 + 12 * Q; const double G = S.FRandRange(0.f, UE_TWO_PI), Longe = 19 + R * 1.7 + 190 * FMath::Pow(S.FRand(), 1.3f), Voo = S.FRandRange(1.9f, 4.2f), Alto = S.FRandRange(35.f, 120.f), U = FMath::Min(T / Voo, 1.0), X = FMath::Cos(G) * Longe, Z = FMath::Sin(G) * Longe; Hora = FMath::Min(T, Voo);
+			R = 1 + 12 * Q; const double G = S.FRandRange(0.f, UE_TWO_PI), Longe = 27 + R * 1.7 + 190 * FMath::Pow(S.FRand(), 1.3f), Voo = S.FRandRange(1.9f, 4.2f), Alto = S.FRandRange(35.f, 120.f), U = FMath::Min(T / Voo, 1.0), X = FMath::Cos(G) * Longe, Z = FMath::Sin(G) * Longe; Hora = FMath::Min(T, Voo);
 			P = Meio + FVector(X * U, Z * U, (Relevo(X, Z) + R * 0.2) * U + 4 * Alto * U * (1 - U)) * 100;
 		}
 		Cacos[i]->SetWorldLocationAndRotation(P, FQuat(Eixo, Roda * Hora) * Giro.Quaternion()); Cacos[i]->SetWorldScale3D(FVector(R));

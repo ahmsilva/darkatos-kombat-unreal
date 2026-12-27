@@ -121,8 +121,13 @@ public:
 	void Aquecer(const FVector& Olho, const FVector& Frente);
 	float Clarao = 0.f; // brilho branco na tela inteira
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
+	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
+	void Livrar(const V3& De, const V3& Ate) { bLivra = true; LivraDe = De; LivraAte = Ate; }
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 private:
+	bool bLivra = false; V3 LivraDe = V3::ZeroVector, LivraAte = V3::ZeroVector;
+	/** quanto sobra de uma nuvem de largura Tam em P: 0 na frente do lutador, 1 fora do caminho ou atrás dele */
+	float Sobra(const V3& P, float Tam) const;
 	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };
 	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira, Estica; int32 Tipo; bool bFixo; };
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };

@@ -749,7 +749,7 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 		{
 			if (&C->a != L) { if (!C->final && (C->i == 5 || C->i == 6)) Duas(M(TEXT("aberta")), 26.f, 1.4f); else { Duas(Mistura(TEXT("garra"), TEXT("relaxa"), 0.35f), 16.f, 0.4f); Respira(2.f, 7.f); } }
 			else if (C->i == 0 && C->t < 0.4) Duas(M(TEXT("palma")), 40.f, 0.6f);
-			else { Duas(M(TEXT("relaxa")), 10.f); Respira(0.6f, 1.4f); if (!C->final && C->i >= 1 && C->i <= 6) { FDKMao F = M(TEXT("faca")); for (int32 k = 2; k < 4; k++) F.Dobra(k, 72.f, 88.f, 50.f); Uma(0, F, 16.f); } } // o selo: dois dedos para cima, os outros dois fechados
+			else { Duas(M(TEXT("relaxa")), 10.f); Respira(0.6f, 1.4f); if (!C->final && C->i >= 1 && C->i <= 5) { FDKMao F = M(TEXT("faca")); for (int32 k = 2; k < 4; k++) F.Dobra(k, 72.f, 88.f, 50.f); Uma(0, F, 16.f); } } // o selo: dois dedos para cima, os outros dois fechados
 		}
 		else if (C && &C->a != L) { Duas(Mistura(TEXT("garra"), TEXT("relaxa"), 0.35f), 16.f, 0.4f); Respira(2.f, 7.f); }
 		else if (C && C->qual == dk::Cena::flash && (C->final ? C->i < 2 : C->i >= 2 && C->i <= 4)) Duas(Mistura(TEXT("garra"), TEXT("aberta"), C->final || C->i == 4 ? 1.f : 0.6f), 30.f, 1.2f); // uma esfera em cada mão, junta as duas e solta o raio
@@ -820,7 +820,7 @@ void ADKLutador::FeixeDosOlhos(const V3& Fim, float Comp, float Larg, float Temp
 void ADKLutador::Queimando(float DtLuta)
 {
 	const float Resta = static_cast<float>(L->fogoNegro); const bool bPegou = Resta > FogoVisto + 0.05f; FogoVisto = Resta;
-	const dk::Cena* Ce = L->jogo.cena.get(); const bool bOlhar = Ce && Ce->qual == dk::Cena::olhar_ && &Ce->v == L; if (!bOlhar && (Ce || L->estado == dk::Est::cine)) return; // nas cenas o fogo some, menos no Olhar Negro
+	const dk::Cena* Ce = L->jogo.cena.get(); const bool bOlhar = Ce && (Ce->qual == dk::Cena::olhar_ || Ce->qual == dk::Cena::tengai) && &Ce->v == L; if (!bOlhar && (Ce || L->estado == dk::Est::cine)) return; // nas cenas o fogo some, menos no Olhar Negro e no Tengai Shinsei
 	static const FName Lugares[] = { "Hips", "Spine1", "Spine2", "Spine2", "Neck", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg" }; ADKEfeitos& Fx = *Efeitos;
 	const float F = FMath::Min(1.f, Resta / 1.2f), Alt = L->cfg.altura; const V3 Pes = Metros(GetActorLocation()), Vai(DK::Dir(L->vel)), Meio = Pes + V3(0, 0, Alt * 0.55f), Olhar = (V3(DK::Dir(L->jogo.camera)) - Meio).GetSafeNormal();
 	const V3 Leva = Vai * 0.55f; // o fogo acompanha o corpo e fica um pouco para trás
@@ -857,6 +857,11 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 			const float A = Ale(0, UE_TWO_PI), Rd = 0.7f + FMath::Min(2.4f, h * 5.f) * Ale(0.7f, 1.f); Fx.Negra(Pes + V3(FMath::Cos(A) * Rd, FMath::Sin(A) * Rd, 0.02f), V3(FMath::Cos(A) * 0.6f, FMath::Sin(A) * 0.6f, Ale(1.f, 2.4f)), Ale(0.7f, 1.3f), Ale(0.4f, 0.7f), 1.2f);
 		}
 		return;
+	}
+	if (C && C->qual == dk::Cena::tengai && &C->a == L && !C->final && C->i == 6) // fecha os olhos, abre os dois juntos e o fogo negro sai deles
+	{
+		const float h = static_cast<float>(C->t), Abriu = 0.7f, Fecha = FMath::SmoothStep(0.1f, 0.42f, h) * (1.f - FMath::SmoothStep(Abriu, Abriu + 0.2f, h)); PoderOlho = h < Abriu ? 1.f : 1.6f + 0.9f * FMath::Exp(-(h - Abriu) * 2.5f); Sangue = 1.f;
+		if (MatOlho) { MatOlho->SetScalarParameterValue("FechaD", Fecha); MatOlho->SetScalarParameterValue("FechaE", Fecha); MatOlho->SetScalarParameterValue("Poder", PoderOlho); MatOlho->SetScalarParameterValue("Sangue", Sangue); } return;
 	}
 	if (bCena) // de olhos fechados eles já mudaram; cada um abre na sua vez, com um clarão
 	{

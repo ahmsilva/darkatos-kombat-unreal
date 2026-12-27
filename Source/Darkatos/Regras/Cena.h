@@ -77,9 +77,9 @@ public:
 	struct Feixe { bool ativo = false; V orig, dir; double comp = 0, larg = 0, t = 0; } rv, rv2, olhos; // olhos: a visão de calor, que vira dois feixes finos
 	struct { bool fora = false, risca = false; double carga = 0; } espada[2];                          // pela posição (lado) do lutador
 	struct Globo { bool ativo = false; V p; double r = 0; } esfera, esferaAntes;                       // a esfera do Raff: do tamanho da palma até maior que uma casa
-	/** os dois meteoros do Tengai Shinsei e, depois da batida, os pedaços deles fincados no chão. calor: brasa das rachaduras, de 0 a 1 */
+	/** o meteoro do Tengai Shinsei e, depois da batida, os dois pedaços dele fincados no chão. calor: brasa das rachaduras, de 0 a 1 */
 	struct Astro { bool ativo = false; V p; double r = 1, giro = 0, calor = 1; } meteoros[2], meteorosAntes[2];
-	/** o que o Tengai Shinsei deixa: a cratera que toma o lugar da ilha e os estilhaços das duas pedras, t segundos depois da batida. No espaço eles saem voando para o lado n; no chão, caem dentro da cratera */
+	/** o que o Tengai Shinsei deixa: a cratera que toma o lugar da ilha e os estilhaços da pedra, t segundos depois da batida. No espaço eles saem voando para o lado n; no chão, caem dentro da cratera */
 	struct { bool ativa = false; V p; } cratera; struct { bool ativo = false, noEspaco = false; V p, n; double t = 0; } cacos;
 	/** altura da cratera a r metros do meio dela: fundo raso, parede até a beira e a terra jogada do lado de fora */
 	static double alturaCratera(double r);
@@ -101,7 +101,7 @@ public:
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
 	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : "tempestade"; }
 	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Tengai Shinsei"; }
-	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == olhar_ ? "Eu já tinha visto." : qual == meteoro ? "Uma galáxia inteira... E EU AINDA TÔ COM RAIVA!" : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "E o segundo?"; }
+	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == olhar_ ? "Eu já tinha visto." : qual == meteoro ? "Uma galáxia inteira... E EU AINDA TÔ COM RAIVA!" : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : ""; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
@@ -181,7 +181,7 @@ private:
 	void deLonge(bool sim);
 	/** para que lado da Terra, vista do espaço, as pedras caem: o mesmo ponto de onde ela racha (Ferramentas/materiais/espaco.hlsl) */
 	V ondeCai() const { const double c = std::cos(terra.giro), s = std::sin(terra.giro); return { -0.735913 * c + 0.662619 * s, -0.139173, 0.662619 * c + 0.735913 * s }; }
-	void bateTudo(); void abreCratera();
+	void afunda(); void bateTudo(); void abreCratera();
 	/** a esfera de raio r flutuando em cima da mão direita */
 	void naPalma(double r) { esfera = { true, a.corpo->mao(true) + V(0, 0.1 + r, 0), r }; }
 	/* cenas finais */

@@ -669,6 +669,12 @@ void ADKEfeitos::Clareia(float Dt)
 	Fixas.Reset();
 }
 
+float ADKEfeitos::Sobra(const V3& P, float Tam) const
+{
+	if (!bLivra) return 1.f; const V3 D = LivraAte - LivraDe; const float U = V3::DotProduct(P - LivraDe, D) / FMath::Max(D.SizeSquared(), 0.01f); if (U <= 0.f || U >= 1.1f) return 1.f;
+	const float Perto = FMath::SmoothStep(Tam * 0.55f + 1.f, Tam * 0.8f + 2.5f, V3::Dist(P, LivraDe + D * U)); return FMath::Lerp(Perto, 1.f, FMath::SmoothStep(1.f, 1.1f, U)); // logo atrás dele a nuvem já volta, aos poucos
+}
+
 void ADKEfeitos::Atualizar(float Dt)
 {
 	Relogio += Dt; AndaFontes(Dt); AndaLascas(Lascas, Rochas, bHaLascas, Dt); AndaLascas(Blocos, Grandes, bHaBlocos, Dt); AndaLascas(Cacos, Gelos, bHaCacos, Dt); AndaGeada(Dt); Clareia(Dt);
@@ -681,6 +687,7 @@ void ADKEfeitos::Atualizar(float Dt)
 		const float K = P.Vida / P.Max, Treme = P.Turb > 0 && P.Tipo == ETipo::Ponto ? 0.62f + 0.38f * FMath::Sin(Relogio * 19 + P.Sorteio * 60) : 1.f;
 		if (P.Turb > 0) { const float S = P.Sorteio * UE_TWO_PI; P.Vel += V3(FMath::Sin(P.P.Y * 1.7f + P.P.Z * 1.1f + Relogio * 1.6f + S), FMath::Sin(P.P.X * 1.9f - P.P.Z * 1.3f - Relogio * 1.3f + S * 2), 0.4f * FMath::Sin(P.P.X * 1.3f + P.P.Y * 1.5f + Relogio * 2.1f + S * 3)) * P.Turb * Dt; } // redemoinhos: vizinhas vão quase juntas
 		 FDKPeca X; X.Tipo = P.Tipo; X.P = P.P * 100.f; X.Cor = P.Cor; X.Tam = P.Tam * (1 + P.Cresce * (1 - K)) * (P.Cresce > 0 ? 1.f : 0.35f + 0.65f * K) * 100.f; X.N[0] = P.Alfa * FMath::Min(1.f, K * 2) * Treme; X.N[1] = P.Sorteio;
+		if (P.Tipo == ETipo::Poeira) X.N[0] *= Sobra(P.P, X.Tam / 100.f);
 		(P.Tipo == ETipo::Poeira ? F : L).Add(X);
 	}
 	for (int32 i = Filmes.Num() - 1; i >= 0; i--)
@@ -690,7 +697,7 @@ void ADKEfeitos::Atualizar(float Dt)
 		P.Vel.Z += P.Sobe * Dt; if (P.Freio > 0) P.Vel *= FMath::Exp(-P.Freio * Dt); P.P += P.Vel * Dt; P.Giro += P.Gira * Dt;
 		const float K = 1 - P.Vida / P.Max, E = 1 - FMath::Square(1 - K), Some = P.bFixo ? 1.f : FMath::Min(1.f, K * 9) * FMath::Min(1.f, (1 - K) * 4);
 		FDKPeca X; X.Tipo = ETipo::Filme; X.P = P.P * 100.f; X.Cor = P.Cor; X.Quente = P.Quente; X.Tam = P.Tam * (1 + (P.Cresce - 1) * E) * 100.f; if (P.Estica > 0) X.Q = P.Vel.GetSafeNormal(1e-6f, V3(1, 0, 0)) * P.Estica;
-		const float N[8] = { P.bFixo ? FMath::Pow(K, 0.95f) : P.Fase + K * 0.5f * P.Max, P.Giro, P.Alfa * Some, static_cast<float>(P.Tipo), P.Brilho, K, P.Vira, FMath::Clamp(P.P.Z * -3.f, 0.f, 1.f) }; FMemory::Memcpy(X.N, N, sizeof(N)); F.Add(X);
+		const float N[8] = { P.bFixo ? FMath::Pow(K, 0.95f) : P.Fase + K * 0.5f * P.Max, P.Giro, P.Alfa * Some, static_cast<float>(P.Tipo), P.Brilho, K, P.Vira, FMath::Clamp(P.P.Z * -3.f, 0.f, 1.f) }; FMemory::Memcpy(X.N, N, sizeof(N)); if (const int32 Q = P.Tipo % 10; Q == Fumaca || Q == Terra || Q == Nuvem) X.N[2] *= Sobra(P.P, X.Tam / 100.f); F.Add(X);
 	}
 	for (int32 i = Fagulhas.Num() - 1; i >= 0; i--)
 	{
@@ -728,7 +735,7 @@ void ADKEfeitos::Atualizar(float Dt)
 	if (Arena) Arena->Relampejar(FVector(OndeLuzeiro) * 100.0, Luzeiro); Luzeiro = 0.f;
 	TArray<FDKPeca> S; for (int32 i = L.Num() - 1; i >= 0; i--) if (L[i].Tipo == ETipo::Sombra) { S.Add(L[i]); L.RemoveAtSwap(i); } // a energia preta fica atrás da aura e dos raios
 	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO)); Lotes[LAr]->Mandar(CopyTemp(Ares)); Lotes[LTortoAr]->Mandar(MoveTemp(Ares)); Ares.Reset();
-	Auras.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset();
+	Auras.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset(); bLivra = false;
 }
 
 void ADKEfeitos::Limpar()

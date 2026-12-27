@@ -15,7 +15,7 @@ V soma(V p, const V& d, double k) { return p.soma(d, k); }
 constexpr double SEMPRE = 1e300; // o último trecho das cenas finais fica no ar até o jogador sair da tela de resultado
 const std::vector<double>& duracoes(Cena::Qual q, bool final)
 {
-	static const std::vector<double> D[2][6] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 1.6, 2.4, 1.6, 1.6, 2.8 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 2.6, 6 } }, { { 2, 4.3, SEMPRE }, { 1.7, 3.5, 2.9, SEMPRE }, { 1.7, 3.9, SEMPRE }, { 2.5, 2.8, 2.2, 3.5, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.2, SEMPRE } } }; // os do meteoro, os do olhar e os do tengai são os mesmos das sequências cena_... de movimentos.json
+	static const std::vector<double> D[2][6] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 1.6, 2.4, 1.6, 1.6, 2.8 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 } }, { { 2, 4.3, SEMPRE }, { 1.7, 3.5, 2.9, SEMPRE }, { 1.7, 3.9, SEMPRE }, { 2.5, 2.8, 2.2, 3.5, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE } } }; // os do meteoro, os do olhar e os do tengai são os mesmos das sequências cena_... de movimentos.json
 	return D[final][q];
 }
 /** quanto pesa cada golpe do caminho: as cenas têm números diferentes deles, e o último sempre completa a mesma soma */
@@ -589,12 +589,20 @@ void Cena::passoMeteoro(double k, double dt)
 	}
 }
 
-/* ---------- Boris transformado: Tengai Shinsei. Um selo com uma mão só, e uma pedra que se vê do espaço desce sobre o rival. Ele segura. Aí vem a segunda. Só existe aqui, não veio do original ---------- */
-namespace { constexpr double METEORO = 300, NOESPACO = 24; } // raio de cada uma: em metros, vista da ilha, que tem 84; e ao lado da Terra, que tem 60 na cena do espaço
+/* ---------- Boris transformado: Tengai Shinsei. Um selo com uma mão só, e uma pedra que se vê do espaço desce sobre o rival. Ele segura. Aí o Boris abre os olhos, o fogo negro pega nele, e a pedra cede. Só existe aqui, não veio do original ---------- */
+namespace { constexpr double METEORO = 300, NOESPACO = 24; } // raio dela: em metros, vista da ilha, que tem 84; e ao lado da Terra, que tem 60 na cena do espaço
+
+namespace { constexpr double AFUNDA = 0.55; } // segundos que ela leva, vista do espaço, para entrar no planeta
 double Cena::alturaCratera(double r) { return 78 * std::pow(suave(lim((r - 24) / 226)), 1.25) - 50 * suave(lim((r - 262) / 240)); }
 void Cena::deLonge(bool sim)
 {
 	espaco = sim ? Espaco::terra : Espaco::nenhum; centro = longe(); visivel[0] = visivel[1] = !sim; luzPropria = true; cam.corte = true; jogo.tremor = 0; if (sim) { sol = 2.4; luzCeu = 1.1; ceuFecha(0, relogio); }
+}
+/** vista do espaço, a pedra vence os braços do rival, entra no planeta e estoura */
+void Cena::afunda()
+{
+	if (bateu) return; if (t >= AFUNDA) { bateu = true; bateTudo(); return; }
+	const double u = lim(t / AFUNDA); auto& m = meteoros[0]; m.ativo = true; m.r = NOESPACO; m.calor = 1; m.p = longe() + ondeCai() * (RT + NOESPACO * (1.0 - 0.75 * u * u)); tremor(0.2 + 0.6 * u);
 }
 /** a batida vista do espaço */
 void Cena::bateTudo()
@@ -610,7 +618,7 @@ void Cena::abreCratera()
 	deLonge(false); terra.racha = terra.onda = 0; cratera.ativa = true; cratera.p = p0; cacos.ativo = true; cacos.noEspaco = false; cacos.p = p0; cacos.t = 1.1; brasa.onde = p0;
 	auto resto_ = [&](double f, double l, double r, double giro) { return Astro{ true, doCentro(f, l, alturaCratera(std::sqrt(f * f + l * l)) + r * 0.3), r, giro, 0.9 }; };
 	meteoros[0] = resto_(-215, -95, 66, 0.7); meteoros[1] = resto_(-170, 150, 42, 2.9); for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x];
-	for (int x = 0; x < 5; x++) fumaceira(doCentro(ale(-60, 40), ale(-60, 60), 2), 8, 4); brasas(p0, LAVA, 40, 90);
+	for (int x = 0; x < 5; x++) fumaceira(doCentro(ale(-110, -60), ale(-80, 80), 6), 8, 4); brasas(p0, LAVA, 40, 90);
 }
 void Cena::iniTengai()
 {
@@ -622,8 +630,8 @@ void Cena::iniTengai()
 	case 3: tocar("vento"); tocar("astro_racha"); tick = 0.2; brasa.cor = LAVA; brasa.onde = p0; meteoros[0] = { true, doCentro(-330, 0, 330), 90, 0, 0.6 }; meteorosAntes[0] = meteoros[0]; break;
 	case 4: deLonge(true); terra.racha = terra.onda = 0; terra.giro = 0.96; meteoros[0].r = NOESPACO; tocar("astro_racha"); tocar("sonico"); break;
 	case 5: deLonge(false); limparPerto(p0, 200); ang = -1; tick = tickR = 0; vez = 0; bateu = false; tocar("tremor"); a.pos = doCentro(-235, 0, 60); olhar(a, dir); meteoros[0].r = METEORO; break; // fica fora da beira da pedra
-	case 6: ang = -1; tick = 0; legenda = true; meteoros[0].ativo = false; ruina.viva = false; break;
-	case 7: apaga(); legenda = false; arremata(); deLonge(true); bateTudo(); longeE = 0; foi = false; tick = 0; break;
+	case 6: ang = -1; tick = 0; foi = berrou = caiu = false; a.pos = doCentro(-30, 0, 0); olhar(a, dir); break; // no chão, já debaixo da pedra, onde ainda sobram uns três metros de altura
+	case 7: apaga(); arremata(); v.fogoNegro = 0; deLonge(true); longeE = 0; foi = bateu = false; tick = 0; tocar("astro_racha"); break;
 	default: break;
 	}
 }
@@ -687,27 +695,32 @@ void Cena::passoTengai(double k, double dt)
 		}
 		corta(troca); break;
 	}
-	case 6: // "E o segundo?", e a segunda pedra aparece atrás da primeira
+	case 6: // basta olhar: o fogo negro pega no rival, que está com as duas mãos ocupadas, e a pedra cede
 	{
-		constexpr double ROSTO = 0.9;
-		if (t < ROSTO) { escurece(1); a.aura = 0; brasa.forca = 0.9; const V o = a.corpo->rosto(0); cam.pos = soma(soma(o, dir, 1.15 - 0.15 * t), lado, 0.22); cam.pos.y += 0.02; cam.olha = o; cam.fov = 32; cam.k = 60; corta(t < 0.03); break; }
-		if (ang != 1) { ang = 1; deLonge(true); tocar("astro_racha"); tocar("sonico"); }
-		passoTerra(dt, 0.12, -1); const V n = ondeCai(); const double u = lim((t - ROSTO) / (2.6 - ROSTO)), q = u * u, s = suave(u); auto &m = meteoros[0], &x = meteoros[1];
-		m = { true, longe() + n * (RT + NOESPACO * 0.93) + solto(0.06), NOESPACO, m.giro, 1 }; V d = n + V(-0.15, 0.75, 0) * (1 - q); d.normaliza(); x = { true, longe() + d * (RT + NOESPACO * 2.8 + 120 * (1 - q)), NOESPACO, 1.9 + u * 0.3, 1 };
-		tremor(0.1 + 0.5 * q); if ((tick -= dt) <= 0) { tick = 0.35; dano(8); tocar("tremor"); }
-		cam.pos = longe() + V(mix(-150, -205, s), mix(38, 66, s), mix(120, 104, s)); cam.olha = longe() + V(0, mix(22, 8, s), mix(92, 74, s)); cam.fov = 54; cam.k = 60; break;
+		constexpr double OLHOS = 0.7, COSTAS = 1.5, PEGA = 1.95, PERTO = 2.9, CEDE = 4.6; const int nn = t < COSTAS ? 0 : t < PERTO ? 1 : t < CEDE ? 2 : 3; const bool troca = nn != ang; ang = nn; const double cai = lim((t - CEDE) / 1.4);
+		escurece(nn ? 0.65 : 0.85); a.aura = 0; brasa.forca = 0.9; v.pos = p0; v.pos.x += ale(-1, 1) * (foi ? 0.045 : 0.03); v.pos.y = -0.5; olhar(v, -dir); auto& m = meteoros[0]; m.r = METEORO; m.calor = 1;
+		m.p = doCentro(0, 0, METEORO + v.pos.y + 1.95 - 0.55 * suave(lim(cai / 0.7)) - 0.5 * std::pow(lim((cai - 0.7) / 0.3), 2)) + solto(foi ? 0.05 : 0.03); tremor(nn ? 0.25 + 0.6 * cai : 0.05);
+		if (t >= OLHOS && !berrou) { berrou = true; tocar("olhos_abre"); tocar("olhos_maxabre"); clarao(0.15); tremor(0.15); }
+		if (t >= PEGA && !foi) { foi = true; tick = 0.8; tocar("fogao"); tocar("olhos_tiro"); clarao(0.25); jogo.congelar(0.1); tremor(0.7); dano(30); jogo.saida.fala(v.lado, "dano_forte"); }
+		if (foi) { v.fogoNegro = 3; if ((tick -= dt) <= 0) { tick = 0.55; dano(6); tocar("fogo"); } }
+		if (nn == 3 && !caiu) { caiu = true; tocar("astro_racha"); tocar("tremor"); onda(doCentro(0, 0, -0.3), "#ffffff", 40, 0.8); poRasteiro(p0, 14, 1.2); }
+		if (!nn) { const double z = t / COSTAS; const V o = a.corpo->rosto(0); V f = a.corpo->frente(); if (f.tam2() < 0.1) f = dir; cam.pos = soma(o, f, 0.56 - 0.12 * z); cam.pos.y -= 0.014; cam.olha = o; cam.olha.y -= 0.014; cam.fov = 18; cam.k = 60; } // os olhos fecham e abrem
+		else if (nn == 1) { const double z = (t - COSTAS) / (PERTO - COSTAS); cam.pos = doCentro(-36.5 + 0.8 * z, 1.5, 1.55); cam.olha = doCentro(0, 0.25, 1.05); cam.fov = 17; cam.k = 60; } // por cima do ombro dele, com o rival acendendo lá na frente
+		else if (nn == 2) { const double z = (t - PERTO) / (CEDE - PERTO); cam.pos = doCentro(-3.3 + 0.5 * z, 1.3 - 0.7 * z, v.pos.y + 0.8); cam.olha = doCentro(0, 0, v.pos.y + 1.3); cam.fov = 50; cam.k = 40; }
+		else { cam.pos = doCentro(-3, -1.5, v.pos.y + 0.6); cam.olha = doCentro(0, 0, v.pos.y + 1.05 - 0.25 * cai); cam.fov = 54; cam.k = 40; }
+		corta(troca); break;
 	}
 	case 7: // a batida: primeiro o planeta inteiro sente, depois a cratera por dentro, e ele desce de costas
 	{
-		constexpr double DESCE = 2.4, VOLTA = 4.4, FIM = 5.72; const int nn = t < DESCE ? 0 : t < VOLTA ? 1 : 2; cacos.t += dt; a.aura = 0;
+		constexpr double DESCE = 2.8, VOLTA = 4.8, FIM = 6.12; const int nn = t < DESCE ? 0 : t < VOLTA ? 1 : 2; cacos.t += dt; a.aura = 0;
 		if (!nn)
 		{
-			passoTerra(dt, 0.68 * suave(lim(t / 1.7)), -1); const double s = suave(t / DESCE); cam.pos = longe() + V(mix(-135, -185, s), mix(40, 62, s), mix(132, 98, s)); cam.olha = longe() + V(0, 2, mix(48, 26, s)); cam.fov = 54; cam.k = 60; corta(t < 0.03);
-			if ((tick -= dt) <= 0 && t < 1.6) { tick = 0.3; const V n = ondeCai(); explosao(longe() + n * (RT + 3) + solto(16), "#ff6a1a", ale(6, 11)); tocar("tremor"); } break;
+			afunda(); passoTerra(dt, 0.68 * suave(lim((t - AFUNDA) / 1.7)), -1); const double s = suave(t / DESCE); cam.pos = longe() + V(mix(-135, -185, s), mix(40, 62, s), mix(132, 98, s)); cam.olha = longe() + V(0, 2, mix(48, 26, s)); cam.fov = 54; cam.k = 60; corta(t < 0.03);
+			if (bateu && (tick -= dt) <= 0 && t < 2) { tick = 0.3; const V n = ondeCai(); explosao(longe() + n * (RT + 3) + solto(16), "#ff6a1a", ale(6, 11)); tocar("tremor"); } break;
 		}
 		if (nn != longeE) { longeE = nn; if (nn == 1) { abreCratera(); jogo.tremor = 0.6; } corta(); }
 		const bool volta = t >= FIM; if (volta && !foi) { foi = true; clarao(1.6); cratera.ativa = cacos.ativo = false; for (auto& m : meteoros) m.ativo = false; marcar(p0, 12, "#1a100c"); } // o clarão cobre a volta da ilha
-		escurece(volta ? 0 : 1); brasa.forca = volta ? 0.2 : 0.8; v.pos = p0; v.pos.y = 0.05; a.pos = doCentro(-13, 0, 11 * (1 - suave(lim((t - 3.7) / 1.7)))); olhar(a, -dir); tremor(0.12 * !volta);
+		escurece(volta ? 0 : 1); brasa.forca = volta ? 0.2 : 0.8; v.pos = p0; v.pos.y = 0.05; a.pos = doCentro(-13, 0, 11 * (1 - suave(lim((t - 4.1) / 1.7)))); olhar(a, -dir); tremor(0.12 * !volta);
 		if (!volta && sorte(0.35)) { const V p = doCentro(ale(-50, 50), ale(-50, 50), 1); poeira(p, V(0, ale(3, 8), 0), "#4a3a34", 5, 1.6, 1.3, 0.4); }
 		if (nn == 1) { const double s = suave(lim((t - DESCE) / (VOLTA - DESCE))); cam.pos = doCentro(mix(235, 5.5, s), mix(120, 5, s), 3.6 + 150 * std::pow(1 - s, 1.5)); cam.olha = doCentro(mix(-40, -0.5, s), 0, 0.4); cam.fov = mix(66, 52, s); cam.k = 60; } // da beira da cratera até o rival, lá no fundo
 		else { cam.pos = soma(soma(a.pos, dir, -3.8), lado, 1.3); cam.pos.y = std::fmax(0.5, a.pos.y + 0.8); cam.olha = a.pos; cam.olha.y += 1.15; cam.fov = 50; cam.k = 14; }
@@ -764,9 +777,9 @@ void Cena::iniFinal()
 		else if (i == 2) { clarao(1.6); tocar("astro_estouro"); }
 		else { visivel[a.lado] = true; passoF = 0; a.pos = longe() + V(0, -4.4, 201.6); a.dir.set(0, 0, 1); tocar("vento"); }
 	}
-	else if (qual == tengai) // Tengai Shinsei: a segunda pedra abre o planeta até o meio, e ele fica no ar, pequeno, em cima da cratera
+	else if (qual == tengai) // Tengai Shinsei: a pedra abre o planeta até o meio, e ele fica no ar, pequeno, em cima da cratera
 	{
-		if (i == 0) { apaga(); legenda = false; arremata(); v.vida = 0; v.pos = p0; deLonge(true); bateTudo(); tick = 0; }
+		if (i == 0) { apaga(); legenda = false; arremata(); v.vida = 0; v.pos = p0; v.fogoNegro = 0; deLonge(true); bateu = false; tick = 0; tocar("astro_racha"); }
 		else { passoF = 0; tick = tickR = 0; tocar("vento"); abreCratera(); visivel[v.lado] = false; cacos.t = 0.9; clarao(0.6); a.pos = doCentro(-15, 0, 17); olhar(a, dir); }
 	}
 	else if (qual == meteoro) // Galáxia Apagada: a mesma esfera que saiu da Terra atravessa a lua, engole Saturno, estoura o sol e apaga a Via Láctea, começando pelo lugar onde o sol ficava
@@ -834,14 +847,14 @@ void Cena::passoFinal(double k, double dt)
 	{
 	case 0: // vista do espaço: a ferida cresce, racha o planeta de um lado ao outro, e os pedaços saem voando
 	{
-		cacos.t += dt; passoTerra(dt, 0.98 * suave(lim(t / 3.6)), -1); terra.onda = 1 - expo(-t * 0.9); tremor(0.3 * (1 - k)); const double s = suave(k);
-		if ((tick -= dt) <= 0 && t < 3.6) { tick = 0.28; const V n = ondeCai(); explosao(longe() + n * (RT + 3) + solto(24), "#ff6a1a", ale(6, 13)); tocar(sorte(0.5) ? "explosao" : "tremor"); }
+		const double e = std::fmax(0.0, t - AFUNDA); cacos.t += dt; afunda(); passoTerra(dt, 0.98 * suave(lim(e / 3.6)), -1); terra.onda = e ? 1 - expo(-e * 0.9) : 0; tremor(0.3 * (1 - k)); const double s = suave(k);
+		if (bateu && (tick -= dt) <= 0 && t < 4.1) { tick = 0.28; const V n = ondeCai(); explosao(longe() + n * (RT + 3) + solto(24), "#ff6a1a", ale(6, 13)); tocar(sorte(0.5) ? "explosao" : "tremor"); }
 		cam.pos = longe() + V(mix(-125, -160, s), mix(36, 48, s), mix(125, 150, s)); cam.olha = longe() + V(0, 0, mix(46, 10, s)); cam.fov = 54; cam.k = 60; corta(t < 0.03); break;
 	}
 	default:
 	{
 		escurece(1); a.aura = 0; brasa.forca = 1; cacos.t += dt; a.pos = doCentro(-15, 0, 17 + std::sin(t * 1.3) * 0.12); olhar(a, dir);
-		if ((tick -= dt) <= 0) { tick = 2.6; fumaceira(doCentro(ale(-70, -35), ale(-40, 40), 1), ale(7, 8), 4); brasas(doCentro(-6, 0, 0), LAVA, 13, 34); }
+		if ((tick -= dt) <= 0) { tick = 2.6; fumaceira(doCentro(ale(-120, -65), ale(-70, 70), 6), ale(7, 8), 4); brasas(doCentro(-6, 0, 0), LAVA, 13, 34); }
 		if ((tickR -= dt) <= 0) { tickR = ale(2.4, 4); geiser(doCentro(ale(-75, -45), ale(-30, 30), 2), ale(12, 22), 2.4, LAVA); tocar("tremor"); tremor(0.2); }
 		cam.pos = doCentro(17 - 1.5 * suave(lim(t / 8)), 13, 6); cam.olha = doCentro(-15, 0, 19); cam.fov = 48; cam.k = 40; corta(t < 0.03); encerramento(1.4); break;
 	}
