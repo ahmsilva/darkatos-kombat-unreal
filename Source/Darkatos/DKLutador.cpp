@@ -5,6 +5,7 @@
 #include "DKPonte.h"
 #include "DKRastro.h"
 #include "DKSom.h"
+#include "DKVento.h"
 #include "Regras/Cena.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -95,6 +96,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 		Malha->EmptyOverrideMaterials(); MatPele = F->olhos ? Malha->CreateDynamicMaterialInstance(0) : nullptr;
 		LugarOlho[0] = FVector(-3.1, 8, 9); LugarOlho[1] = FVector(3.1, 8, 9); if (Nome == TEXT("Boris")) { LugarOlho[0] = FVector(-3.58, 10, 9.35); LugarOlho[1] = FVector(2.7, 10, 9.3); } // medidos no modelo: a câmera chega a um palmo deles
 		MatOlho = nullptr; if (!F->transforma.empty()) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) MatOlho = Malha->CreateDynamicMaterialInstance(0, M);
+		MatRaff = nullptr; if (Nome == TEXT("Raff")) if (UMaterialInterface* M = DK::Material(TEXT("M_Raff"))) MatRaff = Malha->CreateDynamicMaterialInstance(0, M);
 	}
 	else UE_LOG(LogTemp, Error, TEXT("Falta importar %s: rode Ferramentas/montar.ps1"), *Nome);
 	Capa->SetVisibility(F->capa);
@@ -113,7 +115,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	Reiniciar();
 }
 
-void ADKLutador::Reiniciar() { Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = 9.f; PoderOlho = Sangue = FogoVisto = 0.f; if (MatOlho) for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
+void ADKLutador::Reiniciar() { Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = 9.f; PoderOlho = Sangue = FogoVisto = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); } Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); Puxa = V3::ZeroVector; Inclina = AuraAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = L->nReacao; GuardaVista = L->nGuarda; } }
 
 /* ---------- quadro a quadro ---------- */
 void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
@@ -150,7 +152,47 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	if (DtLuta <= 0.f && E(L->estado, { dk::Est::atingido, dk::Est::arremessado })) Treme.X = FMath::Sin(GetWorld()->GetRealTimeSeconds() * 170.f) * FMath::Clamp(static_cast<float>(L->jogo.gelo) * 42.f, 1.5f, 8.f); // quanto mais forte, mais sacode
 	Malha->SetRelativeScale3D(FVector(Escala));
 	Malha->SetRelativeLocation(Treme + GetActorRotation().UnrotateVector(Desvio));
-	Gelar(DtLuta); if (L->cfg.capa) Capa->Agendar(Malha, L->estado == dk::Est::congelado && T > 0.25 ? 0.f : DtLuta); // a capa endurece junto
+	Gelar(DtLuta);
+	if (L->cfg.capa)
+	{
+		const bool bCongeladoCapa = L->estado == dk::Est::congelado;
+		const bool bKiCapa = L->estado == dk::Est::ki;
+		const bool bEspecialCapa = E(L->estado, { dk::Est::especial, dk::Est::bola, dk::Est::raio, dk::Est::onda, dk::Est::trovao });
+		const float CargaCapa = bCongeladoCapa ? 0.f : FMath::Clamp(AuraAgora * 1.15f + (bKiCapa ? 0.95f : 0.f) + (bEspecialCapa ? 0.75f : 0.f), 0.f, 2.f);
+		Capa->Agendar(Malha, bCongeladoCapa && T > 0.25 ? 0.f : DtLuta, CargaCapa); // a capa endurece junto
+	}
+	if (MatOlho) // vento realista na roupa do Boris: vento global da arena (N/S/L/O) + arrasto do movimento/voo + energia de Ki de baixo para cima
+	{
+		const V3 VelW(DK::Dir(L->vel)); const float Vel = VelW.Size();
+		const V3 Brisa = DKVento::Vetor();
+		const float ForcaVento = DKVento::Forca();
+		const bool bKi = L->estado == dk::Est::ki || L->estado == dk::Est::transformando;
+		const bool bPoder = bKi || E(L->estado, { dk::Est::bola, dk::Est::raio, dk::Est::trovao, dk::Est::especial, dk::Est::onda });
+		const bool bCongelado = L->estado == dk::Est::congelado;
+		const V3 QuerV = bCongelado ? V3::ZeroVector : (Brisa - VelW * 0.085f);
+		const float QuerF = bCongelado ? 0.f : (ForcaVento * 0.28f + AuraAgora * 0.72f + (L->transformado() ? 0.55f : 0.f) + (bPoder ? 0.65f : 0.f) + (bKi ? 0.55f : 0.f) + FMath::Clamp(Vel / 28.f, 0.f, 0.9f));
+		const float KV = DK::Amort(8.f, DtLuta);
+		const float KF = DK::Amort(QuerF > VentoForca ? 16.f : 8.f, DtLuta);
+		VentoAgora += (QuerV - VentoAgora) * KV; VentoForca += (QuerF - VentoForca) * KF;
+		MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, bCongelado ? 0.f : ForcaVento));
+		MatOlho->SetScalarParameterValue("VentoF", FMath::Clamp(VentoForca, 0.f, 2.2f));
+	}
+	if (MatRaff) // vento global N/S/L/O + carga de Ki / fúria na roupa do Raff (M_Raff)
+	{
+		const V3 VelW(DK::Dir(L->vel)); const float Vel = VelW.Size();
+		const V3 Brisa = DKVento::Vetor();
+		const float ForcaVento = DKVento::Forca();
+		const bool bCongelado = L->estado == dk::Est::congelado;
+		const bool bKi = L->estado == dk::Est::ki;
+		const bool bPoder = E(L->estado, { dk::Est::especial, dk::Est::bola, dk::Est::raio });
+		const V3 QuerV = bCongelado ? V3::ZeroVector : (Brisa - VelW * 0.085f);
+		const float QuerF = bCongelado ? 0.f : (AuraAgora * 0.85f + (bKi ? 1.15f : 0.f) + (L->furioso ? 0.65f : 0.f) + (bPoder ? 0.75f : 0.f) + FMath::Clamp(Vel / 32.f, 0.f, 0.55f));
+		const float KV = DK::Amort(8.f, DtLuta);
+		const float KF = DK::Amort(QuerF > VentoForca ? 18.f : 8.f, DtLuta);
+		VentoAgora += (QuerV - VentoAgora) * KV; VentoForca += (QuerF - VentoForca) * KF;
+		MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, bCongelado ? 0.f : ForcaVento));
+		MatRaff->SetScalarParameterValue("VentoF", FMath::Clamp(VentoForca, 0.f, 2.2f));
+	}
 	if (L->cfg.espada) Rastro->Passo(Lamina(BaseDaLamina), Lamina(PontaDaLamina), bFora && bRisca, DtLuta);
 	if (Efeitos) Energia(Dt, DtLuta);
 }
@@ -231,9 +273,17 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 		const V3 O = Metros(DK::Lugar(L->bocaKi())); const float C = FMath::Min(1.f, static_cast<float>(T) / 0.7f);
 		if (L->cfg.fogo) // bola de fogo gigante crescendo acima da cabeça; o tamanho é o mesmo do projétil
 		{
-			const float R = 0.3f + (0.5f + C) * 0.5f * FMath::Min(1.f, static_cast<float>(T) / 0.18f); static const FLinearColor Claro = DK::Cor("#ffc23d");
-			const bool bNegro = L->transformado(); if (bNegro) Fx.BolaNegra(O, R, V3::ZeroVector, Vezes(3.5f, DtLuta)); else { Fx.Bola(O, R * (1.f + FMath::Sin(T * 40) * 0.025f)); Fx.Labareda(O, R, V3::ZeroVector, Vezes(3.f, DtLuta)); }
-			for (int32 i = bNegro ? 0 : Vezes(0.5f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal() * (R + 1.6f); Fx.Brilho(O + D, D * -3.4f, Claro, 0.3f, 0.3f); }
+			const float R = 0.3f + (0.5f + C) * 0.5f * FMath::Min(1.f, static_cast<float>(T) / 0.18f); static const FLinearColor Claro = DK::Cor("#ffc23d"), Brasa = DK::Cor("#ff6a14");
+			const bool bNegro = L->transformado();
+			if (bNegro) Fx.BolaNegra(O, R, V3::ZeroVector, Vezes(3.5f, DtLuta));
+			else
+			{
+				Fx.Bola(O, R * (1.f + FMath::Sin(T * 40) * 0.03f)); Fx.Labareda(O, R, V3::ZeroVector, Vezes(4.5f, DtLuta));
+				Fx.Luz(O, V3(1.f, 0.44f, 0.12f), (16.f + 24.f * C) * (0.9f + 0.1f * FMath::Sin(Relogio * 37.f)), 14.f + 8.f * C);
+				Fx.Entorta(O, R * 1.7f, 0.6f * (0.45f + 0.55f * C));
+				for (int32 i = Vezes(0.75f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal() * (R + 1.6f); Fx.Brilho(O + D, D * -3.6f, Claro, 0.28f, 0.28f); }
+				for (int32 i = Vezes(2.2f, DtLuta); i > 0; i--) { const V3 D = Solto().GetSafeNormal(1e-6f, V3(0, 0, 1)); ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.25f, 0.65f); Q.Larg = Ale(0.01f, 0.024f); Q.G = -2.5f; Q.Brilho = 11.f; Fx.Fagulha(O + D * R * Ale(0.6f, 1.15f), D * Ale(2.f, 6.f) + V3(0, 0, Ale(1.5f, 4.5f)), i % 2 ? Claro : Brasa, Q); }
+			}
 			if (C > 0.95f) L->jogo.tremor = FMath::Max(L->jogo.tremor, 0.1);
 		}
 		else if (L->cfg.esfera) // cresce em cima da palma; o tamanho é o mesmo do projétil (bocaKi, em Lutador.cpp)
@@ -798,11 +848,23 @@ void ADKLutador::UsarEspada(float DtLuta)
 		Espada->AttachToComponent(Malha, FAttachmentTransformRules::SnapToTargetNotIncludingScale, bQuer ? "EspadaMao" : "Bainha"); bFora = bQuer;
 	}
 	Carga += (Forca - Carga) * DK::Amort(10.f, DtLuta);
-	if (MatAco) MatAco->SetScalarParameterValue("Forca", Carga * 4.f);
-	if (L->raio && Efeitos && DtLuta > 0.f && FMath::FRand() < 0.35f) // eletricidade na lâmina e ao longo do raio
+	if (MatAco) MatAco->SetScalarParameterValue("Forca", Carga * 4.5f);
+	if (Efeitos && DtLuta > 0.f && bFora && (Carga > 0.22f || L->raio || L->transformado())) // arcos elétricos e faíscas correndo pela lâmina e pelo raio
 	{
-		const FLinearColor C = DK::Cor(L->cfg.corRaio); const FVector P = Lamina(PontaDaLamina); Efeitos->Soltar(dk::Fx::Relampago, Lamina(BaseDaLamina), P, C, 0.02f, 0.08f);
-		if (L->raio->fogo && L->raio->comp > 3) { const FVector D = DK::Dir(L->raio->dir) * FMath::Min(L->raio->comp, 40.0) * 100.0; const double U = FMath::FRand() * 0.8; Efeitos->Soltar(dk::Fx::Relampago, P + D * U, P + D * (U + 0.2), C, 0.06f, 0.12f); }
+		const FLinearColor C = L->transformado() ? DK::Cor("#b79cff") : DK::Cor(L->cfg.corRaio);
+		const FVector B = Lamina(BaseDaLamina), P = Lamina(PontaDaLamina);
+		const float Prob = L->raio ? 0.58f : (L->estado == Est::trovao ? 0.5f : 0.24f);
+		if (FMath::FRand() < Prob) Efeitos->Soltar(dk::Fx::Relampago, B, P, C, L->raio ? 0.026f : 0.018f, 0.085f);
+		if (FMath::FRand() < Prob * 0.75f)
+		{
+			ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.18f, 0.42f); Q.Larg = Ale(0.008f, 0.018f); Q.G = 6.f; Q.Brilho = 11.f;
+			Efeitos->Fagulha(Metros(FMath::Lerp(B, P, FMath::FRand())), Solto() * Ale(2.f, 6.f) + V3(0, 0, Ale(0.5f, 3.f)), C, Q);
+		}
+		if (L->raio && L->raio->fogo && L->raio->comp > 3 && FMath::FRand() < 0.65f)
+		{
+			const FVector D = DK::Dir(L->raio->dir) * FMath::Min(L->raio->comp, 40.0) * 100.0; const double U = FMath::FRand() * 0.78;
+			Efeitos->Soltar(dk::Fx::Relampago, P + D * U, P + D * (U + 0.22), C, 0.075f, 0.13f);
+		}
 	}
 }
 
@@ -904,7 +966,9 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 			for (int32 i = Vezes(L->puxando ? 3.f : 1.2f, DtLuta); i > 0; i--) { const float K = Ale(0.1f, 1.f); ADKEfeitos::FPontoOp O; O.Alfa = 0.3f; Fx.Poeira(Mao + D * K + Solto() * 0.7f * K, -D / Longe * Ale(26.f, 46.f), Lilas, Ale(0.15f, 0.4f), FMath::Min(0.3f, K * Longe / 46.f), O); }
 			if (L->puxando) for (int32 i = Vezes(0.35f, DtLuta); i > 0; i--) Fx.Relampago(Mao, Mao + D, Raio, Ale(0.015f, 0.03f), 0.09f, 0.05f);
 		}
-		for (int32 i = Vezes(0.22f * F, DtLuta); i > 0; i--) { const float A = Ale(0, UE_TWO_PI), B = A + Ale(0.8f, 2.2f), Z = Ale(0.1f, Alt); Fx.Relampago(Pes + V3(FMath::Cos(A) * 0.45f, FMath::Sin(A) * 0.45f, Z), Pes + V3(FMath::Cos(B) * 0.6f, FMath::Sin(B) * 0.6f, FMath::Clamp(Z + Ale(-0.7f, 0.7f), 0.05f, Alt + 0.2f)), i % 2 ? Lilas : Raio, Ale(0.012f, 0.028f), Ale(0.07f, 0.13f), 0.16f); }
+		for (int32 i = Vezes(0.45f * F, DtLuta); i > 0; i--) { const float A = Ale(0, UE_TWO_PI), B = A + Ale(0.8f, 2.3f), Z = Ale(0.08f, Alt); Fx.Relampago(Pes + V3(FMath::Cos(A) * 0.45f, FMath::Sin(A) * 0.45f, Z), Pes + V3(FMath::Cos(B) * 0.68f, FMath::Sin(B) * 0.68f, FMath::Clamp(Z + Ale(-0.75f, 0.75f), 0.05f, Alt + 0.25f)), i % 2 ? Lilas : Raio, Ale(0.015f, 0.032f), Ale(0.07f, 0.14f), 0.18f); }
+		if (!L->noAr()) for (int32 i = Vezes(0.18f * F, DtLuta); i > 0; i--) { const float A = Ale(0, UE_TWO_PI), Rd = Ale(0.7f, 1.8f); Fx.Relampago(Pes + V3(FMath::Cos(A) * 0.35f, FMath::Sin(A) * 0.35f, Ale(0.4f, 1.3f)), Pes + V3(FMath::Cos(A) * Rd, FMath::Sin(A) * Rd, 0.02f), Raio, Ale(0.014f, 0.026f), Ale(0.08f, 0.15f), 0.19f); }
+		for (int32 i = Vezes(1.1f * F, DtLuta); i > 0; i--) { const float A = Ale(0, UE_TWO_PI), Rd = Ale(0.45f, 1.35f); ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.25f, 0.6f); Q.Larg = Ale(0.008f, 0.018f); Q.G = -2.2f; Q.Brilho = 10.f; Fx.Fagulha(Pes + V3(FMath::Cos(A) * Rd, FMath::Sin(A) * Rd, Ale(0.1f, Alt)), V3(-FMath::Sin(A) * 3.f, FMath::Cos(A) * 3.f, Ale(2.f, 6.f)), i % 2 ? Lilas : Raio, Q); }
 		for (int32 i = Vezes(0.9f * F, DtLuta); i > 0; i--) // o vento roda em volta e sobe
 		{
 			const float A = Ale(0, UE_TWO_PI), Rd = Ale(0.8f, 1.6f), V = Ale(4.f, 7.f); ADKEfeitos::FPontoOp O; O.Alfa = 0.16f; O.Cresce = 1.2f; O.Freio = 1.f;

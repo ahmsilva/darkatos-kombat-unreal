@@ -12,5 +12,5 @@ else
 	h = K.filme(tF, tFSampler, float2(16, 5), t * 38 + fase * 80, 80, true, k).g; h *= 0.72 + 0.6 * K.ru(tN, tNSampler, float2(q.x * 1.3 + fase, q.y * 1.5 - t * 2.1)).a;
 	h *= U1.y * K.sv(0.02, 0.3, q.y + w.x * 0.35 - 0.25 * abs(q.x - 0.5)) * (1 - K.sv(0.7, 1, q.y)) * K.sv(0, 0.12, q.x) * (1 - K.sv(0.88, 1, q.x));
 }
-if (U4.x > 0.5) { float4 k = K.treva(h * 1.05, cor, quente); c = k.rgb * 0.55; a = k.a * 0.72; } else { c = K.brasa(h * 0.8, cor, quente) * 1.1; a = K.sv(0.05, 0.5, h) * 0.3; }
+if (U4.x > 0.5) { float4 k = K.treva(h * 1.1, cor, quente); c = k.rgb * 0.65; a = k.a * 0.76; } else { c = K.brasa(min(0.95, h * 0.92), cor, quente) * 1.28; a = K.sv(0.04, 0.46, h) * 0.34; }
 f *= saturate((FundoCena - Fundo) / 20 + 0.25); Alfa = a * f; return c * f;

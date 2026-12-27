@@ -1,4 +1,5 @@
 #include "DKCapa.h"
+#include "DKVento.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
@@ -65,10 +66,10 @@ UDKCapa::UDKCapa(const FObjectInitializer& Init) : Super(Init)
 	PrimaryComponentTick.bCanEverTick = PrimaryComponentTick.bStartWithTickEnabled = true;
 }
 
-void UDKCapa::Agendar(USkeletalMeshComponent* Corpo, float Dt)
+void UDKCapa::Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi)
 {
 	if (Dono != Corpo) { if (Dono.IsValid()) RemoveTickPrerequisiteComponent(Dono.Get()); Dono = Corpo; AddTickPrerequisiteComponent(Corpo); }
-	DtDono = Dt; bAgendada = true;
+	DtDono = Dt; EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); bAgendada = true;
 }
 void UDKCapa::TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao)
 {
@@ -156,6 +157,8 @@ void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 	for (TArray<FVector>* L : { &Antes.Costas, &Antes.Fora }) for (FVector& X : *L) X = QC.RotateVector(X);
 	Carrega(Antes.Bacia, QC); Carrega(Antes.Peito, QC); Antes.CostasBacia = QC.RotateVector(Antes.CostasBacia); Antes.CostasPeito = QC.RotateVector(Antes.CostasPeito);
 	if (bSalto) Antes = Agora; else VelCorpo += (Pulo / Dt - VelCorpo) * (1.0 - FMath::Exp(-15.0 * Dt));
+	const float TaxaKi = EnergiaAlvo > EnergiaKi ? 22.f : 8.f;
+	EnergiaKi += (EnergiaAlvo - EnergiaKi) * (1.f - FMath::Exp(-TaxaKi * Dt));
 
 	const int32 N = FMath::Clamp(FMath::CeilToInt32(Dt / Fatia - 0.01f), 1, 12);
 	for (int32 i = 1; i <= N; i++) Passo(Dt / N, i / float(N));
@@ -173,15 +176,36 @@ void UDKCapa::Passo(float H, float Parte)
 	static TArray<FVector> Era; Era = P;
 	FVector Ar = (VelCorpo * -0.7).GetClampedToMaxSize(3500.0); const FVector Baixo = (Meio.Bacia - Meio.Peito).GetSafeNormal(); if (const double Sobe = FVector::DotProduct(Ar, Baixo); Sobe < 0.0) Ar -= Baixo * (Sobe * 0.85); // de marcha a ré ela abre atrás, sem virar capuz
 	const double Sopro = Ar.Size(), Aperta = Peso * FMath::Max(0.0, Meio.CostasBacia.Z) * FMath::Min(1.0, Sopro / 2500.0), Atrito = FMath::Exp(-H * 2.4); // o ar empurra a capa para trás no voo e some na freada
+	// vento global da arena (m/s -> cm/s²), mantendo a direção N/S/L/O com ondulação natural e estabilidade em tempestades
+	const FVector VentoAr(DKVento::Vetor());
+	const double ForcaVento = FMath::Clamp(double(DKVento::Forca()), 0.3, 2.0);
+	FVector VentoBase = (VentoAr * 145.0).GetClampedToMaxSize(1600.0);
+	if (const double SobeV = FVector::DotProduct(VentoBase, Baixo); SobeV < 0.0) VentoBase -= Baixo * (SobeV * 0.75); // rajada para cima não vira capuz
+	const FVector DirVento = VentoBase.GetSafeNormal();
+	const FVector LadoVento = FVector::CrossProduct(DirVento, FVector::UpVector).GetSafeNormal();
+	const bool bKi = EnergiaKi > 0.001f;
+	const FVector LadoCorpo = bKi ? FVector::CrossProduct(Baixo, Meio.CostasBacia).GetSafeNormal() : FVector::ZeroVector;
 	for (int32 l = K; l < Lin; l++)
 	{
 		const double F = (l - K + 1) / double(Lin - K);
+		const double EscalaVento = 0.30 + 0.70 * F; // gola firme, barra solta acompanhando o vento
 		for (int32 k = 0; k < Col; k++)
 		{
 			const int32 i = l * Col + k;
-			const double Vento = (FMath::Sin(Tempo * 3.1 + k * 0.5 - l * 0.28) * 1.6 + 1.0) * (40.0 + F * 130.0);
+			const double Onda = FMath::Sin(Tempo * 4.2 + k * 0.55 - l * 0.32) * 0.35 + FMath::Sin(Tempo * 7.8 - k * 0.35 - l * 0.58) * 0.15;
+			const double Flutua = FMath::Sin(Tempo * 5.6 + k * 0.72 - l * 0.41) * (65.0 + 115.0 * ForcaVento) * F;
+			FVector ForcaAr = (VentoBase * (EscalaVento * (1.0 + Onda)) + LadoVento * Flutua).GetClampedToMaxSize(2200.0);
+			if (bKi)
+			{
+				// carga de ki / especial: corrente ascendente de baixo para cima (+l) jogando a capa para trás com chicoteio rápido e brusco
+				const double S1 = FMath::Sin(Tempo * 23.0 + l * 0.62 - k * 0.85), S2 = FMath::Sin(Tempo * 37.0 + l * 0.95 + k * 1.15);
+				const double ChicoteTras = (S1 * 0.65 + S2 * 0.35 + S1 * S1 * S1 * 0.45) * (EnergiaKi * (220.0 + 680.0 * F));
+				const double ChicoteLado = (FMath::Sin(Tempo * 27.0 + l * 0.78 + k * 0.92) * 0.6 + FMath::Cos(Tempo * 43.0 + l * 1.10 - k * 0.70) * 0.4) * (EnergiaKi * (180.0 + 520.0 * F));
+				const FVector KiForca = (Meio.CostasBacia * (EnergiaKi * (320.0 + 980.0 * F) + ChicoteTras) - Baixo * (EnergiaKi * (180.0 + 480.0 * F)) + LadoCorpo * ChicoteLado).GetClampedToMaxSize(2800.0);
+				ForcaAr = (ForcaAr + KiForca).GetClampedToMaxSize(3200.0);
+			}
 			const double Ergue = F * (Aperta * 0.85 + Sopro * 0.22 * FMath::Sin(Tempo * 15.0 - l * 0.55 + k * 0.4)); // voando deitado, o pano flutua sobre as costas; em qualquer voo, ondula
-			V[i] = V[i] * Atrito + (FVector(0, 0, -Peso) + Ar + Meio.CostasBacia * (Vento + Ergue)) * H; P[i] += V[i] * H;
+			V[i] = V[i] * Atrito + (FVector(0, 0, -Peso) + Ar + ForcaAr + Meio.CostasBacia * Ergue) * H; P[i] += V[i] * H;
 		}
 	}
 	double Topo = 0.0; for (int32 k = 1; k < Col; k++) Topo += FVector::Dist(Agora.Gola[(K - 1) * Col + k], Agora.Gola[(K - 1) * Col + k - 1]);

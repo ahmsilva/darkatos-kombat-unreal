@@ -34,15 +34,15 @@ else if (tipo < 6.5) x = K.filme(t5, t5Sampler, 5, U1.x * 25, 25, false, k);
 else x = K.filme(t6, t6Sampler, 8, U1.x * 64, 64, true, k);
 h = x.g; float2 m = abs(q - 0.5) * 2; float beira = 1 - K.sv(0.72, 1, max(m.x, m.y) + (w.x + w.y) * 4); // o filme nunca mostra a borda do quadro
 float perto = K.sv(0.25, 0.25 + min(tam, 3) * 0.45, U5.x), chao = tipo > 5.5 ? 1 : lerp(K.sv(-0.02, min(tam * 0.16, 0.9), U4.x), 1, saturate(U7.y)); // rente ao chão some aos poucos, menos onde o chão está aberto
-if (tipo < 1.5) // explosão: o fogo ilumina a própria fumaça
+if (tipo < 1.5) // explosão: o fogo incandescente ilumina a própria fumaça volumétrica
 {
-	float luz = 1 - K.sv(0, 0.7, U1.x); float3 fu = float3(0.03, 0.028, 0.026) + pow(x.b, 1.4) * float3(0.62, 0.58, 0.54) * (0.55 + 0.6 * q.y) + cor * luz * x.b * 0.5; a = x.a;
-	c = preta > 0.5 ? (fu * 0.4 + K.brasa(h * 0.66, cor, quente) * 0.9) * a : (fu + K.brasa(min(0.8, h * 1.1), cor, quente) * U3.x) * a;
+	float luz = 1 - K.sv(0, 0.74, U1.x); float3 fu = float3(0.026, 0.024, 0.022) + pow(x.b, 1.35) * float3(0.68, 0.62, 0.56) * (0.55 + 0.65 * q.y) + cor * luz * x.b * 0.72; a = x.a;
+	c = preta > 0.5 ? (fu * 0.4 + K.brasa(h * 0.72, cor, quente) * 1.05) * a : (fu + K.brasa(min(0.92, h * 1.22), cor, quente) * U3.x * 1.18) * a;
 }
 else if (tipo < 3.5)
 {
 	h *= K.sv(idade * 0.62 - 0.12, idade * 0.62 + 0.1, h + 0.02);
-	if (preta > 0.5) { float4 z = K.treva(h, cor, quente); c = z.rgb * 1.6; a = z.a; } else { c = K.brasa(h, cor, quente) * U3.x; a = K.sv(0.05, 0.5, h) * 0.5; }
+	if (preta > 0.5) { float4 z = K.treva(h, cor, quente); c = z.rgb * 1.75; a = z.a; } else { c = K.brasa(min(0.95, h * 1.12), cor, quente) * U3.x * 1.2; a = K.sv(0.04, 0.46, h) * 0.56; }
 }
 else if (tipo > 5.5) // terra que voa e fumaça grossa: a parte de baixo pega a luz do que arde (miolo * brilho)
 {

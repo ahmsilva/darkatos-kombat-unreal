@@ -58,6 +58,7 @@ private:
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Imagem;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marcas;
 	int32 VezMarca = 0;
