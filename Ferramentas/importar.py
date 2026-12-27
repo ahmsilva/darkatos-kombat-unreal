@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), marcao, boris ou sons depois do nome do script, dentro das aspas.
 """
 import glob
 import json
@@ -47,6 +47,8 @@ def lutador(quem):
         n = struct.unpack('<I', f.read(20)[12:16])[0]
         glb = json.loads(f.read(n))
     nomes = [a['name'] for a in glb['animations']]
+    if quem == 'Dedos' and E.does_asset_exist('/Game/Materiais/M_Dedos'):  # usa as texturas que vão sair; pele_do_dedos faz de novo
+        E.delete_asset('/Game/Materiais/M_Dedos')
     if E.does_directory_exist(pasta):
         E.delete_directory(pasta)
     importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
@@ -91,6 +93,45 @@ def relevo(quem):
         if isinstance(o, unreal.Texture2D) and o.get_name().endswith('_Normal') and o.get_editor_property('flip_green_channel'):
             o.set_editor_property('flip_green_channel', False)
             E.save_loaded_asset(o)
+
+
+def foto(m, t, y):
+    """a textura t dentro do material, lida do jeito em que ela foi gravada"""
+    x = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSample, -1000, y)
+    x.set_editor_property('texture', t)
+    S, C = unreal.MaterialSamplerType, unreal.TextureCompressionSettings
+    c = t.get_editor_property('compression_settings')
+    x.set_editor_property('sampler_type', S.SAMPLERTYPE_NORMAL if c == C.TC_NORMALMAP else S.SAMPLERTYPE_MASKS if c == C.TC_MASKS else S.SAMPLERTYPE_COLOR if t.get_editor_property('srgb') else S.SAMPLERTYPE_LINEAR_COLOR)
+    return x
+
+
+def pele_do_dedos():
+    """M_Dedos: a pele de sempre, mais a visão de calor em volta dos olhos. Quem mexe no número Calor é DKLutador"""
+    fotos = {}
+    for c in E.list_assets('/Game/Dedos/Bruto', recursive=True):
+        o = E.load_asset(c.split('.')[0])
+        if isinstance(o, unreal.Texture2D):
+            fotos[o.get_name().rsplit('_', 1)[1]] = o
+    corpo = E.load_asset('/Game/Dedos/SK_Dedos')
+    if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        erros.append('M_Dedos: faltam o modelo ou as texturas do Dedos')
+        return
+    if 'pele' in partes or not E.does_asset_exist('/Game/Arena/T_Olhos'):
+        textura(os.path.join(FONTE, 'Arena', 'T_Olhos.png'))
+    m, _ = hlsl('M_Dedos', ['calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', 'T_Olhos')], dict(Calor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200)}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    orm = foto(m, fotos['ORM'], 1500)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Dedos: o relevo ou a aspereza não ligou')
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Dedos')
+    pecas = []
+    for p in corpo.get_editor_property('materials'):  # cada peça vem como cópia: muda e devolve a lista inteira
+        p.set_editor_property('material_interface', m)
+        pecas.append(p)
+    corpo.set_editor_property('materials', pecas)
+    if any(p.get_editor_property('material_interface') != m for p in corpo.get_editor_property('materials')):
+        erros.append('M_Dedos: o modelo não vestiu a pele')
+    E.save_asset('/Game/Dedos/SK_Dedos', only_if_is_dirty=False)
 
 
 def material(nome, montar, dois_lados=False, energia=False):
@@ -164,7 +205,7 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome.endswith(('_N', '_ARM', '_E'))))
+    t.set_editor_property('srgb', not (filme or ruido or nome == 'T_Olhos' or nome.endswith(('_N', '_ARM', '_E'))))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
     astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome == 'T_Ceu'
@@ -446,8 +487,9 @@ def materiais_dos_efeitos():
     hlsl('M_Luz', ['luz'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Raio', ['feixe', 'raio'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
+    hlsl('M_Ar', ['ar', 'ar_veu'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Bola', ['bola'], prof, cobre, [('tF', 'T_Fx_Fogo'), N], uvs=8, **luz)
-    for nome, arquivos in (('M_Torto_Raio', ['feixe', 'raio_torto']), ('M_Torto_Onda', ['onda_torta'])):  # não aparecem: só entortam a imagem
+    for nome, arquivos in (('M_Torto_Raio', ['feixe', 'raio_torto']), ('M_Torto_Onda', ['onda_torta']), ('M_Torto_Ar', ['ar', 'ar_torto'])):  # não aparecem: só entortam a imagem
         m, _ = hlsl(nome, arquivos, prof, [], [N], uvs=8, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT2, liga=PROP.MP_REFRACTION, refraction_method=unreal.RefractionMode.RM_2D_OFFSET, disable_depth_test=True, **luz)
         MEL.connect_material_property(constante(m, 0.0), '', PROP.MP_OPACITY)
     m, _ = hlsl('M_Imagem', ['imagem'], ['Pixel'], [], [], dict(Forca=1.0), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER,
@@ -565,6 +607,8 @@ for quem in ('Dedos', 'Marcao', 'Boris'):
         lutador(quem)
     if quem.lower() in partes or 'relevo' in partes:
         relevo(quem)
+if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
+    pele_do_dedos()
 if 'sons' in partes:
     # só os que faltam: importar de novo muda o arquivo mesmo com o som igual. Para trocar um som, apague antes o de Content/Sons
     todos = sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav')))

@@ -147,8 +147,8 @@ void Partida::simular(double dt)
 		if (fase != Fase::luta) continue;
 		cmd[i] = gente ? h : ia[i]->pensar(dt, *l[i]);
 	}
-	// treino: ki volta rápido e a vida enche 1,5 s depois do último golpe
-	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (q->tCombo < -0.4) q->vida = R.vida; }
+	// treino: com a barra infinita ligada o ki volta rápido; a vida enche 1,5 s depois do último golpe
+	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (q->tCombo < -0.4) q->vida = R.vida; }
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
 	if (cena) return;

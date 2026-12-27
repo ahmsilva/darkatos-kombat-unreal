@@ -58,7 +58,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 {
 	const FString Id = DK::Texto(F.modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1); Pasta = TEXT("/Game/") + Nome; Quem = DK::Texto(F.id) + TEXT("_") + Id; Altura = F.altura; bSombra = !F.sombra.empty();
 	if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome))) Malha->SetSkeletalMeshAsset(M);
-	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa);
+	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
 	Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada"))); Ensombrar(bSombra, Malha, Capa, Espada, Bainha);
 }

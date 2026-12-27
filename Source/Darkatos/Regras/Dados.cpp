@@ -114,7 +114,7 @@ std::string Dados::ler(const std::string& regras, const std::string& golpesJson,
 		Ficha f; f.obj = novoObj(); const Json& w = j["poderes"];
 		f.id = j.s("id"); f.nome = j.s("nome"); f.raio = j.s("raio"); f.golpes = j.s("golpes"); f.cor = j.s("cor"); f.corRaio = j.s("corRaio", f.cor.c_str()); f.corUI = j.s("corUI", f.cor.c_str()); f.postura = j.s("postura"); f.repouso = j.s("repouso"); f.capa = j.b("capa"); f.estilo = j.s("estilo"); f.modelo = f.id; f.corMenu = j.s("corUI", f.corRaio.c_str());
 		f.especial = j["especial"].s("nome"); f.cena = j["especial"].s("cena");
-		f.altura = j.n("altura", 1.8); f.forca = j.n("forca", 1); f.velocidade = j.n("velocidade", 1); f.energia = j.n("energia", 1); f.espada = j.b("espada");
+		f.altura = j.n("altura", 1.8); f.forca = j.n("forca", 1); f.velocidade = j.n("velocidade", 1); f.energia = j.n("energia", 1); f.espada = j.b("espada"); f.usaKi = j.b("usaKi");
 		f.olhos = w.b("olhos"); f.heroi = w.b("heroi"); f.investida = w.b("investida"); f.metralha = w.b("metralha"); f.duasMaos = w.b("duasMaos"); f.fogo = w.b("fogo"); f.resistencia = w.n("resistencia");
 		f.sopro = w.s("sopro"); f.agarrao = w.s("agarrao"); f.trovao = w.s("trovao");
 		if (!estilos.count(f.golpes)) erro = "o personagem " + f.id + " usa golpes que não existem: " + f.golpes;

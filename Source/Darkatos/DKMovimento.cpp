@@ -151,7 +151,8 @@ void FDKMovimento::Vestir(const FString& Id) { Quem = Id; FDKAcervo::Pegar(); Re
 
 void FDKMovimento::Reiniciar()
 {
-	const FString Q = Quem; const float T = Tempo; *this = FDKMovimento(); Quem = Q; Tempo = T; if (!Q.IsEmpty()) PoseVoo = Minha(TEXT("paira"));
+	const FString Q = Quem; const float T = Tempo; *this = FDKMovimento(); Quem = Q; Tempo = T; if (Q.IsEmpty()) return;
+	PoseVoo = Minha(TEXT("paira")); bVeloz = FDKAcervo::Pegar().Tem(TEXT("veloz_lado_") + Q) && FDKAcervo::Pegar().Tem(TEXT("veloz_tras_") + Q);
 }
 
 void FDKMovimento::Vida(FDKPose& P, float K) const
@@ -202,33 +203,48 @@ void FDKMovimento::Voar(float Dt)
 	const bool bLonge = S.bRapido && !S.bEsquiva;
 	if (bLonge && TRapido <= 0.f && Cruza < 0.4f) Arranca = 0.f;
 	TRapido = bLonge ? TRapido + Dt : 0.f; Arranca += Dt;
-	if (bEraRapido && !bLonge && Cruza > 0.35f) Freio = 1.f; bEraRapido = bLonge;
+	if (bEraRapido && !bLonge && Cruza > 0.35f) { Freio = 1.f; FreioReto = Frontal; DirFreio = Chato > 1.f ? FVector2D(V.X, V.Y) / Chato : FVector2D(0, 1); } bEraRapido = bLonge;
 	Freio = bLonge ? Freio * FMath::Exp(-Dt * 14.f) : Freio * FMath::Exp(-Dt * (Chato > 4.f ? 2.2f : 4.2f));
 	const float QuerCruza = bLonge && Arranca > 0.06f ? 1.f : 0.f; Cruza += (QuerCruza - Cruza) * DK::Amort(QuerCruza > Cruza ? 17.f : 9.f, Dt);
 	Turbo += ((S.bTurbo ? 1.f : bLonge ? Suave(0.45f, 1.1f, TRapido) : 0.f) - Turbo) * DK::Amort(6.f, Dt);
 	const float M = Suave(1.f, 11.f, R), C = Cruza, F = Freio * (1.f - C);
 
-	// para onde o corpo aponta: parado encara o rival; no voo rápido a cabeça vai na frente, para qualquer lado
+	// quanto do voo é para a frente: até a diagonal é cruzeiro; de lado e de ré valem as poses do voo devagar, mais fortes. Subir e descer reto também é cruzeiro
+	float Reto = 1.f;
+	if (bVeloz)
+	{
+		Reto = 1.f - Suave(55.f, 85.f, FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(V.X), V.Y)));
+		if (R > 4.f) Frontal += (FMath::Lerp(Reto, 1.f, Suave(0.75f, 0.95f, FMath::Abs(V.Z) / R)) - Frontal) * DK::Amort(C < 0.2f ? 40.f : 11.f, Dt); // quase parado, invertendo o lado, fica como estava
+	}
+	const float Cf = C * Frontal, Cl = C - Cf;
+
+	// para onde o corpo aponta: parado encara o rival; no voo rápido a cabeça vai na frente. Quem sabe voar de lado e de ré continua encarando
 	float QuerAz = 360.f * FMath::RoundToFloat(Azimute / 360.f);
 	const float Rumo = Chato > 1.f ? FMath::RadiansToDegrees(FMath::Atan2(V.X, V.Y)) : 0.f;
-	if (bLonge && Chato > 6.f) QuerAz = Azimute + Volta(Rumo - Azimute); else if (!bLonge) QuerAz += FMath::Clamp(V.X * 1.5f, -20.f, 20.f) * M;
+	if (bVeloz && bLonge) QuerAz = Chato > 6.f ? FMath::Lerp(FMath::Clamp(static_cast<float>(V.X) * 1.5f, -20.f, 20.f), Rumo, Reto) : 0.f;
+	else if (bLonge && Chato > 6.f) QuerAz = Azimute + Volta(Rumo - Azimute); else if (!bLonge) QuerAz += FMath::Clamp(V.X * 1.5f, -20.f, 20.f) * M;
 	const float AzAntes = Azimute; Azimute += (QuerAz - Azimute) * DK::Amort(bLonge ? 9.f : 7.5f, Dt); const float GiraAz = (Azimute - AzAntes) / Dt;
 
-	const FDKPose Paira = Minha(TEXT("paira")); FDKPose P = Paira;
+	const FDKPose Paira = Minha(TEXT("paira")); FDKPose P = Paira, Veloz;
 	{ // devagar: mistura as poses de cada direção pela parte que cada uma tem na velocidade
 		const float Fr = FMath::Max(0.f, V.Y), Tr = FMath::Max(0.f, -V.Y), D = FMath::Max(0.f, V.X), E = FMath::Max(0.f, -V.X), Sb = FMath::Max(0.f, V.Z), Dc = FMath::Max(0.f, -V.Z), Soma = FMath::Max(0.01f, Fr + Tr + D + E + Sb + Dc);
 		const FDKPose& Lado = Pose(TEXT("voo_lado")); static const FDKPose LadoE = Lado.Espelho(); FDKPose Vai;
 		Vai.Soma(Pose(TEXT("voo_frente")), Fr / Soma); Vai.Soma(Pose(TEXT("voo_tras")), Tr / Soma); Vai.Soma(Lado, D / Soma); Vai.Soma(LadoE, E / Soma); Vai.Soma(Pose(TEXT("voo_sobe")), Sb / Soma); Vai.Soma(Pose(TEXT("voo_desce")), Dc / Soma);
 		P.Rumo(Vai, M * 0.85f);
+		if (Cl > 0.f)
+		{
+			const FDKPose& L = Minha(TEXT("veloz_lado")); Veloz.Soma(L, D / Soma); Veloz.Soma(L.Espelho(), E / Soma); Veloz.Soma(Minha(TEXT("veloz_tras")), Tr / Soma);
+			Veloz.Soma(Pose(TEXT("voo_frente")), Fr / Soma); Veloz.Soma(Pose(TEXT("voo_sobe")), Sb / Soma); Veloz.Soma(Pose(TEXT("voo_desce")), Dc / Soma);
+		}
 	}
 	// perto do chão e descendo, as pernas procuram o chão
 	if (V.Z < -1.f && S.Altura < 3.2f) P.Rumo(Pose(TEXT("chega_no_chao")), Suave(3.2f, 0.6f, S.Altura) * (1.f - C));
 	const float Pitch0 = P[QuadrilFrente], Gira0 = P[QuadrilGira] * (1.f - M * 0.6f);
 	FDKPose Cruz = Minha(TEXT("cruzeiro")); Cruz.Rumo(Minha(TEXT("turbo")), Turbo);
 	const bool bRasante = !S.bAr && !S.bHeroi; if (bRasante) Cruz = Pose(TEXT("rasante"));
-	P.Rumo(Cruz, C);
-	P.Rumo(Pose(TEXT("freia")), FMath::Min(1.f, F * 1.15f));
-	const float Encolhe = Arranca < 0.15f ? FMath::Sin(FMath::Min(1.f, Arranca / 0.15f) * PI) : 0.f; P.Rumo(Pose(TEXT("recolhe")), Encolhe * 0.85f);
+	if (Cl > 0.f) { Veloz.Rumo(Cruz, Frontal); P.Rumo(Veloz, C * FMath::Lerp(M, 1.f, Frontal)); } else P.Rumo(Cruz, C);
+	P.Rumo(Pose(TEXT("freia")), FMath::Min(1.f, F * 1.15f) * FMath::Lerp(0.35f, 1.f, FreioReto)); // os braços abertos à frente freiam quem ia para a frente
+	const float Encolhe = Arranca < 0.15f ? FMath::Sin(FMath::Min(1.f, Arranca / 0.15f) * PI) : 0.f; P.Rumo(Pose(TEXT("recolhe")), Encolhe * 0.85f * FMath::Lerp(0.5f, 1.f, Frontal));
 	if (Esquiva > 0.01f)
 	{
 		static const FDKPose Le = Pose(TEXT("esquiva_lado")).Espelho(); FDKPose Q; const FVector D = DirEsquiva; const float X = FMath::Abs(D.X), Y = FMath::Abs(D.Y), Z = FMath::Abs(D.Z) * 0.6f, N = FMath::Max(0.01f, X + Y + Z);
@@ -238,18 +254,23 @@ void FDKMovimento::Voar(float Dt)
 	// inclinação do corpo inteiro
 	const float Sobe = FMath::RadiansToDegrees(FMath::Atan2(V.Z, FMath::Max(Chato, 0.5f))), A1 = 1.f / 140.f; const FVector A(Acel * A1); // aceleração em partes de 140 m/s²
 	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante ? 50.f : FMath::Clamp(84.f - Sobe, 4.f, 168.f);
-	const float Frente = FMath::Lerp(Leve, Deitado, C) - F * 34.f + Encolhe * 12.f, Lado = (FMath::Clamp(V.X * 1.75f, -25.f, 25.f) * M + FMath::Clamp(A.X * 13.f, -14.f, 14.f)) * (1.f - C);
-	const float Banca = FMath::Clamp(Curva * 0.52f + GiraAz * 0.1f, -66.f, 66.f) * C * (bRasante ? 0.45f : 1.f);
-	if (Esquiva < 0.5f) { P[QuadrilFrente] = Frente; P[QuadrilLado] += Lado; P[QuadrilGira] = Gira0 * (1.f - C); P[QuadrilTorce] = -Banca; }
+	// rápido de lado ou de ré: o corpo se deita para onde vai. A conta é no rumo do rival e o quadril pode estar um pouco virado
+	const float Giro = bVeloz ? Azimute * C : 0.f, Sn = FMath::Sin(FMath::DegreesToRadians(Giro)), Cs = FMath::Cos(FMath::DegreesToRadians(Giro));
+	const float CaiF = FMath::Clamp(V.Y * 1.2f, -40.f, 40.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), CaiL = FMath::Clamp(V.X * 1.2f, -42.f, 42.f) * M + FMath::Clamp(A.X * 13.f, -14.f, 14.f), VelozF = Pitch0 + CaiF * Cs + CaiL * Sn, VelozL = CaiL * Cs - CaiF * Sn;
+	const float FreiaF = 34.f * FreioReto + 12.f * DirFreio.Y * (1.f - FreioReto), FreiaL = 10.f * DirFreio.X * (1.f - FreioReto); // na freada o corpo joga o peso contra o movimento
+	const float Frente = Leve * (1.f - C) + Deitado * Cf + VelozF * Cl - F * FreiaF + Encolhe * 12.f * Frontal, Lado = (FMath::Clamp(V.X * 1.75f, -25.f, 25.f) * M + FMath::Clamp(A.X * 13.f, -14.f, 14.f)) * (1.f - C) + VelozL * Cl - F * FreiaL;
+	const float Banca = FMath::Clamp(Curva * 0.52f + GiraAz * 0.1f, -66.f, 66.f) * Cf * (bRasante ? 0.45f : 1.f);
+	if (Esquiva < 0.5f) { P[QuadrilFrente] = Frente; P[QuadrilLado] += Lado; P[QuadrilGira] = Gira0 * (1.f - C) + Giro; P[QuadrilTorce] = -Banca; }
 	else P[QuadrilTorce] = 0.f;
 
 	// o que é leve fica para trás: braços e pernas arrastam conforme a aceleração e o giro
 	const float Solto = 1.f - C * 0.45f; const FVector Puxa(FMath::Clamp(A.X, -1.3f, 1.3f) * Solto, FMath::Clamp(A.Y, -1.3f, 1.3f) * Solto, FMath::Clamp(A.Z, -1.3f, 1.3f) * Solto); const float Gz = FMath::Clamp(GiraAz / 500.f, -1.f, 1.f);
-	P[TroncoFrente] += Puxa.Y * 7.f; P[TroncoLado] += Puxa.X * 9.f; P[TroncoGira] += Gz * 20.f + (C * FMath::Clamp(Curva * 0.12f, -16.f, 16.f)); P[CabecaGira] += Gz * 24.f + C * FMath::Clamp(Curva * 0.16f, -24.f, 24.f); P[CabecaLado] -= Lado * 0.45f; P[CabecaFrente] -= Puxa.Y * 6.f;
+	P[TroncoFrente] += Puxa.Y * 7.f; P[TroncoLado] += Puxa.X * 9.f; P[TroncoGira] += Gz * 20.f + (Cf * FMath::Clamp(Curva * 0.12f, -16.f, 16.f)); P[CabecaGira] += Gz * 24.f + Cf * FMath::Clamp(Curva * 0.16f, -24.f, 24.f); P[CabecaLado] -= Lado * 0.45f; P[CabecaFrente] -= Puxa.Y * 6.f;
+	P[CabecaGira] -= Giro * Cl * 0.8f; P[CabecaFrente] -= VelozF * Cl * 0.4f; // de lado e de ré os olhos ficam no rival
 	for (int32 l = 0; l < 2; l++)
 	{
 		const int32 o = l * PorLado; const float X = l ? -1.f : 1.f; // 1 na direita
-		P[CoxaFrente + o] -= Puxa.Y * 20.f; P[Joelho + o] += FMath::Abs(Puxa.Y) * 14.f - Puxa.Z * 14.f; P[CoxaAbre + o] -= Puxa.X * X * 17.f + Gz * X * 10.f; P[BracoFrente + o] -= Puxa.Y * 24.f * (1.f - C); P[BracoAbre + o] -= Puxa.X * X * 16.f + Puxa.Z * 16.f; P[CoxaTorce + o] += Gz * X * 8.f;
+		P[CoxaFrente + o] -= Puxa.Y * 20.f; P[Joelho + o] += FMath::Abs(Puxa.Y) * 14.f - Puxa.Z * 14.f; P[CoxaAbre + o] -= Puxa.X * X * 17.f + Gz * X * 10.f; P[BracoFrente + o] -= Puxa.Y * 24.f * (1.f - Cf); P[BracoAbre + o] -= Puxa.X * X * 16.f + Puxa.Z * 16.f; P[CoxaTorce + o] += Gz * X * 8.f;
 		// a perna de dentro da curva recolhe
 		P[Joelho + o] += FMath::Max(0.f, Banca * X) * 0.45f; P[BracoAbre + o] += FMath::Abs(Banca) * 0.12f * C;
 	}
@@ -265,7 +286,7 @@ void FDKMovimento::Voar(float Dt)
 		P[BracoFrente + o] += FMath::Sin(t * 1.55f - 1.1f + d) * 4.2f * Bo + FMath::Sin(t * 6.7f + d) * 1.f * Ve; P[BracoAbre + o] += FMath::Sin(t * 1.55f - 0.6f) * 3.f * Bo; P[Cotovelo + o] += FMath::Sin(t * 1.17f + d) * 5.f * Bo;
 	}
 	Vida(P, 0.7f * (1.f - C));
-	P[QuadrilZ] += S.bAr ? 0.f : (bRasante ? 0.f : 6.f * C);
+	P[QuadrilZ] += S.bAr ? 0.f : 6.f * (bRasante ? Cl : C); // o rasante já vai rente ao chão; de lado e de ré as pernas pendem e o corpo sobe um pouco
 
 	// uma mola para cada ângulo. Quadril firme, tronco logo atrás, braços e pernas mais frouxos: chegam depois e passam um pouco
 	for (int32 n = 0; n < 2; n++) for (int32 k = 0; k < Total; k++)

@@ -49,9 +49,13 @@ private:
 	void Maos(float DtLuta, FDKPose* P);
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);
+	/** o que se vê em volta de quem não tem ki: campo magnético no chão, ar suprimido no voo. F de 0 a 1 */
+	void Campo(const FVector3f& Pes, float F, float DtLuta);
 	void Raio(float DtLuta);
 	/** visão de calor: dois feixes finos que se encontram em Fim, em metros */
 	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
+	/** o rosto esquenta em volta dos olhos enquanto ele junta e solta a visão de calor, e esfria depois */
+	void CalorDosOlhos(float DtLuta);
 	void UsarEspada(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
@@ -62,6 +66,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
 	UPROPERTY() TObjectPtr<UDKRastro> Rastro;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TMap<FString, TObjectPtr<UAnimSequence>> Anims;
 	TSharedPtr<dk::Corpo> Pontos;
@@ -71,7 +76,8 @@ private:
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
-	bool bFora = false, bRisca = false;
+	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
+	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;

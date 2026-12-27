@@ -20,6 +20,7 @@ struct FDKAcervo
 {
 	static const FDKAcervo& Pegar();
 	const FDKPose& Pose(const FString& Nome) const;
+	bool Tem(const FString& Nome) const { return Poses.Contains(Nome); }
 	const FDKSequencia* Seq(const FString& Nome) const { return Seqs.Find(Nome); }
 	const FDKSequencia* Golpe(const FString& Id) const { return Golpes.Find(Id); }
 	/** um quadro da passada; Fase de 0 a 1. Lado: 0 frente, 1 frente-direita ... 7 frente-esquerda */
@@ -76,6 +77,8 @@ private:
 	// voo
 	FDKPose PoseVoo, VelVoo; FVector VelAntes = FVector::ZeroVector, VelMacia = FVector::ZeroVector;
 	float Cruza = 0.f, TRapido = 0.f, Freio = 0.f, Arranca = 9.f, Turbo = 0.f, Curva = 0.f, Azimute = 0.f, Esquiva = 0.f, Mexido = 0.f; double RumoAntes = 0.0; bool bEraRapido = false; FVector DirEsquiva = FVector::ZeroVector;
+	// quem tem poses veloz_lado e veloz_tras não voa de cabeça para os lados nem de ré. Frontal: 1 vai para a frente (cruzeiro), 0 vai de lado ou de costas
+	bool bVeloz = false; float Frontal = 1.f, FreioReto = 1.f; FVector2D DirFreio = FVector2D(0, 1);
 	// chão
 	float PesoLado[8] = {}, Fase = 0.f, Anda = 0.f, Corre = 0.f, Trota = 0.f, Estica = 1.f; FVector RumoChao = FVector(0, 1, 0);
 	// passagem

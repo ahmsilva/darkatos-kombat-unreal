@@ -96,6 +96,7 @@ struct Ficha // um personagem
 	std::string id, nome, raio, golpes, cor, corRaio, corUI, especial, cena, postura, repouso;
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
+	bool usaKi = false;               // só quem vem de anime, ou quem o criador quiser: os outros enchem a mesma barra concentrando
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
@@ -171,7 +172,10 @@ enum class Fx { Impacto, Onda, Explosao, Po, Pedra, Sumico, Corte, Faiscas, Rela
 	Detritos,    // blocos grandes arrancados do chão; tamanho = lado médio do bloco, outro = quantos; `ate` = para onde voam (igual a `onde`: para todo lado)
 	Brasas,      // brasas e cinza subindo devagar; tamanho = raio da área, outro = quantas
 	Fumaceira,   // coluna de fumaça que fica no ar; tamanho = raio, outro = segundos
-	PoRasteiro   // anel de poeira que corre pelo chão; tamanho = raio final, outro = segundos
+	PoRasteiro,  // anel de poeira que corre pelo chão; tamanho = raio final, outro = segundos
+	/* quem não usa ki mexe com o ar */
+	Suga,        // o ar em volta é puxado para dentro; tamanho = de que distância
+	Barreira     // quebra da barreira do som: disco de vapor atravessado no caminho; `ate` = um ponto adiante, tamanho = raio
 };
 struct Saida
 {
@@ -238,6 +242,8 @@ public:
 	bool noAr() const { return pos.y > 0.06; }
 	bool derrotado() const { return vida <= 0; }
 	bool temEspecial() const;
+	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
+	const char* somEnergia() const { return cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;
 	void sumirAtras(const char* txt = "Z COUNTER!");
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
@@ -248,6 +254,7 @@ public:
 	double vida = 1000, vidaFantasma = 1000, ki = 40, hab = 1, t = 0, tAntes = 0, dist = 0; bool temDist = false;
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
+	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
@@ -262,6 +269,8 @@ private:
 	void mirar(double dt, double rapidez = 14);
 	double mover(double dt, const Comandos& it);
 	void emanar(double f);
+	void concentrar();
+	void largarConcentracao();
 	void romper(bool anel = true);
 	void atacar(int n, const Golpe* g, const Comandos* it = nullptr);
 	const Golpe* prepara(const Golpe& base, std::function<void(Golpe&)> muda);
@@ -318,6 +327,7 @@ enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
+	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
 	bool chefe = false;          // o segundo lutador é a sombra do primeiro
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
 };

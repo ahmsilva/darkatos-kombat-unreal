@@ -1,10 +1,12 @@
 {
+ "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido.",
  "personagens": [
   {
    "id": "dedos",
+   "usaKi": false,
    "nome": "Dedos",
    "estilo": "Superpoderes",
-   "altura": 1.8,
+   "altura": 1.9,
    "forca": 0.9,
    "velocidade": 1.03,
    "energia": 0.85,
@@ -28,6 +30,7 @@
   },
   {
    "id": "marcao",
+   "usaKi": true,
    "nome": "Marcão do Mal",
    "estilo": "Guerreiro impiedoso",
    "altura": 1.7,
@@ -54,6 +57,7 @@
   },
   {
    "id": "boris",
+   "usaKi": true,
    "nome": "Boris",
    "estilo": "Espadachim da tempestade",
    "altura": 1.78,

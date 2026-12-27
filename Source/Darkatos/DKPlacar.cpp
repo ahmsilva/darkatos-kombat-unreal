@@ -61,10 +61,11 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	FDKLetra N = Letra(EDKFonte::Oswald, 20, Branco, 5, bD); N.Espaco = 30; P.Texto((L.op.dois ? FString::Printf(TEXT("J%d "), i + 1) : FString()) + DK::Maiusculas(DK::Texto(Q.cfg.nome)), bD ? Fora - 88 : Fora + 88, 28, N);
 	const bool bBaixa = Q.vida < 300; const FCheio Vida[2] = { { float(Q.vidaFantasma / R.vida), "#ff3b3b", "#ff3b3b" }, { float(Q.vida / R.vida), bBaixa ? "#ffb04a" : "#a7f35a", bBaixa ? "#f0561d" : "#4fc02c" } };
 	Barra(P, X(88, Col), 42, Col, 25, 3, -24, Tinta, Vida, bD);
-	/* ki em cinco partes; cheio, a borda acende */
-	const float Wk = Col * 0.72f, Xk = X(88, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 78.5f); P.Brilho(Xk, 71, Wk, 15, 3, 12, "#6fd8ff"); P.Volta(); }
-	const FCheio Ki[1] = { { float(Q.ki / R.ki), "#8fe4ff", "#1fa3f5" } }; Barra(P, Xk, 71, Wk, 15, 3, -24, bCheio ? Branco : Tinta, Ki, bD);
+	/* ki ou concentração, em cinco partes; cheio, a borda acende */
+	const float Wk = Col * 0.72f, Xk = X(88, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 78.5f); P.Brilho(Xk, 71, Wk, 15, 3, 12, Q.cfg.usaKi ? "#6fd8ff" : "#e4ecff"); P.Volta(); }
+	const FCheio Ki[1] = { { float(Q.ki / R.ki), Q.cfg.usaKi ? "#8fe4ff" : "#ffffff", Q.cfg.usaKi ? "#1fa3f5" : "#93a9cc" } }; Barra(P, Xk, 71, Wk, 15, 3, -24, bCheio ? Branco : Tinta, Ki, bD);
 	P.Inclina(-24, 78.5f); for (int32 k = 1; k <= 5; k++) P.Ret(Xk + 3 + (Wk - 6) * k / 5 - 3, 74, 3, 9, Tinta); P.Volta();
+	P.Texto(Q.cfg.usaKi ? TEXT("KI") : TEXT("CONCENTRAÇÃO"), bD ? Fora - 88 - Wk - 12 : Fora + 88 + Wk + 12, 78.5f, Letra(EDKFonte::BarlowForte, 12, bCheio ? Branco : FDKCor("#cfc9e2"), 3, bD));
 	/* habilidades */
 	for (int32 k = 0; k < int32(R.habMax); k++)
 	{
@@ -101,6 +102,7 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	using FPar = TPair<FString, FString>; TArray<FPar> T;
 	if (bPad) T = { FPar(TEXT("X"), TEXT("soco")), FPar(TEXT("B"), TEXT("chute")), FPar(TEXT("Y"), TEXT("ki")), FPar(TEXT("A"), TEXT("passo")), FPar(D, TEXT("defesa")), FPar(TEXT("L3"), TEXT("percepção")), FPar(G, TEXT("carregar")), FPar(G + TEXT("+Y"), TEXT("raio")), FPar(G + TEXT("+X"), Hab), FPar(TEXT("X+A"), TEXT("investida")), FPar(G + TEXT("+B"), TEXT("ESPECIAL")), FPar(TEXT("⧉"), TEXT("recomeça")) };
 	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("R"), TEXT("recomeça")) };
+	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }
 	FDKLetra A = Letra(EDKFonte::BarlowForte, 20, Sol, 0), B = Letra(EDKFonte::Barlow, 20, Branco, 0); A.Halo = B.Halo = 6; A.SombraY = B.SombraY = 2; A.CorHalo = B.CorHalo = A.CorSombra = B.CorSombra = Tinta;
 	auto Um = [&](FDKPincel* Q, const FPar& X, float x, float Y) { const float W = bPad ? DKBotoes::Frase(Q, X.Key, x + 15, Y, A, bPS) : Q ? Q->Texto(X.Key, x + 15, Y, A) : P.Mede(X.Key, A); if (Q) Q->Texto(X.Value, x + 20 + W, Y, B); return 20 + W + P.Mede(X.Value, B); };
 	TArray<TArray<int32>> Linhas; float X = 0; for (int32 i = 0; i < T.Num(); i++) { const float W = Um(nullptr, T[i], 0, 0); if (!Linhas.Num() || X + W > P.Larg * 0.94f) { Linhas.AddDefaulted(); X = 0; } Linhas.Last().Add(i); X += W; }

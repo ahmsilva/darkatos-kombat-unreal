@@ -1,6 +1,6 @@
 #pragma once
 // As mãos de quem tem dedos: poses de Content/Dados/maos.json, molas que atrasam cada dedo um pouco e a conta que passa tudo para os ossos.
-// Lutador sem ossos de dedo (Dedos e Marcão) não é tocado: FDKDedos::Tem() responde não e ninguém faz nada.
+// Lutador sem ossos de dedo (o Marcão) não é tocado: FDKDedos::Tem() responde não e ninguém faz nada.
 #include "CoreMinimal.h"
 #include "BoneIndices.h"
 

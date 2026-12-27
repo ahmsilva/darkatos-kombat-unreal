@@ -43,7 +43,7 @@ void UDKAnim::NativeUpdateAnimation(float Dt)
 void FDKAnimProxy::PreUpdate(UAnimInstance* Dono, float Dt)
 {
 	FAnimInstanceProxy::PreUpdate(Dono, Dt);
-	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; bMao = A->bMao; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
+	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; bMao = A->bMao; bSeco = A->bSeco; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
 	bMaos = A->bMaos; if (bMaos) { Dedos = A->Dedos; Maos[0] = A->Maos[0]; Maos[1] = A->Maos[1]; }
 }
 
@@ -67,14 +67,15 @@ bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
 		FAnimationRuntime::BlendTwoPosesTogether(DadosAntes, DadosNova, 1.f - P, DadosMistura);
 		Saida = Mistura;
 	}
-	// troca entre clipe e pose à mão: a diferença para o que estava na tela some em 0,18 s
-	const int32 N = Saida.Pose.GetNumBones(); if (Ultima.Num() != N) { Ultima.SetNum(N); Resto.SetNum(N); Passou = 9.f; for (int32 i = 0; i < N; i++) Ultima[i] = Saida.Pose[FCompactPoseBoneIndex(i)]; bMaoAntes = bMao; }
-	if (bMao != bMaoAntes) { bMaoAntes = bMao; Passou = 0.f; for (int32 i = 0; i < N; i++) { const FTransform& A = Saida.Pose[FCompactPoseBoneIndex(i)]; Resto[i] = FTransform(Ultima[i].GetRotation() * A.GetRotation().Inverse(), Ultima[i].GetLocation() - A.GetLocation()); } }
+	// troca entre clipe e pose à mão: sai da pose que estava na tela e chega à nova em 0,18 s. Misturar as duas poses, e não somar a diferença:
+	// um clipe pode mudar muito logo nos primeiros quadros, e a diferença velha somada à pose nova torce os braços
+	const int32 N = Saida.Pose.GetNumBones(); if (Ultima.Num() != N) { Ultima.SetNum(N); Antes.SetNum(N); Passou = 9.f; for (int32 i = 0; i < N; i++) Ultima[i] = Saida.Pose[FCompactPoseBoneIndex(i)]; bMaoAntes = bMao; }
+	if (bMao != bMaoAntes) { bMaoAntes = bMao; Passou = bSeco ? 9.f : 0.f; Antes = Ultima; }
 	else Passou += Dt;
 	if (Passou < 0.18f)
 	{
 		const float U = Passou / 0.18f, K = 1.f - U * U * (3.f - 2.f * U);
-		for (int32 i = 0; i < N; i++) { FTransform& A = Saida.Pose[FCompactPoseBoneIndex(i)]; A.SetRotation((FQuat::Slerp(FQuat::Identity, Resto[i].GetRotation(), K) * A.GetRotation()).GetNormalized()); A.AddToTranslation(Resto[i].GetLocation() * K); }
+		for (int32 i = 0; i < N; i++) { FTransform& A = Saida.Pose[FCompactPoseBoneIndex(i)]; A.SetRotation(FQuat::Slerp(A.GetRotation(), Antes[i].GetRotation(), K).GetNormalized()); A.SetTranslation(FMath::Lerp(A.GetTranslation(), Antes[i].GetTranslation(), K)); }
 	}
 	for (int32 i = 0; i < N; i++) Ultima[i] = Saida.Pose[FCompactPoseBoneIndex(i)];
 	if (bMaos) Dedos.Aplicar(Maos, Saida.Pose); // as molas dos dedos já fazem a passagem deles

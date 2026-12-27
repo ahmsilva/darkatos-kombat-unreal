@@ -21,10 +21,10 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Soco / chute (segurar carrega) | J / N | X / B |
 | Rajada (segurar: laser do Dedos, metralha do Marcão, bola de fogo do Boris) | K | Y |
 | Defesa; na hora do golpe, contra-ataque | L | RB |
-| Carregar ki | U | RT |
+| Carregar ki ou, sem ki, concentrar | U | RT |
 | Raio | I | RT + Y |
 | Habilidade (Sopro Congelante, Agarrão, Passo do Trovão) | O | RT + X |
-| Especial, com o ki cheio | P | RT + B |
+| Especial, com a barra cheia | P | RT + B |
 | Perseguição voando | U + Shift | RT + A |
 | Investida (some e ataca) | J + Shift juntos | X + A juntos |
 | Percepção | H | apertar o analógico esquerdo |
@@ -54,6 +54,7 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Content/Dados/*.json` | Números das regras, golpes, combos, níveis do rival, personagens e sons |
 | `Source/Darkatos/Regras/` | As regras, traduzidas arquivo por arquivo de `src/`, sem nada do Unreal |
 | `Content/Dados/movimentos.json` | As poses, os golpes e as sequências feitos à mão, em ângulos |
+| `Content/Dados/capa.json` | Onde a capa do Dedos gruda na pele e o contorno do corpo em que ela bate. Sai do modelo dele: se o modelo mudar, rode `node Ferramentas/animar/capa.mjs` |
 | `Source/Darkatos/DKMovimento.cpp` | O movimento: molas do voo, passadas, pés presos no chão e passagem entre poses |
 | `Source/Darkatos/DKPose.cpp` | Leva a pose para os ossos do modelo |
 | `Source/Darkatos/DKLutador.cpp` | O corpo na tela: escolhe o movimento de cada estado, o que cada poder pede aos efeitos, espada |
@@ -92,7 +93,7 @@ Os JSON saem do jogo original com `JOGO=<pasta> node Ferramentas/animar/exportar
 
 Na luta nada é clipe gravado. Uma pose é uma lista curta de ângulos (quanto o braço sobe, quanto o joelho dobra), escrita à mão em `Content/Dados/movimentos.json`; a primeira linha dele explica cada letra. A cada quadro `DKMovimento` mistura as poses e `DKPose` as leva aos ossos dos três lutadores.
 
-- **Voo:** a pose sai da velocidade, da aceleração e da curva, com uma mola por ângulo: o quadril responde primeiro, braços e pernas chegam depois. Há pairar, seis direções, arrancada (encolhe e estica), cruzeiro, turbo, freada e procura do chão. No voo rápido a cabeça vai na frente e o corpo se inclina para dentro da curva.
+- **Voo:** a pose sai da velocidade, da aceleração e da curva, com uma mola por ângulo: o quadril responde primeiro, braços e pernas chegam depois. Há pairar, seis direções, arrancada (encolhe e estica), cruzeiro, turbo, freada e procura do chão. No voo rápido a cabeça vai na frente e o corpo se inclina para dentro da curva. De lado e de ré ninguém vira as costas: valem as poses `veloz_lado_<nome>` e `veloz_tras_<nome>`, e o corpo continua encarando o rival.
 - **Chão:** as passadas (andar, trotar e correr, oito direções) vêm de `Content/Dados/passadas.json`, tirado das animações que acompanham o Unreal por `Ferramentas/animar/capturas.py` e `capturas.mjs`. Parado, cada pé fica preso no lugar e só muda dando um passo.
 - **Golpes:** em `golpes`, o tempo 1 é o impacto e 2 é o fim, com os números de `golpes.json`; mudou lá, o movimento acompanha. O quanto passa do ponto e a volta à guarda saem sozinhos.
 - **Trocas:** todo movimento novo herda a posição e a velocidade do anterior.
@@ -103,9 +104,19 @@ Os especiais e os finais continuam gravados, em `Fonte/Modelos/SK_*.glb`, a 60 q
 
 O corpo do Boris é outro desde dezembro de 2026: veio de um modelo pronto de 181 MB (fora do repositório) e foi reduzido, com o relevo assado na textura, por `Ferramentas/animar/corpo/gerar.sh`, que também põe o esqueleto e leva as animações antigas para ele. Os ossos são os mesmos de antes e mais três por dedo (`LeftHandThumb1` a `LeftHandPinky3` e os da direita).
 
+O do Dedos passou pelo mesmo caminho, com `Ferramentas/animar/corpo/gerar_dedos.sh`: esqueleto até os dedos e um osso em cada olho (`LeftEye` e `RightEye`), de onde saem os raios. O modelo vem sem capa; ela continua sendo a do jogo, com o mesmo pano, e só as medidas de `capa.json` foram refeitas no corpo novo.
+
+**Visão de calor.** A pele do Dedos é o material `M_Dedos` (`Ferramentas/materiais/calor_olhos.hlsl`): igual à textura dele, mais o rosto que esquenta em volta dos olhos, com as veias avançando das pálpebras. O número `Calor` vai de 0 (nada aparece) a 1 (carregado) e 1,2 (soltando), e quem mexe nele é `ADKLutador::CalorDosOlhos`. O desenho das veias é `Fonte/Arena/T_Olhos.png`, feito por `Ferramentas/animar/corpo/dedos/10_olhos.py`; mudou o desenho, a cor ou a força, importe com `importar.py pele`.
+
+### Ki ou concentração
+
+Só tem ki quem vem de anime, ou quem o criador quiser: é a linha `"usaKi": true` do personagem em `Content/Dados/personagens.json`. Sem ela, ou com `false`, o personagem enche a mesma barra, com os mesmos números, concentrando: no chão põe a mão na terra, um campo entorta o ar em volta e as pedrinhas levitam; no ar, tudo em volta é sugado para ele. Também troca a aura de chamas, o estrondo da barreira do som (disco de vapor), o som do voo rápido e o nome da barra. Decolar logo depois de concentrar no chão varre a poeira em círculo. Hoje Marcão e Boris têm ki e o Dedos não.
+
+O que se vê está em `ADKLutador::Campo` e em `Levitar`, `Vibra` (o ar tremendo, em `ar*.hlsl`), `Entorta`, `Sugar` e `Barreira` de `DKEfeitos.cpp`; as poses são `concentra_chao` e `concentra_ar`; os sons (`campo`, `ar_*`, `sonico`, `voo_som`) são montados por `Ferramentas/sons/concentracao.py`.
+
 ### Mãos
 
-As poses de mão ficam em `Content/Dados/maos.json`: punho, relaxa, pronta, aberta, palma, garra, faca, espada e bainha. Mudar ali não pede compilar. No golpe, no ki e na raiva a mão aperta e treme; no voo ela afina com a velocidade, fecha na arrancada e no turbo, abre na freada e, na curva, a de dentro abre e a de fora fecha, cada dedo com um atraso. Dedos e Marcão não têm ossos nos dedos e ficam como estão. Para ver de perto, junte `-DKPerto=RightHand` ao ensaio (`-DKLonge=60` em centímetros, `-DKGira=40` em graus).
+As poses de mão ficam em `Content/Dados/maos.json`: punho, relaxa, pronta, aberta, palma, garra, faca, espada e bainha. Mudar ali não pede compilar. No golpe, no ki e na raiva a mão aperta e treme; no voo ela afina com a velocidade, fecha na arrancada e no turbo, abre na freada e, na curva, a de dentro abre e a de fora fecha, cada dedo com um atraso. O Marcão não tem ossos nos dedos e fica como está. Para ver de perto, junte `-DKPerto=RightHand` ao ensaio (`-DKLonge=60` em centímetros, `-DKGira=40` em graus).
 
 O mapa de relevo dos lutadores já vem no sentido que o Unreal usa, e o importador o inverte por engano. A parte `relevo` do `importar.py` desfaz isso e roda sozinha quando um lutador é importado; sem ela o rosto fica com emendas duras na luz.
 
