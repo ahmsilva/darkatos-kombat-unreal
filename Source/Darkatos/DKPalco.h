@@ -39,7 +39,13 @@ private:
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	FString Pasta;
+	float TempoVivo = 0.f;
+	bool bEspadaNaMao = false;
+public:
+	void EspadaNaMao(bool bSim);
 };
 
 /** Palco dos menus, longe da arena: fotografa os lutadores com luz própria, para as telas desenharem por cima do fundo. Traduzido de src/vitrine.js e de retratar() em src/main.js. */
@@ -75,7 +81,7 @@ public:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fotos[2];
 	float XFoto[2] = { 0, 0 }, LFoto[2] = { 1, 1 };
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Noite;
-	int32 Dupla[2] = { 1, 2 }; float Relogio = 0.f; int32 Tirou = 0;
+	int32 Dupla[2] = { 2, 3 }; float Relogio = 0.f; int32 Tirou = 0;
 private:
 	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; };
 	void Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T);

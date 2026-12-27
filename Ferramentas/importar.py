@@ -1095,9 +1095,11 @@ def materiais_das_telas():
         x.set_editor_property('texture', E.load_asset('/Game/Arena/T_Ruido'))
         x.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
         return x
+    if not E.does_asset_exist('/Game/Arena/T_Menu_Fundo'):
+        textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     hlsl('M_Tinta', ['tinta'], [], cobre, uvs=2, **tela)
     hlsl('M_Riscos', ['riscos'], [], cobre, uvs=2, **tela)
-    hlsl('M_Noite', ['noite'], [], cobre, [], dict(Tempo=0.0, Asp=1.78, Raio=0.0), dict(Pe=(0.47, 0.13, 1, 1), Cor=(0.1, 0.1, 0.8, 1)), uvs=2, **tela)
+    hlsl('M_Noite', ['noite'], [], cobre, [('tF', 'T_Menu_Fundo')], dict(Tempo=0.0, Asp=1.78, Raio=0.0), dict(Pe=(0.47, 0.13, 1, 1), Cor=(0.1, 0.1, 0.8, 1)), uvs=2, **tela)
     hlsl('M_Palco', ['palco'], [], cobre, [], dict(Cinza=0.0), uvs=2, extra={'Foto': foto}, **tela)
     # o chefão da torre: por cima do corpo de qualquer lutador, e um pano só dele
     fogo = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
@@ -1257,7 +1259,9 @@ if 'melhorias' in partes:  # reimporta apenas os materiais das melhorias (árvor
     pele_do_dedos()
     pele_do_dedos('Soberano')
     pele_do_raff()
-if 'materiais' in partes or 'telas' in partes:
+if 'materiais' in partes or 'telas' in partes or 'menu' in partes:
+    if 'menu' in partes:
+        textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     materiais_das_telas()
 for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff'):
     if quem.lower() in partes:

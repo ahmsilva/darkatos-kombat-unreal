@@ -61,8 +61,57 @@ void FDKTelas::Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J)
 	{
 	case EDKEstilo::Lista:
 	{
-		const FDKParada Bola[3] = { { 0, "#fff2dc" }, { 0.6f, "#b87a45" }, { 1, "#4a2206" } }; Pi.Circulo(I.X - 37, Cy, 4, Bola[1].Cor); Pi.Circulo(I.X - 38, Cy - 1.2f, 1.8f, Bola[0].Cor);
-		FDKLetra L = Letra(EDKFonte::Metal, 42, bFoco || (Foco(J) == I.Id) ? "#ffffff" : "#b3aeb0", 0, 5); L.CorContorno = "#08060c"; L.Espaco = 20; Pi.Texto(DK::Maiusculas(I.Texto), I.X + 18 + d, Cy + d, L); break;
+		const bool bAtivo = bFoco || (Foco(J) == I.Id);
+		const float Corte = 24.f, X0 = I.X + d, Y0 = I.Y + d, W0 = I.W, H0 = I.H;
+		const FVector2f Trap[4] = { FVector2f(X0, Y0), FVector2f(X0 + W0, Y0), FVector2f(X0 + W0 - Corte, Y0 + H0), FVector2f(X0, Y0 + H0) };
+		if (bAtivo)
+		{
+			const float Pulsa = 0.78f + 0.22f * FMath::Sin(Relogio * 6.5f);
+			Pi.Brilho(X0 - 4, Y0 - 2, W0 - 8, H0 + 4, 4, 24, FDKCor("#ff2a12").Com(0.72f * Pulsa));
+			Pi.Forma(Trap, FDKCor("#2a0605e8"));
+			const FDKParada Inc[4] = {
+				{ 0.0f, FDKCor("#520806f0") },
+				{ 0.35f, FDKCor("#b81d0ef2") },
+				{ 0.78f, FDKCor("#e83d16f2") },
+				{ 1.0f, FDKCor("#ff7b36e0") }
+			};
+			Pi.Corta(X0, Y0, W0, H0);
+			Pi.Degrade(X0, Y0, W0, H0, Inc);
+			Pi.FimCorte();
+			// Borda incandescente + ponta brilhante
+			Pi.Linha(Trap, 2.4f, FDKCor("#ff9b54").Com(0.92f), true);
+			// Chevron brilhante à esquerda
+			const FVector2f SetaL[3] = { FVector2f(X0 + 18, Cy - 11 + d), FVector2f(X0 + 30, Cy + d), FVector2f(X0 + 18, Cy + 11 + d) };
+			Pi.Linha(SetaL, 3.2f, FDKCor("#ffe7b0"));
+			// Raios elétricos animados correndo por cima do botão selecionado (100% visual, sem som)
+			const float Passo = FMath::FloorToFloat(Relogio * 18.f);
+			auto Hash = [](float n) { return FMath::Frac(FMath::Sin(n * 127.1f + 311.7f) * 43758.5453f); };
+			for (int32 r = 0; r < 2; r++)
+			{
+				TArray<FVector2f, TInlineAllocator<16>> Pts;
+				const int32 Segs = 12;
+				const float YBase = r == 0 ? (Y0 + 7.f) : (Y0 + H0 - 7.f);
+				for (int32 s = 0; s <= Segs; s++)
+				{
+					const float u = s / float(Segs);
+					const float Xr = X0 + 10.f + u * (W0 - Corte - 14.f);
+					const float Env = FMath::Sin(u * UE_PI);
+					const float Jit = (Hash(Passo * 13.7f + s * 3.1f + r * 41.3f) - 0.5f) * 20.f * Env;
+					Pts.Add(FVector2f(Xr, YBase + Jit));
+				}
+				Pi.Linha(Pts, 4.8f, FDKCor("#ff4a1c").Com(0.55f * Pulsa));
+				Pi.Linha(Pts, 1.8f, FDKCor("#fff4d8").Com(0.95f));
+			}
+		}
+		else
+		{
+			Pi.Forma(Trap, bSobre ? FDKCor("#1a1524e0") : FDKCor("#0a0a12d6"));
+			Pi.Linha(Trap, 1.5f, bSobre ? FDKCor("#c78b4699") : FDKCor("#6e5b4866"), true);
+		}
+		FDKLetra L = Letra(EDKFonte::Metal, 34, bAtivo ? FDKCor("#ffffff") : bSobre ? FDKCor("#ffe9b0") : FDKCor("#d6cfc2"), 0, bAtivo ? 3.5f : 2.f);
+		L.CorContorno = "#080408"; L.Espaco = 26;
+		Pi.Texto(DK::Maiusculas(I.Texto), X0 + (bAtivo ? 48.f : 34.f), Cy + d, L);
+		break;
 	}
 	case EDKEstilo::Celula:
 	{
@@ -118,7 +167,7 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 	const float W = Pi.Larg, Cx = W / 2; ADKPalco* Palco = Modo->Palco; const std::vector<dk::Ficha>& F = DK::Dados()->fichas; const bool bInicio = Etapa < 0;
 	if (bInicio)
 	{
-		if (Palco) { Pi.Foto(Palco->Noite, 0, 0, W, 1080); for (int32 i = 0; i < 2; i++) if (Palco->LFoto[i] > 0 && Palco->Fotos[i]) Pi.Foto(Palco->Fotos[i], Palco->XFoto[i], 0, Palco->LFoto[i], 1080, FBox2f(FVector2f(0.001f), FVector2f(0.999f))); /* sem a folga, a borda pega a cor do lado oposto e sai um risco */ }
+		if (Palco) { Pi.Foto(Palco->Noite, 0, 0, W, 1080); for (int32 i = 1; i >= 0; i--) if (Palco->LFoto[i] > 0 && Palco->Fotos[i]) Pi.Foto(Palco->Fotos[i], Palco->XFoto[i], 0, Palco->LFoto[i], 1080, FBox2f(FVector2f(0.001f), FVector2f(0.999f))); /* Raff atrás, Boris na frente */ }
 	}
 	else
 	{
@@ -136,17 +185,16 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 	};
 	if (bInicio)
 	{
-		const FDKParada Esc[2] = { { 0, Preto.Com(0) }, { 1, Preto.Com(0.8f) } }; Pi.Degrade(0, 1018, W, 62, Esc, false); Dicas();
-		Pi.Texto(TEXT("Darkatos Kombat"), 64, 102, Titulo(84, 3, 22, 0));
-		Pi.Brilho(94, 223.4f, 22, 548, 0, 12, Preto); Pi.Ret(94, 223.4f, 22, 548, "#b87a45"); const FDKParada Vara[3] = { { 0, Preto }, { 0.45f, "#3a3440" }, { 1, Preto } }; Pi.Degrade(96, 225.4f, 18, 544, Vara);
-		const FDKParada Cobre[3] = { { 0, "#6d3f1d" }, { 0.45f, "#f0c08a" }, { 1, "#8a5227" } }; const FDKCor Risca("#1c0d05");
-		for (int32 v = 0; v < 2; v++)
-		{
-			const FTransform2D T(FMatrix2x2(0.9f, 0, 0, v ? -0.9f : 0.9f), FVector2D(63, v ? 853.4f : 141.4f)); auto Peca = [&](const char* D) { Pi.Caminho(D, T.Concatenate(FTransform2D(FVector2D(0, v ? -2 : 2))), {}, 5, Preto.Com(0.35f)); Pi.Caminho(D, T, Cobre, 1.8f, Risca); }; Peca(Lamina); Peca(Lamina2); Peca("M26 76H58V84H26Z"); Peca("M30 84H54V100H30Z");
-		}
+		const FDKParada Esc[2] = { { 0, Preto.Com(0) }, { 1, Preto.Com(0.82f) } }; Pi.Degrade(0, 1018, W, 62, Esc, false); Dicas();
+		// Logo esculpido em 2 linhas no topo esquerdo (estilo vulcânico metálico/dourado)
+		FDKLetra T1 = Titulo(96, 5, 32, 0.5f); T1.Cor = FDKCor("#f0b84c"); T1.CorHalo = FDKCor("#ff4214"); T1.Contorno = 4.f; T1.CorContorno = FDKCor("#1c0704");
+		FDKLetra T2 = Titulo(84, 5, 28, 0.5f); T2.Cor = FDKCor("#d98b2c"); T2.CorHalo = FDKCor("#ff360e"); T2.Contorno = 4.f; T2.CorContorno = FDKCor("#1c0704");
+		Pi.Texto(TEXT("DARKATOS"), 285.f, 122.f, T1);
+		Pi.Texto(TEXT("KOMBAT"), 285.f, 212.f, T2);
+		// Linha metálica sutil separando o título dos botões de obsidiana
+		const FDKParada Div[3] = { { 0, FDKCor("#d99a4e").Com(0.85f) }, { 0.65f, FDKCor("#7a4f17").Com(0.55f) }, { 1, FDKCor("#7a4f17").Com(0.0f) } };
+		Pi.Degrade(56.f, 296.f, 460.f, 2.f, Div);
 		for (const FDKItem& I : L) Item(Pi, I, EDKJanela::Menu);
-		const float Cy = 231.4f + 76 * (FMath::Lerp(MarcaDe, Marca, DKCurva::Sai(MarcaT)) + 0.5f); const FTransform2D T(FMatrix2x2(1.2424f, 0, 0, 1.0893f), FVector2D(64, Cy - 32.68f)); for (const char* D : { "M46 30Q62 26 70 8H326", "M46 30Q62 34 70 52H296" }) { Pi.Caminho(D, T, {}, 7, Preto.Com(0.35f)); Pi.Caminho(D, T, {}, 3.4f, "#d99a5b"); }
-		Pi.Brilho(87, Cy - 18, 36, 36, 0, 14, "#ff3a1c80"); Pi.Ret(87, Cy - 18, 36, 36, "#d99a5b"); const FDKParada Joia[5] = { { 0, "#ff9a8a" }, { 0.22f, "#e0201a" }, { 0.42f, "#5c0505" }, { 0.46f, "#1a0a08" }, { 1, "#1a0a08" } }; Pi.Radial(90, Cy - 15, 30, 30, 102, Cy - 4.5f, 26.5f, 26.5f, Joia);
 		return;
 	}
 	/* faixas com os nomes */
