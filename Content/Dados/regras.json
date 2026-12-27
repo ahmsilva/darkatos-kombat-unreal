@@ -100,6 +100,8 @@
   "puxaVel": 58,
   "puxaDur": 0.9,
   "puxaDano": 18,
+  "cacoDano": 2.6,
+  "cacoMax": 120,
   "puxaTonto": 0.75,
   "puxaDescanso": 3,
   "negrasPrep": 0.55,

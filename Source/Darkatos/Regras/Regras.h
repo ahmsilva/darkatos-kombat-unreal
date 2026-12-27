@@ -55,7 +55,7 @@ struct V
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
 	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
-	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(puxaTonto) R(puxaDescanso) \
+	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
 struct Regras
@@ -257,7 +257,8 @@ public:
 	void pararRaio() { raio.reset(); laser.reset(); }
 	V meio() const { return { pos.x, pos.y + cfg.altura * 0.6, pos.z }; }
 	V bocaKi();
-	bool noAr() const { return pos.y > 0.06; }
+	double chao() const { return estado == Est::cine ? 0 : piso; } // a altura do que está debaixo dos pés: a terra ou o alto de uma pedra
+	bool noAr() const { return pos.y > chao() + 0.06; }
 	bool derrotado() const { return vida <= 0; }
 	bool temEspecial() const;
 	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
@@ -289,7 +290,7 @@ public:
 	Lutador* agressor = nullptr;
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
-	std::string zona = "corpo"; int torce = 1; bool varre = false; double tVarou = -9; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
+	std::string zona = "corpo"; int torce = 1; bool varre = false; double piso = 0, tVarou = -9, tEsmagado = -9; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
 
 private:
 	void mirar(double dt, double rapidez = 14);
@@ -421,6 +422,8 @@ public:
 	Pedra* pedraEm(const V& p, double folga = 0.4);
 	/** quantos metros p está para dentro da pedra; negativo: fora */
 	double fundoNaPedra(const Pedra& q, const V& p) const;
+	/** onde alguém em p pisaria: 0 é a terra. Sobe degraus de até 70 cm; parede não conta */
+	double pisoEm(const V& p) const;
 	/** a pedra que um tiro acertou de verdade, contando os buracos que ela já tem */
 	Pedra* pedraNoTiro(const V& p);
 	/** o golpe tira pedra de a até b; forca de 0 (ki comum) a 1 (raio): quanto a pedra aguenta em pé depois. impulso: para onde vai o que cair */
@@ -428,6 +431,8 @@ public:
 	/** alguém atravessa a pedra com o corpo */
 	void varar(Pedra& q, const V& p, const V& dir, double raio, double vel);
 	void quebrar(Pedra& p);
+	/** um pedaço de pedra caindo pega alguém; onde: o meio do pedaço, volume em metros cúbicos. Devolve se bateu */
+	bool esmagar(Lutador& o, const V& onde, const V& vel, double volume);
 	/** pedaços que acabaram de se soltar; quem desenha leva embora */
 	struct Queda { std::shared_ptr<CacoPedra> caco; std::shared_ptr<Rocha> de; V pe, vel; std::string cor; };
 	std::vector<Queda> quedas;

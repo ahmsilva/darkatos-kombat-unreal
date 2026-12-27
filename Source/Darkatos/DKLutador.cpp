@@ -267,7 +267,7 @@ void ADKLutador::Campo(const V3& Pes, float F, float DtLuta)
 void ADKLutador::Pouso(float DtLuta)
 {
 	if (DtLuta <= 0.f) return;
-	const double Y = GetActorLocation().Z / 100.0, Q = (YAntes - Y) / DtLuta; YAntes = Y;
+	const double Z = GetActorLocation().Z / 100.0, Y = Z - L->chao(), Q = (YAntes - Z) / DtLuta; YAntes = Z;
 	if (Y > 0.06) { Voou = FMath::Max(Voou, Y); if (Q < 120) Queda = FMath::Max(Q, Queda * FMath::Exp(-DtLuta * 2.5)); return; }
 	if (Voou <= 0) return;
 	const double V = Q < 120 ? FMath::Max(Q, Queda) : 0.0;
@@ -335,7 +335,7 @@ void ADKLutador::Pose(float DtLuta)
 	const bool bInvestindo = L->estado == Est::especial && T >= 0.8, bLivre = E(L->estado, { Est::livre, Est::espera }), bPerto = L->estado == Est::ataque && L->aprox > 0.05 && T < 0.05; TChega = bPerto ? TChega + DtLuta : 0.f;
 	const bool bChega = bPerto && (bAr || TChega > 0.12f); // de perto, chega já armando o golpe; de longe, dispara
 	S.bAr = bAr; S.bHeroi = L->cfg.heroi; S.bEsquiva = bLivre && L->passo > 0; S.bRapido = bInvestindo || bChega || (L->estado == Est::livre && (L->dashing || S.Vel.Size() > 24.0)); S.bTurbo = bInvestindo || L->dragao > 0;
-	S.Altura = GetActorLocation().Z / 100.0; S.Ator = FTransform(GetActorRotation(), GetActorLocation()); S.Escala = Escala;
+	S.Altura = GetActorLocation().Z / 100.0 - L->chao(); S.Ator = FTransform(GetActorRotation(), GetActorLocation()); S.Escala = Escala;
 	X.Passo(DtLuta, S);
 
 	bool bNoChao = !bAr; float Mira = 0.f; // Mira: o corpo acompanha o alvo mais alto ou mais baixo
@@ -669,7 +669,7 @@ void ADKLutador::Queimando(float DtLuta)
 	{
 		const V3 P = Metros(Osso(Lugares[FMath::RandHelper(UE_ARRAY_COUNT(Lugares))])); Fx.Negra(P + Solto() * 0.1f + Olhar * (FMath::RandBool() ? 0.24f : -0.2f) - V3(0, 0, 0.16f), Leva + V3(Ale(-0.25f, 0.25f), Ale(-0.25f, 0.25f), Ale(0.8f, 1.7f)), Ale(0.5f, 0.92f), Ale(0.5f, 0.85f), Ale(0.7f, 1.2f));
 	}
-	if (L->pos.y < 0.4) for (int32 i = Vezes(0.34f * F, DtLuta); i > 0; i--) // no chão em volta: por onde ele anda fica uma trilha acesa
+	if (L->pos.y < L->chao() + 0.4) for (int32 i = Vezes(0.34f * F, DtLuta); i > 0; i--) // no chão em volta: por onde ele anda fica uma trilha acesa
 	{
 		const float A = Ale(0, UE_TWO_PI), R = Ale(0.15f, 0.95f); Fx.Negra(Pes + V3(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.02f), V3(0, 0, Ale(0.15f, 0.4f)), Ale(0.36f, 0.75f), Ale(1.f, 1.8f));
 	}
@@ -679,7 +679,7 @@ void ADKLutador::Queimando(float DtLuta)
 	if (bPegou) // acende de uma vez, dos pés à cabeça, e a chama corre pelo chão
 	{
 		for (int32 i = 0; i < 16; i++) { const float A = i * UE_TWO_PI / 16 + Ale(-0.15f, 0.15f), R = Ale(0.35f, 0.6f); const V3 D(FMath::Cos(A), FMath::Sin(A), 0); Fx.Negra(Pes + D * R + V3(0, 0, Alt * Ale(0.f, 0.55f)), Leva + D * Ale(0.6f, 1.8f) + V3(0, 0, Ale(1.6f, 3.2f)), Ale(0.7f, 1.25f), Ale(0.45f, 0.75f), 1.4f, Ale(0.f, 0.1f)); }
-		if (L->pos.y < 1.0) for (int32 i = 0; i < 14; i++) { const float A = Ale(0, UE_TWO_PI), R = Ale(0.8f, 2.3f); Fx.Negra(Pes + V3(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.02f), V3(0, 0, Ale(0.2f, 0.5f)), Ale(0.4f, 0.85f), Ale(0.8f, 1.5f), 1.f, R * 0.07f); }
+		if (L->pos.y < L->chao() + 1.0) for (int32 i = 0; i < 14; i++) { const float A = Ale(0, UE_TWO_PI), R = Ale(0.8f, 2.3f); Fx.Negra(Pes + V3(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.02f), V3(0, 0, Ale(0.2f, 0.5f)), Ale(0.4f, 0.85f), Ale(0.8f, 1.5f), 1.f, R * 0.07f); }
 		Fx.Sugar(Meio, 2.2f); Fx.Pisca(Meio, FLinearColor(1.f, 0.2f, 0.08f), 16.f, 7.f, 0.25f);
 	}
 }

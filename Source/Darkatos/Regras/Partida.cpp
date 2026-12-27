@@ -129,15 +129,29 @@ Pedra* Partida::pedraEm(const V& p, double folga)
 {
 	for (Pedra& q : pedras)
 	{
-		if (!q.viva || p.y >= q.h) continue; const double d2 = (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z), alcance = (q.rocha ? q.forma->rmax : q.r) + folga; if (d2 >= alcance * alcance) continue;
-		if (!q.rocha) return &q;
-		for (const double y : { 0.3, 0.9, 1.5 }) if (q.rocha->campo(V(p.x - q.x, p.y + y, p.z - q.z)) > -folga) return &q; // já levou golpe: vale o que sobrou dela, na altura do corpo
+		if (!q.viva || p.y >= q.h) continue; const double d2 = (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z), alcance = (q.forma ? q.forma->rmax : q.r) + folga; if (d2 >= alcance * alcance) continue;
+		if (!q.forma) return &q;
+		for (const double y : { 0.3, 0.9, 1.5 }) if (fundoNaPedra(q, p + V(0, y, 0)) > -folga) return &q; // vale a forma dela, com os buracos, na altura do corpo
 	}
 	return nullptr;
 }
 double Partida::fundoNaPedra(const Pedra& q, const V& p) const
 {
 	const V l(p.x - q.x, p.y, p.z - q.z); if (q.rocha) return q.rocha->campo(l); if (q.forma) return q.forma->campo(l); return std::fmin(q.r - hipo(l.x, l.z), q.h - p.y);
+}
+double Partida::pisoEm(const V& p) const
+{
+	double piso = 0;
+	for (const Pedra& q : pedras)
+	{
+		if (!q.viva || !q.forma || hipo(p.x - q.x, p.z - q.z) > q.forma->rmax + 0.3) continue;
+		auto f = [&](double x, double y, double z) { return fundoNaPedra(q, V(p.x + x, y, p.z + z)); };
+		double cima = std::fmin(p.y + 0.7, q.h + 2.5); if (cima <= piso || f(0, cima, 0) > 0) continue; // por dentro da parede
+		double baixo = cima; while (baixo > piso && f(0, baixo, 0) <= 0) { cima = baixo; baixo -= 0.25; } if (baixo <= piso) continue;
+		for (int i = 0; i < 6; i++) { const double m = (cima + baixo) / 2; (f(0, m, 0) > 0 ? baixo : cima) = m; }
+		const double e = 0.3, sobe = f(0, cima - e, 0) - f(0, cima + e, 0), lado = hipo(f(-e, cima, 0) - f(e, cima, 0), f(0, cima, -e) - f(0, cima, e)); if (sobe > lado * 0.35) piso = cima; // ladeira íngreme demais não segura o pé
+	}
+	return piso;
 }
 Pedra* Partida::pedraNoTiro(const V& p) { for (Pedra& q : pedras) if (q.viva && hipo(p.x - q.x, p.z - q.z) < q.r * 1.7 + 0.5 && fundoNaPedra(q, p) > 0) return &q; return nullptr; }
 void Partida::ferir(Pedra& q, const V& a_, const V& b_, double raio, double calor, double forca, const V& impulso, const std::string& cor)
@@ -168,6 +182,17 @@ void Partida::derrubar(Pedra& q, std::vector<CacoPedra>&& cacos, const V& impuls
 void Partida::varar(Pedra& q, const V& p, const V& dir, double raio, double vel)
 {
 	V d(dir.x, dir.y * 0.4, dir.z); d.normaliza(); const V m = p + V(0, 0.9, 0); ferir(q, m, m + d * ((q.forma ? q.forma->rmax : q.r) * 2 + 1), raio, 0, 0.8, d * (vel * 0.35), "#ffffff");
+}
+bool Partida::esmagar(Lutador& o, const V& onde, const V& vel, double volume)
+{
+	// quem acabou de atravessar a pedra já pagou por ela; e um desabamento machuca uma vez, não uma por pedaço
+	if (fase != Fase::luta || cena || t - o.tVarou < 0.8 || t - o.tEsmagado < 0.6) return false;
+	const V rel = vel - o.vel; if (rel.tam() < 4 || rel.ponto(o.meio() - onde) <= 0) return false;
+	const double peso = std::cbrt(volume); const bool grande = volume > 4; Pancada h; h.dano = std::fmin(R.cacoMax, R.cacoDano * peso * rel.tam()); if (h.dano < 4) return false;
+	h.dir = V(o.pos.x - onde.x, 0, o.pos.z - onde.z); if (h.dir.tam2() < 0.01) h.dir = -o.dir; h.dir.normaliza(); h.tipo = Tipo::forte; h.de = o.alvo; h.conta = false; // vale como golpe do rival, sem entrar no combo
+	if (grande) { h.lanca = 16 + std::fmin(8.0, peso * 2); h.altura = -1; } // o bloco grande joga para o chão
+	const Deu r = o.receber(h); if (r == Deu::nada) return false; o.tEsmagado = t; if (r == Deu::desviou) return false;
+	saida.lascas(o.meio(), grande ? 14 : 6, 0.3 + peso * 0.15, 6); saida.poeira(o.meio(), V(0, 0.8, 0), "#a98663", 0.8 + peso * 0.4, 1.2, 1.6, 0.6); if (grande) { saida.tocar("explosao"); tremor = std::fmax(tremor, 0.6); } return true;
 }
 void Partida::quebrar(Pedra& p)
 {

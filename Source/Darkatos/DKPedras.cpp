@@ -1,4 +1,5 @@
 #include "DKPedras.h"
+#include "Regras/Regras.h"
 #include "DKArena.h"
 #include "DKEfeitos.h"
 #include "DKPonte.h"
@@ -74,6 +75,20 @@ void ADKPedras::Cair(FCaco& C, float Dt)
 	C.Parado = Toques && C.V.Size() < 0.45 && C.W.Size() < 0.5 ? C.Parado + Dt : 0.f; if (C.Parado > 0.5f || (C.Idade > 8.f && Toques)) { C.bDorme = true; C.Parado = 0.f; }
 }
 
+/** o pedaço em queda contra o corpo de cada lutador, pela forma de verdade do pedaço */
+void ADKPedras::Acertar(FCaco& C, dk::Partida& P)
+{
+	if (C.bDorme || C.Idade < 0.15f || C.V.Size() < 3.0 || !C.Forma) return; const dk::V Onde(C.P.X, C.P.Z, C.P.Y), Vel(C.V.X, C.V.Z, C.V.Y);
+	for (dk::Lutador* L : P.l)
+	{
+		bool bPega = false; for (const double A : { 0.2, 0.55, 0.9 })
+		{
+			const FVector X = C.Q.UnrotateVector(FVector(L->pos.x, L->pos.z, L->pos.y + L->cfg.altura * A) - C.P); if (C.Forma->g.campo(dk::V(X.X, X.Z, X.Y)) > -0.4) { bPega = true; break; }
+		}
+		if (bPega && P.esmagar(*L, Onde, Vel, C.Volume)) C.V *= 0.7;
+	}
+}
+
 void ADKPedras::Mostrar(dk::Partida& P, float Dt)
 {
 	if (bAquecendo) { bAquecendo = false; Pecas[0]->SetVisibility(false); }
@@ -92,7 +107,7 @@ void ADKPedras::Mostrar(dk::Partida& P, float Dt)
 	{
 		while (Cacos.Num() >= MaxCacos) Largar(0);
 		if (!Livres.Num()) { Pecas.Add(Nova()); Livres.Add(Pecas.Num() - 1); }
-		FCaco C; C.Peca = Livres.Pop(); C.De = K.de; C.Pe = DK::Dir(K.pe); C.P = DK::Dir(K.pe + K.caco->meio); C.V = DK::Dir(K.vel); C.Volume = K.caco->volume; const dk::V& M = K.caco->meio;
+		FCaco C; C.Peca = Livres.Pop(); C.De = K.de; C.Forma = K.caco; C.Pe = DK::Dir(K.pe); C.P = DK::Dir(K.pe + K.caco->meio); C.V = DK::Dir(K.vel); C.Volume = K.caco->volume; const dk::V& M = K.caco->meio;
 		Vestir(Pecas[C.Peca], K.caco->g, FVector(M.x, M.y, M.z), FVector(K.pe.x, 0, K.pe.z), DK::CorLuz(K.cor), &C.Apoios); if (!C.Apoios.Num()) { Livres.Add(C.Peca); continue; }
 		double Soma = 0; for (const FVector& A : C.Apoios) Soma += A.Size(); C.Raio = FMath::Max(0.25, Soma / C.Apoios.Num());
 		const FVector Tomba = FVector::CrossProduct(FVector::UpVector, C.V.GetSafeNormal2D()); C.W = (Tomba * FMath::Min(2.5, C.V.Size2D() * 0.6) + FMath::VRand() * 1.6) / FMath::Max(0.7f, C.Raio); // tomba para onde foi empurrado
@@ -102,7 +117,7 @@ void ADKPedras::Mostrar(dk::Partida& P, float Dt)
 	for (int32 i = Cacos.Num() - 1; i >= 0; i--)
 	{
 		FCaco& C = Cacos[i]; UProceduralMeshComponent* M = Pecas[C.Peca]; C.Idade += Dt; C.Quente *= FMath::Exp(-Dt * 0.55f);
-		if (!C.bDorme) { const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 90.f), 0, 6); for (int32 k = 0; k < Passos && !C.bDorme; k++) Cair(C, Dt / Passos); }
+		if (!C.bDorme) { const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 90.f), 0, 6); for (int32 k = 0; k < Passos && !C.bDorme; k++) Cair(C, Dt / Passos); Acertar(C, P); }
 		else if ((C.Parado += Dt) > 9.f) { C.P.Z -= Dt * (0.25 + C.Raio * 0.35); if (C.P.Z < -C.Raio * 1.6 - 0.3) { Largar(i); continue; } } // a terra engole
 		M->SetWorldLocationAndRotation(C.P * 100.0, C.Q); if (UMaterialInstanceDynamic* X = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) X->SetScalarParameterValue("Esfria", C.Quente);
 		if (M->IsVisible() == bLonge) M->SetVisibility(!bLonge);
