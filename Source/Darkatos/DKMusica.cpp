@@ -58,7 +58,8 @@ void UDKSom::Reger(const ADKModo& M)
 {
 	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f;
 	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
-	if (C && C->final && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
+	if (C && C->qual == dk::Cena::tengai && C->i == 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio no olhar, e a música entra quando ele sobe
+	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
 	/* o especial do Dedos: entra com a cena, a virada cai na explosão, e some em dois segundos e meio depois dela */
 	bool bEntra = false; if (C) FimCena = L.t;
 	if (C && C != CineMusica && TemMusica(Dele(TEXT("especial"), C->a))) { CineMusica = C; bBatida = false; MusicaEsp = Dele(TEXT("especial"), C->a); bEntra = true; }

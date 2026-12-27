@@ -167,5 +167,6 @@ void ADKArena::Luz(const dk::Cena* C, float Breu)
 	Acender();
 	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
 	if (bFora) Ceu->SetWorldLocation(DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
+	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim }) X->SetVisibility(bIlha); // a cratera de DKCena toma o lugar de tudo
 	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
 }

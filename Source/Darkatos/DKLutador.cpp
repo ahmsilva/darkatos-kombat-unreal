@@ -345,16 +345,16 @@ void ADKLutador::Pose(float DtLuta)
 			if (K > 0.f) { P[QuadrilX] += FMath::Sin(t * 71.f) * 0.4f * K; P[TroncoFrente] += FMath::Sin(t * 59.f) * 0.7f * K; for (int32 l = 0; l < 2; l++) { P[BracoFrente + l * PorLado] += FMath::Sin(t * (bAtaca ? 67.f : 19.f) + l * 2) * (bAtaca ? 1.2f : 6.f) * K; P[Cotovelo + l * PorLado] += FMath::Sin(t * (bAtaca ? 79.f : 23.f) + l) * (bAtaca ? 1.4f : 6.f) * K; } }
 			X.Mostra(N, P, 0.03f, C->t < 0.03); P = X.Fim(DtLuta, false); Maos(DtLuta, &P); Tela->Mostrar(P, 0.f); return;
 		}
-		if (C && C->qual == dk::Cena::meteoro) // esta cena é toda feita à mão, para os dois
+		if (C && (C->qual == dk::Cena::meteoro || C->qual == dk::Cena::tengai)) // estas cenas são todas feitas à mão, para os dois
 		{
 			if (Tela->bSeco) X.Esquece();
-			const FString N = FString(bAtaca ? TEXT("cena_meteoro") : TEXT("cena_vitima_meteoro")) + (C->final ? TEXT("_final") : TEXT("")); const double Hora = C->mostrador(Entre); const FDKSequencia* Q = A.Seq(N);
+			const FString N = FString(bAtaca ? TEXT("cena_") : TEXT("cena_vitima_")) + UTF8_TO_TCHAR(C->nomeCena()) + (C->final ? TEXT("_final") : TEXT("")); const double Hora = C->mostrador(Entre); const FDKSequencia* Q = A.Seq(N);
 			if (!Q) { X.Esquece(); Maos(DtLuta, nullptr); return; } // conferir.py e o teste avisam se faltar
 			FDKPose P = Q->Em(Hora); const float t = Relogio; P[TroncoFrente] += FMath::Sin(t * 1.7f) * 1.6f; P[CabecaFrente] -= FMath::Sin(t * 1.7f - 0.4f) * 1.2f; for (int32 l = 0; l < 2; l++) { const int32 o = l * PorLado; P[BracoFrente + o] += FMath::Sin(t * 1.7f - 0.6f + l) * 1.8f; P[CoxaFrente + o] += FMath::Sin(t * 1.3f + l * 1.9f) * 2.f; P[Joelho + o] += FMath::Sin(t * 1.3f - 0.7f + l * 1.9f) * 2.5f; }
-			const float tC = static_cast<float>(C->t); float K = 0.f; if (!C->final) K = bAtaca ? C->i == 3 ? 0.4f : C->i == 4 ? 0.8f : 0.f : C->i == 1 ? 0.8f : C->i == 4 ? 0.7f : C->i == 5 ? 2.2f : 0.f; else K = C->i == 0 ? 1.3f : C->i == 1 ? (tC < 0.9f ? 1.7f : 0.5f) : C->i == 4 && tC > 3.3f ? (tC < 5.f ? 1.6f : 0.5f) : 0.f; // força: treme inteiro
-			if (C->final && C->i == 4) { const float F = FMath::Sin(t * 6.4f) * (tC < 3.3f ? 1.f : tC < 5.f ? 0.f : 0.55f); P[TroncoFrente] += F * 3.4f; P[CabecaFrente] -= F * 2.f; for (int32 l = 0; l < 2; l++) { P[OmbroSobe + l * PorLado] += F * 4.f; P[BracoAbre + l * PorLado] += F * 2.f; } } // ofegante
+			const float tC = static_cast<float>(C->t); float K = 0.f; const bool bTengai = C->qual == dk::Cena::tengai; if (bTengai) K = !bAtaca && !C->final && ((C->i == 5 && C->t > 0.6) || C->i == 6) ? 2.2f : 0.f; else if (!C->final) K = bAtaca ? C->i == 3 ? 0.4f : C->i == 4 ? 0.8f : 0.f : C->i == 1 ? 0.8f : C->i == 4 ? 0.7f : C->i == 5 ? 2.2f : 0.f; else K = C->i == 0 ? 1.3f : C->i == 1 ? (tC < 0.9f ? 1.7f : 0.5f) : C->i == 4 && tC > 3.3f ? (tC < 5.f ? 1.6f : 0.5f) : 0.f; // força: treme inteiro
+			if (!bTengai && C->final && C->i == 4) { const float F = FMath::Sin(t * 6.4f) * (tC < 3.3f ? 1.f : tC < 5.f ? 0.f : 0.55f); P[TroncoFrente] += F * 3.4f; P[CabecaFrente] -= F * 2.f; for (int32 l = 0; l < 2; l++) { P[OmbroSobe + l * PorLado] += F * 4.f; P[BracoAbre + l * PorLado] += F * 2.f; } } // ofegante
 			if (K > 0.f) { P[QuadrilX] += FMath::Sin(t * 71.f) * 0.5f * K; P[TroncoFrente] += FMath::Sin(t * 59.f) * 0.7f * K; for (int32 l = 0; l < 2; l++) { P[BracoFrente + l * PorLado] += FMath::Sin(t * 67.f + l * 2) * 1.2f * K; P[Cotovelo + l * PorLado] += FMath::Sin(t * 79.f + l) * 1.4f * K; } }
-			if (bAtaca) Risada(P, static_cast<float>(C->final ? -1.0 : Hora - 11.0), 1e9f);
+			if (bAtaca && !bTengai) Risada(P, static_cast<float>(C->final ? -1.0 : Hora - 11.0), 1e9f);
 			// longe do chão os pés se soltam; dentro do buraco o chão é onde ele está, e não o de cima
 			const float Alto = static_cast<float>(GetActorLocation().Z) * 0.01f; if (const float Solta = FMath::SmoothStep(0.15f, 1.2f, Alto); Solta > 0.f) { FDKPose No = P; X.PernasNoAr(No); P.Rumo(No, Solta); }
 			X.Mostra(N, P, 0.03f); P = X.Fim(DtLuta, false); Maos(DtLuta, &P); Tela->Mostrar(P, FMath::Min(0.f, -Alto * 100.f / Escala)); return;
@@ -745,6 +745,12 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 			else Duas(M(TEXT("punho")), 26.f, 0.8f);
 		}
 		else if (C && C->qual == dk::Cena::aco && !C->final && (C->i == 1 || C->i == 2)) { Duas(M(TEXT("pega")), 34.f, 1.f); if (&C->a == L) Uma(0, M(TEXT("punho")), 30.f, 0.9f); }
+		else if (C && C->qual == dk::Cena::tengai)
+		{
+			if (&C->a != L) { if (!C->final && (C->i == 5 || C->i == 6)) Duas(M(TEXT("aberta")), 26.f, 1.4f); else { Duas(Mistura(TEXT("garra"), TEXT("relaxa"), 0.35f), 16.f, 0.4f); Respira(2.f, 7.f); } }
+			else if (C->i == 0 && C->t < 0.4) Duas(M(TEXT("palma")), 40.f, 0.6f);
+			else { Duas(M(TEXT("relaxa")), 10.f); Respira(0.6f, 1.4f); if (!C->final && C->i >= 1 && C->i <= 6) { FDKMao F = M(TEXT("faca")); for (int32 k = 2; k < 4; k++) F.Dobra(k, 72.f, 88.f, 50.f); Uma(0, F, 16.f); } } // o selo: dois dedos para cima, os outros dois fechados
+		}
 		else if (C && &C->a != L) { Duas(Mistura(TEXT("garra"), TEXT("relaxa"), 0.35f), 16.f, 0.4f); Respira(2.f, 7.f); }
 		else if (C && C->qual == dk::Cena::flash && (C->final ? C->i < 2 : C->i >= 2 && C->i <= 4)) Duas(Mistura(TEXT("garra"), TEXT("aberta"), C->final || C->i == 4 ? 1.f : 0.6f), 30.f, 1.2f); // uma esfera em cada mão, junta as duas e solta o raio
 		else if (C && C->qual == dk::Cena::flash && C->final) { Uma(0, M(TEXT("relaxa")), 20.f); Uma(1, M(TEXT("punho")), 20.f); } // desce de braços cruzados

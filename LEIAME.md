@@ -1,6 +1,6 @@
 # Darkatos Kombat no Unreal
 
-Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original tem. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. A arena e todos os efeitos (energia, fogo, explosões, poeira, pedras que quebram, ondas de choque) também são os do original, assim como os três especiais e as três cenas finais (Fim do Mundo, do Dedos; Último Pôr do Sol, do Marcão; Noite sem Lua, do Boris). Os menus, os modos (Lutar, 2 Jogadores com a tela dividida, Torre com o chefão e Treino), a conversa antes da luta, o placar e as músicas também são os do original, nos mesmos lugares, cores e textos.
+Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original tem. As regras da luta já são todas as do original (combos, contra-ataques, percepção, rajadas, laser, habilidades, disputa de raios, rounds e os quatro níveis do rival). Dedos, Marcão e Boris estão completos na tela: modelos, animações, golpes, poderes e vozes. A arena e todos os efeitos (energia, fogo, explosões, poeira, pedras que quebram, ondas de choque) também são os do original, assim como os três especiais e as cenas finais do Dedos (Fim do Mundo) e do Marcão (Último Pôr do Sol). As do Boris são só desta versão: o Olhar Negro e, transformado, o Tengai Shinsei, em que dois meteoros do tamanho da ilha caem no rival. Os menus, os modos (Lutar, 2 Jogadores com a tela dividida, Torre com o chefão e Treino), a conversa antes da luta, o placar e as músicas também são os do original, nos mesmos lugares, cores e textos.
 
 **Estado:** compila e roda no Unreal 5.9. Para o jogo se testar sozinho, abra com `-game -DKTeste -usefixedtimestep -fps=60`: fotos em `Saved/Teste`, resultado no log em `TESTE:`. São quatro grupos (0 Dedos, 1 Marcão, 2 Boris, 3 menus, modos e torre): `-DKGrupo=1 -DKSoUm` roda um só e `-DKPasso=Combo_S+Raio` escolhe os passos. Os testes guardam as escolhas em `Saved/Teste/ajustes.ini`, sem mexer nas suas. Para abrir direto na luta com uma dupla, `-DKEu=boris -DKRival=marcao`. Para medir quadros por segundo, use `-game -DKTeste -DKSemFotos`.
 
@@ -28,7 +28,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Perseguição voando | U + Shift | RT + A |
 | Investida (some e ataca), por 1 losango e um pouco de ki | J + Shift juntos | X + A juntos |
 | Combo aéreo: depois do golpe que joga para cima, aperte outro golpe | W + J, depois J ou N | ↑ + X, depois X ou B |
-| Ultimate do Boris: sem transformação, o Olhar Negro; transformado, a Noite sem Lua | P | RT + B |
+| Ultimate do Boris: sem transformação, o Olhar Negro; transformado, o Tengai Shinsei | P | RT + B |
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Transformação do Boris (Olho da Tempestade), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |

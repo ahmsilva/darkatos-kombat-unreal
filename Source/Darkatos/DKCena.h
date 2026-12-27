@@ -26,6 +26,17 @@ public:
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
 	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, NPecas };
+	/** a cratera que toma o lugar da ilha, e os estilhaços: pedra partida em faces, nunca um bloco */
+	void FazerCratera();
+	void Destrocos(const dk::Cena* C, double Entre);
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cratera;
+	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Cacos;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCacos;
+	/** a rocha dos meteoros, de raio 1 m: o tamanho vem da escala. Embaixo é quase lisa, para dar para segurar */
+	void FazerMeteoros();
+	void Meteoros(const dk::Cena* C, double Entre);
+	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rochas;
+	double HoraVista = 0;
 	void Dragao(const dk::Fera& F, const FLinearColor& Cor);
 	void Numero(int32 Qual, FName Nome, double V);
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pecas;
