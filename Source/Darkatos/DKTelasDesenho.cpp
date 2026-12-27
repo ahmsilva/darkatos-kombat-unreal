@@ -127,11 +127,11 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 	{
 		const FDKParada Esc[2] = { { 0, Preto.Com(0) }, { 1, Preto.Com(0.8f) } }; Pi.Degrade(0, 1018, W, 62, Esc, false); Dicas();
 		Pi.Texto(TEXT("Darkatos Kombat"), 64, 102, Titulo(84, 3, 22, 0));
-		Pi.Brilho(94, 223.4f, 22, 472, 0, 12, Preto); Pi.Ret(94, 223.4f, 22, 472, "#b87a45"); const FDKParada Vara[3] = { { 0, Preto }, { 0.45f, "#3a3440" }, { 1, Preto } }; Pi.Degrade(96, 225.4f, 18, 468, Vara);
+		Pi.Brilho(94, 223.4f, 22, 548, 0, 12, Preto); Pi.Ret(94, 223.4f, 22, 548, "#b87a45"); const FDKParada Vara[3] = { { 0, Preto }, { 0.45f, "#3a3440" }, { 1, Preto } }; Pi.Degrade(96, 225.4f, 18, 544, Vara);
 		const FDKParada Cobre[3] = { { 0, "#6d3f1d" }, { 0.45f, "#f0c08a" }, { 1, "#8a5227" } }; const FDKCor Risca("#1c0d05");
 		for (int32 v = 0; v < 2; v++)
 		{
-			const FTransform2D T(FMatrix2x2(0.9f, 0, 0, v ? -0.9f : 0.9f), FVector2D(63, v ? 777.4f : 141.4f)); auto Peca = [&](const char* D) { Pi.Caminho(D, T.Concatenate(FTransform2D(FVector2D(0, v ? -2 : 2))), {}, 5, Preto.Com(0.35f)); Pi.Caminho(D, T, Cobre, 1.8f, Risca); }; Peca(Lamina); Peca(Lamina2); Peca("M26 76H58V84H26Z"); Peca("M30 84H54V100H30Z");
+			const FTransform2D T(FMatrix2x2(0.9f, 0, 0, v ? -0.9f : 0.9f), FVector2D(63, v ? 853.4f : 141.4f)); auto Peca = [&](const char* D) { Pi.Caminho(D, T.Concatenate(FTransform2D(FVector2D(0, v ? -2 : 2))), {}, 5, Preto.Com(0.35f)); Pi.Caminho(D, T, Cobre, 1.8f, Risca); }; Peca(Lamina); Peca(Lamina2); Peca("M26 76H58V84H26Z"); Peca("M30 84H54V100H30Z");
 		}
 		for (const FDKItem& I : L) Item(Pi, I, EDKJanela::Menu);
 		const float Cy = 231.4f + 76 * (FMath::Lerp(MarcaDe, Marca, DKCurva::Sai(MarcaT)) + 0.5f); const FTransform2D T(FMatrix2x2(1.2424f, 0, 0, 1.0893f), FVector2D(64, Cy - 32.68f)); for (const char* D : { "M46 30Q62 26 70 8H326", "M46 30Q62 34 70 52H296" }) { Pi.Caminho(D, T, {}, 7, Preto.Com(0.35f)); Pi.Caminho(D, T, {}, 3.4f, "#d99a5b"); }
