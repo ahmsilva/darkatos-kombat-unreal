@@ -427,18 +427,33 @@ const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
 	else if (!bTem) { Resto = FDKPose(); RestoVel = FDKPose(); }
 	if (bTroca && MeiaVida <= 0.018f) for (float& R : Resto.V) R *= 0.45f; // pancada: aparece firme no impacto sem quebrar a fluidez
 	bTroca = false; bTem = true;
-	if (Dt > 0.f) // mola crítica orgânica por cadeia: centro assenta firme, membros fluem com peso sem esticar nem travar
+	if (Dt > 0.f) // mola crítica orgânica em 3 cadeias (centro firme -> tronco/ombros -> membros/cabeça com follow-through humano)
 	{
 		const float Passo = FMath::Min(Dt, 0.05f), Base = FMath::Max(0.018f, MeiaVida);
-		const float YCentro = 1.28f / Base, YMembro = 1.05f / Base, ExC = FMath::Exp(-YCentro * Passo), ExM = FMath::Exp(-YMembro * Passo);
+		const float YQuadril = 1.32f / Base, YTronco = 1.15f / Base, YMembro = 0.96f / Base;
+		const float ExQ = FMath::Exp(-YQuadril * Passo), ExT = FMath::Exp(-YTronco * Passo), ExM = FMath::Exp(-YMembro * Passo);
 		for (int32 k = 0; k < Total; k++)
 		{
-			const bool bCentro = k < OmbroSobe;
-			const float Y = bCentro ? YCentro : YMembro, Ex = bCentro ? ExC : ExM;
+			const bool bQ = k < TroncoFrente, bT = k < CabecaFrente;
+			const float Y = bQ ? YQuadril : bT ? YTronco : YMembro;
+			const float Ex = bQ ? ExQ : bT ? ExT : ExM;
 			const float J = RestoVel[k] + Resto[k] * Y; Resto[k] = Ex * (Resto[k] + J * Passo); RestoVel[k] = Ex * (RestoVel[k] - J * Y * Passo);
 		}
 	}
 	P.Soma(Resto, 1.f);
+	// micro-respiração e maleabilidade humana sutil em poses sustentadas (evita boneco congelado/duro ao carregar ki ou poder)
+	if (Atual != TEXT("chao") && Atual != TEXT("voo"))
+	{
+		const float Pulso = FMath::Sin(Tempo * 3.4f) * 0.55f + FMath::Sin(Tempo * 7.8f) * 0.25f;
+		P[TroncoFrente] += Pulso * 1.1f;
+		P[CabecaFrente] -= Pulso * 0.8f;
+		for (int32 l = 0; l < 2; l++)
+		{
+			const int32 o = l * PorLado;
+			P[OmbroSobe + o] += Pulso * 1.2f;
+			P[Cotovelo + o] += FMath::Sin(Tempo * 4.2f + l * 1.4f) * 1.1f;
+		}
+	}
 	if (Dt > 0.f || !bTem) SaidaAntes = Saida;
 	Saida = P; Saida.Limita(); // a passagem herda daqui, antes dos pés
 	FDKPose& Fora = Alvo; Fora = Saida; Pes(Dt, Fora, bNoChao); return Fora;
