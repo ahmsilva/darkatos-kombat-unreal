@@ -54,6 +54,7 @@ public:
 	dk::Subida Subida; bool bFotoChefe = false;
 	int32 P[2] = { 0, 1 }; FString Controles = TEXT("tt"); bool bControlesNaMao = false;
 	int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
+	bool bAbaTreino = false; int32 LadoProva = 0, UltimaProva = 0; // a aba de testes, só na pausa do Treino
 	bool bAbaCombos = false; int32 CombosDe = 0, VerPad = -1; // VerPad: -1 o aparelho em uso, 0 teclado, 1 controle
 	bool MarcaPS() const; // as telas mostram os botões do PlayStation
 	FString TituloPainel, TituloFim, TextoFim, BotaoFim;
@@ -82,6 +83,8 @@ private:
 	void MudarNivel(int32 D);
 	void MostrarVS(const dk::Opcoes& Op);
 	void AbrirPainel(const FString& Titulo, bool bCombos);
+	void Provar(dk::Prova Qual);
+	void UsarTreino(dk::Opcoes& Op) const;
 	void FecharPainel();
 	void Continuar();
 	void SairDaLuta();

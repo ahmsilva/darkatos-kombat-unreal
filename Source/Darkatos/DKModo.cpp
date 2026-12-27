@@ -214,7 +214,8 @@ void ADKModo::Tick(float Dt)
 	const bool bMenu = Telas->NoMenu(), bRato = bMenu || bPausado || Telas->bFim; if (PC->bShowMouseCursor != bRato) PC->bShowMouseCursor = bRato;
 	if (V) V->bDisableWorldRendering = bMenu && bPronto;
 	if (bMenu) { Dividir(false); Telas->Palco(FMath::Min(Real, 0.1f)); Efeitos->Clarao *= FMath::Exp(-FMath::Min(Real, 0.05f) * 5.f); Som->Reger(*this); Som->Tick(Real); }
-	else { if (bLutando && !bPausado) LerComandos(); Lutar(bPausado || !bPronto ? 0.f : FMath::Min(Dt, 0.1f), Real); if (Luta->fase == dk::Fase::fim && !Telas->bFim) Telas->Encerrar(); }
+	else { if (bLutando && !bPausado) LerComandos(); Lutar(bPausado || !bPronto ? 0.f : FMath::Min(Dt, 0.1f), Real); if (Luta->fase == dk::Fase::fim && !Telas->bFim) { if (Luta->treino && !FDKAjustes::Teste()) { Comecar(); Luta->provar(dk::Prova::volta, 0); } else Telas->Encerrar(); } } // no Treino, depois do Ultimate a luta recomeça sozinha
+	if (const float V2 = Luta->treino && !Telas->NoMenu() ? static_cast<float>(Luta->op.vel) : 1.f; V2 != UGameplayStatics::GetGlobalTimeDilation(this)) UGameplayStatics::SetGlobalTimeDilation(this, V2); // câmera lenta do Treino
 	Entrada->Fechar();
 }
 

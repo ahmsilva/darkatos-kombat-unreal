@@ -23,9 +23,9 @@ void Partida::iniciarRound()
 	const bool segue = round > 1 || empate; const auto sa = a.stats; const auto sb = b.stats;
 	pedras = D.pedras; projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
-	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, *this));
+	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
-	b.multDano = op.dois ? 1 : op.bate >= 0 ? op.bate : n.forca; a.multDano = op.couro;
+	b.multDano = op.dois ? 1 : op.bate >= 0 ? op.bate : n.forca; a.multDano = op.couro; if (treino) mudarRival(op.rival);
 	static const char* NUMERO[] = { "", "um", "dois", "tres", "quatro" };
 	const bool rounds = vitAlvo > 1, ultimo = rounds && vit[0] == vitAlvo - 1 && vit[1] == vitAlvo - 1; const std::string fala = !rounds ? "prontos" : ultimo ? "round_final" : std::string("round_") + NUMERO[round < 5 ? round : 4];
 	anuncio = rounds ? std::fmax(1.5, saida.duracaoNarrador(fala) - 0.5) : 1.2; anunciou = false;
@@ -41,6 +41,39 @@ void Partida::iniciarRound()
 		}
 	}
 	introFim = (roteiro.empty() ? 0 : quando) + anuncio;
+}
+/** no Treino o rival pode ficar parado, defender, soltar raios ou lutar de verdade, no nível Normal */
+void Partida::mudarRival(RivalTreino r)
+{
+	op.rival = r; if (!treino) return; const Nivel& n = *D.nivel(r == RivalTreino::luta ? "normal" : op.nivel); ia[1].reset(new Rival(n, *this)); b.multDano = n.forca; tRaioRival = 0;
+}
+void Partida::iniciarProva()
+{
+	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); anunciou = true; fase = Fase::luta; tFase = tProva = 0; a.muda(Est::livre); b.muda(Est::livre);
+	Lutador &x = *l[ladoProva], &o = *x.alvo; a.ki = b.ki = R.ki; a.hab = b.hab = R.habMax;
+	if (prova == Prova::ultimateTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao) x.tTrans = 1;
+	if (prova == Prova::ultimate || prova == Prova::ultimateTrans) { provaFinal = true; o.vida = o.vidaFantasma = 120; } // tão pouca vida que o especial sempre decide
+	if (prova == Prova::chamas || prova == Prova::puxao) { a.pos.z = 4; b.pos.z = -4; a.guardar(); b.guardar(); }
+}
+void Partida::comandosDoTreino(Comandos* cmd, double dt)
+{
+	tProva += dt; if (provaFinal && !cena && tProva > 5) provaFinal = false; // o especial não pegou
+	if (choque.ativo) cmd[1].forca = op.forcaChoque;
+	else if (tProva < 4 && !cena) cmd[1] = Comandos(); // durante a prova ele não atrapalha
+	else if (op.rival == RivalTreino::defende) cmd[1].defesa = true;
+	else if (op.rival == RivalTreino::raio && !cena && b.estado == Est::livre && (tRaioRival += dt) > 2.5) { tRaioRival = 0; b.ki = R.ki; cmd[1].raioP = true; }
+	if (prova == Prova::nada) return;
+	Comandos& c = cmd[ladoProva]; c = Comandos();
+	switch (prova)
+	{
+	case Prova::especial: case Prova::ultimate: case Prova::ultimateTrans: c.ultP = true; break;
+	case Prova::transformar: c.vingaP = true; break;
+	case Prova::choque: cmd[0] = cmd[1] = Comandos(); cmd[0].raioP = cmd[1].raioP = true; break;
+	case Prova::chamas: c.raioP = true; break;
+	case Prova::puxao: c.esp2P = true; break;
+	default: break;
+	}
+	prova = Prova::nada;
 }
 void Partida::conversar()
 {
@@ -137,7 +170,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 
 void Partida::simular(double dt)
 {
-	t += dt; tFase += dt;
+	t += dt; tFase += dt; if (treino && prova != Prova::nada && fase == Fase::intro && tFase > 0.12) iniciarProva(); // antes disso a imagem ainda está limpando a arena
 	if (fase == Fase::intro) conversar();
 	if (fase == Fase::intro && !anunciou && tFase >= introFim - anuncio)
 	{
@@ -154,8 +187,9 @@ void Partida::simular(double dt)
 		if (fase != Fase::luta) continue;
 		cmd[i] = gente ? h : ia[i]->pensar(dt, *l[i]);
 	}
+	if (treino && fase == Fase::luta) comandosDoTreino(cmd, dt);
 	// treino: com a barra infinita ligada o ki volta rápido; a vida enche 1,5 s depois do último golpe
-	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = R.vida; }
+	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (!(provaFinal && q == l[1 - ladoProva]) && q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = R.vida; }
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
 	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < R.transRaio) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }

@@ -38,6 +38,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Olhar em volta | – | Analógico direito |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
 | Recomeçar o Treino | R | View |
+| Testes do Treino: Ultimate, clash, transformação, o que o rival faz e câmera lenta | Esc | Menu |
 | Nos menus: andar, escolher, voltar | Setas, Enter, Esc | Direcional, A, B |
 | Dificuldade, na tela de escolha | Q / E | LB / RB |
 | Tirar o som, fora da luta | M | – |

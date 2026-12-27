@@ -358,9 +358,13 @@ private:
 
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
+/** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
+enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao };
+enum class RivalTreino { parado, defende, raio, luta };
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
 	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
+	RivalTreino rival = RivalTreino::parado; double forcaChoque = 6.3, vel = 1; // Treino: o que o rival faz, quantas vezes por segundo ele aperta na disputa de raios e a velocidade do jogo
 	bool chefe = false;          // o segundo lutador é a sombra do primeiro
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
 };
@@ -413,12 +417,18 @@ public:
 	void quebrar(Pedra& p);
 	void dentro(V& p, double r = 0) const; // r = 0: o tamanho da arena
 	void combo(Lutador* quem, const std::string& nome);
-	bool decide(const Lutador* q) const { return !treino && vit[q->lado] + 1 >= vitAlvo; }
+	/** no Treino: logo depois de comecar(), pula a entrada e faz a prova; lado: quem ataca */
+	void provar(Prova p, int lado) { prova = p; ladoProva = lado; }
+	void mudarRival(RivalTreino r);
+	bool decide(const Lutador* q) const { return (!treino || provaFinal) && vit[q->lado] + 1 >= vitAlvo; }
 	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */
 	void encerrarFinal(Lutador* q) { ganhou(q); fase = Fase::fim; }
 private:
 	struct Fala { double quando; int quem; Conversa c; };
 	std::vector<Fala> roteiro; size_t vez = 0;
+	Prova prova = Prova::nada; int ladoProva = 0; double tProva = 99, tRaioRival = 0; bool provaFinal = false; // provaFinal: o especial desta prova termina no Ultimate
+	void iniciarProva();
+	void comandosDoTreino(Comandos* cmd, double dt);
 	void simular(double dt);
 	void conversar();
 	void pularConversa();

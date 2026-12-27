@@ -75,10 +75,16 @@ void FDKTelas::MudarNivel(int32 D)
 
 dk::Opcoes FDKTelas::Pedido() const
 {
-	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.conversa = true;
+	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.conversa = true; UsarTreino(Op);
 	if (bLutaDaTorre) Subida.prepara(Op);
 	return Op;
 }
+void FDKTelas::UsarTreino(dk::Opcoes& Op) const
+{
+	static const double Forca[] = { 0, 2, 6.3, 8.5 }, Vel[] = { 1, 0.5, 0.25 }; Op.rival = static_cast<dk::RivalTreino>(Aj.TreinoRival); Op.forcaChoque = Forca[Aj.TreinoForca]; Op.vel = Vel[Aj.TreinoVel];
+}
+/** recomeça o Treino já fazendo o que foi pedido */
+void FDKTelas::Provar(dk::Prova Qual) { UltimaProva = static_cast<int32>(Qual); bPainel = bOpcoes = false; LigarEntradas(); Modo->Comecar(); Modo->Luta->provar(Qual, LadoProva); }
 void FDKTelas::MostrarVS(const dk::Opcoes& Op) { bMenu = true; TelaTorre = 0; Etapa = 3; TempoVS = 0.f; Modo->Efeitos->Clarao = FMath::Max(Modo->Efeitos->Clarao, 0.35f); Modo->Montar(Op); }
 
 /* ===== controles de cada jogador ===== */
@@ -119,7 +125,7 @@ void FDKTelas::Pausar(bool bSim, int32 Quem, bool bCaiu)
 	if (!bSim) { bPainel = bOpcoes = false; for (int32 i = 0; i < 2; i++) { const int32 Q = PadDe[i] == -2 ? E->PadUsado : PadDe[i]; if (Q >= 0) Modo->Luta->entradas[i].pad = E->Pads[Q].C; Modo->Luta->entradas[i].prender(); } return; }
 	CombosDe = Quem; VerPad = Modo->Luta->op.dois ? (PadDe[Quem] >= 0 ? 1 : 0) : -1; E->SegurarMenu(); AbrirPainel(bCaiu ? TEXT("Controle desconectado") : TEXT("Jogo pausado"), true);
 }
-void FDKTelas::AbrirPainel(const FString& Titulo, bool bCombos) { TituloPainel = Titulo; bAbaCombos = bCombos; bPainel = true; Foco(EDKJanela::Painel) = 20; if (bMenu) { VerPad = -1; CombosDe = 0; } }
+void FDKTelas::AbrirPainel(const FString& Titulo, bool bCombos) { TituloPainel = Titulo; bAbaTreino = bCombos && Modo->bPausado && Modo->Luta->treino; bAbaCombos = bCombos && !bAbaTreino; bPainel = true; Foco(EDKJanela::Painel) = bAbaTreino ? 80 + (UltimaProva ? UltimaProva : static_cast<int32>(dk::Prova::especial)) : 20; /* quem acabou de testar repete com um aperto */ if (bMenu) { VerPad = -1; CombosDe = 0; } }
 void FDKTelas::FecharPainel() { bPainel = false; }
 void FDKTelas::Continuar() { if (Modo->bPausado) Pausar(false); else FecharPainel(); }
 void FDKTelas::SairDaLuta() { const bool bT = bLutaDaTorre; Modo->bPausado = false; AbrirMenu(-1); if (bT) AbrirTorre(2); }

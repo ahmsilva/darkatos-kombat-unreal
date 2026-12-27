@@ -206,7 +206,7 @@ void FDKTelas::DesenhaTorre(FDKPincel& Pi)
 /* ===== janelas claras ===== */
 FDKTelas::FMedida FDKTelas::Medida(EDKJanela J)
 {
-	FMedida M; M.K = 1; const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; M.W = J == EDKJanela::Painel ? bAbaCombos ? 1240 : 1840 : 720;
+	FMedida M; M.K = 1; const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; M.W = J == EDKJanela::Painel ? bAbaCombos || bAbaTreino ? 1240 : 1840 : 720;
 	if (bFinal) { float B = 0; for (const TCHAR* S : { *BotaoFim, TEXT("Trocar lutadores"), TEXT("Menu principal") }) B += FDKPincel::Mede(DK::Maiusculas(S), Letra(EDKFonte::Oswald, 20, Tinta)) + 58 + 16; M.W = FMath::Max(B - 16, FDKPincel::Mede(TextoFim, Letra(EDKFonte::Barlow, 18, Tinta))) + 56; }
 	M.X = Larg / 2 - M.W / 2; M.H = Caixa(nullptr, nullptr, J, 0); M.K = FMath::Min3(1.f, (Larg - 32) / M.W, 1056 / M.H); M.Topo = bFinal ? 1080 - 43.2f - M.H : 540 - M.H / 2; return M;
 }
@@ -237,7 +237,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W)
 /** título, conteúdo e botões de uma janela clara; devolve a altura inteira */
 float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 {
-	const bool bPainelJ = J == EDKJanela::Painel, bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; const float W = bPainelJ ? bAbaCombos ? 1240 : 1840 : 720, Px = bPainelJ ? 28 : 34, Py = bPainelJ ? 20 : bFinal ? 18 : 28, X = Larg / 2 - W / 2 + Px, Wi = W - 2 * Px; float Y = Topo + Py;
+	const bool bPainelJ = J == EDKJanela::Painel, bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; const float W = bPainelJ ? bAbaCombos || bAbaTreino ? 1240 : 1840 : 720, Px = bPainelJ ? 28 : 34, Py = bPainelJ ? 20 : bFinal ? 18 : 28, X = Larg / 2 - W / 2 + Px, Wi = W - 2 * Px; float Y = Topo + Py;
 	auto Tit = [&](const FString& S, float Depois) { if (P) P->Texto(S, bFinal ? Larg / 2 : X, Y + 22, Letra(EDKFonte::Metal, 40, Tinta, bFinal ? 0.5f : 0.f)); Y += 44 + Depois; };
 	auto Miudo = [&](int32 Id, float Xb, const FString& S, bool bLigado, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.X = Xb; I.Y = Y; I.W = FDKPincel::Mede(S, Letra(EDKFonte::BarlowForte, 18, Tinta)) + 42; I.H = 38; I.Estilo = EDKEstilo::Miudo; I.Texto = S; I.bLigado = bLigado; I.Ok = Ok; if (L) L->Add(I); return I.W; };
 	struct FBt { int32 Id; FString S; bool bLeve; TFunction<void()> Ok; }; auto Fila = [&](TArray<FBt> B, float Antes) { Y += Antes; TArray<float> Ws; float Tot = -16; for (const FBt& b : B) { Ws.Add(FDKPincel::Mede(DK::Maiusculas(b.S), Letra(EDKFonte::Oswald, 20, Tinta)) + 58); Tot += Ws.Last() + 16; } float Xb = bFinal ? Larg / 2 - Tot / 2 : X; for (int32 i = 0; i < B.Num(); i++) { FDKItem I; I.Id = B[i].Id; I.X = Xb; I.Y = Y; I.W = Ws[i]; I.H = 55.6f; I.Estilo = B[i].bLeve ? EDKEstilo::Leve : EDKEstilo::Padrao; I.Texto = B[i].S; I.Ok = B[i].Ok; if (L) L->Add(I); Xb += Ws[i] + 16; } Y += 55.6f; };
@@ -256,9 +256,23 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 	}
 	else
 	{
-		Tit(TituloPainel, 6); float x = X; x += Miudo(10, x, TEXT("Combos"), bAbaCombos, [this] { bAbaCombos = true; }) + 10; Miudo(11, x, TEXT("Todos os comandos"), !bAbaCombos, [this] { bAbaCombos = false; }); Y += 48; const FDKLetra A = Letra(EDKFonte::Barlow, 18, Tinta);
+		Tit(TituloPainel, 6); float x = X; if (Modo->bPausado && Modo->Luta->treino) x += Miudo(18, x, TEXT("Testes"), bAbaTreino, [this] { bAbaTreino = true; bAbaCombos = false; }) + 10; x += Miudo(10, x, TEXT("Combos"), bAbaCombos, [this] { bAbaCombos = true; bAbaTreino = false; }) + 10; Miudo(11, x, TEXT("Todos os comandos"), !bAbaCombos && !bAbaTreino, [this] { bAbaCombos = bAbaTreino = false; }); Y += 48; const FDKLetra A = Letra(EDKFonte::Barlow, 18, Tinta);
 		auto Rotulo = [&](const TCHAR* S) { if (P) P->Texto(S, X, Y + 19, A); return X + FDKPincel::Mede(S, A) + 14; }; const TCHAR* Marca2 = MarcaPS() ? TEXT("PlayStation") : TEXT("Xbox");
-		if (bAbaCombos)
+		if (bAbaTreino)
+		{
+			using dk::Prova; const dk::Partida& Lu = *Modo->Luta; const dk::Ficha& F = Lu.l[LadoProva]->cfg; const bool bTrans = !F.transforma.empty(); float x2 = 0; const float Col = X + 190;
+			auto Linha = [&](const TCHAR* S) { if (P) P->Texto(S, X, Y + 19, A); x2 = Col; };
+			auto Testa = [&](Prova Q, const TCHAR* S) { const int32 N = static_cast<int32>(Q); x2 += Miudo(80 + N, x2, S, UltimaProva == N, [this, Q] { Provar(Q); }) + 10; };
+			auto Escolhe = [&](int32 Id, int32& V, std::initializer_list<const TCHAR*> N) { int32 i = 0; for (const TCHAR* S : N) { x2 += Miudo(Id + i, x2, S, V == i, [this, &V, i] { V = i; dk::Partida& Q = *Modo->Luta; const dk::RivalTreino Era = Q.op.rival; UsarTreino(Q.op); if (Q.op.rival != Era) Q.mudarRival(Q.op.rival); }) + 10; i++; } Y += 48; };
+			Linha(TEXT("Quem ataca")); for (int32 i = 0; i < 2; i++) x2 += Miudo(100 + i, x2, FString(i ? TEXT("Rival: ") : TEXT("Você: ")) + DK::Texto(Lu.l[i]->cfg.nome), LadoProva == i, [this, i] { LadoProva = i; }) + 10; Y += 48;
+			Linha(TEXT("Ver a cena")); Testa(Prova::especial, TEXT("Ataque especial")); Testa(Prova::ultimate, bTrans ? TEXT("Ultimate normal") : TEXT("Ultimate")); if (bTrans) { Testa(Prova::ultimateTrans, TEXT("Ultimate transformado")); Testa(Prova::transformar, TEXT("Transformação")); } Y += 48;
+			Linha(TEXT("Começar com")); Testa(Prova::choque, TEXT("Clash de raios")); if (bTrans) { Testa(Prova::transformado, TEXT("Já transformado")); Testa(Prova::chamas, TEXT("Chamas Negras")); Testa(Prova::puxao, TEXT("Puxão")); } Y += 62;
+			Linha(TEXT("O rival")); Escolhe(110, Aj.TreinoRival, { TEXT("Fica parado"), TEXT("Só defende"), TEXT("Solta raios"), TEXT("Luta") });
+			Linha(TEXT("Rival no clash")); Escolhe(120, Aj.TreinoForca, { TEXT("Não aperta"), TEXT("Fraco"), TEXT("Normal"), TEXT("Forte") });
+			Linha(TEXT("Velocidade")); Escolhe(130, Aj.TreinoVel, { TEXT("Normal"), TEXT("Metade"), TEXT("Bem lenta") });
+			Linha(TEXT("Ki")); for (int32 i = 0; i < 2; i++) x2 += Miudo(140 + i, x2, i ? TEXT("Infinito") : TEXT("Gasta"), Aj.bKiInfinito == (i == 1), [this, i] { Aj.bKiInfinito = i == 1; Aj.Guardar(); Modo->Luta->op.kiInfinito = i == 1; }) + 10; Y += 38;
+		}
+		else if (bAbaCombos)
 		{
 			if (Modo->bPausado && Modo->Luta->op.dois) { float x2 = Rotulo(TEXT("Combos de:")); for (int32 i = 0; i < 2; i++) x2 += Miudo(12 + i, x2, FString::Printf(TEXT("J%d %s"), i + 1, *DK::Texto(Modo->Luta->l[i]->cfg.nome)), CombosDe == i, [this, i] { CombosDe = i; VerPad = PadDe[i] >= 0 ? 1 : 0; }) + 10; Y += 46; }
 			float x2 = Rotulo(TEXT("Mostrar botões de:")); x2 += Miudo(14, x2, TEXT("Teclado"), !VendoPad(), [this] { VerPad = 0; }) + 10; Miudo(15, x2, Marca2, VendoPad(), [this] { VerPad = 1; }); Y += 46; Y += Combos(P, X, Y) - 8;
