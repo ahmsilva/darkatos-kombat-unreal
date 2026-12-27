@@ -238,9 +238,9 @@ struct Corpo
 enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras };
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
-enum class Deu { nada, acertou, defendeu, desviou };
+enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
 
-struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0; int n = 0; }; // cava: quando tira mais um pouco das pedras
+struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras
 struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; };
 struct TrovaoE { uint64_t obj = 0; int fase = 0; V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
@@ -274,6 +274,8 @@ public:
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
 	/** no choque de socos: mais um golpe rápido, que não tira vida */
 	void trocar(int k);
+	/** para onde vai o que a percepção joga para o lado; vinha: a direção em que chegava */
+	V paraOLado(const V& vinha) const;
 	/** quem venceu o choque de socos solta o golpe final */
 	void rematar();
 	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
@@ -298,6 +300,7 @@ public:
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
 	std::string zona = "corpo"; int torce = 1; bool varre = false; double piso = 0, tVarou = -9, tEsmagado = -9; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
+	double tDesvio = 9; int ladoDesvio = 1; // percepção: há quanto tempo jogou um poder para o lado e para qual
 
 private:
 	void mirar(double dt, double rapidez = 14);
@@ -345,13 +348,18 @@ private:
 	void enfurecer();
 	bool aguentar(const Pancada& h, double dano, const V& p);
 	void sentir(const Pancada& h);
+	/** a percepção tira um poder do caminho: gasta ki, mostra e devolve a direção nova. Cada vez vai para um lado */
+	V desviar(const V& vinha, double custa, bool leve = false);
+	/** o raio deste lutador bateu na percepção do rival? Então dobra para o lado em vez de acertar */
+	bool dobrarFeixe(FeixeE& r, double dt, bool bateu, V& pt);
+	void cavarDobra(const FeixeE& r, double raio, double forca);
 	void voarLonge(double dt, const Comandos& it);
 	void limites();
 	void fx(Fx f, const V& p, double tam = 1, double outro = 0, const char* cor = nullptr, const V& ate = V());
 	void tremor(double k);
 };
 
-struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false, esfera = false, negro = false; uint64_t obj = 0; }; // negro: o fogo de quem está transformado
+struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false, esfera = false, negro = false, desviado = false; uint64_t obj = 0; }; // desviado: a percepção já o jogou para o lado e ele não acerta mais ninguém. // negro: o fogo de quem está transformado
 
 /** rival controlado pelo computador: devolve os mesmos comandos que um jogador daria */
 class Rival

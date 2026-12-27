@@ -560,7 +560,9 @@ void ADKLutador::Pose(float DtLuta)
 		FDKPose P = X.Pose(TEXT("defesa")); if (TGuarda < 0.38f) P = Seq(TEXT("bloqueio"), TGuarda); P.Rumo(X.Pose(AltGuarda > 0 ? TEXT("defesa_alta") : TEXT("defesa_baixa")), FMath::Abs(AltGuarda) * (TGuarda < 0.38f ? 0.6f : 1.f));
 		Poe(TEXT("defesa"), P, bGuardou ? 0.012f : 0.04f, bGuardou, 0.8f); break;
 	}
-	case Est::percepcao: { FDKPose P = X.Pose(TEXT("percepcao")); P[QuadrilX] += FMath::Sin(Relogio * 1.7f) * 5.f; P[QuadrilLado] += FMath::Sin(Relogio * 1.7f + 0.5f) * 3.f; P[TroncoGira] += FMath::Sin(Relogio * 1.1f) * 7.f; P[TroncoLado] -= FMath::Sin(Relogio * 1.7f) * 5.f; Poe(TEXT("percepcao"), P, 0.07f, false, 1.4f); break; }
+	case Est::percepcao: { FDKPose P = X.Pose(TEXT("percepcao")); P[QuadrilX] += FMath::Sin(Relogio * 1.7f) * 5.f; P[QuadrilLado] += FMath::Sin(Relogio * 1.7f + 0.5f) * 3.f; P[TroncoGira] += FMath::Sin(Relogio * 1.1f) * 7.f; P[TroncoLado] -= FMath::Sin(Relogio * 1.7f) * 5.f;
+		if (const float K = FMath::Exp(-FMath::Max(0.f, static_cast<float>(L->tDesvio) - 0.08f) * 7.f); K > 0.02f) { const int32 B = L->ladoDesvio > 0 ? PorLado : 0; P[BracoFrente + B] += 48.f * K; P[BracoAbre + B] += 46.f * K; P[Cotovelo + B] -= 8.f * K; } // o braço varre o poder para fora
+		Poe(TEXT("percepcao"), P, 0.07f, false, 1.4f); break; }
 	case Est::ki: if (!L->cfg.usaKi) // sem ki: um joelho e o punho no chão, a cabeça sobe com a barra; no ar, peito aberto e punhos fechados
 	{
 		const float Cheio = FMath::Clamp(static_cast<float>(L->ki / L->jogo.R.ki), 0.f, 1.f), Ergue = FMath::SmoothStep(0.f, 1.f, Cheio) * FMath::SmoothStep(0.3f, 1.f, static_cast<float>(T)); FDKPose P = X.Pose(bAr ? TEXT("concentra_ar") : TEXT("concentra_chao"));
@@ -1118,6 +1120,10 @@ void ADKLutador::Raio(float DtLuta)
 	const V3 Fim = Metros(DK::Lugar(R->orig)) + Dir * FMath::Max(Comp, 1.f); const float Sorteio = L->lado * 0.37f;
 	if (L->cfg.olhos) FeixeDosOlhos(Fim, Comp, Larg, Tempo);
 	else { const V3 D = Fim - Meio; Efeitos->Raio(Meio, Comp > 0 ? D : Dir, Comp > 0 ? D.Size() : 0.f, Larg, Tempo, Cor, Sorteio); }
+	if (R->refletiu && Comp > 0) // a percepção do rival dobra o raio para o lado
+	{
+		const V3 De = Metros(DK::Lugar(R->origR)); Efeitos->Raio(De, V3(DK::Dir(R->dirR)), R->compR, Larg * (L->cfg.olhos ? 0.16f : 0.9f), Tempo, Cor, Sorteio + 0.21f); if (DtLuta > 0.f) Efeitos->Brilho(De, V3::ZeroVector, FLinearColor::White, L->laser ? 0.7f : 1.8f, 0.07f);
+	}
 	if (L->laser && R->solo && Comp > 0) for (int32 i = Vezes(1.f / 6.f, DtLuta); i > 0; i--) Efeitos->Pedra(Fim, 1, 0.5f, 6.f);
 }
 
