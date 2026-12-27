@@ -29,8 +29,8 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Investida (some e ataca) | J + Shift juntos | X + A juntos |
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
-| Transformação do Boris (Olho da Tempestade), com os 5 losangos cheios e sem estar apanhando | F | apertar o analógico direito |
-| Transformado: Puxão, que traz o rival até a mão | O | RT + X |
+| Transformação do Boris (Olho da Tempestade), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |
+| Transformado: Puxão (1 losango), que traz o rival até a mão | O | RT + X |
 | Transformado: Chamas Negras, que queimam aos poucos | I | RT + Y |
 | Pular a cena da transformação | L | RB |
 | Olhar em volta | – | Analógico direito |

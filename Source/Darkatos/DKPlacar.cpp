@@ -71,7 +71,7 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	/* habilidades */
 	for (int32 k = 0; k < int32(R.habMax); k++)
 	{
-		const bool bT = Q.transformado(); const float n = FMath::Clamp((bT ? float(Q.tTrans / R.transDur * R.habMax) : float(Q.hab)) - k, 0.f, 1.f), Xh = X(92 + 22 * k, 15), Yh = 93; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bT ? "#a06bff" : "#ffd21f");
+		const bool bT = Q.transformado(); const float n = FMath::Clamp(float(Q.hab) - k, 0.f, 1.f), Xh = X(92 + 22 * k, 15), Yh = 93; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bT ? "#a06bff" : "#ffd21f");
 		P.Roda(45, Xh + 7.5f, Yh + 7.5f); P.Ret(Xh, Yh, 15, 15, Tinta); P.Ret(Xh + 2, Yh + 2, 11, 11, b ? bT ? FDKCor("#c9b3ff") : Sol : Vazio); if (!b && n > 0.f) P.Ret(Xh + 2, Yh + 2, 11 * n, 11, bT ? "#a06bff" : "#ffb02e"); P.Volta();
 	}
 	float De = 92 + 22 * int32(R.habMax) - 7 + 15; const float Ym = 100.5f;
@@ -104,8 +104,8 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	using FPar = TPair<FString, FString>; TArray<FPar> T;
 	if (bPad) T = { FPar(TEXT("X"), TEXT("soco")), FPar(TEXT("B"), TEXT("chute")), FPar(TEXT("Y"), TEXT("ki")), FPar(TEXT("A"), TEXT("passo")), FPar(D, TEXT("defesa")), FPar(TEXT("L3"), TEXT("percepção")), FPar(G, TEXT("carregar")), FPar(G + TEXT("+Y"), TEXT("raio")), FPar(G + TEXT("+X"), Hab), FPar(TEXT("X+A"), TEXT("investida")), FPar(G + TEXT("+B"), TEXT("ESPECIAL")), FPar(TEXT("⧉"), TEXT("recomeça")) };
 	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("R"), TEXT("recomeça")) };
-	if (!F.transforma.empty()) T.Insert(FPar(bPad ? TEXT("R3") : TEXT("F"), TEXT("transformação (5 losangos)")), T.Num() - 1);
-	if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = TEXT("chamas negras"); else if (X.Value == Hab) X.Value = TEXT("puxão"); }
+	if (!F.transforma.empty()) T.Insert(FPar(bPad ? TEXT("R3") : TEXT("F"), TEXT("transformação (3 losangos)")), T.Num() - 1);
+	if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = TEXT("chamas negras"); else if (X.Value == Hab) X.Value = TEXT("puxão (1 losango)"); }
 	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }
 	FDKLetra A = Letra(EDKFonte::BarlowForte, 20, Sol, 0), B = Letra(EDKFonte::Barlow, 20, Branco, 0); A.Halo = B.Halo = 6; A.SombraY = B.SombraY = 2; A.CorHalo = B.CorHalo = A.CorSombra = B.CorSombra = Tinta;
 	auto Um = [&](FDKPincel* Q, const FPar& X, float x, float Y) { const float W = bPad ? DKBotoes::Frase(Q, X.Key, x + 15, Y, A, bPS) : Q ? Q->Texto(X.Key, x + 15, Y, A) : P.Mede(X.Key, A); if (Q) Q->Texto(X.Value, x + 20 + W, Y, B); return 20 + W + P.Mede(X.Value, B); };

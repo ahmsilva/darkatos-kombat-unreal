@@ -592,22 +592,22 @@ void ADKLutador::Queimando(float DtLuta)
 	static const FName Lugares[] = { "Hips", "Spine1", "Spine2", "Spine2", "Neck", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg" }; ADKEfeitos& Fx = *Efeitos;
 	const float F = FMath::Min(1.f, Resta / 1.2f), Alt = L->cfg.altura; const V3 Pes = Metros(GetActorLocation()), Vai(DK::Dir(L->vel)), Meio = Pes + V3(0, 0, Alt * 0.55f), Olhar = (V3(DK::Dir(L->jogo.camera)) - Meio).GetSafeNormal();
 	const V3 Leva = Vai * 0.55f; // o fogo acompanha o corpo e fica um pouco para trás
-	for (int32 i = Vezes(1.05f * F, DtLuta); i > 0; i--) // no corpo: metade na frente, metade por trás, e o corpo aparece no meio
+	for (int32 i = Vezes(0.95f * F, DtLuta); i > 0; i--) // no corpo: metade na frente, metade por trás, e o corpo aparece no meio
 	{
-		const V3 P = Metros(Osso(Lugares[FMath::RandHelper(UE_ARRAY_COUNT(Lugares))])); Fx.Negra(P + Solto() * 0.1f + Olhar * (FMath::RandBool() ? 0.24f : -0.2f) - V3(0, 0, 0.16f), Leva + V3(Ale(-0.25f, 0.25f), Ale(-0.25f, 0.25f), Ale(0.7f, 1.5f)), Ale(0.34f, 0.66f), Ale(0.34f, 0.6f), Ale(0.7f, 1.2f));
+		const V3 P = Metros(Osso(Lugares[FMath::RandHelper(UE_ARRAY_COUNT(Lugares))])); Fx.Negra(P + Solto() * 0.1f + Olhar * (FMath::RandBool() ? 0.24f : -0.2f) - V3(0, 0, 0.16f), Leva + V3(Ale(-0.25f, 0.25f), Ale(-0.25f, 0.25f), Ale(0.8f, 1.7f)), Ale(0.5f, 0.92f), Ale(0.5f, 0.85f), Ale(0.7f, 1.2f));
 	}
 	if (L->pos.y < 0.4) for (int32 i = Vezes(0.34f * F, DtLuta); i > 0; i--) // no chão em volta: por onde ele anda fica uma trilha acesa
 	{
-		const float A = Ale(0, UE_TWO_PI), R = Ale(0.15f, 0.95f); Fx.Negra(Pes + V3(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.02f), V3(0, 0, Ale(0.15f, 0.4f)), Ale(0.26f, 0.55f), Ale(0.7f, 1.3f));
+		const float A = Ale(0, UE_TWO_PI), R = Ale(0.15f, 0.95f); Fx.Negra(Pes + V3(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.02f), V3(0, 0, Ale(0.15f, 0.4f)), Ale(0.36f, 0.75f), Ale(1.f, 1.8f));
 	}
-	for (int32 i = Vezes(0.1f * F, DtLuta); i > 0; i--) { ADKEfeitos::FPontoOp O; O.Cresce = 2.2f; O.Alfa = 0.3f; O.Freio = 0.6f; O.Turb = 0.6f; Fx.Poeira(Meio + V3(0, 0, Alt * 0.5f) + Solto() * 0.2f, Leva * 0.5f + V3(0, 0, Ale(1.4f, 2.4f)), FLinearColor(0.012f, 0.01f, 0.016f), Ale(0.5f, 0.9f), Ale(0.9f, 1.5f), O); } // fumaça
-	for (int32 i = Vezes(0.3f * F, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp O; O.Vida = Ale(0.5f, 1.1f); O.Larg = 0.007f; O.G = -2.2f; O.Brilho = 5.f; Fx.Fagulha(Meio + Solto() * 0.45f, Leva + V3(Ale(-0.8f, 0.8f), Ale(-0.8f, 0.8f), Ale(1.f, 2.6f)), FLinearColor(0.9f, 0.02f, 0.05f), O); } // brasas vermelhas que sobem
-	Fx.Luz(Meio + Olhar * 0.7f, V3(0.75f, 0.06f, 0.2f), 5.f * F * (0.8f + 0.2f * FMath::Sin(Relogio * 23.f) * FMath::Sin(Relogio * 9.f)), 4.f);
+	for (int32 i = Vezes(0.1f * F, DtLuta); i > 0; i--) { ADKEfeitos::FPontoOp O; O.Cresce = 2.2f; O.Alfa = 0.4f; O.Freio = 0.6f; O.Turb = 0.6f; Fx.Poeira(Meio + V3(0, 0, Alt * 0.5f) + Solto() * 0.2f, Leva * 0.5f + V3(0, 0, Ale(1.4f, 2.4f)), FLinearColor(0.008f, 0.008f, 0.01f), Ale(0.5f, 0.9f), Ale(0.9f, 1.5f), O); } // fumaça
+	for (int32 i = Vezes(0.1f * F, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp O; O.Vida = Ale(0.5f, 1.1f); O.Larg = 0.007f; O.G = -2.2f; O.Brilho = 5.f; Fx.Fagulha(Meio + Solto() * 0.45f, Leva + V3(Ale(-0.8f, 0.8f), Ale(-0.8f, 0.8f), Ale(1.f, 2.6f)), FLinearColor(0.9f, 0.09f, 0.02f), O); } // poucas brasas que sobem
+	Fx.Luz(Meio + Olhar * 0.7f, V3(0.8f, 0.16f, 0.06f), 1.6f * F * (0.8f + 0.2f * FMath::Sin(Relogio * 23.f) * FMath::Sin(Relogio * 9.f)), 4.f);
 	if (bPegou) // acende de uma vez, dos pés à cabeça, e a chama corre pelo chão
 	{
 		for (int32 i = 0; i < 16; i++) { const float A = i * UE_TWO_PI / 16 + Ale(-0.15f, 0.15f), R = Ale(0.35f, 0.6f); const V3 D(FMath::Cos(A), FMath::Sin(A), 0); Fx.Negra(Pes + D * R + V3(0, 0, Alt * Ale(0.f, 0.55f)), Leva + D * Ale(0.6f, 1.8f) + V3(0, 0, Ale(1.6f, 3.2f)), Ale(0.7f, 1.25f), Ale(0.45f, 0.75f), 1.4f, Ale(0.f, 0.1f)); }
 		if (L->pos.y < 1.0) for (int32 i = 0; i < 14; i++) { const float A = Ale(0, UE_TWO_PI), R = Ale(0.8f, 2.3f); Fx.Negra(Pes + V3(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.02f), V3(0, 0, Ale(0.2f, 0.5f)), Ale(0.4f, 0.85f), Ale(0.8f, 1.5f), 1.f, R * 0.07f); }
-		Fx.Sugar(Meio, 2.2f); Fx.Pisca(Meio, FLinearColor(1.f, 0.05f, 0.15f), 45.f, 9.f, 0.35f);
+		Fx.Sugar(Meio, 2.2f); Fx.Pisca(Meio, FLinearColor(1.f, 0.2f, 0.08f), 16.f, 7.f, 0.25f);
 	}
 }
 
@@ -632,7 +632,7 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 	if (MatOlho) { MatOlho->SetScalarParameterValue("Poder", PoderOlho); MatOlho->SetScalarParameterValue("Sangue", Sangue); }
 	if (bCena) return; // de perto, só o rosto
 	if (L->estado == Est::cine || C) return; // nas cenas só os olhos continuam acesos
-	static const FLinearColor Lilas = DK::Cor("#c9b3ff"), Raio = DK::Cor("#8f5cff"), Rubro = DK::Cor("#ff2338"), Ar(0.62f, 0.56f, 0.8f), Vapor(0.8f, 0.8f, 0.88f); const float Alt = L->cfg.altura; const V3 Meio = Pes + V3(0, 0, Alt * 0.55f);
+	static const FLinearColor Lilas = DK::Cor("#c9b3ff"), Raio = DK::Cor("#8f5cff"), Rubro = DK::Cor("#ff2338"), Ar(0.62f, 0.56f, 0.8f); const float Alt = L->cfg.altura; const V3 Meio = Pes + V3(0, 0, Alt * 0.55f);
 	if (PoderOlho > 0.05f) // de longe o desenho do olho some: um ponto de luz o marca, pequeno de perto para não cobrir os anéis
 	{
 		for (int32 l : { 1, -1 }) { const V3 O = Metros(Olho(l)), D = V3(DK::Dir(L->jogo.camera)) - O; const float Longe = D.Size(); if (Longe > 2.f) Fx.Ponto(O + D * (0.06f / Longe), l > 0 ? Rubro : Raio, 0.07f * FMath::Min(PoderOlho, 1.6f) * FMath::Clamp((Longe - 2.f) / 6.f, 0.f, 1.f)); }
@@ -659,7 +659,6 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 		if (!L->noAr()) Fx.Levitar(L->lado, Pes, (L->dashing ? 0.f : 0.3f) * F, DtLuta);
 		if (const V3 V(DK::Dir(L->vel)); L->dashing && V.Size() > 12.f) for (int32 i = Vezes(0.7f, DtLuta); i > 0; i--) { const V3 S = Solto() * 0.35f; Fx.Relampago(Meio + S, Meio + S * 1.6f - V * Ale(0.05f, 0.11f), Raio, Ale(0.02f, 0.045f), Ale(0.12f, 0.22f), 0.09f); } // rastro
 	}
-	else if (L->cansaco > 0) for (int32 i = Vezes(0.35f, DtLuta); i > 0; i--) { ADKEfeitos::FPontoOp O; O.Alfa = 0.22f; O.Cresce = 1.5f; Fx.Poeira(Meio + V3(Ale(-0.25f, 0.25f), Ale(-0.25f, 0.25f), Ale(-0.2f, 0.6f)), V3(0, 0, Ale(0.5f, 1.1f)), Vapor, Ale(0.12f, 0.25f), Ale(0.5f, 0.9f), O); }
 }
 
 void ADKLutador::CalorDosOlhos(float DtLuta)
