@@ -1,5 +1,6 @@
 // Tradução da simulação de src/main.js: rounds, relógio, tiros, disputa de raios e nocaute.
 #include "Cena.h"
+#include "Rocha.h"
 #include <random>
 
 namespace dk
@@ -21,7 +22,7 @@ void Partida::comecar()
 void Partida::iniciarRound()
 {
 	const bool segue = round > 1 || empate; const auto sa = a.stats; const auto sb = b.stats;
-	pedras = D.pedras; projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
+	pedras = D.pedras; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
 	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
@@ -126,10 +127,53 @@ void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, dou
 }
 Pedra* Partida::pedraEm(const V& p, double folga)
 {
-	for (Pedra& q : pedras) if (q.viva && p.y < q.h && (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z) < (q.r + folga) * (q.r + folga)) return &q;
+	for (Pedra& q : pedras)
+	{
+		if (!q.viva || p.y >= q.h) continue; const double d2 = (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z), alcance = (q.rocha ? q.forma->rmax : q.r) + folga; if (d2 >= alcance * alcance) continue;
+		if (!q.rocha) return &q;
+		for (const double y : { 0.3, 0.9, 1.5 }) if (q.rocha->campo(V(p.x - q.x, p.y + y, p.z - q.z)) > -folga) return &q; // já levou golpe: vale o que sobrou dela, na altura do corpo
+	}
 	return nullptr;
 }
-void Partida::quebrar(Pedra& p) { p.viva = false; tremor = std::fmax(tremor, 0.6); saida.efeito(Fx::Quebrar, { p.x, p.h * 0.5, p.z }, {}, "#a98663", p.r, p.h); }
+double Partida::fundoNaPedra(const Pedra& q, const V& p) const
+{
+	const V l(p.x - q.x, p.y, p.z - q.z); if (q.rocha) return q.rocha->campo(l); if (q.forma) return q.forma->campo(l); return std::fmin(q.r - hipo(l.x, l.z), q.h - p.y);
+}
+Pedra* Partida::pedraNoTiro(const V& p) { for (Pedra& q : pedras) if (q.viva && hipo(p.x - q.x, p.z - q.z) < q.r * 1.7 + 0.5 && fundoNaPedra(q, p) > 0) return &q; return nullptr; }
+void Partida::ferir(Pedra& q, const V& a_, const V& b_, double raio, double calor, double forca, const V& impulso, const std::string& cor)
+{
+	if (!q.viva) return; if (!q.forma) { quebrar(q); saida.tocar("explosao"); return; }
+	if (!q.rocha) q.rocha = std::make_shared<Rocha>(*q.forma);
+	const V pe(q.x, 0, q.z); const double saiu = q.rocha->cavar(a_ - pe, b_ - pe, raio, calor); if (saiu < 0.01) return; q.rocha->cor = cor;
+	// a boca do golpe: o ponto da linha onde a pedra começa
+	V boca = a_; for (int i = 0; i <= 40; i++) { boca = a_ + (b_ - a_) * (i / 40.0); if (q.forma->campo(boca - pe) > -0.3) break; }
+	const double g = std::fmin(1.0, std::cbrt(saiu) / 2.5); V volta = impulso; volta.normaliza(); saida.lascas(boca, 2 + static_cast<int>(16 * g), 0.25 + raio * 0.5, 4 + 7 * g);
+	for (int i = 0, n = 1 + static_cast<int>(4 * g); i < n; i++) saida.poeira(boca, V(ale() * 2 - 1, ale() * 1.2, ale() * 2 - 1) * (1 + 2 * g) - volta * (1.5 + 2 * g), i % 2 ? "#a98663" : "#8d6b4d", 0.5 + raio * (0.6 + 0.6 * ale()), 0.8 + 0.8 * g, 1.6, 0.6);
+	tremor = std::fmax(tremor, 0.12 + 0.35 * g); derrubar(q, q.rocha->romper(0.55 + 0.17 * forca), impulso, boca);
+	if (q.rocha->volume() < 1.2) { q.viva = false; derrubar(q, q.rocha->despedacar(-0.5, 2), impulso, boca); } // só sobrou um toco
+}
+/** o que se soltou vai para a imagem; a pedra fica com a altura que sobrou */
+void Partida::derrubar(Pedra& q, std::vector<CacoPedra>&& cacos, const V& impulso, const V& onde)
+{
+	if (cacos.empty()) return; double total = 0; const V pe(q.x, 0, q.z);
+	for (CacoPedra& c : cacos)
+	{
+		total += c.volume; V fora = c.meio + pe - onde; fora.normaliza(); const double leve = 1 / (1 + std::cbrt(c.volume) * 0.45); // o pequeno voa, o grande só tomba
+		Queda k; k.pe = pe; k.de = q.rocha; k.cor = q.rocha->cor; k.vel = (impulso + fora * (impulso.tam() * 0.5 + 1.5)) * leve; k.vel.y += (1 + ale() * 2) * leve; k.caco = std::make_shared<CacoPedra>(std::move(c)); if (quedas.size() < 64) quedas.push_back(std::move(k));
+	}
+	q.h = std::fmin(q.h, q.rocha->altura()); if (total < 2) return;
+	const double g = std::fmin(1.0, std::cbrt(total) / 6); saida.tocar("explosao"); tremor = std::fmax(tremor, 0.35 + 0.5 * g); const V meio(q.x, q.h, q.z); saida.lascas(meio, 8 + static_cast<int>(16 * g), q.r * 0.7, 5);
+	for (int i = 0; i < 8; i++) { const double an = i * 0.785; saida.poeira(meio + V(std::cos(an), 0, std::sin(an)) * (q.r * 0.8), V(std::cos(an) * 2.5, ale() * 1.5 - 0.5, std::sin(an) * 2.5), i % 2 ? "#a98663" : "#8d6b4d", q.r * (0.5 + 0.4 * ale()), 1.4 + ale(), 1.4, 0.7); }
+}
+void Partida::varar(Pedra& q, const V& p, const V& dir, double raio, double vel)
+{
+	V d(dir.x, dir.y * 0.4, dir.z); d.normaliza(); const V m = p + V(0, 0.9, 0); ferir(q, m, m + d * ((q.forma ? q.forma->rmax : q.r) * 2 + 1), raio, 0, 0.8, d * (vel * 0.35), "#ffffff");
+}
+void Partida::quebrar(Pedra& p)
+{
+	const double h = p.h; if (p.forma && p.viva) { if (!p.rocha) p.rocha = std::make_shared<Rocha>(*p.forma); derrubar(p, p.rocha->despedacar(0, 8), V(), V(p.x, 0, p.z)); }
+	p.viva = false; tremor = std::fmax(tremor, 0.6); saida.efeito(Fx::Quebrar, { p.x, h * 0.5, p.z }, {}, "#a98663", p.r, h);
+}
 void Partida::dentro(V& p, double r) const { if (r <= 0) r = R.raioArena; const double h = hipo(p.x, p.z); if (h > r) { p.x *= r / h; p.z *= r / h; } }
 // um combo da lista terminou: mostra o nome
 void Partida::combo(Lutador* q, const std::string& n) { if (n.empty()) return; saida.aviso(q->lado, maiusculas(n) + "!"); q->ki = std::fmin(R.ki, q->ki + 3); }
@@ -170,6 +214,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 
 void Partida::simular(double dt)
 {
+	for (Pedra& q : pedras) if (q.rocha) q.rocha->passo(dt);
 	t += dt; tFase += dt; if (treino && prova != Prova::nada && fase == Fase::intro && tFase > 0.12) iniciarProva(); // antes disso a imagem ainda está limpando a arena
 	if (fase == Fase::intro) conversar();
 	if (fase == Fase::intro && !anunciou && tFase >= introFim - anuncio)
@@ -218,7 +263,9 @@ void Partida::simular(double dt)
 				if (p.bola) { h.dano = R.bolaDano * (0.6 + p.bola * 0.6) * p.de->cfg.energia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = (p.dano >= 0 ? p.dano : R.rajadaDano) * p.de->cfg.energia; h.tipo = Tipo::rajada; }
 				const Deu r = o.receber(h); if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); }
 			}
-			else if (p.pos.y < 0.1 || pedraEm(p.pos, 0)) { if (p.bola) estoura(); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
+			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1) { if (p.bola) estoura();
+				if (rocha) { V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, cor); else ferir(*rocha, pe, pe + d * 0.2, (p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, cor); } // o ki comum tira uma lasca; a bola, um rombo
+				 saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
 				if (const V d = o.meio() - p.pos; p.esfera && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.dano = R.bolaDano * p.bola * 0.45 * p.de->cfg.energia; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
 		}
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;

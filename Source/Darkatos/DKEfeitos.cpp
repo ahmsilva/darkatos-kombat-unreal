@@ -496,7 +496,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Quebrar: // Lugar = meio da pedra, Tam = raio, Outro = altura
 	{
 		static const FLinearColor Claro = Hex("#a98663"), Escuro = Hex("#8d6b4d");
-		Detritos(V3(P.X, P.Y, Outro * 0.35f), V3(P.X, P.Y, Outro * 0.35f), Escuro, FMath::Clamp(Tam * 0.7f, 0.3f, 2.f), FMath::Clamp(FMath::RoundToInt32(Outro * 0.6f), 2, 6)); // os pedaços maiores
+		// os pedaços maiores são da própria pedra e caem em DKPedras
 		for (float z = 0.8f; z < Outro; z += 1.7f)
 		{
 			Pedra(V3(P.X, P.Y, z), 8, Tam * 0.8f, 5 + z * 0.45f); FPontoOp O; O.Cresce = 1.3f; O.Alfa = 0.75f; O.Freio = 1.6f;

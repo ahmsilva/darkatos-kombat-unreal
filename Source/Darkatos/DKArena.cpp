@@ -110,20 +110,22 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
 {
 	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco; for (const FVista& V : Vistas) if (V.PC) V.PC->HiddenPrimitiveComponents.Reset();
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
+	Trocas.SetNum(Pedras.Num());
 	for (int32 i = 0; i < Pedras.Num(); i++)
 	{
-		const dk::Pedra& Q = P.pedras[i]; bool bVe = Q.viva;
+		UPrimitiveComponent* const T2 = Trocas[i]; const dk::Pedra& Q = P.pedras[i]; bool bVe = Q.viva;
 		if (bVe)
 		{
 			const FVector2D M(Q.x * 100, Q.z * 100); bVe = !(P.cena && P.cena->tampa(Q));
 			for (const FVista& V : Vistas) // o que fica entre a câmera e o lutador some; na tela dividida, só na metade dele
 			{
 				const FVector2D C(V.Camera), D = FVector2D(V.Foco) - C; const double T = FMath::Clamp(FVector2D::DotProduct(M - C, D) / FMath::Max(D.SizeSquared(), 1.0), 0.0, 1.0);
-				if (FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(V.Camera.Z, V.Foco.Z, T) < Q.h * 100 + 80) { if (bDuas && V.PC) V.PC->HiddenPrimitiveComponents.Add(Pedras[i]); else bVe = false; }
+				if (FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(V.Camera.Z, V.Foco.Z, T) < Q.h * 100 + 80) { if (bDuas && V.PC) V.PC->HiddenPrimitiveComponents.Add(T2 ? T2 : static_cast<UPrimitiveComponent*>(Pedras[i])); else bVe = false; }
 			}
 			if (const FVector L = Pedras[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) Pedras[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
 		}
-		if (Pedras[i]->IsVisible() != bVe) Pedras[i]->SetVisibility(bVe);
+		if (Pedras[i]->IsVisible() != (bVe && !T2)) Pedras[i]->SetVisibility(bVe && !T2);
+		if (T2 && T2->IsVisible() != bVe) T2->SetVisibility(bVe);
 	}
 }
 

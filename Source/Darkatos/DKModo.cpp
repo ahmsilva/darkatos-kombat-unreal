@@ -8,6 +8,7 @@
 #include "DKLutador.h"
 #include "DKMedir.h"
 #include "DKPalco.h"
+#include "DKPedras.h"
 #include "DKPincel.h"
 #include "DKPonte.h"
 #include "DKQualidade.h"
@@ -105,6 +106,7 @@ void ADKModo::StartPlay()
 	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>(); Efeitos->Arena = Arena;
 	Cena = GetWorld()->SpawnActor<ADKCena>(); Cena->Efeitos = Efeitos;
 	Ruina = GetWorld()->SpawnActor<ADKRuina>(); Ruina->Preparar(Arena); Cena->Faltando += Ruina->Faltando; Efeitos->Piso = [R = TWeakObjectPtr<ADKRuina>(Ruina)](float X, float Y) { const ADKRuina* Q = R.Get(); return Q ? Q->Piso(X, Y) : 0.f; }; // pedras e fagulhas caem dentro do buraco
+	Pedras = GetWorld()->SpawnActor<ADKPedras>(); Pedras->Arena = Arena; Pedras->Efeitos = Efeitos; Pedras->Som = Som;
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
 	for (TObjectPtr<ACameraActor>& O : Olhos) { O = GetWorld()->SpawnActor<ACameraActor>(); O->GetCameraComponent()->SetConstraintAspectRatio(false); }
@@ -146,7 +148,7 @@ void ADKModo::Comecar()
 
 void ADKModo::Montar(const dk::Opcoes& Op)
 {
-	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
+	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Pedras->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
 	Luta = MakeShared<dk::Partida>(*DK::Dados(), Op, Jogador->Corpo(), Rival->Corpo(), *Liga, false);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) ADKBoneco::EnsombrarLutador(Q, Q->Malha, !Q->L->cfg.sombra.empty());
@@ -225,7 +227,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	const double Antes = Luta->gelo;
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) Luta->quadro(Dt);
-	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); } }
+	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Pedras->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); } }
 	if (Dt > 0.f && Luta->gelo > FMath::Max(Antes, 0.0) + 0.02) for (int32 i = 0; i < 2; i++) // o impacto vibra no controle de quem bateu e, mais forte, no de quem apanhou
 	{
 		if (Luta->op.demo || (i == 1 && !Luta->op.dois)) continue;
@@ -256,6 +258,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Atualizar(DtFx);
 	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->estado == dk::Est::transformando ? 1.f : Q->transformado() ? 0.5f : 0.f);
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
+	Pedras->Mostrar(*Luta, DtFx); if (!bPronto) Pedras->Aquecer(C0.Lugar, C0.Giro.Vector());
 	Arena->Luz(Luta->cena.get(), Breu); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N)); Som->Reger(*this); Som->Tick(Real);
 	if (Telas) Telas->Placar.Passo(*this, bPausado ? 0.f : Dt);
 }

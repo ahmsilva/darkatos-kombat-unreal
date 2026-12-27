@@ -1,5 +1,6 @@
 // Tradução de src/lutador.js: movimento, golpes, energia e defesa. As contas seguem a ordem do original de propósito.
 #include "Regras.h"
+#include "Rocha.h"
 
 namespace dk
 {
@@ -485,7 +486,7 @@ void Lutador::atualizarPuxao(double dt)
 	if (puxando && o.estado != Est::atingido) puxando = false; // escapou no caminho
 	if (puxando)
 	{
-		o.vel = d3; o.vel *= -R.puxaVel; if (Pedra* p = jogo.pedraEm(o.pos, 0.55)) { jogo.quebrar(*p); jogo.saida.tocar("explosao"); }
+		o.vel = d3; o.vel *= -R.puxaVel; if (Pedra* p = jogo.pedraEm(o.pos, 0.55)) { jogo.varar(*p, o.pos, -d3, 1.35, R.puxaVel); if (jogo.t - o.tVarou > 0.5) jogo.saida.tocar("explosao"); o.tVarou = jogo.t; }
 		if (dist < 1.8)
 		{
 			puxando = false; o.vel = V(); Pancada h; h.dano = R.puxaDano * cfg.forca; h.dir = d3; h.de = this; o.receber(h);
@@ -627,12 +628,16 @@ bool Lutador::tracarRaio(FeixeE& r, double dt, V& pt)
 	if (proj > 0 && longe < 1.35 && proj < max && alvo->estado != Est::caido) { max = proj; bateu = true; }
 	if (chao < max) { max = chao; bateu = false; r.solo = true; } else r.solo = false;
 	r.comp = std::fmax(0.5, max);
-	for (Pedra& p : jogo.pedras)
+	if ((r.cava -= dt) <= 0) for (Pedra& p : jogo.pedras)
 	{
-		if (!p.viva) continue;
+		r.cava = 0.09; if (!p.viva) continue;
 		double h = hipo(r.dir.x, r.dir.z); if (h == 0) h = 1;
 		const double s = ((p.x - r.orig.x) * r.dir.x + (p.z - r.orig.z) * r.dir.z) / (h * h);
-		if (s > 0 && s < r.comp && hipo(r.orig.x + r.dir.x * s - p.x, r.orig.z + r.dir.z * s - p.z) < p.r + 0.5 && r.orig.y + r.dir.y * s < p.h + 0.5) { jogo.quebrar(p); jogo.saida.tocar("explosao"); }
+		if (s > 0 && s < r.comp && hipo(r.orig.x + r.dir.x * s - p.x, r.orig.z + r.dir.z * s - p.z) < (p.forma ? p.forma->rmax : p.r) + 1.5 && r.orig.y + r.dir.y * s < p.h + 2) // a largura aqui é folgada; quem decide o que sai é o volume da pedra
+		{
+			const bool fino = &r == laser.get(); const double meia = (p.forma ? p.forma->rmax : p.r) / std::fmax(0.25, h) + 1, raio = fino ? 0.36 : (1.15 + 0.75 * std::fmin(1.0, r.t / std::fmax(0.1, r.dur))) * cfg.energia; // segurar o raio alarga o rasgo
+			V de = r.orig, ate = r.orig; de.soma(r.dir, std::fmax(0.0, s - meia)); ate.soma(r.dir, std::fmin(r.comp, s + meia)); const bool nova = !p.rocha; jogo.ferir(p, de, ate, raio, 1, fino ? 0.2 : 1, r.dir * (fino ? 2 : 9), cfg.corRaio); if (nova && p.rocha) jogo.saida.tocar(fino ? "punho_forte" : "explosao");
+		}
 	}
 	pt = r.orig; pt.soma(r.dir, r.comp); return bateu;
 }
@@ -731,7 +736,7 @@ void Lutador::atualizarArrasto(double dt)
 		const V rosto = o.pos + dir * 0.7;
 		if (passou(0.05)) { fx(Fx::Po, rosto, 1.3); fx(Fx::Pedra, rosto, 0.7, 3); }
 		if (passou(0.1)) { fx(Fx::Marca, rosto, 1.3); jogo.saida.tocar("voo"); }
-		if (Pedra* q = jogo.pedraEm(o.pos + dir * 1.1, 0.6)) { jogo.quebrar(*q); jogo.saida.tocar("explosao"); jogo.congelar(0.05); o.vida = std::fmax(1.0, o.vida - 20 * multDano); }
+		if (Pedra* q = jogo.pedraEm(o.pos + dir * 1.1, 0.6)) { jogo.varar(*q, o.pos, dir, 1.7, 26); if (jogo.t - o.tVarou > 0.5) { jogo.saida.tocar("explosao"); jogo.congelar(0.05); o.vida = std::fmax(1.0, o.vida - 20 * multDano); } o.tVarou = jogo.t; }
 		if (nBate < 3 && arrasto > 0.1 + nBate * 0.2)
 		{
 			nBate++; const double d = R.arrastaSoco * cfg.forca * multDano * (furioso ? R.furiaDano : 1); o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
@@ -846,7 +851,11 @@ void Lutador::voarLonge(double dt, const Comandos& it)
 {
 	vel.y -= 9 * dt; vel *= expo(-dt * 0.75); const double v = vel.tam();
 	Pedra* p = jogo.pedraEm(pos, 0.5);
-	if (p && v > 12) { jogo.quebrar(*p); jogo.saida.tocar("explosao"); if (!derrotado()) { vida = std::fmax(1.0, vida - 35); tCombo = 1.1; } vel *= 0.55; jogo.congelar(0.05); }
+	if (p && v > 12) // o corpo abre o próprio caminho e sai do outro lado; machuca uma vez por pedra
+	{
+		V d = vel; d.normaliza(); jogo.varar(*p, pos, d, 1.4, v); if (jogo.t - tVarou > 0.5) { jogo.saida.tocar("explosao"); if (!derrotado()) { vida = std::fmax(1.0, vida - 35); tCombo = 1.1; } vel *= 0.55; jogo.congelar(0.05); }
+		tVarou = jogo.t;
+	}
 	if (pos.y <= 0.02 && vel.y < 0 && t > 0.05)
 	{
 		if (!quicou && v > 13) { quicou = true; vel.y = std::fmin(9.0, -vel.y * 0.5 + 2.5); vel.x *= 0.7; vel.z *= 0.7; fx(Fx::Po, pos, 3); fx(Fx::Pedra, pos, 0.8, 10); tremor(0.5); jogo.saida.tocar("explosao"); if (v > 17) { fx(Fx::Marca, pos, 2.6); fx(Fx::PoRasteiro, pos, 7, 1, "#a98663"); fx(Fx::Pedra, pos, 1.2, 14); tremor(1); jogo.congelar(0.07); } }
@@ -863,7 +872,13 @@ void Lutador::limites()
 	if (estado == Est::preso || estado == Est::agarrando || estado == Est::trovao || (alvo && alvo->estado == Est::trovao)) return;
 	if (estado != Est::arremessado)
 	{
-		if (const Pedra* q = jogo.pedraEm(p, 0.4)) { const double dx = p.x - q->x, dz = p.z - q->z; double l = hipo(dx, dz); if (l == 0) l = 1; const double r = q->r + 0.41; if (q->h - p.y < 0.7) p.y = q->h; else { p.x = q->x + dx / l * r; p.z = q->z + dz / l * r; } }
+		if (const Pedra* q = jogo.pedraEm(p, 0.4)) { const double dx = p.x - q->x, dz = p.z - q->z; double l = hipo(dx, dz); if (l == 0) l = 1; const double r = q->r + 0.41; if (q->rocha) // já levou golpe: sobe em degrau baixo, encosta no que sobrou e passa pelos buracos
+			{
+				const V l(p.x - q->x, p.y, p.z - q->z); const Rocha& k = *q->rocha; double sobe = 0, fica = k.campo(l); while (sobe < 0.8 && fica > 0) { sobe += 0.1; fica = k.campo(l + V(0, sobe, 0)); }
+				if (sobe > 0 && sobe < 0.8) { p.y += std::fmax(0.0, sobe + std::fmax(-0.1, fica)); vel.y = std::fmax(0.0, vel.y); }
+				else { double f = -9, alt = 0.9; for (const double y : { 0.6, 1.0, 1.5 }) if (const double c = k.campo(l + V(0, y, 0)); c > f) { f = c; alt = y; } if (f > -0.4) p.soma(k.saida(l + V(0, alt, 0)), std::fmin(0.6, f + 0.41)); }
+			}
+			else if (q->h - p.y < 0.7) p.y = q->h; else { p.x = q->x + dx / l * r; p.z = q->z + dz / l * r; } }
 	}
 	// não deixa um atravessar o outro
 	if (alvo && estado != Est::caido && alvo->estado != Est::caido) { a = p - alvo->pos; const double l = a.tam(); if (l < 0.95) { if (l < 0.01) a.set(1, 0, 0); a.y *= 0.3; a.normaliza(); p.soma(a, (0.95 - l) * 0.5); if (p.y < 0) p.y = 0; } }

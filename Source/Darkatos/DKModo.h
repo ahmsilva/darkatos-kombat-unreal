@@ -10,6 +10,7 @@ class ADKEfeitos;
 class ADKLutador;
 class ADKPalco;
 class ADKRuina;
+class ADKPedras;
 class FDKEntrada;
 class FDKTelas;
 class SWidget;
@@ -54,6 +55,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKCena> Cena;
+	UPROPERTY() TObjectPtr<ADKPedras> Pedras; // as que levaram golpe e os pedaços
 	UPROPERTY() TObjectPtr<ADKRuina> Ruina; // o chão que os especiais abrem
 	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;

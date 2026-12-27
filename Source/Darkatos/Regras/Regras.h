@@ -121,7 +121,9 @@ struct Ficha // um personagem
 Ficha chefao(const Ficha& p);
 
 struct Nivel { std::string id, nome; bool parado = false, mole = false; double reacao = 0, defende = 0, desvia = 0, combo = 0, ritmo = 1, choque = 0, forca = 1; };
-struct Pedra { double x = 0, z = 0, r = 0, h = 0; bool viva = true; };
+class Rocha; struct FormaPedra; struct CacoPedra;
+/** forma: a de fábrica; rocha: o volume, que só existe depois do primeiro golpe */
+struct Pedra { double x = 0, z = 0, r = 0, h = 0; bool viva = true; const FormaPedra* forma = nullptr; std::shared_ptr<Rocha> rocha; };
 
 struct Dados
 {
@@ -130,7 +132,10 @@ struct Dados
 	std::map<std::string, Estilo> estilos;
 	std::vector<Ficha> fichas;
 	std::vector<Nivel> niveis;
-	std::vector<Pedra> pedras;
+	std::vector<Pedra> pedras; std::vector<FormaPedra> formas;
+	Dados(); ~Dados();
+	/** a forma de cada pedra; sem ela, a pedra quebra inteira, como antes */
+	bool lerFormas(const std::string& texto);
 	Golpe investida;
 	/** textos JSON; devolve o erro, ou vazio */
 	std::string ler(const std::string& regras, const std::string& golpesJson, const std::string& personagens);
@@ -233,7 +238,7 @@ const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou };
 
-struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0; int n = 0; };
+struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0; int n = 0; }; // cava: quando tira mais um pouco das pedras
 struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; };
 struct TrovaoE { uint64_t obj = 0; int fase = 0; V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
@@ -284,7 +289,7 @@ public:
 	Lutador* agressor = nullptr;
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
-	std::string zona = "corpo"; int torce = 1; bool varre = false; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
+	std::string zona = "corpo"; int torce = 1; bool varre = false; double tVarou = -9; int nReacao = 0, nGuarda = 0; double forcaReacao = 1;
 
 private:
 	void mirar(double dt, double rapidez = 14);
@@ -414,7 +419,18 @@ public:
 	void iniciarCena(Lutador* a, Lutador* v);
 	void projetil(Lutador* de, const V& pos, const V& vel, double bola = 0, double dano = -1);
 	Pedra* pedraEm(const V& p, double folga = 0.4);
+	/** quantos metros p está para dentro da pedra; negativo: fora */
+	double fundoNaPedra(const Pedra& q, const V& p) const;
+	/** a pedra que um tiro acertou de verdade, contando os buracos que ela já tem */
+	Pedra* pedraNoTiro(const V& p);
+	/** o golpe tira pedra de a até b; forca de 0 (ki comum) a 1 (raio): quanto a pedra aguenta em pé depois. impulso: para onde vai o que cair */
+	void ferir(Pedra& q, const V& a, const V& b, double raio, double calor, double forca, const V& impulso, const std::string& cor);
+	/** alguém atravessa a pedra com o corpo */
+	void varar(Pedra& q, const V& p, const V& dir, double raio, double vel);
 	void quebrar(Pedra& p);
+	/** pedaços que acabaram de se soltar; quem desenha leva embora */
+	struct Queda { std::shared_ptr<CacoPedra> caco; std::shared_ptr<Rocha> de; V pe, vel; std::string cor; };
+	std::vector<Queda> quedas;
 	void dentro(V& p, double r = 0) const; // r = 0: o tamanho da arena
 	void combo(Lutador* quem, const std::string& nome);
 	/** no Treino: logo depois de comecar(), pula a entrada e faz a prova; lado: quem ataca */
@@ -427,6 +443,7 @@ private:
 	struct Fala { double quando; int quem; Conversa c; };
 	std::vector<Fala> roteiro; size_t vez = 0;
 	Prova prova = Prova::nada; int ladoProva = 0; double tProva = 99, tRaioRival = 0; bool provaFinal = false; // provaFinal: o especial desta prova termina no Ultimate
+	void derrubar(Pedra& q, std::vector<CacoPedra>&& cacos, const V& impulso, const V& onde);
 	void iniciarProva();
 	void comandosDoTreino(Comandos* cmd, double dt);
 	void simular(double dt);

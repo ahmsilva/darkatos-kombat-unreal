@@ -101,7 +101,7 @@ std::vector<Cena::Alvo> Cena::pedrasNoCaminho(const V& o, std::initializer_list<
 {
 	std::vector<Pedra*> us; for (Pedra& q : jogo.pedras) us.push_back(&q);
 	std::stable_sort(us.begin(), us.end(), [](const Pedra* x, const Pedra* y) { return x->r > y->r; }); std::vector<Alvo> l; size_t k = 2;
-	for (const double d : dist) { if (k >= us.size()) break; Pedra* q = us[k++]; const V p = soma(o, dir, d); q->x = p.x; q->z = p.z; q->viva = true; l.push_back({ q, d }); }
+	for (const double d : dist) { if (k >= us.size()) break; Pedra* q = us[k++]; const V p = soma(o, dir, d); q->x = p.x; q->z = p.z; q->viva = true; q->rocha.reset(); q->h = jogo.D.pedras[q - jogo.pedras.data()].h; l.push_back({ q, d }); }
 	return l;
 }
 void Cena::quebrarPerto(double raio) { for (Pedra& p : jogo.pedras) if (p.viva && hipo(p.x - v.pos.x, p.z - v.pos.z) < raio) jogo.quebrar(p); }

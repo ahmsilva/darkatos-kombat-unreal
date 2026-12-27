@@ -1,5 +1,6 @@
 // Lê os números da luta: Content/Dados/regras.json, golpes.json e personagens.json.
 #include "Regras.h"
+#include "Rocha.h"
 #include <cstdlib>
 
 namespace dk
@@ -64,6 +65,20 @@ Golpe golpe(const std::string& id, const Json& j)
 	g.zona = j.s("zona", "corpo"); g.membro = j.s("membro"); g.lado = static_cast<int>(j.n("lado", 1)); g.varre = j.b("varre");
 	return g;
 }
+}
+
+Dados::Dados() = default;
+Dados::~Dados() = default;
+bool Dados::lerFormas(const std::string& texto)
+{
+	Json j; if (!abrir(texto, j) || j["pedras"].lista.size() != pedras.size()) return false;
+	const int lados = static_cast<int>(j.n("lados")), niveis = static_cast<int>(j.n("niveis")); std::vector<FormaPedra> novas;
+	for (const Json& p : j["pedras"].lista)
+	{
+		FormaPedra f; f.lados = lados; f.niveis = niveis; f.y0 = p.n("y0"); f.y1 = p.n("y1"); f.centro = p.n("centro"); for (const Json& x : p["borda"].lista) f.borda.push_back(static_cast<float>(x.num)); for (const Json& x : p["raio"].lista) { f.raio.push_back(static_cast<float>(x.num)); f.rmax = std::fmax(f.rmax, x.num); }
+		if (lados < 3 || niveis < 2 || f.borda.size() != static_cast<size_t>(lados) || f.raio.size() != static_cast<size_t>(lados) * niveis) return false; novas.push_back(std::move(f));
+	}
+	formas = std::move(novas); for (size_t i = 0; i < pedras.size(); i++) pedras[i].forma = &formas[i]; return true;
 }
 
 std::string Dados::ler(const std::string& regras, const std::string& golpesJson, const std::string& personagens)

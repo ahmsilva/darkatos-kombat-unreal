@@ -40,6 +40,8 @@ public:
 	void LuzDoPalco(float X);
 	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChao;
+	/** a pedra i já quebrada, no lugar da de fábrica; nula: inteira. Some e aparece junto com ela */
+	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> Trocas;
 	int32 Faltando = 0; // peças do cenário que não vieram, para o teste automático
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;

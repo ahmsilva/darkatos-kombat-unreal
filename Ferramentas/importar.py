@@ -518,6 +518,21 @@ def placa_de_chao():
     E.save_asset(c)
 
 
+def pedra_quebrada():
+    """a pedra que levou golpe e os pedaços dela: a mesma foto da inteira, a quebra em pedra viva e a beira em brasa (Source/Darkatos/DKPedras.cpp)"""
+    m, no = hlsl('M_Pedra_Quebrada', ['pedra_quebrada'], ['Vc'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)],
+                 [('tA', 'T_Paredao'), ('tAn', 'T_Paredao_N'), ('tAr', 'T_Paredao_ARM'), ('tG', 'T_Grama'), ('tR', 'T_Ruido_Chao')], dict(Esfria=1.0), dict(Origem=(0, 0, 0, 0), Cor=(1, 0.4, 0.1, 1)), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
+    gira = MEL.create_material_expression(m, unreal.MaterialExpressionTransform, 100, 400)
+    gira.set_editor_property('transform_source_type', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
+    gira.set_editor_property('transform_type', unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    reto = MEL.create_material_expression(m, unreal.MaterialExpressionNormalize, 300, 400)
+    if not (MEL.connect_material_expressions(no, 'Normal', gira, '') and MEL.connect_material_expressions(gira, '', reto, '') and MEL.connect_material_property(reto, '', PROP.MP_NORMAL)):
+        erros.append('M_Pedra_Quebrada: o relevo não girou com a pedra')
+    MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Pedra_Quebrada')
+
+
 def materiais_da_arena():
     COR = PROP.MP_BASE_COLOR
     relevo = [('Normal', 3, PROP.MP_NORMAL)]
@@ -531,6 +546,7 @@ def materiais_da_arena():
     for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
         m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=COR, **chapado)
         MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
+    pedra_quebrada()
     m, no = hlsl('M_Lasca', ['calor', 'pedra'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tAr', 'T_Rocha_ARM'), ('tG', 'T_Grama'), R], dict(Escala=0.42, Topo=0.0), dict(Tinta=tinta('e8d2bd')), uvs=3,
                  antes='float3 p = float3(U0, U1.x) * Quem.x + Quem.y * 0.37, n = normalize(float3(U1.y, U2));', liga=COR, used_with_instanced_static_meshes=True, extra={'Quem': por_peca(2), 'Calor': por_peca(3, 3)}, **chapado)
     # o relevo sai na posição de fábrica da pedra e gira junto com ela
@@ -750,6 +766,8 @@ if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
 if {'boris', 'olho', 'materiais', 'efeitos'} & set(partes):
     pele_do_boris()
+if 'pedras' in partes:  # só o material da pedra quebrada
+    pedra_quebrada()
 if 'sons' in partes:
     # só os que faltam: importar de novo muda o arquivo mesmo com o som igual. Para trocar um som, apague antes o de Content/Sons
     todos = sorted(glob.glob(os.path.join(FONTE, 'Sons', '*.ogg')) + glob.glob(os.path.join(FONTE, 'Vozes', '*.wav')))
