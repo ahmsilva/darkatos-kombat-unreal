@@ -109,6 +109,8 @@ O do Dedos passou pelo mesmo caminho, com `Ferramentas/animar/corpo/gerar_dedos.
 
 **Visão de calor.** A pele do Dedos é o material `M_Dedos` (`Ferramentas/materiais/calor_olhos.hlsl`): igual à textura dele, mais o rosto que esquenta em volta dos olhos, com as veias avançando das pálpebras. O número `Calor` vai de 0 (nada aparece) a 1 (carregado) e 1,2 (soltando), e quem mexe nele é `ADKLutador::CalorDosOlhos`. O desenho das veias é `Fonte/Arena/T_Olhos.png`, feito por `Ferramentas/animar/corpo/dedos/10_olhos.py`; mudou o desenho, a cor ou a força, importe com `importar.py pele`.
 
+**Sopro Congelante.** O jato (vapor, agulhas de gelo, cacos e chão congelado) está em `Sopro`, `Congelar`, `Frio`, `QuebrarGelo` e `AndaGeada`, de `DKEfeitos.cpp`. No corpo de quem congela, `ADKLutador::Gelar` cresce a geada (`M_Geada`, por cima da pele e da espada, e `M_Capa_Geada`) e ergue o bloco (`M_Bloco_Gelo`). As contas estão em `materiais/gelo.hlsl`, `geada.hlsl`, `geada_chao.hlsl` e `caco.hlsl`; as texturas `T_Geada` e `T_Gelo` e o modelo `SM_Bloco_Gelo` saem de `Ferramentas/arena/gelo.py`. Mudou qualquer um deles, importe com `importar.py gelo`.
+
 ### Ki ou concentração
 
 Só tem ki quem vem de anime, ou quem o criador quiser: é a linha `"usaKi": true` do personagem em `Content/Dados/personagens.json`. Sem ela, ou com `false`, o personagem enche a mesma barra, com os mesmos números, concentrando: no chão põe a mão na terra, um campo entorta o ar em volta e as pedrinhas levitam; no ar, tudo em volta é sugado para ele. Também troca a aura de chamas, o estrondo da barreira do som (disco de vapor), o som do voo rápido e o nome da barra. Decolar logo depois de concentrar no chão varre a poeira em círculo. Hoje Marcão e Boris têm ki e o Dedos não.
