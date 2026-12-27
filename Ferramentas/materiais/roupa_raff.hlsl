@@ -43,9 +43,9 @@ float rajadaKi = 0.65 + 0.35 * sin(T * 23.0 + z * 0.19) * sin(T * 11.3 + Antes.x
 
 float3 n = normalize(Face + float3(0.0, 0.0, 1e-4));
 
-// Deslocamento pelo vento global N/S/L/O
-float ampVento = vSuave * (0.65 + 0.55 * saia + 0.35 * calca);
-float3 movVento = dir * (vSuave * (0.95 + 0.65 * saia + 0.40 * calca) + (ondaVento * 0.55 + ondaSec * 0.30) * ampVento * 0.60)
+// Deslocamento pelo vento global N/S/L/O (~1.25x para sincronizar com coqueiros, grama e capa)
+float ampVento = vSuave * 1.25 * (0.65 + 0.55 * saia + 0.35 * calca);
+float3 movVento = dir * (vSuave * 1.25 * (0.95 + 0.65 * saia + 0.40 * calca) + (ondaVento * 0.55 + ondaSec * 0.30) * ampVento * 0.60)
                 + n * ((ondaVento * 0.65 + ondaSec * 0.40) * ampVento * 0.55);
 
 // Corrente ascendente intensa (+Z) + estalo/chicoteio rapido de alta frequencia na carga de Ki
@@ -55,8 +55,8 @@ float3 movKi = (n * (0.95 * chicote + 0.45 * kiBrusco) + dir * (0.35 * chicote))
 
 float3 desloc = movVento + movKi;
 
-// Limite dinamico em cm: fluido no vento global (~2.4 cm), intenso e dramatico no Ki (~5.8 cm)
-float limite = lerp(2.4, 5.8, kiCurva);
+// Limite dinamico em cm: fluido no vento global (~3.0 cm), intenso e dramatico no Ki (~6.0 cm)
+float limite = lerp(3.0, 6.0, kiCurva);
 float mag = length(desloc);
 if (mag > limite) desloc *= limite / mag;
 return desloc * peso;

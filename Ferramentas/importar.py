@@ -805,7 +805,7 @@ def materiais_das_arvores():
     corte = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 0)
     corte.set_editor_property('description', 'M_Tronco Corte')
     corte.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    corte.set_editor_property('code', 'float r = length(UV0 - 0.5) * 14.0; float anel = 0.86 + 0.14 * sin(r * 6.2831853 + sin(r * 2.3) * 1.4); float3 madeira = float3(0.55, 0.38, 0.21) * anel; return lerp(madeira, Casca, saturate((VcA - 0.45) * 20.0));')
+    corte.set_editor_property('code', 'float2 d = UV0 - 0.5; float rn = saturate(length(d) * 2.0); float ang = atan2(d.y, d.x); float anel = 0.84 + 0.16 * sin(rn * 38.0 + sin(ang * 5.0 + rn * 9.0) * 1.4); float fibra = 0.90 + 0.10 * sin(ang * 34.0 + rn * 18.0) * sin(rn * 22.0); float3 miolo = float3(0.68, 0.54, 0.34); float3 borda = float3(0.32, 0.20, 0.10); float3 madeira = lerp(miolo, borda, smoothstep(0.52, 0.96, rn)) * anel * fibra; return lerp(madeira, Casca, saturate((VcA - 0.45) * 20.0));')
     ligas_corte = [('Casca', cor_tex, 'RGB'), ('VcA', vc, 'A'), ('UV0', uv0, '')]
     ini_corte = []
     for n, _, _ in ligas_corte:
@@ -816,10 +816,14 @@ def materiais_das_arvores():
     for n, x, s in ligas_corte:
         if not MEL.connect_material_expressions(x, s, corte, n):
             erros.append(f'M_Tronco: não liguei {n}')
+    asp_corte = MEL.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -400, 560)
+    MEL.connect_material_expressions(constante(m, 0.78), '', asp_corte, 'A')
+    MEL.connect_material_expressions(orm_tex, 'G', asp_corte, 'B')
+    MEL.connect_material_expressions(vc, 'A', asp_corte, 'Alpha')
     if not (
         MEL.connect_material_property(corte, '', PROP.MP_BASE_COLOR)
         and MEL.connect_material_property(norm_tex, 'RGB', PROP.MP_NORMAL)
-        and MEL.connect_material_property(orm_tex, 'G', PROP.MP_ROUGHNESS)
+        and MEL.connect_material_property(asp_corte, '', PROP.MP_ROUGHNESS)
         and MEL.connect_material_property(orm_tex, 'R', PROP.MP_AMBIENT_OCCLUSION)
     ):
         erros.append('M_Tronco: falha ao ligar PBR')
@@ -1143,6 +1147,9 @@ if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar 
         MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
         MEL.recompile_material(m)
         E.save_asset('/Game/Materiais/' + nome)
+    material_do_capim()
+    pele_do_boris()
+    pele_do_raff()
 if {'fim', 'materiais', 'efeitos'} & set(partes):  # o planeta destruído
     materiais_do_fim()
 if 'capim' in partes:
