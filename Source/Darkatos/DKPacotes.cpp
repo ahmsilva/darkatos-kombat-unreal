@@ -38,7 +38,7 @@ void UDKPacotes::Queimar(const FVector& Chao, float Raio, float Dura)
 	{
 		const float A = Vira + UE_TWO_PI * (i + FMath::FRandRange(-0.25f, 0.25f)) / Volta, D = i ? Raio * 100.f * FMath::FRandRange(0.35f, 0.65f) : 0.f;
 		UNiagaraComponent* C = Soltar(Fogos[i % Fogos.Num()], Chao + FVector(FMath::Cos(A) * D, FMath::Sin(A) * D, 3.0), (i ? FMath::FRandRange(0.5f, 0.8f) : 1.f) * FMath::Clamp(0.55f + Raio * 0.15f, 0.8f, 1.6f), Dura * (i ? FMath::FRandRange(0.5f, 0.85f) : 1.f), 1.5f); if (!C) continue;
-		if (i) C->SetEmitterEnable(TEXT("NE_Lights"), false); // só o do meio ilumina: luz é o que pesa
+		if (i) for (const TCHAR* N : { TEXT("NE_Lights"), TEXT("NE_Heat") }) C->SetEmitterEnable(N, false); // só o do meio ilumina e entorta o ar: é o que pesa, e o ar entortado de vários, um por cima do outro, não se nota
 		C->Activate(true);
 	}
 }

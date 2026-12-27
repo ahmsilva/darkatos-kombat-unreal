@@ -61,6 +61,9 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
 	Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada"))); Ensombrar(bSombra, Malha, Capa, Espada, Bainha);
+#if WITH_EDITOR
+	for (const UPrimitiveComponent* P : Pecas()) for (int32 i = 0; i < P->GetNumMaterials(); i++) if (UMaterialInterface* M = P->GetMaterial(i)) M->EnsureIsComplete(); // o retrato é uma foto só: tirada antes de o material compilar, o lutador ficava cinza para sempre
+#endif
 }
 
 void ADKBoneco::Pose(const FString& Nome, float Parada)
@@ -126,7 +129,9 @@ void ADKPalco::Fechar()
 {
 	if (!bAceso) return; bAceso = false; Sol->SetVisibility(false); Contraluz->SetVisibility(false); if (Arena) Arena->LuzDoPalco(-1.f);
 	for (ADKBoneco* B : Bonecos) B->SetActorHiddenInGame(false);
+	Acordar(false);
 }
+void ADKPalco::Acordar(bool bSim) { for (ADKBoneco* B : Bonecos) if (B && B->Malha->IsComponentTickEnabled() != bSim) B->Malha->SetComponentTickEnabled(bSim); }
 
 /* ===== retratos ===== */
 void ADKPalco::PedirRetratos() { for (const dk::Ficha& F : DK::Dados()->fichas) { Fila.Add(DK::Texto(F.id)); Fila.Add(TEXT("darkatos_") + DK::Texto(F.id)); } Espera = 0; }
@@ -135,7 +140,7 @@ UMaterialInstanceDynamic* ADKPalco::Retrato(const FString& Chave, bool bApagado)
 /** um por vez: veste e fotografa a cada quadro, sempre por cima, até a pose, as texturas e a luz assentarem; vale a última foto. Uma foto só não basta: na primeira a placa ainda está preparando a luz e o lutador sai preto. Devolve true enquanto faltar algum */
 bool ADKPalco::Retratar()
 {
-	if (Fila.IsEmpty()) return false;
+	if (Fila.IsEmpty()) return false; Acordar(true);
 	const FString Chave = Fila[0], Id = Chave.StartsWith(TEXT("darkatos_")) ? Chave.Mid(9) : Chave; ADKBoneco* B = Bonecos[0]; const dk::Ficha* F = DK::Dados()->ficha(DK::Simples(Id)); bVitrine = false; Mostrando[0].Reset();
 	const double Agora = FPlatformTime::Seconds();
 	if (Espera == 0) { Desde = Agitado = Agora; Calmos = 0; B->Vestir(Id == Chave ? *F : dk::chefao(*F)); B->SetActorLocation(No(0, 0, 0)); Virar(B, 0, 1); if (Id == TEXT("dedos")) B->Pose(TEXT("Pose_Heroi")); else B->Pose(TEXT("Repouso"), 0.f); }
@@ -146,7 +151,7 @@ bool ADKPalco::Retratar()
 	const int32 Vindo = bNitido ? 0 : IStreamingManager::Get().StreamAllResources(0.5f); // com o disco frio o Unreal demora a pedir as texturas: aqui ele pede e espera na hora
 	if (bChegando || Vindo > 0 || DKQualidade::Faltam() > 0) { Agitado = Agora; Calmos = 0; } else Calmos++;
 	// na qualidade baixa a textura pode nunca chegar inteira: aí vale um tempo sem nada novo. O primeiro espera mais, pela luz
-	const bool bPronto = Calmos >= 12 && Agora - Agitado >= (!bNitido ? 1.5 : MatRetratos.IsEmpty() ? 0.6 : 0.0); if (!bPronto && Agora - Desde < 8.0) return true;
+	const bool bPronto = Calmos >= 12 && Agora - Agitado >= (!bNitido ? 1.5 : MatRetratos.IsEmpty() ? 0.6 : 0.0); if (!bPronto && Agora - Desde < (DKQualidade::Faltam() > 0 ? 60.0 : 8.0)) return true;
 	Borrados += !bNitido;
 	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
 	Fila.RemoveAt(0); Espera = 0; return true;
@@ -186,7 +191,7 @@ void ADKPalco::Preparar(int32 i, float Larg, float Escala)
 }
 void ADKPalco::Vitrine(float Dt, float Larg)
 {
-	Relogio += Dt; TempoDupla += Dt; Raio *= FMath::Exp(-3.2f * Dt); if (TempoDupla > 9.f) NovaDupla(true);
+	Acordar(true); Relogio += Dt; TempoDupla += Dt; Raio *= FMath::Exp(-3.2f * Dt); if (TempoDupla > 9.f) NovaDupla(true);
 	if (!bVitrine) { bVitrine = true; VestirDupla(); }
 	const float t = TempoDupla, Luz = Suave((t - 0.12f) / 0.7f) * Suave((9 - t) / 0.55f), Vem = FMath::Cube(1 - Lim(t / 0.75f)), Sai = FMath::Cube(Lim((t - 9 + 0.55f) / 0.55f)); const bool bEmPe = Larg / 1080.f < 1.15f; const float Xc = bEmPe ? 0.62f : 0.47f;
 	const dk::Ficha *F0 = Ficha(Dupla[0]), *F1 = Ficha(Dupla[1]); if (!F0 || !F1) return;
@@ -210,7 +215,7 @@ void ADKPalco::Vitrine(float Dt, float Larg)
 /* ===== escolha ===== */
 void ADKPalco::Bustos(float Dt, float Larg, const FBusto (&B)[2])
 {
-	bVitrine = false;
+	bVitrine = false; Acordar(true);
 	for (int32 i = 0; i < 2; i++)
 	{
 		const dk::Ficha* F = B[i].F; const float s = i ? 1.f : -1.f; LFoto[i] = 0.f;

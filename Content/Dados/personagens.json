@@ -21,7 +21,9 @@
     "heroi": true,
     "investida": true,
     "resistencia": 0.8,
-    "sopro": "Sopro Congelante"
+    "sopro": "Sopro Congelante",
+    "transformacao": "Soberano",
+    "soberano": true
    },
    "especial": {
     "nome": "Fúria de Aço",

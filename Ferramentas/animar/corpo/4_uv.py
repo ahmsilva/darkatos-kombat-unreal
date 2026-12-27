@@ -22,7 +22,7 @@ def ilhas(U):
     for (f,k),(g,j),_ in par:
         if abs(U[f,k]-U[g,(j+1)%3]).max()<1e-6 and abs(U[f,(k+1)%3]-U[g,j]).max()<1e-6: P[r(f)]=r(g)
     return np.array([r(x) for x in range(nf)])
-lab=ilhas(luv()); base=lab.copy(); log('smart',len(set(lab)))
+PLANA=luv(); lab=ilhas(PLANA); base=lab.copy(); log('smart',len(set(lab)))
 def junta(lab,minimo,amin):
     for it in range(12):
         ids,inv,cont=np.unique(lab,return_inverse=True,return_counts=True); ar=np.bincount(inv,area); viz={}; N=np.stack([np.bincount(inv,nor[:,k]*area) for k in range(3)],1); N/=np.linalg.norm(N,axis=1)[:,None]+1e-12
@@ -54,7 +54,7 @@ def ruins(U,lab):
         a=s[fs]; tot=abs(a).sum()
         if min(a[a>0].sum(),-a[a<0].sum())>.015*tot: R.add(i); continue
         k=np.sqrt(abs(a)/tot/(area[fs]/area[fs].sum())+1e-12); 
-        if (area[fs]*((k<.45)|(k>2.6))).sum()>.12*area[fs].sum(): R.add(i); continue
+        if (area[fs]*((k<.45)|(k>2.6))).sum()>.04*area[fs].sum(): R.add(i); continue
         # sobreposição: pinta numa grade
         u=U[fs]; mn=u.reshape(-1,2).min(0); L=(u.reshape(-1,2).max(0)-mn).max()+1e-9; g=160; q=(u-mn)/L*g; G=np.zeros((g+1,g+1),np.int16)
         for t in q:
@@ -72,10 +72,18 @@ for mn,am in ((14,.00015),(5,.00003),(0,0)):
     # junta só dentro das ruins
     nova=sub if mn==0 else np.where(mal,junta(np.where(mal,base+0,10**7+cur),mn,am),cur)
     nova=np.where(mal,nova+10**8*(1+len(R)%7),cur); ids,nova=np.unique(nova,return_inverse=True); cur=nova; abre(cur,mal); U=luv(); R=ruins(U,cur); log('de novo',len(set(cur)),'ruins',len(R))
+# as que nem assim abrem ficam esmagadas em poucos pontos, e tudo o que está nelas sai de uma cor só: voltam para a projeção plana do começo, que nunca esmaga
+def plana(U,mal,lab): U=U.copy(); U[mal]=PLANA[mal]; m.uv_layers[0].data.foreach_set('uv',U.astype(np.float32).ravel()); m.update(); return np.unique(np.where(mal,base+10**9,lab),return_inverse=True)[1]
+if R: cur=plana(U,np.isin(cur,list(R)),cur)
+def esmagadas():
+    U=luv().astype(np.float64); s=abs((U[:,1,0]-U[:,0,0])*(U[:,2,1]-U[:,0,1])-(U[:,1,1]-U[:,0,1])*(U[:,2,0]-U[:,0,0]))/2; inv=np.unique(cur,return_inverse=True)[1]; A=np.bincount(inv,area); B=np.bincount(inv,s)+1e-15; k=np.sqrt(s/B[inv]/(area/A[inv])+1e-12); return U,(k<.3)&(area>1e-9),inv
+U,e,inv=esmagadas(); ruim=np.bincount(inv,area*e)>np.maximum(.02*np.bincount(inv,area),2e-5); log('ilhas com parte esmagada',int(ruim.sum()),'área',round(float(area[e].sum()),5))
+if ruim.any(): cur=plana(U,ruim[inv],cur); U,e,inv=esmagadas(); log('depois da projeção plana, área esmagada',round(float(area[e].sum()),5))
 # tamanho de cada ilha na folha
 U=luv().astype(np.float64); s=abs(np.cross(U[:,1]-U[:,0],U[:,2]-U[:,0]))/2; ids,inv=np.unique(cur,return_inverse=True); A=np.bincount(inv,area); B=np.bincount(inv,s)+1e-12; C=np.stack([np.bincount(inv,cen[:,k]*area) for k in range(3)],1)/A[:,None]; Nn=np.bincount(inv,nor[:,1]*area)/A
 K=np.sqrt(A/B); QUEIXO=float(os.environ.get('DK_QUEIXO','1.56')) # o rosto ganha mais textura: daqui para cima
 for i,c in enumerate(C):
+    if os.environ.get('DK_PECA')=='capa': break # o pano ganha textura por igual
     if abs(c[0])>.36 and c[2]<.955: K[i]*=1.8
     elif c[2]>QUEIXO and abs(c[0])<.085 and c[1]<.01 and c[2]<1.73: K[i]*=2.
     elif c[2]>1.6: K[i]*=.95

@@ -74,7 +74,7 @@ void UDKSom::Reger(const ADKModo& M)
 	if (Tr && TemMusica(Dele(TEXT("ultimate"), *Tr)))
 	{
 		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(TEXT("ultimate"), *Tr); FimTrans = L.t; Musica(MusicaTrans, Pausa, true, bNova);
-		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= L.R.transRaio && F->Onde < L.R.transRaio - 0.6) Buscar(Ativa, L.R.transRaio); return; // pulou a cena: a música vai junto
+		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= Tr->transHora() && F->Onde < Tr->transHora() - 0.6) Buscar(Ativa, Tr->transHora()); return; // pulou a cena: a música vai junto
 	}
 	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }
 	MusicaTrans.Reset();

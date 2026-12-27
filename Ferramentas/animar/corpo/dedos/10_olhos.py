@@ -1,9 +1,10 @@
-# desenha Fonte/Arena/T_Olhos.png, o mapa da visão de calor no rosto do Dedos: vermelho = perto dos olhos, verde = veias que saem das pálpebras, azul = a abertura dos olhos
+# desenha Fonte/Arena/T_Olhos.png (ou, com DK_QUEM=Soberano, T_Olhos_Soberano.png), o mapa da visão de calor no rosto do Dedos: vermelho = perto dos olhos, verde = veias que saem das pálpebras, azul = a abertura dos olhos
 # blender -b --factory-startup -P 10_olhos.py -- saida.png    A janela é a de TEXCOORD_1 em 9_junta.py: 18 cm de lado, com os olhos no meio
-import bpy,sys,math,numpy as np
+import os,bpy,sys,math,numpy as np
 N=1024; ALC=.065/.18*N; rng=np.random.default_rng(11)
 # contorno das pálpebras, em milésimos da janela, medido na foto do rosto de frente
-OLHOS=[[(212,508),(230,492),(252,482),(285,475),(325,478),(360,491),(392,513),(370,524),(330,533),(290,535),(250,526)],[(785,508),(770,494),(752,484),(720,476),(680,478),(640,491),(607,514),(635,523),(670,532),(712,538),(755,526)]]
+OLHOS={'Dedos':[[(222,512),(240,500),(262,490),(290,478),(325,471),(355,477),(385,490),(408,512),(385,518),(350,523),(310,528),(270,524),(240,518)],[(800,514),(775,500),(755,488),(730,477),(700,471),(670,475),(640,485),(615,500),(612,515),(640,522),(680,526),(715,530),(750,528),(780,520)]],
+ 'Soberano':[[(210,492),(240,482),(280,474),(320,471),(360,477),(400,489),(430,503),(400,513),(350,519),(300,518),(250,508)],[(760,488),(735,475),(705,472),(670,477),(630,488),(585,500),(610,510),(650,517),(700,517),(740,505)]]}[os.environ.get('DK_QUEM','Dedos')]
 Y,X=np.mgrid[0:N,0:N].astype(np.float32)+.5
 def campo(pol): # distância até o contorno, negativa por dentro
     p=np.array(pol,float)*N/1000; d=np.full((N,N),1e9); den=np.zeros((N,N),bool)

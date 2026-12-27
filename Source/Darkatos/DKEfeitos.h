@@ -83,7 +83,7 @@ public:
 	void Emanar(const V3& Pes, const FLinearColor& Cor, float F);
 	/* gelo: o Sopro Congelante */
 	/** um quadro do sopro, T segundos depois de começar. Quem = de que lutador é, 0 ou 1 */
-	void Sopro(int32 Quem, const V3& Boca, const V3& Dir, float T, float Dt);
+	void Sopro(int32 Quem, const V3& Boca, const V3& Dir, float T, float Dt, float Amplo = 1.f); // Amplo: quantas vezes mais longe chega
 	/** antes de soprar ele puxa o ar */
 	void Inspirar(const V3& Boca, const V3& Dir, float Dt);
 	/** o sopro pega em alguém: o vapor bate no corpo e abre para os lados */
@@ -97,7 +97,7 @@ public:
 	void Pisca(const V3& P, const FLinearColor& Cor, float Forca, float Alcance, float Dura);
 
 	/* peças que valem só para este quadro: quem quer que continuem pede de novo no próximo */
-	void Raio(const V3& P, const V3& Dir, float Comp, float Larg, float T, const FLinearColor& Cor, float Sorteio, float Luz = -1.f);
+	void Raio(const V3& P, const V3& Dir, float Comp, float Larg, float T, const FLinearColor& Cor, float Sorteio, float Luz = -1.f, bool bSolido = false); // bSolido: coluna cheia, que nasce fina e engrossa logo
 	void Tiro(const V3& P, const V3& Dir, float R, float De, float Ate, bool bCometa, const FLinearColor& Cor, float Sorteio);
 	void Bola(const V3& P, float R);
 	void Bola(const V3& P, float R, const FLinearColor& Cor);
@@ -126,6 +126,7 @@ public:
 	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
 	void Livrar(const V3& De, const V3& Ate) { bLivra = true; LivraDe = De; LivraAte = Ate; }
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
+	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
 private:
 	bool bLivra = false; V3 LivraDe = V3::ZeroVector, LivraAte = V3::ZeroVector;
 	/** quanto sobra de uma nuvem de largura Tam em P: 0 na frente do lutador, 1 fora do caminho ou atrás dele */
@@ -136,7 +137,7 @@ private:
 	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; bool bGrande = false, bCaiu = false; TArray<V3> Veu; float Golpe[3] = {}; }; // bGrande: raio de tempestade; Golpe: a hora de cada piscada
 	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; }; // bPuxa: fecha em vez de abrir e só entorta a imagem
 	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
-	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; float Paira = -9, Alto = 0, Espera = 0, Idade = 0; int32 Quem = 0; }; // Paira > 0: levita até a altura Alto, depois de tremer Espera segundos no chão
+	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; float Paira = -9, Alto = 0, Espera = 0, Idade = 0; int32 Quem = 0; bool bNaTela = false; }; // bNaTela: a placa de vídeo ainda a desenha; Paira > 0: levita até a altura Alto, depois de tremer Espera segundos no chão
 	struct FLuz { V3 P, Cor; float Forca, Alcance, Dura, T = 0; };
 	/** chão congelado (Ferramentas/materiais/geada_chao.hlsl): cresce enquanto alguém pedir, espera e derrete, deixando a terra molhada. 0 e 1 = cone do sopro de cada lutador, 2 e 3 = em volta de quem congelou */
 	struct FGeada { V3 Boca = V3::ZeroVector, Rumo = V3(1, 0, 0); float Raio = 0, Avanca = 0, Cobre = 0, Molha = 0, Parada = 0; bool bPediu = false; };
@@ -144,7 +145,6 @@ private:
 	void AndaGeada(float Dt);
 	/** efeito que continua soltando peças sozinho; A e B são os dois números do pedido */
 	struct FFonte { dk::Fx Qual; V3 P; FLinearColor Cor; float A, B, Dura, T = 0; float Sobra[5] = {}; };
-	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
 	void PoeFonte(dk::Fx Qual, const V3& P, const FLinearColor& Cor, float A, float B, float Dura);
 	void AndaFontes(float Dt);
 	void Fumo(const FFonte& F);

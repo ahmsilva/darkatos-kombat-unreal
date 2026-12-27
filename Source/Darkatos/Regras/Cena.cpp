@@ -94,9 +94,9 @@ bool Cena::tampa(const Pedra& q) const
 }
 void Cena::dano(double q)
 {
-	const double tudo = jogo.R.ultDano * a.multDano; fere(std::fmin(q * pesoDosGolpes(qual) * a.multDano, std::fmax(0.0, tudo * 0.88 - dado)));
+	const double forca = a.multDano * (a.soberano() ? jogo.R.soberEspecial : 1), tudo = jogo.R.ultDano * forca; fere(std::fmin(q * pesoDosGolpes(qual) * forca, std::fmax(0.0, tudo * 0.88 - dado)));
 }
-double Cena::resto() const { return std::fmax(0.0, jogo.R.ultDano * a.multDano - dado); }
+double Cena::resto() const { return std::fmax(0.0, jogo.R.ultDano * a.multDano * (a.soberano() ? jogo.R.soberEspecial : 1) - dado); }
 void Cena::arremata() { fere(resto()); }
 void Cena::fere(double d)
 {
@@ -116,7 +116,7 @@ void Cena::limparPerto(const V& o, double raio) { for (Pedra& q : jogo.pedras) i
 void Cena::maos(V& o, double frente) { o = (a.corpo->mao(false) + a.corpo->mao(true)) * 0.5; o.soma(a.dir, frente); }
 double Cena::raioOlhos(double comp, double larg)
 {
-	rOrig = (a.corpo->rosto(1) + a.corpo->rosto(-1)) * 0.5; rDir = alvoRaio - rOrig; const double d = rDir.tam(); rDir *= 1 / d; mostrar(olhos, rOrig, rDir, comp ? std::fmax(1.0, d * comp) : 0, larg, t); return d;
+	rOrig = (a.corpo->rosto(1) + a.corpo->rosto(-1)) * 0.5; rDir = alvoRaio - rOrig; const double d = rDir.tam(); rDir *= 1 / d; mostrar(olhos, rOrig, rDir, comp ? std::fmax(1.0, d * comp) : 0, larg * (comp && a.soberano() ? 1.9 : 1), t); return d;
 }
 void Cena::faiscas(const V& p, const std::string& cor, double raio, int quantas, double larg) { for (int k = 0; k < quantas; k++) { const V x = p + solto(raio) * 0.4; relampago(x, p + solto(raio), cor, larg, 0.1, 0.16); } }
 /** o chão se parte em volta do corte pq; tirar as pedras de cima fica com o roteiro */

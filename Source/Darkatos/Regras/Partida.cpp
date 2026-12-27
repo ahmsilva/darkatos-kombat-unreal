@@ -124,7 +124,7 @@ Ficha chefao(const Ficha& p)
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
-	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
+	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
 }
 Pedra* Partida::pedraEm(const V& p, double folga)
 {
@@ -241,7 +241,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 	choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k)
 	{
 		const double n = k.forca ? k.forca * dt * (0.7 + ale() * 0.6) : k.socoP || k.chuteP || k.raioP || k.kiP || k.esp2P ? 1 : 0; double& j = choque.junta[q.lado]; // o computador aperta em pedaços: junta até dar um aperto inteiro
-		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia;
+		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia * (q.soberano() ? R.soberChoque : 1);
 	};
 	const double fa = forca(a, ca), fb = forca(b, cb); choque.pos += fa - fb;
 	const double d = std::fmax(1.0, (a.raio->orig - b.raio->orig).tam()); a.raio->comp = d * choque.pos; b.raio->comp = d * (1 - choque.pos); a.raio->t = b.raio->t = 0.2;
@@ -356,7 +356,7 @@ void Partida::simular(double dt)
 	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (!(provaFinal && q == l[1 - ladoProva]) && q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = R.vida; }
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
-	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < R.transRaio) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
+	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
 	descansoTroca -= dt; if (podeTrocar()) iniciarTroca();
 	if (troca.ativo) { passoTroca(dt, cmd); return; }
 	disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
@@ -387,7 +387,7 @@ void Partida::simular(double dt)
 				const Deu r = o.receber(h); if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); else if (p.negro) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); }
 			}
 			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1) { if (p.bola) estoura();
-				if (rocha) { const std::string brasa = p.negro ? "#c2200a" : cor; V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, brasa); else ferir(*rocha, pe, pe + d * 0.2, (p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, brasa); } // o ki comum tira uma lasca; a bola, um rombo
+				if (rocha) { const std::string brasa = p.negro ? "#c2200a" : cor; V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, brasa); else ferir(*rocha, pe, pe + d * 0.2, (p.larg > 1 ? 0.95 : p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, brasa); } // o ki comum tira uma lasca; a bola, um rombo
 				if (!p.negro) saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); else if (!p.bola) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
 				if (const V d = o.meio() - p.pos; p.esfera && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
 		}

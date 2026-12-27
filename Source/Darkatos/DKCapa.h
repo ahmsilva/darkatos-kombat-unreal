@@ -5,8 +5,9 @@
 
 class USkeletalMeshComponent;
 
-/** Capa de pano. A gola anda com a pele dos ombros; dali para baixo o pano é solto, puxado pelo peso, pelo vento e pelo movimento, e não atravessa o corpo.
-    A gola e a forma do corpo estão em Content/Dados/capa.json, tirados do modelo por Ferramentas/animar/capa.mjs. */
+/** Capa de pano. Só a gola, na linha do pescoço, anda presa na pele; dali para baixo, já por cima dos ombros, o pano é solto, puxado pelo peso, pelo vento e pelo movimento, e não atravessa o corpo.
+    A gola e a forma do corpo estão em Content/Dados/capa.json, tirados do modelo por Ferramentas/animar/capa.mjs.
+    A do Soberano (a forma transformada do Dedos) é outra: capa_soberano.json, e em cima da grade de pano anda a capa modelada dele, capa_soberano.malha. */
 UCLASS()
 class UDKCapa : public UProceduralMeshComponent
 {
@@ -19,21 +20,30 @@ public:
 	void Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi = 0.f);
 	/** ajusta a intensidade de carga de ki/especial [0, 2] sem precisar reagendar */
 	void DefinirEnergia(float CargaKi) { EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); }
+	/** troca de capa: a do Dedos ou a do Soberano */
+	void Vestir(bool bSoberano);
+	bool Soberano() const { return Molda == 1; }
+	/** a capa cresce e enche de vento. Quanto: 0 = do tamanho do modelo, 1 = a da pose imponente. Vento: para onde o vento dela puxa, no mundo; o tamanho é a força (1 = segura o pano na horizontal). QuantoEnvolve: 1 = ela se abre como um sino em volta do corpo */
+	void Engrandecer(float Quanto, const FVector& Vento, float QuantoEnvolve = 0.f) { GrandezaAlvo = FMath::Clamp(Quanto, 0.f, 1.f); SopraAlvo = Vento; EnvolveAlvo = FMath::Clamp(QuantoEnvolve, 0.f, 1.f); }
 	/** a próxima vez começa com a capa já caída nas costas */
-	void Reiniciar() { bPronta = false; EnergiaAlvo = EnergiaKi = 0.f; }
+	void Reiniciar() { bPronta = false; EnergiaAlvo = EnergiaKi = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector; }
 	virtual void TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao) override;
 private:
-	/** o corpo num instante: bolas, para onde ficam as costas em cada uma, a gola e a pele das costas, com o lado de fora dela */
-	struct FCorpo { TArray<FVector> Bolas, Costas, Gola, Pele, Fora; FVector Bacia, Peito, CostasBacia, CostasPeito; };
+	/** o corpo num instante: bolas, para onde ficam as costas em cada uma, a gola, onde o pano descansa nos ombros e a pele das costas, com o lado de fora dela */
+	struct FCorpo { TArray<FVector> Bolas, Costas, Gola, Ombros, Pele, Fora; FVector Bacia, Peito, CostasBacia, CostasPeito; };
 	void Medir(USkeletalMeshComponent* Corpo);
 	void Nascer();
 	void Passo(float H, float Parte);
 	void Desviar();
 	void Desenhar();
+	void DesenharModelada(const TArray<FVector>& Lugar, const TArray<FVector>& Normais, int32 C2, int32 L2);
+	double Comprido() const; // da última linha presa até a barra, no mundo
+	double Largo(double F, double Topo) const; // numa altura do pano: F = 0 na gola, 1 na barra
 	TWeakObjectPtr<USkeletalMeshComponent> Dono; float DtDono = 0.f; bool bAgendada = false;
 	TArray<FVector> P, V, Bate;
 	FCorpo Agora, Antes, Meio;
 	FVector Tronco = FVector::ZeroVector, VelCorpo = FVector::ZeroVector; FQuat Giro = FQuat::Identity;
 	float Tempo = 0.f, Escala = 1.f, Chao = 0.f, EnergiaAlvo = 0.f, EnergiaKi = 0.f;
+	int32 Molda = 0; float Grandeza = 0.f, GrandezaAlvo = 0.f, Envolve = 0.f, EnvolveAlvo = 0.f; FVector Sopra = FVector::ZeroVector, SopraAlvo = FVector::ZeroVector;
 	bool bPronta = false;
 };
