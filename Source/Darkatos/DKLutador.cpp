@@ -569,6 +569,22 @@ void ADKLutador::UsarEspada(float DtLuta)
 	}
 }
 
+FVector ADKLutador::BocaDoRaio() const
+{
+	if (L->cfg.olhos) return (Olho(1) + Olho(-1)) * 0.5;
+	if (L->cfg.espada) return Lamina(PontaDaLamina);
+	return L->cfg.duasMaos ? (Osso("RightHand") + Osso("LeftHand")) * 0.5 : Osso("RightHand");
+}
+
+void ADKLutador::FeixeDosOlhos(const V3& Fim, float Comp, float Larg, float Tempo)
+{
+	if (Comp <= 0.f) // concentrando: quem conta é a pele em brasa (CalorDosOlhos). Esfera ou luz forte em cima do olho lavam o rosto e escondem o calor e as veias
+	{
+		const V3 O = (Metros(Olho(1)) + Metros(Olho(-1))) * 0.5f; const FLinearColor C = DK::Cor(L->cfg.corRaio); Efeitos->Luz(O + (Fim - O).GetSafeNormal() * 0.6f, V3(C.R, C.G, C.B), 1.2f * Larg, 5.f); return;
+	}
+	for (int32 i = 0; i < 2; i++) { const V3 O = Metros(Olho(i ? -1 : 1)), D = Fim - O; Efeitos->Raio(O, D, D.Size(), Larg * 0.1f, Tempo + i, DK::Cor(L->cfg.corRaio), L->lado * 0.37f + i * 0.5f, 14.f * Larg / 0.62f); }
+}
+
 void ADKLutador::Queimando(float DtLuta)
 {
 	const float Resta = static_cast<float>(L->fogoNegro); const bool bPegou = Resta > FogoVisto + 0.05f; FogoVisto = Resta;
