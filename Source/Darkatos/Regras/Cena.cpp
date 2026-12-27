@@ -644,14 +644,14 @@ void Cena::passoTengai(double k, double dt)
 		const double u = lim(t / 0.85); v.pos = soma(de, dir, 13 * (1 - (1 - u) * (1 - u))); v.pos.y = 3.4 * u * (1 - u) * 1.6; a.aura = 0; ceuFecha(0.5, t);
 		if (u >= 1 && !bateu) { bateu = true; po(v.pos, 3); marcar(v.pos, 2); pedra(v.pos, 8, 0.8, 7); }
 		if (t < 0.75) { filma(a.pos, 1.6, 4.4, 1.1, 1.1, 56, 14, t < 0.03); break; }
-		if (!foi) { foi = true; jogo.saida.abafar(1.3); }
+		if (!foi) { foi = true; jogo.saida.abafar(1.3); tocar("rinnegan"); }
 		const double z = (t - 0.75) / 1.25; const V o = a.corpo->rosto(0); V f = a.corpo->frente(); if (f.tam2() < 0.1) f = dir; cam.pos = soma(o, f, 0.54 - 0.1 * z); cam.pos.y -= 0.014; cam.olha = o; cam.olha.y -= 0.014; cam.fov = 18; cam.k = 60; corta(t < 0.8); break;
 	}
 	case 1: // sobe devagar e faz o selo
 	{
 		a.pos = doCentro(-16, 0, 13 * suave(lim(t / 1.5))); a.aura = 0; ceuFecha(0.5, 2 + t); if (sorte(0.4)) { const double g = ale(0, 6.28), r = ale(0.8, 3); poeira(V(a.pos.x + std::cos(g) * r, 0.2, a.pos.z + std::sin(g) * r), V(0, ale(2, 5), 0), "#c79468", 0.25, 0.9, 1, 0.6); }
 		if (t < 1.1) { cam.pos = doCentro(-9.5, 1.6, 0.8); cam.olha = a.pos; cam.olha.y += 1; cam.fov = 54; cam.k = 16; corta(t < 0.03); break; }
-		if (!foi) { foi = true; tocar("olhos_abre"); tocar("carga"); onda(a.meio(), "#ffffff", 7, 0.5); tremor(0.15); }
+		if (!foi) { foi = true; tocar("rinnegan"); tocar("puxao_rinnegan"); onda(a.meio(), "#ffffff", 7, 0.5); tremor(0.15); }
 		cam.pos = soma(soma(a.pos, dir, 2.1 - 0.25 * (t - 1.1)), lado, 0.55); cam.pos.y = a.pos.y + 1.3; cam.olha = a.pos; cam.olha.y += 1.38; cam.fov = 40; cam.k = 40; corta(t < 1.13); break;
 	}
 	case 2: // a sombra chega antes do meteoro, e o rival olha para cima
@@ -808,12 +808,12 @@ void Cena::passoFinal(double k, double dt)
 		filma(a.pos, 2.9 - 0.5 * k, 1.9, 0.6, 1.15, 50, 20, t < 0.03); break;
 	case 1: // os olhos fechados, e os dois abrem de uma vez
 	{
-		ceuFecha(0.8, 1 + t); a.aura = 0; if (t >= 0.3 && !bateu) { bateu = true; tocar("olhos_abre"); tocar("olhos_maxabre"); tocar("tremor"); clarao(0.15); tremor(0.12); }
+		ceuFecha(0.8, 1 + t); a.aura = 0; if (t >= 0.3 && !bateu) { bateu = true; tocar("sharingan"); tocar("rinnegan"); tocar("tremor"); clarao(0.15); tremor(0.12); }
 		const V o = a.corpo->rosto(0); V f = a.corpo->frente(); if (f.tam2() < 0.1) f = dir; cam.pos = soma(o, f, 0.52 - 0.08 * k); cam.pos.y -= 0.014; cam.olha = o; cam.olha.y -= 0.014; cam.fov = 18; cam.k = 60; corta(t < 0.05); break;
 	}
 	case 2: // por cima do ombro dele: basta olhar, e o fogo negro pega
 		ceuFecha(0.7, 2.5 + t); luzPropria = true; sol = 1.6; luzCeu = 1.05; a.aura = 0.3;
-		if (t >= 0.35 && !foi) { foi = true; tocar("fogao"); tocar("olhos_tiro"); clarao(0.25); jogo.congelar(0.12); tremor(0.7); dano(60); jogo.saida.fala(v.lado, "dano_forte"); }
+		if (t >= 0.35 && !foi) { foi = true; tocar("amaterasu"); tocar("fogao"); clarao(0.25); jogo.congelar(0.12); tremor(0.7); dano(60); jogo.saida.fala(v.lado, "dano_forte"); }
 		if (foi) { v.fogoNegro = 3; brasa.forca = 0.35; brasa.cor = LAVA; brasa.onde = no(v.pos, 0); }
 		filma(a.pos, -2.1 + 0.3 * k, 0.95, 1.8, 0, 42, 20, t < 0.03); cam.olha = no(v.pos, 1.05); break;
 	default: // de frente para a câmera, sem olhar para trás

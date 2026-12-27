@@ -258,8 +258,8 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (it.defesaP && t > 0.4 && t < R.transRaio - 0.1) t = R.transRaio; // a defesa pula a cena
 		if (t < R.transRaio)
 		{
-			if (passou(R.transOlhoD)) { jogo.saida.tocar("olhos_abre"); jogo.saida.tocar("tremor"); tremor(0.10); }
-			if (passou(R.transOlhoE)) { jogo.saida.tocar("olhos_maxabre"); jogo.saida.tocar("tremor"); tremor(0.10); }
+			if (passou(R.transOlhoD)) { jogo.saida.tocar("sharingan"); jogo.saida.tocar("tremor"); tremor(0.10); }
+			if (passou(R.transOlhoE)) { jogo.saida.tocar("rinnegan"); jogo.saida.tocar("tremor"); tremor(0.10); }
 			if (passou(R.transDois)) { jogo.saida.tocar("eletrico"); jogo.saida.fala(lado, "ki"); }
 			if (t > R.transDois) tremor(0.02 + 0.08 * (t - R.transDois) / (R.transRaio - R.transDois));
 			break;
@@ -455,7 +455,7 @@ bool Lutador::tecnica(const Comandos& it)
 	if (it.vingaP && podeTransformar()) { transformar(); return true; }
 	if (it.esp2P && temHabilidade())
 	{
-		if (transformado()) { cdPuxa = R.puxaDescanso; soltou = puxando = false; muda(Est::puxar); jogo.saida.tocar("ar_suga"); jogo.saida.tocar("ki"); return true; } // no lugar da habilidade de sempre
+		if (transformado()) { cdPuxa = R.puxaDescanso; soltou = puxando = false; muda(Est::puxar); jogo.saida.tocar("rinnegan"); jogo.saida.tocar("ar_suga"); return true; } // no lugar da habilidade de sempre
 		hab -= R.habCusto;
 		if (!cfg.sopro.empty()) { muda(Est::sopro); sopro = std::make_shared<SoproE>(); sopro->obj = novoObj(); jogo.saida.tocar("vento"); jogo.saida.aviso(lado, cfg.sopro + "!"); }
 		else if (!cfg.agarrao.empty()) { muda(Est::agarrar); jogo.saida.tocar("dash"); jogo.saida.aviso(lado, cfg.agarrao + "!"); }
@@ -492,7 +492,7 @@ bool Lutador::soltarRaioOuChamas()
 {
 	const Regras& R = jogo.R; if (!transformado()) { if (ki < R.raioKi) return false; iniciarRaio(); return true; }
 	if (cdNegras > 0 || ki < R.negrasKi) { jogo.saida.tocar("falhou"); return false; }
-	ki -= R.negrasKi; cdNegras = R.negrasDescanso; soltou = false; muda(Est::negras); jogo.saida.tocar("carga"); jogo.saida.aviso(lado, "Chamas Negras!"); jogo.saida.fala(lado, "rajadas"); return true;
+	ki -= R.negrasKi; cdNegras = R.negrasDescanso; soltou = false; muda(Est::negras); jogo.saida.tocar("sharingan"); jogo.saida.aviso(lado, "Chamas Negras!"); jogo.saida.fala(lado, "rajadas"); return true;
 }
 /** RT + X transformado: uma força invisível traz o rival até a mão, mesmo de guarda alta ou voando longe */
 void Lutador::atualizarPuxao(double dt)
@@ -500,7 +500,7 @@ void Lutador::atualizarPuxao(double dt)
 	const Regras& R = jogo.R; Lutador& o = *alvo; const char* cr = cfg.corRaio.c_str(); vel *= 1 - amort(12, dt); if (t < R.puxaPrep) return;
 	if (!soltou)
 	{
-		soltou = true; jogo.saida.aviso(lado, "Puxão!"); jogo.saida.tocar("ar_some"); tremor(0.35); fx(Fx::Onda, corpo->mao(true), 2.2, 0.3, cr);
+		soltou = true; jogo.saida.aviso(lado, "Puxão!"); jogo.saida.tocar("puxao_rinnegan"); tremor(0.35); fx(Fx::Onda, corpo->mao(true), 2.2, 0.3, cr);
 		puxando = dist < R.puxaAlcance && o.serPuxado(this); if (puxando) { fx(Fx::Suga, o.meio(), 3); fx(Fx::Onda, o.meio(), 2.6, 0.35, cr); jogo.saida.tocar("dash"); }
 	}
 	if (puxando && o.estado != Est::atingido) puxando = false; // escapou no caminho
@@ -522,7 +522,7 @@ void Lutador::atualizarChamas(double dt)
 	const Regras& R = jogo.R; Lutador& o = *alvo; vel *= 1 - amort(12, dt);
 	if (t > R.negrasPrep && !soltou)
 	{
-		soltou = true; jogo.saida.tocar("olhos_abre"); jogo.saida.tocar("fogao"); tremor(0.4);
+		soltou = true; jogo.saida.tocar("amaterasu"); jogo.saida.tocar("fogao"); tremor(0.4);
 		if (dist < R.negrasAlcance)
 		{
 			Pancada h; h.poder = true; h.dano = R.negrasGolpe; h.dir = d3; h.de = this; const Deu r = o.receber(h);
