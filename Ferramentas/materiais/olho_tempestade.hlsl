@@ -61,5 +61,6 @@ for (int o = 0; o < 2; o++) // 0: direito; 1: esquerdo
 	float rente = (1 - smoothstep(0.02, 0.07, abs(p.y - baixo))) * cabe * saturate(Sangue * 4) * K.sv(0.0, 0.25, vao) * (roxo ? 0.55 : 0.9); // e se junta na beirada
 	cor = lerp(cor, float3(0.120, 0.003, 0.004), rente); Aspereza = lerp(Aspereza, 0.15, rente);
 }
+cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, Aspereza, luz);
 Brilho = luz;
 return cor;

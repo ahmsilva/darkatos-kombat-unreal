@@ -41,8 +41,39 @@ def em_repouso(m):
     return v
 
 
+def ligar_rosto_wpo(m, nome_mat):
+    """WPO facial (Boca/Raiva) para lutadores sem WPO de roupa"""
+    wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
+    wpo.set_editor_property('description', f'{nome_mat} Rosto WPO')
+    wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', 'rosto_wpo.hlsl'), encoding='utf-8') as f:
+        wpo.set_editor_property('code', f.read())
+    boca = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1320)
+    boca.set_editor_property('parameter_name', 'Boca')
+    boca.set_editor_property('default_value', 0.0)
+    raiva = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1440)
+    raiva.set_editor_property('parameter_name', 'Raiva')
+    raiva.set_editor_property('default_value', 0.0)
+    ligas = [
+        ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200), ''),
+        ('Boca', boca, ''),
+        ('Raiva', raiva, ''),
+    ]
+    ini = []
+    for n, _, _ in ligas:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini.append(i)
+    wpo.set_editor_property('inputs', ini)
+    for n, x, s in ligas:
+        if not MEL.connect_material_expressions(x, s, wpo, n):
+            erros.append(f'{nome_mat} Rosto WPO: não liguei {n}')
+    if not MEL.connect_material_property(wpo, '', PROP.MP_WORLD_POSITION_OFFSET):
+        erros.append(f'{nome_mat}: WPO facial não ligou')
+
+
 def pele_do_boris():
-    """M_Boris: a pele de sempre, os olhos/pálpebras/sangue da transformação e o movimento realista da roupa ao vento (WPO). Quem veste e mexe nos números é DKLutador"""
+    """M_Boris: pele realista, olhos/pálpebras/sangue da transformação, lip-sync/expressões e movimento da roupa ao vento (WPO). Quem veste e mexe nos números é DKLutador"""
     fotos = {}
     for c in E.list_assets('/Game/Boris/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
@@ -51,11 +82,11 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    m, _ = hlsl('M_Boris', ['pele_realista', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Boca=0.0, Raiva=0.0, Dor=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Boris: o relevo ou a sombra não ligou')
-    # WPO da roupa no Vertex Shader (usa só nós válidos em VS: PreSkinnedPosition, WorldPosition, VertexNormalWS, Time e parâmetros de vento)
+    # WPO da roupa + facial no Vertex Shader (usa só nós válidos em VS)
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Boris Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -69,6 +100,12 @@ def pele_do_boris():
     ventof = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1740)
     ventof.set_editor_property('parameter_name', 'VentoF')
     ventof.set_editor_property('default_value', 0.0)
+    boca_w = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1860)
+    boca_w.set_editor_property('parameter_name', 'Boca')
+    boca_w.set_editor_property('default_value', 0.0)
+    raiva_w = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1980)
+    raiva_w.set_editor_property('parameter_name', 'Raiva')
+    raiva_w.set_editor_property('default_value', 0.0)
     ligas_wpo = [
         ('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 1080), ''),
         ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200), ''),
@@ -76,6 +113,8 @@ def pele_do_boris():
         ('Face', MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 1440), ''),
         ('Vento', vento, 'RGBA'),
         ('VentoF', ventof, ''),
+        ('Boca', boca_w, ''),
+        ('Raiva', raiva_w, ''),
     ]
     ini_wpo = []
     for n, _, _ in ligas_wpo:
@@ -93,32 +132,17 @@ def pele_do_boris():
 
 
 def pele_do_raff():
-    """M_Raff: a pele/roupa do Raff com movimento realista ao vento e carga de Ki (WPO). Quem mexe nos números é DKLutador"""
-    fotos = {}
-    for c in E.list_assets('/Game/Raff/Bruto', recursive=True):
-        o = E.load_asset(c.split('.')[0])
-        if isinstance(o, unreal.Texture2D):
-            fotos[o.get_name().rsplit('_', 1)[1]] = o
+    """M_Raff: pele/cabelo realista, lip-sync/expressões e roupa ao vento/Ki (WPO). Quem mexe nos números é DKLutador"""
+    fotos = fotos_de('Raff')
     corpo = E.load_asset('/Game/Raff/SK_Raff')
     if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Raff: faltam o modelo ou as texturas do Raff')
         return
     c = '/Game/Materiais/M_Raff'
-    if E.does_asset_exist(c):
-        m = E.load_asset(c)
-        MEL.delete_all_material_expressions(m)
-    else:
-        m = FERR.create_asset('M_Raff', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property('used_with_skeletal_mesh', True)
-    m.set_editor_property('has_pixel_animation', True)
-    orm = foto(m, fotos['ORM'], 600)
-    if not (
-        MEL.connect_material_property(foto(m, fotos['Cor'], 0), 'RGB', PROP.MP_BASE_COLOR)
-        and MEL.connect_material_property(foto(m, fotos['Normal'], 300), 'RGB', PROP.MP_NORMAL)
-        and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS)
-        and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)
-    ):
-        erros.append('M_Raff: a cor, o relevo ou a aspereza não ligou')
+    m, _ = hlsl('M_Raff', ['pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = RostoReal.Aplicar(Pele, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    orm = foto(m, fotos['ORM'], 2100)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Raff: o relevo ou a oclusão não ligou')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Raff Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -132,6 +156,12 @@ def pele_do_raff():
     ventof = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1740)
     ventof.set_editor_property('parameter_name', 'VentoF')
     ventof.set_editor_property('default_value', 0.0)
+    boca_w = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1860)
+    boca_w.set_editor_property('parameter_name', 'Boca')
+    boca_w.set_editor_property('default_value', 0.0)
+    raiva_w = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1980)
+    raiva_w.set_editor_property('parameter_name', 'Raiva')
+    raiva_w.set_editor_property('default_value', 0.0)
     ligas_wpo = [
         ('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 1080), ''),
         ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200), ''),
@@ -139,6 +169,8 @@ def pele_do_raff():
         ('Face', MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 1440), ''),
         ('Vento', vento, 'RGBA'),
         ('VentoF', ventof, ''),
+        ('Boca', boca_w, ''),
+        ('Raiva', raiva_w, ''),
     ]
     ini_wpo = []
     for n, _, _ in ligas_wpo:
@@ -159,6 +191,29 @@ def pele_do_raff():
         pecas.append(p)
     corpo.set_editor_property('materials', pecas)
     E.save_asset('/Game/Raff/SK_Raff', only_if_is_dirty=False)
+
+
+def pele_do_marcao():
+    """M_Marcao: pele/cabelo realista, lip-sync e expressões faciais para o Marcão"""
+    fotos = fotos_de('Marcao')
+    corpo = E.load_asset('/Game/Marcao/SK_Marcao')
+    if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        erros.append('M_Marcao: faltam o modelo ou as texturas do Marcão')
+        return
+    c = '/Game/Materiais/M_Marcao'
+    m, _ = hlsl('M_Marcao', ['pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = RostoReal.Aplicar(Pele, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    orm = foto(m, fotos['ORM'], 2100)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append('M_Marcao: o relevo ou a oclusão não ligou')
+    ligar_rosto_wpo(m, 'M_Marcao')
+    MEL.recompile_material(m)
+    E.save_asset(c)
+    pecas = []
+    for p in corpo.get_editor_property('materials'):
+        p.set_editor_property('material_interface', m)
+        pecas.append(p)
+    corpo.set_editor_property('materials', pecas)
+    E.save_asset('/Game/Marcao/SK_Marcao', only_if_is_dirty=False)
 
 
 def mover(de, para):
@@ -183,6 +238,8 @@ def lutador(quem):
         E.delete_asset('/Game/Materiais/M_Rosto_Soberano')
     if quem == 'Boris' and E.does_asset_exist('/Game/Materiais/M_Boris'):  # idem, com pele_do_boris
         E.delete_asset('/Game/Materiais/M_Boris')
+    if quem == 'Marcao' and E.does_asset_exist('/Game/Materiais/M_Marcao'):  # idem, com pele_do_marcao
+        E.delete_asset('/Game/Materiais/M_Marcao')
     if quem == 'Raff' and E.does_asset_exist('/Game/Materiais/M_Raff'):  # idem, com pele_do_raff
         E.delete_asset('/Game/Materiais/M_Raff')
     if E.does_directory_exist(pasta):
@@ -312,11 +369,12 @@ def fotos_de(quem):
 
 
 def pele_com_calor(nome, olhos, fotos):
-    """a pele de sempre, mais a visão de calor em volta dos olhos"""
-    m, _ = hlsl(nome, ['calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tO', olhos)], dict(Calor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200)}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
-    orm = foto(m, fotos['ORM'], 1500)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append(f'{nome}: o relevo ou a aspereza não ligou')
+    """pele/cabelo realista, lip-sync/expressões e a visão de calor em volta dos olhos"""
+    m, _ = hlsl(nome, ['pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    orm = foto(m, fotos['ORM'], 2100)
+    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
+        erros.append(f'{nome}: o relevo ou a oclusão não ligou')
+    ligar_rosto_wpo(m, nome)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/' + nome)
     return m
@@ -1186,6 +1244,12 @@ if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:
     material_da_capa()
+if 'rostos' in partes:  # recompila todos os materiais com pele/cabelo realista, lip-sync e expressões faciais
+    pele_do_boris()
+    pele_do_dedos()
+    pele_do_dedos('Soberano')
+    pele_do_raff()
+    pele_do_marcao()
 if 'melhorias' in partes:  # reimporta apenas os materiais das melhorias (árvores, capa e corpos)
     material_da_arvore()
     material_da_capa()
@@ -1213,6 +1277,8 @@ if {'boris', 'olho', 'roupas', 'materiais', 'efeitos'} & set(partes):
     pele_do_boris()
 if {'raff', 'roupas', 'materiais', 'efeitos'} & set(partes):
     pele_do_raff()
+if {'marcao', 'pele', 'materiais', 'efeitos'} & set(partes):
+    pele_do_marcao()
 if 'pedras' in partes:  # só o material da pedra quebrada
     pedra_quebrada()
 if 'sons' in partes:

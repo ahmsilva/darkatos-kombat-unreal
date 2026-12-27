@@ -101,6 +101,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatRaff; // roupa do Raff (M_Raff)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMarcao; // pele/rosto do Marcão (M_Marcao)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatSoberano; // corpo do Soberano (M_Soberano) quando bForma está ativa
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGeada;
@@ -113,6 +115,7 @@ private:
 	FVector3f Puxa = FVector3f::ZeroVector, Antes = FVector3f::ZeroVector; // o movimento puxa as chamas da aura para trás, em metros
 	FVector3f VentoAgora = FVector3f(0.85f, 0.32f, 0.12f); float VentoForca = 0.25f; // vento e turbulência das roupas (M_Boris e M_Raff)
 	float DanoVisual = 0.f, QueimadoVisual = 0.f, CorteVisual = 0.f; // quanto a capa já se gastou na luta (0..1)
+	float BocaAgora = 0.f, RaivaAgora = 0.f, DorAgora = 0.f; // lip-sync sincronizado com a fala + expressões faciais (0..1)
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;

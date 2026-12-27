@@ -90,7 +90,8 @@ ADKPalco::ADKPalco()
 	RootComponent = CreateDefaultSubobject<USceneComponent>("Meio");
 	Camera = CreateDefaultSubobject<USceneCaptureComponent2D>("Camera"); Camera->SetupAttachment(RootComponent);
 	Camera->bCaptureEveryFrame = Camera->bCaptureOnMovement = false; Camera->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR; Camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList; Camera->bUseCustomProjectionMatrix = true;
-	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable); Sol->SetVisibility(false); Sol->SetCastShadows(false);
+	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable); Sol->SetVisibility(false); Sol->SetCastShadows(true);
+	Sol->LightSourceAngle = 3.2f; Sol->ContactShadowLength = 8.f; Sol->ContactShadowLengthInWS = true; Sol->ContactShadowCastingIntensity = 0.65f;
 	Contraluz = CreateDefaultSubobject<UPointLightComponent>("Contraluz"); Contraluz->SetupAttachment(RootComponent); Contraluz->SetMobility(EComponentMobility::Movable); Contraluz->SetVisibility(false);
 	Contraluz->IntensityUnits = ELightUnits::Candelas; Contraluz->SetAttenuationRadius(1200.f); Contraluz->SetCastShadows(false);
 	for (ULightComponent* L : { static_cast<ULightComponent*>(Sol.Get()), static_cast<ULightComponent*>(Contraluz.Get()) }) { L->LightingChannels.bChannel0 = false; L->LightingChannels.bChannel1 = true; }
@@ -99,7 +100,7 @@ ADKPalco::ADKPalco()
 void ADKPalco::BeginPlay()
 {
 	Super::BeginPlay();
-	FEngineShowFlags& F = Camera->ShowFlags; F.SetFog(false); F.SetAtmosphere(false); F.SetMotionBlur(false); F.SetBloom(false); F.SetLumenGlobalIllumination(false); F.SetLumenReflections(false); F.SetAmbientOcclusion(false); F.SetTemporalAA(false); F.SetDecals(false); F.SetDynamicShadows(false); /* no original só o sol da arena faz sombra */ F.SetVolumetricFog(false);
+	FEngineShowFlags& F = Camera->ShowFlags; F.SetFog(false); F.SetAtmosphere(false); F.SetMotionBlur(false); F.SetBloom(false); F.SetLumenGlobalIllumination(false); F.SetLumenReflections(false); F.SetAmbientOcclusion(true); F.SetTemporalAA(false); F.SetDecals(false); F.SetDynamicShadows(true); F.SetVolumetricFog(false);
 	for (int32 i = 0; i < 2; i++)
 	{
 		Bonecos[i] = GetWorld()->SpawnActor<ADKBoneco>(No(i * 12, 0, 0), FRotator::ZeroRotator); Fotos[i] = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this);
