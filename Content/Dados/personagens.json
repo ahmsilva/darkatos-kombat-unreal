@@ -80,6 +80,36 @@
     "nome": "Tempestade Final",
     "cena": "tempestade"
    }
+  },
+  {
+   "id": "raff",
+   "usaKi": true,
+   "nome": "Raff",
+   "estilo": "Fúria lendária",
+   "altura": 2.08,
+   "forca": 1.15,
+   "velocidade": 0.9,
+   "energia": 1.1,
+   "golpes": "raff",
+   "raio": "Canhão Aniquilador",
+   "cor": "#46ff3c",
+   "corRaio": "#3dff2e",
+   "espada": false,
+   "capa": false,
+   "poderes": {
+    "esfera": true,
+    "peito": true,
+    "couraca": 3,
+    "furia": true,
+    "arrasta": true,
+    "pesado": true,
+    "resistencia": 0.7,
+    "agarrao": "Arrastão"
+   },
+   "especial": {
+    "nome": "Meteoro Colossal",
+    "cena": "meteoro"
+   }
   }
  ]
 }

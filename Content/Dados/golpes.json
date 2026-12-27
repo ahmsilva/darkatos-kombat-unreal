@@ -1054,6 +1054,132 @@
    "persegue": ["raioCai", "ciclone", "lua"],
    "persegueC": ["guilhotina", "vendaval", "foguete"],
    "some": "saque"
+  },
+  "raff": {
+   "combos": [
+    {
+     "nome": "Fúria Cega",
+     "cmd": "sssss",
+     "golpes": ["cruzado", "cruzado_m", "garra", "costas_m", "porCima"]
+    },
+    {
+     "nome": "Levanta Montanha",
+     "cmd": "ssf",
+     "golpes": ["cruzado", "cruzado_m", "ganchao"]
+    },
+    {
+     "nome": "Bate-Estaca",
+     "cmd": "ssst",
+     "golpes": ["cruzado", "cruzado_m", "garra", "marreta"]
+    },
+    {
+     "nome": "Varal",
+     "cmd": "fss",
+     "golpes": ["ombro", "cabeca", "palmada"]
+    },
+    {
+     "nome": "Trem de Carga",
+     "cmd": "fsk",
+     "golpes": ["ombro", "cabeca", "kiPerto"]
+    },
+    {
+     "nome": "Parte no Meio",
+     "cmd": "tsc",
+     "golpes": ["corpo", "corpo_m", "solaco"]
+    },
+    {
+     "nome": "Terremoto",
+     "cmd": "ccccc",
+     "golpes": ["sola", "joelhao_m", "bicuda", "pisada", "solaco"]
+    },
+    {
+     "nome": "Joelho de Titã",
+     "cmd": "ccu",
+     "golpes": ["sola", "joelhao_m", "joelhaco"]
+    },
+    {
+     "nome": "Pisa e Acabou",
+     "cmd": "cccb",
+     "golpes": ["sola", "joelhao_m", "bicuda", "pisao"]
+    },
+    {
+     "nome": "Derruba Gigante",
+     "cmd": "bss",
+     "golpes": ["pisada", "corpo_m", "porCima"]
+    },
+    {
+     "nome": "Mão Cheia",
+     "cmd": "sck",
+     "golpes": ["cruzado", "joelhao", "galick"]
+    },
+    {
+     "nome": "Meteoro Humano",
+     "cmd": "ucss",
+     "golpes": ["voadora", "joelhao", "cruzado", "diretao"]
+    },
+    {
+     "nome": "Lixa",
+     "cmd": "ccsh",
+     "golpes": ["sola", "joelhao_m", "garra"]
+    }
+   ],
+   "ar": [
+    {
+     "nome": "Cai do Céu",
+     "cmd": "cccb",
+     "golpes": ["joelho", "joelho_m", "bicuda", "machado"]
+    },
+    {
+     "nome": "Aríete",
+     "cmd": "csc",
+     "golpes": ["joelho", "cruzado_m", "solaco"]
+    },
+    {
+     "nome": "Elevador",
+     "cmd": "scu",
+     "golpes": ["costas", "joelho_m", "joelhaco"]
+    },
+    {
+     "nome": "Martelo dos Céus",
+     "cmd": "sst",
+     "golpes": ["costas", "cruzado_m", "marreta"]
+    }
+   ],
+   "solto": {
+    "s": ["garra", "corpo", "costas_m"],
+    "c": ["joelhao", "sola", "bicuda_m"]
+   },
+   "fecha": {
+    "s": "palmada",
+    "c": "solaco"
+   },
+   "fim": {
+    "f": "ganchao",
+    "t": "marreta",
+    "u": "joelhaco",
+    "b": "pisao",
+    "k": "galick"
+   },
+   "nomes": {
+    "f": "Levanta Montanha",
+    "t": "Bate-Estaca",
+    "u": "Joelho de Titã",
+    "b": "Pisa e Acabou",
+    "k": "Mão Cheia"
+   },
+   "forte": {
+    "0": "diretao",
+    "1": "ganchao",
+    "-1": "marreta"
+   },
+   "forteC": {
+    "0": "solaco",
+    "1": "joelhaco",
+    "-1": "pisao"
+   },
+   "persegue": ["marreta", "porCima", "ganchao"],
+   "persegueC": ["pisao", "solaco", "joelhaco"],
+   "some": "palmada"
   }
  }
 }

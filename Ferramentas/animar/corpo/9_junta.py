@@ -1,6 +1,7 @@
 # junta malha, texturas, esqueleto com dedos e as animações antigas convertidas num SK_<quem>.glb (DK_QUEM, ou Boris)
 import os,bpy,sys,json,struct,numpy as np,math
 from mathutils import Quaternion as Q,Vector as V,Matrix
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import armadura
 S,velho,sai=sys.argv[-3:]; QUEM=os.environ.get('DK_QUEM','Boris')
 b=open(velho,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; A=json.loads(b[20:20+n]); BIN=b[28+n:]
 def ler(i):
@@ -64,14 +65,20 @@ for k in(f'T_{QUEM}_Cor',f'T_{QUEM}_Normal',f'T_{QUEM}_ORM'): d=open(f'{S}/bake/
 qm=lambda a,b:np.stack([a[...,3]*b[...,0]+a[...,0]*b[...,3]+a[...,1]*b[...,2]-a[...,2]*b[...,1],a[...,3]*b[...,1]-a[...,0]*b[...,2]+a[...,1]*b[...,3]+a[...,2]*b[...,0],a[...,3]*b[...,2]+a[...,0]*b[...,1]-a[...,1]*b[...,0]+a[...,2]*b[...,3],a[...,3]*b[...,3]-a[...,0]*b[...,0]-a[...,1]*b[...,1]-a[...,2]*b[...,2]],-1)
 ar=lambda q:np.array([q.x,q.y,q.z,q.w]); rot=lambda q,v:np.array([list(q@V(x)) for x in v])
 def maos_do_clipe(nome):
+    if nome=='Repouso' and QUEM=='Marcao': return 'punho','relaxa' # braços cruzados: a esquerda fica escondida embaixo do braço
     if nome=='Repouso' or nome=='Vitoria': return 'relaxa','relaxa'
     if nome=='Guarda': return 'pronta','pronta'
     if nome=='Trovao_Prepara': return 'bainha','espada'
     if any(k in nome for k in('talho','volta','sobe','desce','saque','lua','raioCai','ciclone','estoca','Raio_','Corta','Cena_tempestade')): return 'punho','espada'
     return 'punho','punho'
+# o raio gigante do Marcão sai das palmas: de quando ele abre os braços até o fim do raio o pulso dobra para trás (tempos de Cena.cpp). Segundos: começa, termina de dobrar, começa a voltar, volta
+PALMAS={'Cena_flash':(1.95,2.3,7.7,8.0),'Cena_flash_Final':(-1,0,5.55,5.6)} if QUEM=='Marcao' else {}
+def palma_para_a_frente(lado,v,t,quando):
+    d,pa,_=base(lado); eixo=d.cross(-pa).normalized(); k=np.interp(t,quando,(0,1,1,0)); k=np.radians(68*k*k*(3-2*k))/2
+    return qm(v,np.concatenate([np.array(eixo)*np.sin(k)[:,None],np.cos(k)[:,None]],1))
 AN=[]
 for a in A['animations']:
-    sm=[];cn=[];ent={}
+    sm=[];cn=[];ent={};giro={}
     for c in a['channels']:
         s=a['samplers'][c['sampler']]; i=c['target']['node']; nome=velhos[i]; v=ler(s['output']).astype(float); tr=s['input']
         if tr not in ent: t_=ler(tr); ent[tr]=poe(t_.ravel().astype('<f4'),'SCALAR',mm=True); T_=t_.ravel()
@@ -82,7 +89,14 @@ for a in A['animations']:
         elif nome=='EspadaMao': v=np.broadcast_to(np.array(list(cabo-H['RightHand'])),v.shape).copy()
         elif nome=='Hips': v=v+np.array(H['Hips']-ov['Hips'])*(QUEM!='Boris') # o quadril novo fica um pouco para o lado do antigo
         elif nome!='Bainha': print('LOG translação em',nome)
+        if nome in('LeftHand','RightHand') and a['name'] in PALMAS and c['target']['path']=='rotation': v=palma_para_a_frente(nome[:-4],v,ler(tr).ravel(),PALMAS[a['name']])
+        if c['target']['path']=='rotation': giro[nome]=(ent[tr],ler(tr).ravel(),v)
         sm.append({'input':ent[tr],'output':poe(v.astype('<f4'),'VEC4' if v.shape[1]==4 else 'VEC3'),'interpolation':'LINEAR'}); cn.append({'sampler':len(sm)-1,'target':{'node':i,'path':c['target']['path']}})
+    if 'AbaFrente' in Jn: # as peças soltas da armadura acompanham o braço e as coxas deste clipe
+        def solta(k,entrada,v): sm.append({'input':entrada,'output':poe(v.astype('<f4'),'VEC4'),'interpolation':'LINEAR'}); cn.append({'sampler':len(sm)-1,'target':{'node':idx[k],'path':'rotation'}})
+        for L in('Left','Right'): e,_,v=giro[L+'Arm']; solta(L+'Ombreira',e,armadura.ombreira(v,H[L+'ForeArm']-H[L+'Arm']))
+        e,t1,ce=giro['LeftUpLeg']; _,t2,cd=giro['RightUpLeg']; assert len(t1)==len(t2) and abs(t1-t2).max()<1e-5,a['name']
+        for k,v in armadura.abas(ce,cd,H['LeftLeg']-H['LeftUpLeg'],H['RightLeg']-H['RightUpLeg']).items(): solta(k,e,v)
     e_,d_=maos_do_clipe(a['name']); dur=float(T_[-1]); vivo=a['name'] in('Repouso','Guarda','Vitoria'); K=np.linspace(0,dur,33 if vivo else 2); te=poe(K.astype('<f4'),'SCALAR',mm=True)
     for L,qual,fz in(('Left',e_,.0),('Right',d_,1.9)):
         qs=[]

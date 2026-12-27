@@ -6,6 +6,7 @@
 
 class ADKEfeitos;
 class UMaterialInstanceDynamic;
+class UPointLightComponent;
 class UProceduralMeshComponent;
 class UStaticMeshComponent;
 
@@ -24,12 +25,14 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
-	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, LuaPartida, CascalhoLua, FogoLua, NPecas };
+	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, NPecas };
 	void Dragao(const dk::Fera& F, const FLinearColor& Cor);
 	void Numero(int32 Qual, FName Nome, double V);
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pecas;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Corpo;
+	/** a luz do sol em quem está na frente dele: fica atrás do lutador e morre junto com o sol */
+	UPROPERTY() TObjectPtr<UPointLightComponent> LuzSol;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCorpo;
 	/** pontos do dragão, de Content/Dados/fera.bin: lugar e direção em relação à peça de cada um */
 	TArray<FVector3f> Lugar, Face; TArray<uint8> Dono; TArray<int32> Tri; TArray<FVector2D> Uv0, Uv1, Uv2; TArray<FVector> Pontos, Faces;

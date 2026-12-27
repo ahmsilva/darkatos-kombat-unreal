@@ -1,7 +1,8 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), olho (só a pele do Boris com o Olho da Tempestade), marcao, boris ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, pele (só a pele do Dedos e o calor nos olhos), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), marcao, boris, raff ou sons depois do nome do script, dentro das aspas.
+Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
 import json
@@ -115,6 +116,66 @@ def lutador(quem):
     unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
 
 
+def chaves(quem, nome):
+    """osso: giros do clipe em Fonte/Modelos/SK_<quem>.glb, já no jeito do Unreal"""
+    with open(os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb'), 'rb') as f:
+        n = struct.unpack('<I', f.read(20)[12:16])[0]
+        glb = json.loads(f.read(n))
+        f.read(8)
+        dados = f.read()
+    anim = next(a for a in glb['animations'] if a['name'] == nome)
+    saida = {}
+    for c in anim['channels']:
+        if c['target']['path'] == 'rotation':
+            a = glb['accessors'][anim['samplers'][c['sampler']]['output']]
+            de = glb['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)
+            v = struct.unpack_from(f'<{a["count"] * 4}f', dados, de)
+            saida[glb['nodes'][c['target']['node']]['name']] = [unreal.Quat(v[i], v[i + 2], v[i + 1], -v[i + 3]) for i in range(0, len(v), 4)]
+    return saida
+
+
+def entre(q, i):
+    """o giro na posição i, que pode cair entre duas chaves"""
+    a, b, u = q[int(i)], q[min(int(i) + 1, len(q) - 1)], i - int(i)
+    s = -u if a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 else u
+    v = [getattr(a, k) * (1 - u) + getattr(b, k) * s for k in 'xyzw']
+    m = sum(x * x for x in v) ** 0.5
+    return unreal.Quat(*(x / m for x in v))
+
+
+def clipe(quem, nome):
+    """troca as chaves de giro dos ossos que mudaram num clipe que já está no projeto"""
+    A = unreal.AnimationLibrary
+    pose = lambda s, osso, t: A.get_bone_pose_for_time(s, osso, t, False)
+    longe = lambda a, b: 1 - abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w)
+    # a conta dos eixos tem de bater com a do importador: confere na guarda, que ninguém mexeu
+    guarda = E.load_asset(f'/Game/{quem}/Anim/Guarda')
+    tortos = [o for o, q in chaves(quem, 'Guarda').items() if longe(pose(guarda, o, 0.0).rotation, q[0]) > 1e-4]
+    if tortos:
+        erros.append(f'{quem}/{nome}: os eixos não batem em ' + ', '.join(tortos))
+        return
+    s = E.load_asset(f'/Game/{quem}/Anim/{nome}')
+    n = A.get_num_keys(s)
+    dura = s.get_play_length()
+    mudou = []
+    for osso, q in chaves(quem, nome).items():
+        if n > 1 and (len(q) == 2 or osso[-1].isdigit() and 'Hand' in osso):  # os dedos têm poucas chaves no modelo
+            q = [entre(q, i * (len(q) - 1) / (n - 1)) for i in range(n)]
+        if n < 2 or (len(q) - 1) % (n - 1):
+            erros.append(f'{quem}/{nome}: {len(q)} chaves no modelo e {n} no projeto')
+            return
+        q = q[::(len(q) - 1) // (n - 1)]  # o modelo vem a 60 quadros por segundo e o projeto guarda a 30
+        t = pose(s, osso, 0.0)
+        if any(longe(pose(s, osso, dura * i / (n - 1)).rotation, q[i]) > 1e-5 for i in {k * (n - 1) // 12 for k in range(13)}):
+            if not s.controller.set_bone_track_keys(osso, [t.translation] * n, q, [t.scale3d] * n, False):
+                erros.append(f'{quem}/{nome}: não troquei {osso}')
+            elif max(longe(pose(s, osso, 0.0).rotation, q[0]), longe(pose(s, osso, dura).rotation, q[-1])) > 1e-4:
+                erros.append(f'{quem}/{nome}: {osso} não ficou como no modelo')
+            mudou.append(osso)
+    E.save_loaded_asset(s, False)
+    unreal.log(f'Clipe {quem}/{nome}: mudaram ' + (', '.join(mudou) or 'nenhum'))
+
+
 def relevo(quem):
     """o mapa de relevo dos lutadores já vem com o verde para baixo, como o Unreal usa; o importador supõe o contrário e inverte, e aí a luz quebra nas emendas do rosto"""
     for c in E.list_assets(f'/Game/{quem}/Bruto', recursive=True):
@@ -220,9 +281,9 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Geada', 'T_Gelo') or nome.endswith(('_N', '_ARM', '_E'))))
+    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.endswith(('_N', '_ARM', '_E'))))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
-    astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N')  # mapas que dão a volta; com versões menores, para não cintilar de longe
+    astro = nome in ('T_Planeta', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome == 'T_Ceu'
     if filme or inteira:  # quadros vizinhos não podem se misturar
         t.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
@@ -563,8 +624,17 @@ def materiais_das_cenas(so_lua=False):
     hlsl('M_Anel', ['espaco', 'anel'], [], cobre, [], dict(onda=0.0), uvs=1, **luz)
     hlsl('M_Lua', ['espaco', 'lua'], ['Lugar', 'Centro', 'Olho'], [], [('tF', 'T_Lua'), ('tFn', 'T_Lua_N')], dict(giro=0.0), **solido)
     hlsl('M_Clarao_Lua', ['espaco', 'clarao_lua'], [], cobre, [], uvs=1, **luz)
-    hlsl('M_Sol', ['espaco', 'sol'], ['Lugar', 'Centro'], [], [], dict(t=0.0, furo=0.0, apaga=0.0), dict(alvo=(0, 0, 1, 1)), **solido)
-    hlsl('M_Coroa', ['espaco', 'coroa'], [], cobre, [], dict(t=0.0, apaga=0.0), uvs=1, **luz)
+    materiais_do_sol()
+
+
+def materiais_do_sol():
+    """o sol que o Marcão apaga: a bola que se parte (o mesmo modelo da Terra), o que sai para fora do disco e o jato do furo"""
+    solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    cobre, vai, anda, alvo = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], dict(t=0.0, desde=0.0, apaga=0.0), dict(alvo=(0, 0, 1, 1))
+    hlsl('M_Sol', ['espaco', 'sol'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Sol'), ('tL', 'T_Rocha'), ('tLn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], anda, alvo, uvs=5, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Coroa', ['espaco', 'coroa'], ['Lugar', 'Centro', 'Olho'], cobre, [('tB', 'T_Sol_Borda')], anda, **luz)
+    hlsl('M_Jato_Sol', ['espaco', 'jato_sol'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], anda, alvo, disable_depth_test=True, **luz)
 
 
 def materiais_das_telas():
@@ -626,7 +696,7 @@ def aco(m):
     MEL.connect_material_property(vezes(m, cor_parametro(m, (0.2, 0.03, 1, 1)), parametro(m, 'Forca', 0.0, 200), -300, 0), '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
 
-partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'marcao', 'boris', 'sons']
+partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'marcao', 'boris', 'raff', 'sons']
 INTEIRAS = ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb', 'SM_Bloco_Gelo.glb')
 if 'arena' in partes:
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_*'))):
@@ -643,8 +713,12 @@ if 'gelo' in partes:  # só o do Sopro Congelante
         textura(os.path.join(FONTE, 'Arena', a + '.png'))
     forma(os.path.join(FONTE, 'Arena', 'SM_Bloco_Gelo.glb'), True)
     materiais_do_gelo()
+if 'sol' in partes:  # só o sol da cena final do Marcão
+    for a in ('T_Sol', 'T_Sol_Borda'):
+        textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    materiais_do_sol()
 if 'cenas' in partes and 'arena' not in partes:
-    for a in ['T_Planeta.png', 'T_Planeta_N.png', 'T_Lua.png', 'T_Lua_N.png']:
+    for a in ['T_Planeta.png', 'T_Planeta_N.png', 'T_Lua.png', 'T_Lua_N.png', 'T_Sol.png', 'T_Sol_Borda.png']:
         textura(os.path.join(FONTE, 'Arena', a))
     for a in ['SM_Terra', 'SM_Cascalho', 'SM_Bola', 'SM_Placa']:
         forma(os.path.join(FONTE, 'Arena', a + '.glb'), True)
@@ -664,11 +738,14 @@ if 'raios' in partes:  # só o que a tempestade do Boris usa: fogo negro, relâm
     materiais_das_cenas(True)
 if 'materiais' in partes or 'telas' in partes:
     materiais_das_telas()
-for quem in ('Dedos', 'Marcao', 'Boris'):
+for quem in ('Dedos', 'Marcao', 'Boris', 'Raff'):
     if quem.lower() in partes:
         lutador(quem)
     if quem.lower() in partes or 'relevo' in partes:
         relevo(quem)
+for p in partes:
+    if p.startswith('clipe='):
+        clipe(*p[6:].split('/'))
 if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
 if {'boris', 'olho', 'materiais', 'efeitos'} & set(partes):

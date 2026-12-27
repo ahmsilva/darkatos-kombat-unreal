@@ -237,16 +237,17 @@ void ADKEfeitos::Dados(const FLasca& D, TArray<TObjectPtr<UInstancedStaticMeshCo
 	const float N[6] = { D.E, static_cast<float>(i), 0.f, D.Calor.X, D.Calor.Y, D.Calor.Z }; Onde[i % 3]->SetCustomData(i / 3, MakeArrayView(N, 6), false);
 }
 
-void ADKEfeitos::Labareda(const V3& P, float Raio, const V3& Vel, int32 N)
+void ADKEfeitos::Labareda(const V3& P, float Raio, const V3& Vel, int32 N) { Labareda(P, Raio, Vel, N, CorFogo(), true); }
+void ADKEfeitos::Labareda(const V3& P, float Raio, const V3& Vel, int32 N, const FLinearColor& Cor, bool bFumaca)
 {
 	for (int32 i = 0; i < N; i++)
 	{
 		const V3 Onde = P + Solto().GetSafeNormal() * Raio * Ale(0.2f, 0.8f), V = V3(Ale(-1, 1), Ale(-1, 1), Ale(0.6f, 2.6f)) + Vel * 0.1f;
-		FFilmeOp F; F.Vel = V; F.Tam = Raio * Ale(1.5f, 2.5f); F.Cresce = 1.5f; F.Vida = Ale(0.2f, 0.42f); F.Sobe = 5; F.Gira = Ale(-2, 2); F.Brilho = Ale(0.3f, 0.6f); Filme(Fogo, Onde, CorFogo(), F);
-		if (Sorte(0.3f)) { FFagulhaOp O; O.Vida = Ale(0.3f, 0.8f); O.G = 4; Fagulha(Onde, V * 1.6f + V3(Ale(-3, 3), Ale(-3, 3), Ale(0, 4)), CorFogo(), O); }
+		FFilmeOp F; F.Vel = V; F.Tam = Raio * Ale(1.5f, 2.5f); F.Cresce = 1.5f; F.Vida = Ale(0.2f, 0.42f); F.Sobe = 5; F.Gira = Ale(-2, 2); F.Brilho = Ale(0.3f, 0.6f); Filme(Fogo, Onde, Cor, F);
+		if (Sorte(0.3f)) { FFagulhaOp O; O.Vida = Ale(0.3f, 0.8f); O.G = 4; Fagulha(Onde, V * 1.6f + V3(Ale(-3, 3), Ale(-3, 3), Ale(0, 4)), Cor, O); }
 	}
 	static const FLinearColor Escuro = Hex("#2a2522");
-	if (Sorte(0.12f * N)) { FFilmeOp F; F.Tam = Raio * 1.8f; F.Cresce = 2.4f; F.Vida = Ale(0.6f, 1.1f); F.Sobe = 2; F.Alfa = 0.4f; Filme(Fumaca, P + V3(0, 0, Raio * 0.6f), Escuro, F); }
+	if (bFumaca && Sorte(0.12f * N)) { FFilmeOp F; F.Tam = Raio * 1.8f; F.Cresce = 2.4f; F.Vida = Ale(0.6f, 1.1f); F.Sobe = 2; F.Alfa = 0.4f; Filme(Fumaca, P + V3(0, 0, Raio * 0.6f), Escuro, F); }
 }
 
 void ADKEfeitos::Emanar(const V3& Pes, const FLinearColor& Cor, float F)
@@ -538,7 +539,9 @@ void ADKEfeitos::Raio(const V3& P, const V3& Dir, float Comp, float Larg, float 
 	const float N[7] = { T, Larg * (1 + FMath::Sin(T * 60) * 0.05f) * (bTem ? 1.f : 1.1f), 0.f, bTem ? Comp : 0.f, 1.f, static_cast<float>(C.bPreto), Sorteio }; FMemory::Memcpy(X.N, N, sizeof(N)); Raios.Add(X); Tortos.Add(X); // comprimento zero = só a esfera de energia
 	if (Forca != 0.f) Luz(P + X.Q * FMath::Min(Comp * 0.5f, 5.f), C.Quente, Forca > 0 ? Forca : (C.bPreto ? 14 : 42) * Larg, 45);
 }
-void ADKEfeitos::Bola(const V3& P, float R) { const FDKPaleta C(CorFogo()); FDKPeca X; X.Tipo = ETipo::Bola; X.P = P * 100.f; X.Tam = R * 100.f; X.Cor = C.Cor; X.Quente = C.Quente; X.N[0] = Relogio; Bolas.Add(X); }
+void ADKEfeitos::Bola(const V3& P, float R) { Bola(P, R, CorFogo()); }
+void ADKEfeitos::Esfera(const V3& P, float R, const FLinearColor& Cor) { Bola(P, R, Cor); Raio(P, V3(0, 0, 1), 0.f, R * 0.5f, Relogio, Cor, 0.37f, 0.f); Luz(P, FDKPaleta(Cor).Quente, 10 + 24 * R, 14 + 7 * R); }
+void ADKEfeitos::Bola(const V3& P, float R, const FLinearColor& Cor) { const FDKPaleta C(Cor); FDKPeca X; X.Tipo = ETipo::Bola; X.P = P * 100.f; X.Tam = R * 100.f; X.Cor = C.Cor; X.Quente = C.Quente; X.N[0] = Relogio; Bolas.Add(X); }
 void ADKEfeitos::Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor)
 {
 	const FDKPaleta C(Cor); FDKPeca X; X.Tipo = ETipo::Aura; X.P = Pes * 100.f; X.Q = Puxa; X.Tam = Escala; X.Cor = C.Cor; X.Quente = C.Quente; X.N[0] = T; X.N[1] = Acende; X.N[2] = C.bPreto; Auras.Add(X);
@@ -575,10 +578,11 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 	{
 		dk::V Lugar = T.antes; Lugar.rumo(T.pos, P.entre); const V3 Onde = Metros(DK::Lugar(Lugar)), Vel(DK::Dir(T.vel)); const FLinearColor Cor = T.fogo ? CorFogo() : DK::Cor(T.de->cfg.corRaio); const float Bo = T.bola, Sorteio = FMath::Frac(T.obj * 0.618034);
 		if (T.fogo) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f; Bola(Onde, R); if (Passos > 0) { const float N = (Bo ? 3 : 1) * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N))); } }
+		else if (T.esfera) { const float R = 0.42f * Bo; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.6f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // o mesmo tamanho que tinha na palma da mão
 		else if (T.laser) { const V3 Lado = V3(-Vel.Y, Vel.X, 0).GetSafeNormal(1e-6f, V3(1, 0, 0)) * 0.055f; for (const float S : { 1.f, -1.f }) Tiro(Onde + Lado * S, Vel, 0.036f, -1.1f, 1.1f, false, Cor, Sorteio); } // dois riscos paralelos, um de cada olho
 		else Tiro(Onde, Vel, Bo ? 0.3f + Bo * 0.35f : 0.16f, Bo ? -3.4f - Bo * 2 : -2.4f, 0.f, true, Cor, Sorteio);
 		if (!T.fogo && Sorte(0.5f * Passos)) { FFagulhaOp O; O.Vida = 0.35f; O.Larg = 0.012f; O.G = 6; Fagulha(Onde, Vel * 0.25f + V3(Ale(-0.5f, 0.5f), Ale(-0.5f, 0.5f), Ale(-0.3f, 0.7f)) * 5, Cor, O); }
-		if (!T.laser) Luz(Onde, FDKPaleta(Cor).Quente, 9 + Bo * 22, 16);
+		if (!T.laser && !T.esfera) Luz(Onde, FDKPaleta(Cor).Quente, 9 + Bo * 22, 16);
 		if (T.t < 0.05 && Passos > 0) Ponto(Onde, Cor, 1.2f);
 	}
 }

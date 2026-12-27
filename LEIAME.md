@@ -19,7 +19,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Subir / descer | Espaço / C | LB / LT |
 | Passo e voo rápido | Shift | A |
 | Soco / chute (segurar carrega) | J / N | X / B |
-| Rajada (segurar: laser do Dedos, metralha do Marcão, bola de fogo do Boris) | K | Y |
+| Rajada (segurar: laser do Dedos, metralha do Marcão, bola de fogo do Boris, esfera do Raff) | K | Y |
 | Defesa; na hora do golpe, contra-ataque | L | RB |
 | Carregar ki ou, sem ki, concentrar | U | RT |
 | Raio | I | RT + Y |
@@ -30,7 +30,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Transformação do Boris (Olho da Tempestade), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |
-| Transformado: Puxão (1 losango), que traz o rival até a mão | O | RT + X |
+| Transformado: Puxão, que traz o rival até a mão | O | RT + X |
 | Transformado: Chamas Negras, que queimam aos poucos | I | RT + Y |
 | Pular a cena da transformação | L | RB |
 | Olhar em volta | – | Analógico direito |
@@ -68,7 +68,7 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Source/Darkatos/Regras/Cena.cpp`, `Fera.cpp` | Os especiais e os finais: tempos, câmera e golpes. O movimento do dragão de raios (`Fera.cpp`) está guardado: as cenas do Boris agora são de tempestade |
 | `Source/Darkatos/DKCena.cpp` | Mostra a Terra, a lua (inteira e se partindo), o sol e as estrelas |
 | `Source/Darkatos/DKRuina.cpp` | O chão que os especiais abrem: cratera, vala, placas partidas e rachaduras. Quem decide é `dk::Ruina`, em `Cena.cpp`; a forma está em `materiais/ruina.hlsl` |
-| `Ferramentas/cenas/` | `terra.mjs` parte a Terra em pedaços, `astros.py` faz as fotos da Terra e da lua a partir dos mapas da NASA e `exportar.mjs` tira o dragão do original. O movimento dos pedaços está em `materiais/espaco.hlsl` |
+| `Ferramentas/cenas/` | `terra.mjs` parte a Terra em pedaços, `astros.py` faz as fotos da Terra e da lua a partir dos mapas da NASA, `sol.py` faz as do sol com fotos da sonda SDO e `exportar.mjs` tira o dragão do original. O movimento dos pedaços está em `materiais/espaco.hlsl` |
 | `Source/Darkatos/DKLote.cpp` | Desenha centenas de peças de efeito de uma vez, para uma ou mais câmeras |
 | `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` (e `novos`, se pôs textura ou modelo novo em `Fonte/Arena`) ou, para o espaço, com `cenas`. `raios` refaz só o que a tempestade do Boris usa: chamas negras, relâmpagos, nuvens e a lua que se parte |
 | `Source/Darkatos/DKTelas.cpp`, `DKTelasDesenho.cpp` | Menus, pausa, resultado e torre: o que cada comando faz e, no segundo, o desenho |
@@ -81,6 +81,7 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 | `Content/Fontes/` | As letras do jogo e as licenças delas |
 | `Source/Darkatos/DKAnim.cpp`, `DKCapa.cpp`, `DKRastro.cpp` | Mostra a pose à mão ou o clipe da cena, pano da capa e fita da lâmina |
 | `Source/Darkatos/DKMaos.cpp` | Os dedos: poses de `Content/Dados/maos.json`, molas e ossos. Quem escolhe a mão de cada momento é `ADKLutador::Maos`, em `DKLutador.cpp` |
+| `Source/Darkatos/DKArmadura.cpp` | Ombreiras e abas do saiote do Marcão, e as abas do saiote do Raff, que acompanham os braços e as coxas |
 | `Source/Darkatos/DKQualidade.cpp` | Escolha da qualidade gráfica |
 | `Source/Darkatos/DKTeste.cpp`, `DKTesteMenus.cpp`, `DKEnsaio.cpp`, `DKMedir.cpp` | Teste automático, ensaio dos movimentos e medidor de desempenho |
 | `Fonte/` | Modelos, arena, texturas, sons, vozes e músicas originais, antes de importar |
@@ -110,19 +111,25 @@ O corpo do Boris é outro desde dezembro de 2026: veio de um modelo pronto de 18
 
 O do Dedos passou pelo mesmo caminho, com `Ferramentas/animar/corpo/gerar_dedos.sh`: esqueleto até os dedos e um osso em cada olho (`LeftEye` e `RightEye`), de onde saem os raios. O modelo vem sem capa; ela continua sendo a do jogo, com o mesmo pano, e só as medidas de `capa.json` foram refeitas no corpo novo.
 
+O do Marcão também, com `Ferramentas/animar/corpo/gerar_marcao.sh`: esqueleto até os dedos e um osso em cada peça solta da armadura, as ombreiras (`LeftOmbreira`, `RightOmbreira`) e as abas do saiote (`AbaFrente`, `AbaTras`, `LeftAba`, `RightAba`). A ombreira sobe com o braço e as abas abrem com a coxa. Na luta quem gira essas peças é `DKArmadura.cpp`; nos clipes gravados, `Ferramentas/animar/armadura.py`. As duas contas são a mesma: mudou numa, mude na outra.
+
 **Visão de calor.** A pele do Dedos é o material `M_Dedos` (`Ferramentas/materiais/calor_olhos.hlsl`): igual à textura dele, mais o rosto que esquenta em volta dos olhos, com as veias avançando das pálpebras. O número `Calor` vai de 0 (nada aparece) a 1 (carregado) e 1,2 (soltando), e quem mexe nele é `ADKLutador::CalorDosOlhos`. O desenho das veias é `Fonte/Arena/T_Olhos.png`, feito por `Ferramentas/animar/corpo/dedos/10_olhos.py`; mudou o desenho, a cor ou a força, importe com `importar.py pele`.
 
 **Sopro Congelante.** O jato (vapor, agulhas de gelo, cacos e chão congelado) está em `Sopro`, `Congelar`, `Frio`, `QuebrarGelo` e `AndaGeada`, de `DKEfeitos.cpp`. No corpo de quem congela, `ADKLutador::Gelar` cresce a geada (`M_Geada`, por cima da pele e da espada, e `M_Capa_Geada`) e ergue o bloco (`M_Bloco_Gelo`). As contas estão em `materiais/gelo.hlsl`, `geada.hlsl`, `geada_chao.hlsl` e `caco.hlsl`; as texturas `T_Geada` e `T_Gelo` e o modelo `SM_Bloco_Gelo` saem de `Ferramentas/arena/gelo.py`. Mudou qualquer um deles, importe com `importar.py gelo`.
 
 ### Ki ou concentração
 
-Só tem ki quem vem de anime, ou quem o criador quiser: é a linha `"usaKi": true` do personagem em `Content/Dados/personagens.json`. Sem ela, ou com `false`, o personagem enche a mesma barra, com os mesmos números, concentrando: no chão põe a mão na terra, um campo entorta o ar em volta e as pedrinhas levitam; no ar, tudo em volta é sugado para ele. Também troca a aura de chamas, o estrondo da barreira do som (disco de vapor), o som do voo rápido e o nome da barra. Decolar logo depois de concentrar no chão varre a poeira em círculo. Hoje Marcão e Boris têm ki e o Dedos não.
+**Raff** não existe no jogo do navegador: foi feito aqui, em dezembro de 2026, com base no Broly de Dragon Ball Z. O corpo vem de um modelo pronto (fora do repositório) e é refeito por `Ferramentas/animar/corpo/gerar_raff.sh`; a tira da frente do saiote não tem osso, vai de uma perna à outra e estica como cortina. O que ele tem de próprio são chaves em `poderes`, no `personagens.json`, e qualquer personagem pode usar: `esfera` (rajada segurada: a esfera cresce na palma e ele continua andando), `peito` (o raio sai do peito), `couraca` (quantos golpes leves aguenta sem parar o ataque), `furia` (com pouca vida fica mais forte até o fim do round), `arrasta` (o agarrão esfrega o rival no chão) e `pesado` (pousa com estrondo). Os números ficam em `regras.json`: `esfera…`, `couraca…`, `furia…` e `arrasta…`. O especial, Meteoro Colossal, e o final, Galáxia Apagada, não usam clipes gravados: são as sequências `cena_meteoro`, `cena_vitima_meteoro` e as `_final` delas, em `movimentos.json`, com os tempos de `duracoes` em `Cena.cpp`. Mudou um, mude o outro. Ele ainda não tem vozes nem música: os arquivos seriam `Fonte/Vozes/raff_*.wav`, `narrador_raff`, `narrador_ult_raff` e `narrador_vence_raff`, e as falas já estão em `sons.json`.
+
+Só tem ki quem vem de anime, ou quem o criador quiser: é a linha `"usaKi": true` do personagem em `Content/Dados/personagens.json`. Sem ela, ou com `false`, o personagem enche a mesma barra, com os mesmos números, concentrando: no chão põe a mão na terra, um campo entorta o ar em volta e as pedrinhas levitam; no ar, tudo em volta é sugado para ele. Também troca a aura de chamas, o estrondo da barreira do som (disco de vapor), o som do voo rápido e o nome da barra. Decolar logo depois de concentrar no chão varre a poeira em círculo. Hoje Marcão, Boris e Raff têm ki e o Dedos não.
 
 O que se vê está em `ADKLutador::Campo` e em `Levitar`, `Vibra` (o ar tremendo, em `ar*.hlsl`), `Entorta`, `Sugar` e `Barreira` de `DKEfeitos.cpp`; as poses são `concentra_chao` e `concentra_ar`; os sons (`campo`, `ar_*`, `sonico`, `voo_som`) são montados por `Ferramentas/sons/concentracao.py`.
 
 ### Mãos
 
-As poses de mão ficam em `Content/Dados/maos.json`: punho, relaxa, pronta, aberta, palma, garra, faca, espada e bainha. Mudar ali não pede compilar. No golpe, no ki e na raiva a mão aperta e treme; no voo ela afina com a velocidade, fecha na arrancada e no turbo, abre na freada e, na curva, a de dentro abre e a de fora fecha, cada dedo com um atraso. O Marcão não tem ossos nos dedos e fica como está. Para ver de perto, junte `-DKPerto=RightHand` ao ensaio (`-DKLonge=60` em centímetros, `-DKGira=40` em graus).
+As poses de mão ficam em `Content/Dados/maos.json`: punho, relaxa, pronta, aberta, palma, garra, faca, espada e bainha. Mudar ali não pede compilar. No golpe, no ki e na raiva a mão aperta e treme; no voo ela afina com a velocidade, fecha na arrancada e no turbo, abre na freada e, na curva, a de dentro abre e a de fora fecha, cada dedo com um atraso. No raio e no especial do Marcão e nas rajadas dele e do Boris as mãos se abrem com as palmas para o rival (poses `ki_frente`, `tiro` e `lanca`). Para ver de perto, junte `-DKPerto=RightHand` ao ensaio (`-DKLonge=60` em centímetros, `-DKGira=40` em graus).
+
+**Braços cruzados do Marcão.** A pose é a `repouso_marcao`, do `movimentos.json`; `FDKMovimento::Descanso` faz o braço esquerdo entrar primeiro e o direito fechar por cima. O menu, a escolha e os retratos usam o clipe `Repouso` do modelo. Se mudar a pose, leve os braços para ele: `uv run --no-project --with numpy python Ferramentas/animar/bracos.py Marcao Repouso repouso_marcao` e depois `importar.py clipe=Marcao/Repouso`. O fim da cena final usa os mesmos braços: `bracos.py Marcao Cena_flash_Final repouso_marcao 5.6` e `importar.py clipe=Marcao/Cena_flash_Final`.
 
 O mapa de relevo dos lutadores já vem no sentido que o Unreal usa, e o importador o inverte por engano. A parte `relevo` do `importar.py` desfaz isso e roda sozinha quando um lutador é importado; sem ela o rosto fica com emendas duras na luz.
 
@@ -132,7 +139,7 @@ Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Ce
 
 `JOGO=<pasta do original> node Ferramentas/arena/exportar.mjs <pasta deste projeto>` tira do jogo do navegador o chão, as montanhas, as 24 pedras, o capim e as texturas, nos mesmos lugares e tamanhos, e grava em `Fonte/Arena`. `Ferramentas/importar.py` leva para o Unreal.
 
-`JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o dragão das cenas (`Content/Dados/fera.bin`). A Terra em pedaços e as pedras dela: `node Ferramentas/cenas/terra.mjs Fonte/Arena`. Depois, `importar.py cenas`.
+`JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o dragão das cenas (`Content/Dados/fera.bin`). A Terra em pedaços e as pedras dela: `node Ferramentas/cenas/terra.mjs Fonte/Arena`. Depois, `importar.py cenas`. O sol do Marcão usa o mesmo modelo em pedaços; para refazer só ele, `importar.py sol`.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`, os das músicas em `Fonte/Musicas/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
 

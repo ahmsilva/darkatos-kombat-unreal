@@ -57,12 +57,16 @@ public:
 	/** voltou de um clipe: não há de onde herdar */
 	void Esquece() { bTem = false; }
 	const FDKPose& Voo() const { return PoseVoo; }
-	FDKPose Chao(const FDKPose& Parado) const;
+	/** Cruzados, de 0 a 1: braços cruzados se apoiam um no outro e não balançam separados */
+	FDKPose Chao(const FDKPose& Parado, float Cruzados = 0.f) const;
+	/** da guarda (0) para o descanso (1) */
+	FDKPose Descanso(float K) const;
+	bool CruzaBracos() const { return Quem == TEXT("marcao"); }
 	float Andando() const { return Anda; }
 	/** para as mãos: quanto do voo é rápido e quanto é turbo, de 0 a 1, e a velocidade já sem trancos */
 	float Rapido() const { return Cruza; } float NoTurbo() const { return Turbo; } const FVector& VelDoVoo() const { return VelMacia; }
 	/** ruído de gente viva: respiração e balanço */
-	void Vida(FDKPose& P, float Quanto) const;
+	void Vida(FDKPose& P, float Quanto, float Cruzados = 0.f) const;
 	/** tira as pernas do chão para um golpe ou uma pose no ar */
 	void PernasNoAr(FDKPose& P) const;
 	/** troca só da cintura para cima */

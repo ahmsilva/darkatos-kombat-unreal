@@ -1,4 +1,4 @@
-// Contas das cenas finais. O sol, a coroa e as estrelas vieram de src/astros.js; a Terra e a lua foram refeitas aqui. Os lugares são os do original: x para o lado, y para cima, z para a câmera.
+// Contas das cenas finais. As estrelas vieram de src/astros.js; a Terra, a lua e o sol foram refeitos aqui. Os lugares são os do original: x para o lado, y para cima, z para a câmera.
 #ifndef ASTRO
 #define ASTRO 6000 // raio do astro em centímetros; a lua define o dela, e LUA troca a lava por eletricidade
 #endif
