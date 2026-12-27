@@ -78,13 +78,13 @@ void ADKTeste::MontarCenas()
 	auto Achou = [this] { return Vistos.Contains(TEXT("J:cine")) && Vistos.Contains(TEXT("R:cine")); };
 	const bool bAco = Qual == "aco", bFlash = Qual == "flash";
 	// pelo botão, para conferir também o disparo que leva à cena
-	Passos.Add({ TEXT("Especial"), bAco ? 14.8f : bFlash ? 12.8f : 16.2f, bAco ? TArray<float>{ 0.3f, 1.4f, 2.7f, 3.8f, 4.9f, 6.0f, 7.0f, 7.9f, 9.0f, 10.2f, 11.6f } : bFlash ? TArray<float>{ 0.3f, 1.2f, 2.6f, 4.1f, 4.75f, 5.4f, 6.2f, 7.4f, 8.2f, 9.8f } : TArray<float>{ 0.4f, 1.4f, 2.3f, 3.2f, 4.2f, 4.9f, 5.8f, 7.0f, 7.5f, 8.1f, 8.6f, 9.5f, 10.7f, 12.6f },
+	Passos.Add({ TEXT("Especial"), bAco ? 21.f : bFlash ? 19.f : 32.f, bAco ? TArray<float>{ 0.3f, 1.4f, 2.7f, 3.8f, 4.9f, 6.0f, 7.0f, 7.9f, 9.0f, 10.2f, 11.6f } : bFlash ? TArray<float>{ 0.3f, 1.2f, 2.6f, 4.1f, 4.75f, 5.4f, 6.2f, 7.4f, 8.2f, 9.8f } : TArray<float>{ 0.4f, 1.4f, 2.3f, 3.2f, 4.2f, 4.9f, 5.8f, 7.0f, 7.5f, 8.1f, 8.6f, 9.5f, 10.7f, 12.6f },
 		[=, this] { Lugar(1000); J->pos.z = 4.5; R->pos.z = -4.5; J->guardar(); R->guardar(); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.ultP = bPrimeiro; },
 		[=, this] { const bool bOk = Achou() && !P->cena && J->stats.dano > 300 && J->estado == Est::livre; return bOk ? FString() : FString::Printf(TEXT("dano %.0f %s"), J->stats.dano, *Vistos); }, 1 });
 	// o golpe que decide a luta troca o fim do especial pela cena final e a tela de resultado aparece por cima dela
-	Passos.Add({ TEXT("Final"), bAco ? 32.f : bFlash ? 27.f : 30.f, bAco ? TArray<float>{ 0.5f, 1.4f, 2.4f, 3.6f, 5.0f, 5.4f, 6.0f, 7.2f, 9.2f, 11.5f, 14.5f, 15.6f, 19.0f } : bFlash ? TArray<float>{ 0.6f, 1.4f, 2.4f, 3.0f, 4.4f, 6.2f, 7.6f, 9.0f, 11.5f, 16.5f, 19.0f } : TArray<float>{ 0.5f, 1.4f, 2.6f, 3.6f, 4.3f, 5.0f, 6.4f, 8.0f, 9.5f, 12.0f, 16.5f, 19.0f },
+	Passos.Add({ TEXT("Final"), bAco ? 51.f : bFlash ? 34.f : 40.f, bAco ? TArray<float>{ 0.5f, 1.4f, 2.4f, 3.6f, 5.0f, 5.4f, 6.0f, 7.2f, 9.2f, 11.5f, 14.5f, 15.6f, 19.0f } : bFlash ? TArray<float>{ 0.6f, 1.4f, 2.4f, 3.0f, 4.4f, 6.2f, 7.6f, 9.0f, 11.5f, 16.5f, 19.0f } : TArray<float>{ 0.5f, 1.4f, 2.6f, 3.6f, 4.3f, 5.0f, 6.4f, 8.0f, 9.5f, 12.0f, 16.5f, 19.0f },
 		[=, this] { Modo->MudarNivel(TEXT("facil")); P->fase = dk::Fase::luta; Lugar(200); P->vit[0] = P->vitAlvo - 1; P->iniciarCena(J, R); }, [this, P](dk::Comandos&, bool) { if (P->cena && P->cena->final) MaxTrecho = FMath::Max<float>(MaxTrecho, P->cena->i * 10 + P->cena->cartao); },
-		[=, this] { const int32 Ultimo = bAco ? 33 : 23; const bool bOk = P->fase == dk::Fase::fim && P->vencedor == J && MaxTrecho == Ultimo && P->cena; const FString S = FString::Printf(TEXT("parou em %.0f, fase %d"), MaxTrecho, static_cast<int32>(P->fase)); Modo->MudarNivel(TEXT("treino")); P->fase = dk::Fase::luta; return bOk && !P->cena ? FString() : S; }, 2 });
+		[=, this] { const int32 Ultimo = bAco ? 53 : 23; const bool bOk = P->fase == dk::Fase::fim && P->vencedor == J && MaxTrecho == Ultimo && P->cena; const FString S = FString::Printf(TEXT("parou em %.0f, fase %d"), MaxTrecho, static_cast<int32>(P->fase)); Modo->MudarNivel(TEXT("treino")); P->fase = dk::Fase::luta; return bOk && !P->cena ? FString() : S; }, 2 });
 }
 
 void ADKTeste::Montar()

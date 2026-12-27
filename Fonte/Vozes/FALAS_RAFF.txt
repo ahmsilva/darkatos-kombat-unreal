@@ -1,5 +1,5 @@
 # Falas do Raff, e as dos outros contra ele, aprovadas pelo André em 27/12/2026. Ainda sem gravação.
-# Uma por linha: nome do arquivo .wav nesta pasta | como dizer | texto. Os textos de raff_entrada* estão também em Partida.cpp e o de raff_final em Cena.h: mudou num, mude no outro.
+# Uma por linha: nome do arquivo .wav nesta pasta | como dizer | texto. Os textos de raff_entrada* estão também em Partida.cpp: mudou num, mude no outro. No final do Ultimate ninguém fala.
 raff_entrada_dedos|começa baixo, termina gritando|Esse sorriso calmo... EU VOU ARRANCAR!
 raff_entrada_marcao|grito|CALA A BOCA, MARCÃO!
 raff_entrada_boris|começa baixo, termina gritando|Pode vir com a espada. EU QUEBRO ELA E VOCÊ!
@@ -33,8 +33,6 @@ raff_provocacao_raff|grito|LEVANTA, CÓPIA!
 raff_especial_inicio|grito|NÃO VAI SOBRAR NADA!
 raff_especial_acerto|grito, esforço; até 3 s|PEGUEI VOCÊ! PRO CHÃO!
 raff_especial_grito|berro longo; até 2 s|DESAPAREEEECE!
-raff_especial_fim|gargalhando; até 1,8 s|VIROU PÓ!
-raff_final|começa baixo, termina gritando|Uma galáxia inteira... E EU AINDA TÔ COM RAIVA!
 raff_vitoria_1|gargalhando|MAIS UM! TRAZ MAIS UM!
 raff_vitoria_2|grito, desprezo|FRACO! TODOS FRACOS!
 raff_vitoria_dedos|grito|HOMEM DE AÇO? EU AMASSEI!

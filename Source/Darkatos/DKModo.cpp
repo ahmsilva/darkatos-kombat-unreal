@@ -227,7 +227,7 @@ void ADKModo::Tick(float Dt)
 /** um quadro da luta; Dt zero só mostra o que está parado */
 void ADKModo::Lutar(float Dt, float Real)
 {
-	const double Antes = Luta->gelo;
+	const double Antes = Luta->gelo, Ritmo = Luta->cena ? Luta->cena->ritmo() : 1.0; // a câmera lenta das cenas
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) Luta->quadro(Dt);
 	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Pedras->Limpar(); if (Arvores) Arvores->Montar(*Luta); Arena->Reiniciar(); Ruina->Limpar(); } }
@@ -238,7 +238,7 @@ void ADKModo::Lutar(float Dt, float Real)
 		const dk::Est X = Luta->l[i]->estado; const float K = FMath::Clamp(static_cast<float>(Luta->gelo) / 0.16f, 0.25f, 1.f) * (X == dk::Est::atingido || X == dk::Est::arremessado ? 1.f : 0.75f);
 		Pc->PlayDynamicForceFeedback(K, 0.06f + static_cast<float>(Luta->gelo) * 0.8f, true, true, true, true);
 	}
-	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
+	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0) * Ritmo;
 	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre); Jogador->Pegar(*Rival, Dt, DtLuta); Rival->Pegar(*Jogador, Dt, DtLuta);
 
 	const dk::Lutador* Ascende = nullptr; if (!Luta->cena && Luta->fase == dk::Fase::luta) for (const dk::Lutador* Q : Luta->l) if (Q->estado == dk::Est::transformando && Q->cfg.soberano) Ascende = Q; // a transformação do Soberano, que tem cenário próprio

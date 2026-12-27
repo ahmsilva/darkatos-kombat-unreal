@@ -39,7 +39,11 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		{
 			const double q = (T - R.soberCarga - 0.6) / (R.soberOlhar - R.soberCarga - 0.6), g = 1.12 - 0.42 * q, d = 3.7 - 0.9 * q; qPos = Q; qPos.soma(F, cos(g) * d); qPos.soma(S, -sin(g) * d); qPos.y += 0.75 + 0.25 * q; qOlha = Q; qOlha.y += 1.22 + 0.10 * q; fov = 38; k = 30;
 		}
-		else if (Qual == 5) { const dk::V O = Tr->corpo->rosto(0); const double q = Suave(R.soberOlhar, R.soberOlhar + 0.6); qPos = O; qPos.soma(F, 0.86 - 0.24 * q); qPos.soma(S, 0.40 - 0.06 * q); qPos.y -= 0.07; qOlha = O; qOlha.y -= 0.008; fov = 20 + 5 * Suave(R.soberOlhar + 0.6, R.soberTroca); k = 60; } // de lado o bastante para os feixes cruzarem o quadro, e não a lente
+		else if (Qual == 5) // os olhos acendem de perto; em soberPleno quem filma recua, sem cortar, e mostra ele inteiro de braços abertos até o clarão
+		{
+			const dk::V O = Tr->corpo->rosto(0); const double q = Suave(R.soberOlhar, R.soberOlhar + 0.6), Sai = Suave(R.soberPleno - 0.1, R.soberTroca + 0.3); qPos = O; qPos.soma(F, 0.86 - 0.24 * q); qPos.soma(S, 0.40 - 0.06 * q); qPos.y -= 0.07; qOlha = O; qOlha.y -= 0.008;
+			dk::V Longe = Q, Peito = Q; Longe.soma(F, 3.2); Longe.soma(S, 0.9); Longe.y += 1.05; Peito.y += 1.28; qPos.rumo(Longe, Sai); qOlha.rumo(Peito, Sai); fov = FMath::Lerp(20 + 5 * Suave(R.soberOlhar + 0.6, R.soberPleno), 46.0, Sai); k = 60;
+		}
 		else if (Qual == 6) { DeTras(3.4 + 4.6 * (1 - exp(-(T - R.soberTroca) * 1.5)), -0.7 * (1 - Suave(R.soberTroca, R.soberDesce))); fov = 42; k = 30; } // já é o Soberano: o clarão, e a capa enorme se abrindo contra o sol
 		else if (Qual == 7) { qPos.set(Base.x, dk::Lutador::ORBITA + 6.2, Base.z); qPos.soma(F, -5.6); qPos.soma(S, 1.2); qOlha = Q; qOlha.y += 0.9; fov = 46; k = 30; } // fica parada vendo ele cair na direção da Terra
 		else // na arena: o meteoro cresce no céu, bate, e ele se levanta de frente para a câmera
@@ -115,6 +119,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 			if (FMath::Abs(GiroPedra) > 0.002) { qPos = Gira(GiroPedra); qOlha.rumo(dk::V(A.x, A.y + 1.15, A.z), FMath::Min(0.6, FMath::Abs(GiroPedra) * 0.45)); }
 		}
 	}
+	if (!((qPos - qOlha).tam2() < 1e12)) { qPos = Pos; qOlha = Olha; } // conta que deu errado (NaN): fica onde está. Se entrasse em Pos, a tela ficaria preta para sempre
 	const bool bPedras = P.cena ? !P.cena->final && P.cena->relogio <= 0.0 : !(Tr && Tr->cfg.soberano), bSolta = !P.choque.ativo || !bNele; if (!bNele) Alvo = qOlha; // nas cenas é a pedra que sai da frente (ADKArena::Atualizar), e a transformação do Soberano escolhe os lugares dela
 	if (bPedras && !corte && (Pos - qPos).tam() > 6 && P.livreAte(qPos, Pos, 0.2) < 1) corte = true; // muito longe, com pedra no caminho: pula em vez de atravessar
 	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;

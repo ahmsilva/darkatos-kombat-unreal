@@ -61,7 +61,8 @@ void UDKSom::Reger(const ADKModo& M)
 	if (C && C->qual == dk::Cena::tengai && C->i == 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio no olhar, e a música entra quando ele sobe
 	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
 	/* o especial do Dedos: entra com a cena, a virada cai na explosão, e some em dois segundos e meio depois dela */
-	bool bEntra = false; if (C) FimCena = L.t;
+	bool bEntra = false; if (C) FimCena = L.t; else CineMusica = nullptr; // a próxima cena pode nascer no mesmo lugar da memória
+	if (C && C != CineMusica && TemMusica(Dele(TEXT("especial"), C->a))) if (const double Espera = C->batidaEm - 10.5; C->real < Espera) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // a câmera lenta esticou a cena: abre em silêncio, e a música entra na hora de a virada cair na explosão
 	if (C && C != CineMusica && TemMusica(Dele(TEXT("especial"), C->a))) { CineMusica = C; bBatida = false; MusicaEsp = Dele(TEXT("especial"), C->a); bEntra = true; }
 	if (!MusicaEsp.IsEmpty() && !bMenu)
 	{

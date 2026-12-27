@@ -86,7 +86,7 @@ ADKEfeitos::ADKEfeitos()
 void ADKEfeitos::BeginPlay()
 {
 	Super::BeginPlay(); Pacotes->Ler();
-	const TCHAR* Nomes[NLotes] = { TEXT("M_Luz"), TEXT("M_Filme"), TEXT("M_Aura"), TEXT("M_Bola"), TEXT("M_Raio"), TEXT("M_Luz"), TEXT("M_Torto_Raio"), TEXT("M_Torto_Onda"), TEXT("M_Ar"), TEXT("M_Torto_Ar") };
+	const TCHAR* Nomes[NLotes] = { TEXT("M_Luz"), TEXT("M_Filme"), TEXT("M_Aura"), TEXT("M_Aura_Solar"), TEXT("M_Bola"), TEXT("M_Raio"), TEXT("M_Luz"), TEXT("M_Torto_Raio"), TEXT("M_Torto_Onda"), TEXT("M_Ar"), TEXT("M_Torto_Ar") };
 	for (int32 i = 0; i < NLotes; i++) Lotes[i]->Usar(DK::Material(Nomes[i]), 4 + i);
 	Lascas.SetNum(MaxLascas); Blocos.SetNum(MaxBlocos); UMaterialInterface* Rocha = DK::Material(TEXT("M_Lasca"));
 	for (FLasca& L : Lascas) L.A = FRotator3f(Ale(0, 360), Ale(0, 360), 0);
@@ -274,22 +274,9 @@ void ADKEfeitos::Labareda(const V3& P, float Raio, const V3& Vel, int32 N, const
 	if (bFumaca && Sorte(0.16f * N)) { FFilmeOp F; F.Tam = Raio * 2.f; F.Cresce = 2.6f; F.Vida = Ale(0.65f, 1.25f); F.Sobe = 2.4f; F.Alfa = 0.46f; Filme(Fumaca, P + V3(0, 0, Raio * 0.6f), Escuro, F); }
 }
 
-void ADKEfeitos::Emanar(const V3& Pes, const FLinearColor& Cor, float F)
-{
-	static const FLinearColor Terra = Hex("#a98d6c"); const float G = Ale(0, UE_TWO_PI), S = FMath::Sin(G), C = FMath::Cos(G), R = 0.4f + FMath::FRand() * 0.9f;
-	if (Sorte(F)) { FFagulhaOp O; O.Vida = Ale(0.3f, 0.8f); O.G = -3; O.Larg = Ale(0.012f, 0.026f); O.Brilho = 6; Fagulha(Pes + V3(C * R, S * R, FMath::FRand() * 0.8f), V3(-C * 0.7f, -S * 0.7f, 4 + FMath::FRand() * 7 * F), Cor, O); }
-	if (Sorte(F * 0.16f)) Faiscas(Pes + V3(0, 0, 1.08f), Cor, 1, 1, 0.013f);
-	if (Pes.Z < 0.05f && Sorte(F * 0.3f)) { FFilmeOp O; O.Vel = V3(C * 4, S * 4, 0.8f); O.Tam = 0.9f; O.Cresce = 2.4f; O.Vida = 0.7f; O.Freio = 2; O.Alfa = 0.4f; Filme(Fumaca, V3(Pes.X + C * 1.2f, Pes.Y + S * 1.2f, 0.35f), Terra, O); }
-}
-
 void ADKEfeitos::Sugar(const V3& P, float Raio)
 {
-	static const FLinearColor Ar(0.72f, 0.8f, 0.9f); Ondas.Add({ P, V3::OneVector, Raio * 1.1f, 0.34f, 0.f, FMath::FRand(), true, true });
-	for (int32 i = 0; i < 30; i++) // nasce longe e morre perto do corpo
-	{
-		const V3 D = Solto().GetSafeNormal(1e-6f, V3(1, 0, 0)); const float R = Raio * Ale(0.65f, 1.1f), Vida = Ale(0.16f, 0.32f); V3 O = P + D * R; O.Z = FMath::Max(O.Z, Chao(O) + 0.1f); const V3 V = (P + D * 0.35f - O) / Vida;
-		FPontoOp Q; Q.Alfa = 0.26f; Poeira(O, V, Ar, Ale(0.35f, 0.8f), Vida, Q);
-	}
+	Ondas.Add({ P, V3::OneVector, Raio * 1.1f, 0.34f, 0.f, FMath::FRand(), true, true }); // só a imagem se dobra: o ar não vira fumaça
 }
 
 void ADKEfeitos::Barreira(const V3& P, const V3& Dir, float Raio)
@@ -561,7 +548,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Congela: Congelar(P, Ate - P); break;
 	case dk::Fx::GeloQuebra: QuebrarGelo(P); break;
 	case dk::Fx::Marca: if (Arena) { static const FLinearColor Terra = Hex("#6e4a2c"), Queimado = Hex("#2a1a12"); Arena->Marcar(Lugar, Tam, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? Queimado : Terra); } break;
-	case dk::Fx::Emana: Emanar(P, Cor, Tam); break;
+	case dk::Fx::Emana: break; // carregando, nada se solta do corpo: nem fumaça nem faísca
 	case dk::Fx::Geiser: Geiser(P, Cor, Tam, Outro); break;
 	case dk::Fx::Lava: Lava(P, Cor, Tam, Outro); break;
 	case dk::Fx::Detritos: Detritos(P, Ate, Cor, Tam, FMath::RoundToInt32(Outro)); break;
@@ -595,6 +582,11 @@ void ADKEfeitos::Aura(const V3& Pes, float Escala, float T, float Acende, const 
 {
 	const FDKPaleta C(Cor); FDKPeca X; X.Tipo = ETipo::Aura; X.P = Pes * 100.f; X.Q = Puxa; X.Tam = Escala; X.Cor = C.Cor; X.Quente = C.Quente; X.N[0] = T; X.N[1] = Acende; X.N[2] = C.bPreto; Auras.Add(X);
 	Luz(Pes + V3(0, 0, 1), C.bPreto ? C.Cor : C.Quente, Acende * (C.bPreto ? 4 : 9) * (0.85f + 0.15f * FMath::Sin(T * 31)), 16);
+}
+void ADKEfeitos::AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa)
+{
+	FDKPeca X; X.Tipo = ETipo::Solar; X.P = Meio * 100.f; X.Q = Eixo * 100.f; X.Tam = 320.f; X.N[0] = T; X.N[1] = Acende; X.N[2] = Carga; X.N[3] = Puxa.X; X.N[4] = Puxa.Y; X.N[5] = Puxa.Z; Solares.Add(X);
+	Luz(Meio, V3(1.f, 0.66f, 0.30f), Acende * (2.2f + 2.f * Carga) * (0.88f + 0.08f * FMath::Sin(T * 2.3f) + 0.04f * FMath::Sin(T * 5.7f)), 8.f);
 }
 void ADKEfeitos::Ponto(const V3& P, const FLinearColor& Cor, float Tam) { FDKPeca X; X.Tipo = Escura(Cor) ? ETipo::Sombra : ETipo::Ponto; X.P = P * 100.f; X.Cor = Tom(Cor); X.Tam = Tam * (Escura(Cor) ? 80.f : 100.f); X.N[0] = 1; Agora.Add(X); }
 void ADKEfeitos::Entorta(const V3& P, float Raio, float Forca) { FDKPeca X; X.Tipo = ETipo::Onda; X.P = P * 100.f; X.Tam = Raio * 100.f; X.N[0] = Forca; Dobras.Add(X); }
@@ -780,13 +772,13 @@ void ADKEfeitos::Atualizar(float Dt)
 	for (const FQueda& Q : Quedas) Queimar(Q); Quedas.Reset(); // só agora: as faíscas entram na mesma lista dos raios, e ela muda de lugar ao crescer
 	if (Arena) Arena->Relampejar(FVector(OndeLuzeiro) * 100.0, Luzeiro); Luzeiro = 0.f;
 	TArray<FDKPeca> S; for (int32 i = L.Num() - 1; i >= 0; i--) if (L[i].Tipo == ETipo::Sombra) { S.Add(L[i]); L.RemoveAtSwap(i); } // a energia preta fica atrás da aura e dos raios
-	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO)); Lotes[LAr]->Mandar(CopyTemp(Ares)); Lotes[LTortoAr]->Mandar(MoveTemp(Ares)); Ares.Reset();
-	Auras.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset(); bLivra = false;
+	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LSolar]->Mandar(MoveTemp(Solares)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO)); Lotes[LAr]->Mandar(CopyTemp(Ares)); Lotes[LTortoAr]->Mandar(MoveTemp(Ares)); Ares.Reset();
+	Auras.Reset(); Solares.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset(); bLivra = false;
 }
 
 void ADKEfeitos::Limpar()
 {
-	Pontos.Reset(); Filmes.Reset(); Fagulhas.Reset(); Fios.Reset(); Ondas.Reset(); Cortes.Reset(); Rapidas.Reset(); Fixas.Reset(); Agora.Reset(); Raios.Reset(); Tortos.Reset(); Auras.Reset(); Bolas.Reset(); Fontes.Reset(); Dobras.Reset(); Ares.Reset();
+	Pontos.Reset(); Filmes.Reset(); Fagulhas.Reset(); Fios.Reset(); Ondas.Reset(); Cortes.Reset(); Rapidas.Reset(); Fixas.Reset(); Agora.Reset(); Raios.Reset(); Tortos.Reset(); Auras.Reset(); Solares.Reset(); Bolas.Reset(); Fontes.Reset(); Dobras.Reset(); Ares.Reset();
 	for (TArray<FLasca>* Q : { &Lascas, &Blocos, &Cacos }) for (FLasca& D : *Q) { D.Vida = 0; D.Paira = -9; D.bNaTela = true; } // bNaTela: vão todas mais uma vez para a placa, já encolhidas
 	for (FGeada& G : Geadas) G = FGeada();
 	Pacotes->Limpar(); bQuadro = false; TQuadro = ClaraoDepois = 0.f;
@@ -796,5 +788,5 @@ void ADKEfeitos::Aquecer(const FVector& Olho, const FVector& Frente)
 {
 	const V3 P = Metros(Olho + Frente * 600.0), D(1, 0, 0); const FLinearColor Vermelho(1, 0.02f, 0.01f);
 	if (Filmes.IsEmpty()) { Explodir(P, Vermelho, 2); Explodir(P, FLinearColor::Black, 1); Impacto(P, Vermelho, 1); Po(P, 1); Pedra(P, 4, 0.6f, 5); Labareda(P, 0.6f, V3::ZeroVector, 3); Relampago(P, P + D, FLinearColor::White); Raiao(P, P + D, FLinearColor::White, 0.1f, 0.3f); Negra(P, V3(0, 0, 1), 0.5f, 0.6f); Detritos(P, P, Vermelho, 0.6f, 3); PoRasteiro(P, Vermelho, 2, 0.6f); Brasas(P, Vermelho, 1, 12); Barreira(P, D, 1); Sugar(P, 1); QuebrarGelo(P); Gear(2, V3(P.X, P.Y, Chao(P)), D, 0.5f, 0.f); Cortes.Add({ P, V3::OneVector, 0.f, 2.f, 1.f, 0.f, false }); }
-	Pacotes->Aquecer(FVector(P) * 100.0); Raio(P, D, 4, 0.3f, Relogio, Vermelho, 0.3f); Tiro(P, D, 0.2f, -2, 0, true, Vermelho, 0.1f); Bola(P, 0.5f); Aura(P, 1, Relogio, 1, V3::ZeroVector, Vermelho); Vibra(P, 1, 1, false, Vermelho, 0.1f);
+	Pacotes->Aquecer(FVector(P) * 100.0); Raio(P, D, 4, 0.3f, Relogio, Vermelho, 0.3f); Tiro(P, D, 0.2f, -2, 0, true, Vermelho, 0.1f); Bola(P, 0.5f); Aura(P, 1, Relogio, 1, V3::ZeroVector, Vermelho); AuraSolar(P, V3(0, 0, 0.8f), Relogio, 1, 1, V3::ZeroVector); Vibra(P, 1, 1, false, Vermelho, 0.1f);
 }

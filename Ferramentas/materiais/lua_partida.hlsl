@@ -6,7 +6,14 @@ float2 uv = E.mapa(q), dx = ddx(uv), dy = ddy(uv); dx.x -= round(dx.x); dy.x -= 
 if (dentro < 0.5) { solo = tF.SampleGrad(tFSampler, uv, dx, dy).rgb; rel = tFn.SampleGrad(tFnSampler, uv, dx, dy).rgb; n = E.relevo(q, rel.xy); }
 else { float3 k = p0 * 2.3, x = tAn.Sample(tAnSampler, k.yz).xyz * 2 - 1, y = tAn.Sample(tAnSampler, k.xz).xyz * 2 - 1, z = tAn.Sample(tAnSampler, k.xy).xyz * 2 - 1; n = normalize(n + (float3(0, x.xy) * w.x + float3(y.x, 0, y.y) * w.y + float3(z.xy, 0) * w.z) * 1.3); }
 #endif
-float3 p = E.gira(E.anda(p0, P, U1.y, S, U3.y, racha, ex, n), cima, giro); Vai = (p - p0).xzy * ASTRO; n = E.gira(n, cima, giro);
+#ifdef SUGA
+float resta = 1; float3 nS = n, meio = E.gira(E.anda(S, P, U1.y, S, U3.y, racha, ex, nS), cima, giro);
+#endif
+float3 p = E.gira(E.anda(p0, P, U1.y, S, U3.y, racha, ex, n), cima, giro);
+#ifdef SUGA
+p -= meio; meio = E.traga(meio, poco, suga, U3.y, resta); p = meio + p * resta; // no final do Raff os pedaços caem na massa dele. poco = onde ela está, em raios da lua
+#endif
+Vai = (p - p0).xzy * ASTRO; n = E.gira(n, cima, giro);
 #if !VERTEXSHADER
 float3 L = normalize(float3(-0.8, 0.3, 0.52)), V = normalize((WSDemote(Olho) - WSDemote(Centro)).xzy / ASTRO - p), pu = p / max(length(p), 0.01); float NL = dot(n, L), d = E.frente(q), foi = K.sv(0, 0.4, racha * 3.6 - d), rug = E.fb(q * 14);
 float3 luzes = float3(0.45, 0.3, 1) * fogo * 5 / (0.35 + dot(p, p)) * (saturate(dot(n, -pu)) + 0.12) + float3(0.62, 0.5, 1) * raios * (0.12 + saturate(dot(n, normalize(float3(0.3, 0.45, 0.84))))) * 1.3;
@@ -32,6 +39,9 @@ else // por dentro: pedra cinza, acesa só onde a eletricidade ainda corre
 	float3 pedra = dot(E.rocha(tA, tASampler, p0 * 2.3, w), 0.333) * float3(0.95, 0.94, 1) * lerp(1, 0.55, saturate(fundo * 2)); float fresta = step(ex, 0.001);
 	c = pedra * (K.sv(-0.02, 0.9, NL) * 2.4 * (1 - fresta) + 0.012 + luzes) + E.calor(saturate(veio * 0.8 + mancha * 0.4 - (0.9 - quente)) * (0.35 + 0.65 * quente)) * (0.8 + 0.2 * sin(t * 17 + mancha * 20)) * lerp(1, foi, fresta);
 }
+#ifdef SUGA
+float3 ao = poco - p; c += (dentro < 0.5 ? 0.35 : 0.2) * float3(0.05, 0.09, 1) * (0.3 + 2 * suga) * saturate(dot(n, normalize(ao)) * 0.8 + 0.2) / (0.35 + dot(ao, ao)) + float3(0.05, 0.08, 0.9) * (1 - resta) * 1.5; // verde e azul trocados: a linha de baixo destroca
+#endif
 c = min(lerp(c, c.xzy, verde), 9); // na cena do Raff a eletricidade fica verde: o cinza da pedra não muda
 #endif
 return c;

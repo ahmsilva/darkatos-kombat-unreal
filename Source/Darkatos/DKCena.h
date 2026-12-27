@@ -26,11 +26,15 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
-	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, Orbita, NPecas };
+	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, Orbita, Massa, Marte, MartePartido, CascalhoMarte, FogoMarte, Orbitas, CeuMarte, Mundo, NPecas = Mundo + dk::Cena::MUNDOS };
 	/** a cratera que toma o lugar da ilha, e os estilhaços: pedra partida em faces, nunca um bloco */
 	void FazerCratera();
 	void Destrocos(const dk::Cena* C, double Entre);
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cratera;
+	/** onde o Raff pousa em Marte: dunas e pedras num planeta pequeno, que se vê encurvar */
+	void FazerMarte();
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> ChaoMarte;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoMarte;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Cacos;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCacos;
 	/** a rocha dos meteoros, de raio 1 m: o tamanho vem da escala. Embaixo é quase lisa, para dar para segurar */

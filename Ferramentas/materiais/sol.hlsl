@@ -3,13 +3,14 @@
 float3 p0 = (WSDemote(Solto) - WSDemote(Centro)).xzy / (5500 * tam), S = float3(U2, U3.x), n = normalize(Face.xzy), c = 0; float dentro = floor(U4.x), sP = U1.y, sS = U3.y, bateu = step(0.0005, desde), rS = max(length(S), 0.01);
 // 1. onde este pedaço está: os que ficam no caminho do raio são arrancados, os da beira do túnel dobram para fora, e com o tempo mais alguns se soltam
 float3 dS = S / rS, az = float3(frac(sS * 17.3), frac(sS * 41.7), frac(sS * 73.1)) - 0.5; float eixo = dot(S, alvo), lado = eixo < 0 ? -1 : 1; float3 fora = S - alvo * eixo; float perto = length(fora), RF = 0.31 + 0.1 * az.x, ang = acos(clamp(abs(dot(dS, alvo)), 0, 1));
-float sai = step(perto, RF) * step(0.3, rS) * bateu, voa = sai * max(0, desde - 1.1 * pow(saturate(perto / RF), 1.6) - 0.15 * sS - (lado < 0 ? 0.3 : 0)), larga = 1 - exp(-voa * 1.1);
+float sai = step(perto, RF) * step(0.3, rS) * bateu * (1 - step(0.0005, bico) * step(eixo, 0)), voa = sai * max(0, desde - 1.1 * pow(saturate(perto / RF), 1.6) - 0.15 * sS - (lado < 0 ? 0.3 : 0)), larga = 1 - exp(-voa * 1.1);
 float chega = desde * 1.35 - acos(clamp(dot(dS, alvo), -1, 1)), foi = K.sv(0, 0.5, chega) * bateu, casca = step(0.86, rS), beira = exp(-max(0, ang - 0.3) / 0.09) * K.sv(0.1, 1.3, desde) * (1 - sai) * casca; // a rachadura anda pela superfície a partir do furo
 float solta = casca * step(0.84, sS) * (1 - sai) * max(0, desde - 1.6 - 13 * frac(sS * 91.7)), gs = 1 - exp(-solta * 0.35);
 float3 rumo = normalize(alvo * lado + fora / RF * 0.9 + az * 0.6 + float3(alvo.xy, 0) * lado * 0.9), vai = rumo * ((0.35 + 1.25 * pow(frac(sS * 57.1), 1.5) + (1 - rS) * 1.3) * larga + voa * 0.012) + dS * (foi * casca * (0.002 + 0.02 * sP) + beira * 0.05 + gs * (0.05 + 0.24 * frac(sS * 31.3)));
 float3 k1 = normalize(az + 0.01), k2 = normalize(cross(alvo * lado, dS) + 1e-4); float g1 = larga * (0.6 + 4 * frac(sS * 7.3)) + voa * 0.1 + gs * 0.9 + solta * 0.03, g2 = beira * (0.25 + 0.5 * frac(sS * 23.9));
 float resta = 1 - step(sS, 0.5) * K.sv(0.4, 3.4, voa); // o raio evapora parte dos pedaços: sem isso eles tapam o furo
-float3 p = E.gira(E.gira((p0 - S) * resta, k1, g1), k2, g2) + S + vai; n = E.gira(E.gira(n, k1, g1), k2, g2); Vai = (p - p0).xzy * 5500 * tam;
+float3 p = E.gira(E.gira((p0 - S) * resta, k1, g1), k2, g2) + S + vai; n = E.gira(E.gira(n, k1, g1), k2, g2);
+float estica = bico * pow(saturate(dot(p, alvo) * 0.95), 3); p += alvo * estica * 1.15 - (p - alvo * dot(p, alvo)) * saturate(estica * 0.55); Vai = (p - p0).xzy * 5500 * tam; // no final do Raff a massa o puxa, e ele vira uma gota
 #if !VERTEXSHADER
 // 2. a superfície viva: o mapa escorre devagar por duas cópias que se revezam, então ela ferve sem nunca pular
 float3 q = p0 / max(length(p0), 0.01), V = normalize((WSDemote(Olho) - WSDemote(Centro)).xzy / (5500 * tam) - p), w = pow(abs(p0 / max(length(p0), 0.01)), 4); if (dentro > 0.5) w = pow(abs(normalize(Face.xzy)), 4); w /= w.x + w.y + w.z;

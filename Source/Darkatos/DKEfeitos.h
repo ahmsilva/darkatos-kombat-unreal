@@ -81,8 +81,6 @@ public:
 	void Sugar(const V3& P, float Raio);
 	/** disco de vapor atravessado no caminho Dir, e o estouro que ele dá */
 	void Barreira(const V3& P, const V3& Dir, float Raio);
-	/** energia que sai do corpo enquanto carrega; F de 0 a 1 */
-	void Emanar(const V3& Pes, const FLinearColor& Cor, float F);
 	/* gelo: o Sopro Congelante */
 	/** um quadro do sopro, T segundos depois de começar. Quem = de que lutador é, 0 ou 1 */
 	void Sopro(int32 Quem, const V3& Boca, const V3& Dir, float T, float Dt, float Amplo = 1.f); // Amplo: quantas vezes mais longe chega
@@ -106,6 +104,8 @@ public:
 	/** esfera de energia: a bola que ferve, com o miolo claro e a luz dela no que estiver perto */
 	void Esfera(const V3& P, float R, const FLinearColor& Cor);
 	void Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor);
+	/** a coroa do sol em volta do corpo, por trás dele. Eixo: do meio até a cabeça; Acende: 0 apagada, 1 forte; Carga: 0 a 1, os fios se alongam; Puxa: para onde o movimento a leva, em metros */
+	void AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa);
 	void Ponto(const V3& P, const FLinearColor& Cor, float Tam);
 	/** entorta a imagem num anel em volta de P. Forca positiva empurra para fora, negativa puxa para dentro */
 	void Entorta(const V3& P, float Raio, float Forca);
@@ -161,10 +161,10 @@ private:
 	float Luzeiro = 0.f; V3 OndeLuzeiro = V3::ZeroVector; // o raio mais forte deste quadro, para as nuvens
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
 	TArray<FLasca> Lascas, Blocos, Cacos; int32 VezLasca = 0, VezBloco = 0, VezCaco = 0; bool bHaLascas = false, bHaBlocos = false, bHaCacos = false; FGeada Geadas[4]; TArray<FFonte> Fontes;
-	TArray<FDKPeca> Raios, Tortos, Auras, Bolas, Agora, Dobras, Ares;
+	TArray<FDKPeca> Raios, Tortos, Auras, Solares, Bolas, Agora, Dobras, Ares;
 	float ForcaLevita[2] = {}, SobraLevita[2] = {};
 	float Relogio = 0.f;
-	enum ELote { LSombra, LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, LAr, LTortoAr, NLotes };
+	enum ELote { LSombra, LFilme, LAura, LSolar, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, LAr, LTortoAr, NLotes };
 	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
 	float TQuadro = 0.f, ClaraoDepois = 0.f; bool bQuadro = false; FVector OndeQuadro = FVector::ZeroVector; // o quadro de tinta aparece primeiro e o clarão branco espera ele acabar, senão um esconde o outro

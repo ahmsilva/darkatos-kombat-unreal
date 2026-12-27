@@ -280,7 +280,7 @@ void FDKPlacar::Cena(FDKPincel& P, const ADKModo& M) const
 {
 	const dk::Partida& L = *M.Luta; const dk::Cena* C = L.cena.get(); const float H = P.Alt * 0.11f, F = H * DKCurva::Suave(Faixa), Cx = P.Larg / 2;
 	if (F > 0.3f) { P.Ret(0, -2, P.Larg, F + 2, "#000000"); P.Ret(0, P.Alt - F, P.Larg, F + 2, "#000000"); }
-	const FString Legenda = M.bPausado ? FString() : C && C->legenda ? DK::Texto(C->textoFinal()) : DK::Texto(L.legenda);
+	const FString Legenda = M.bPausado ? FString() : DK::Texto(L.legenda);
 	if (!Legenda.IsEmpty()) { FDKLetra T = Letra(EDKFonte::Barlow, 36, Branco, 5, 0.5f); T.CorContorno = "#000000"; const float W = FMath::Min(900.f, P.Larg * 0.9f), Alt = 43.2f * P.Quebra(Legenda, W, T).Num(); P.Bloco(Legenda, Cx - W / 2, P.Alt - H - 14 - Alt, W, 43.2f, T); }
 	const int32 Cartao = C ? C->cartao : 0; if (Cartao != 1 && Cartao != 2) return;
 	auto Bate = [&](const FString& S, float Y, const FDKLetra& T, bool bEste) { const float K = bEste ? DKCurva::Entra(FMath::Clamp(TCartao / 0.3f, 0.f, 1.f)) : 1.f; P.Aumenta(3 - 2 * K, Cx, Y, K); P.Texto(S, Cx, Y, T); P.Volta(); };

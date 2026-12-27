@@ -90,10 +90,10 @@ void UDKCapa::Vestir(bool bSoberano)
 double UDKCapa::Comprido() const { return Molde(Molda).Comprimento * Escala * (1.0 + (0.5 - 0.22 * Envolve) * Grandeza); } // em volta do corpo ela só encosta no chão; ao vento, pode ser mais comprida
 double UDKCapa::Largo(double F, double Topo) const { const double B = Molde(Molda).Barra * Escala; return Topo + (B - Topo) * FMath::Pow(F, 0.6) + B * 1.5 * Grandeza * FMath::Pow(F, 1.5); } // alarga depressa até cobrir os ombros; o que cresce, cresce embaixo
 
-void UDKCapa::Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi)
+void UDKCapa::Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi, float QuantoCampo)
 {
 	if (Dono != Corpo) { if (Dono.IsValid()) RemoveTickPrerequisiteComponent(Dono.Get()); Dono = Corpo; AddTickPrerequisiteComponent(Corpo); }
-	DtDono = Dt; EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); bAgendada = true;
+	DtDono = Dt; EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); CampoAlvo = FMath::Clamp(QuantoCampo, 0.f, 1.f); bAgendada = true;
 }
 void UDKCapa::DefinirDano(float Dano, float Queimado, float Corte)
 {
@@ -116,7 +116,7 @@ void UDKCapa::DefinirDano(float Dano, float Queimado, float Corte)
 }
 void UDKCapa::Reiniciar()
 {
-	bPronta = false; EnergiaAlvo = EnergiaKi = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector;
+	bPronta = false; EnergiaAlvo = EnergiaKi = CampoAlvo = Campo = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector;
 	DefinirDano(0.f, 0.f, 0.f);
 }
 void UDKCapa::TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao)
@@ -207,7 +207,7 @@ void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 	Carrega(Antes.Bacia, QC); Carrega(Antes.Peito, QC); Antes.CostasBacia = QC.RotateVector(Antes.CostasBacia); Antes.CostasPeito = QC.RotateVector(Antes.CostasPeito);
 	if (bSalto) Antes = Agora; else VelCorpo += (Pulo / Dt - VelCorpo) * (1.0 - FMath::Exp(-15.0 * Dt));
 	const float TaxaKi = EnergiaAlvo > EnergiaKi ? 22.f : 8.f;
-	EnergiaKi += (EnergiaAlvo - EnergiaKi) * (1.f - FMath::Exp(-TaxaKi * Dt));
+	EnergiaKi += (EnergiaAlvo - EnergiaKi) * (1.f - FMath::Exp(-TaxaKi * Dt)); Campo += (CampoAlvo - Campo) * (1.f - FMath::Exp(-(CampoAlvo > Campo ? 4.f : 2.5f) * Dt));
 
 	Grandeza += (GrandezaAlvo - Grandeza) * (1.f - FMath::Exp(-(GrandezaAlvo > Grandeza ? 2.6f : 1.8f) * Dt)); Sopra += (SopraAlvo - Sopra) * (1.0 - FMath::Exp(-2.2 * Dt)); Envolve += (EnvolveAlvo - Envolve) * (1.f - FMath::Exp(-2.2f * Dt)); // cresce como quem enche os pulmões, sem esticão
 
@@ -219,7 +219,7 @@ void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 /** um passo do pano. Parte: quanto do caminho entre o corpo de antes e o de agora já passou */
 void UDKCapa::Passo(float H, float Parte)
 {
-	const FMolde& M = Molde(Molda); const int32 Col = M.Col, Lin = M.Lin, K = M.Presas; const double Dl = Comprido() / (Lin - K); Tempo += H;
+	const FMolde& M = Molde(Molda); const int32 Col = M.Col, Lin = M.Lin, K = M.Presas; const double Dl = Comprido() / (Lin - K); Tempo += H; FaseCampo += H * (0.55f + 0.6f * Campo);
 	Mistura(Meio.Bolas, Antes.Bolas, Agora.Bolas, Parte); Mistura(Meio.Costas, Antes.Costas, Agora.Costas, Parte); Mistura(Meio.Gola, Antes.Gola, Agora.Gola, Parte); Mistura(Meio.Ombros, Antes.Ombros, Agora.Ombros, Parte); Mistura(Meio.Sai, Antes.Sai, Agora.Sai, Parte); Mistura(Meio.Pele, Antes.Pele, Agora.Pele, Parte); Mistura(Meio.Fora, Antes.Fora, Agora.Fora, Parte);
 	Meio.Bacia = FMath::Lerp(Antes.Bacia, Agora.Bacia, Parte); Meio.Peito = FMath::Lerp(Antes.Peito, Agora.Peito, Parte); Meio.CostasBacia = FMath::Lerp(Antes.CostasBacia, Agora.CostasBacia, Parte).GetSafeNormal(); Meio.CostasPeito = FMath::Lerp(Antes.CostasPeito, Agora.CostasPeito, Parte).GetSafeNormal();
 	for (int32 i = 0; i < Meio.Gola.Num(); i++) P[i] = Meio.Gola[i];
@@ -250,7 +250,7 @@ void UDKCapa::Passo(float H, float Parte)
 			const int32 i = l * Col + k;
 			const double Onda = FMath::Sin(Tempo * 4.2 + k * 0.55 - l * 0.32) * 0.35 + FMath::Sin(Tempo * 7.8 - k * 0.35 - l * 0.58) * 0.15;
 			const double Flutua = FMath::Sin(Tempo * 5.6 + k * 0.72 - l * 0.41) * (65.0 + 115.0 * ForcaVento) * F;
-			FVector ForcaAr = (VentoBase * (EscalaVento * (1.0 + Onda)) + LadoVento * Flutua).GetClampedToMaxSize(2200.0) * (1.0 - 0.6 * Envolve);
+			FVector ForcaAr = (VentoBase * (EscalaVento * (1.0 + Onda)) + LadoVento * Flutua).GetClampedToMaxSize(2200.0) * ((1.0 - 0.6 * Envolve) * (1.0 - 0.7 * Campo)); // dentro do campo o vento de fora quase não chega
 			const double Beirada = k * 2.0 / (Col - 1) - 1.0; // -1 e 1 nas beiradas, 0 no meio das costas
 			if (l - K < Macias) ForcaAr += (Meio.Ombros[(l - K) * Col + k] - P[i]).GetClampedToMaxSize(12.0 * Escala) * (650.0 * (1.0 - (l - K) / (Macias + 1.0)) * (0.65 + 0.35 * Beirada * Beirada)); // descansa por cima dos ombros, sem estar preso
 			if (bKi)
@@ -261,6 +261,14 @@ void UDKCapa::Passo(float H, float Parte)
 				const double ChicoteLado = (FMath::Sin(Tempo * 27.0 + l * 0.78 + k * 0.92) * 0.6 + FMath::Cos(Tempo * 43.0 + l * 1.10 - k * 0.70) * 0.4) * (EnergiaKi * (180.0 + 520.0 * F));
 				const FVector KiForca = (Meio.CostasBacia * (EnergiaKi * (320.0 + 980.0 * F) + ChicoteTras) - Baixo * (EnergiaKi * (180.0 + 480.0 * F)) + LadoCorpo * ChicoteLado).GetClampedToMaxSize(2800.0);
 				ForcaAr = (ForcaAr + KiForca).GetClampedToMaxSize(3200.0);
+			}
+			if (Campo > 0.001f)
+			{
+				// o campo gravitacional de quem concentra: o peso do pano vai e volta em pulsos que sobem da barra, ele se abre em volta do corpo, gira devagar e ondula. Nada aqui é constante: força parada deixaria a capa esticada e dura
+				const double Pulso = 0.5 + 0.5 * FMath::Sin(FaseCampo * 2.1 + F * 1.4), Fase = FaseCampo * 4.6 + F * 6.0, Ligeira = FaseCampo * 8.3 + F * 11.0;
+				const FVector Longe = (P[i] - Meio.Bacia).GetSafeNormal2D(KINDA_SMALL_NUMBER, Meio.CostasBacia), Volta(-Longe.Y, Longe.X, 0.0), Trama = P[l * Col + FMath::Min(k + 1, Col - 1)] - P[l * Col + FMath::Max(k - 1, 0)], Face = FVector::CrossProduct(Trama, P[i] - P[i - Col]).GetSafeNormal(KINDA_SMALL_NUMBER, Meio.CostasBacia);
+				ForcaAr += (FVector(0, 0, Peso * Leveza * (0.52 + 0.66 * Pulso) * (0.35 + 0.65 * F)) + Longe * (Peso * 0.24 * F * (0.7 + 0.6 * Pulso)) + Volta * (Peso * 0.30 * F * FMath::Sin(FaseCampo * 1.15))
+					+ Face * (F * (FMath::Sin(Fase + k * 0.35) * 1100.0 + FMath::Sin(Ligeira - k * 0.6) * 850.0))) * Campo;
 			}
 			if (G > 0.01)
 			{

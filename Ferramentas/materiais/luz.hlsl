@@ -2,7 +2,7 @@
 float2 q = U0; int tipo = round(U1.x); float3 cor = Vc * Vc, quente = float3(U5.y, U6), c = 0; float a = 0, vale = saturate((FundoCena - Fundo) / (tipo == 5 ? 25 : 6));
 if (tipo == 0) { float gr = U1.y, d = length(q), e = 1 - K.sv(0, 1, d), m = exp(-d * d * 26); e *= e * lerp(1, e, gr); c = (cor * e * lerp(1.3, 0.7, gr) + lerp(cor, float3(1, 1, 1), 0.6) * m * lerp(4.5, 2, gr)) * U2.x; vale = saturate((FundoCena - Fundo) / 25); }
 else if (tipo == 1) { a = (1 - K.sv(0.45, 1, length(q))) * U2.x * 0.9; c = cor * a; }
-else if (tipo == 2) { float e = 1 - q.x * q.x; e *= e * K.sv(0, 0.75, q.y) * (1 - K.sv(0.93, 1, q.y)); c = cor * U2.x * e; a = e * 0.25; } // metal derretido
+else if (tipo == 2) { float ponta = saturate(1 - min(q.y, 1 - q.y) * U2.y), e = saturate(1 - q.x * q.x - ponta * ponta); e *= e * K.sv(0, 0.75, q.y) * 1.15; c = cor * U2.x * e; a = e * 0.25; } // metal derretido; U2.y = comprimento em meias larguras: as pontas são redondas e a gota parada vira um pingo, não um quadrado
 else if (tipo == 3) // relâmpago realista: núcleo incandescente branco-azulado, filamentos de plasma e corona ionizada
 {
 	float4 nR = K.ru(tN, tNSampler, float2(q.y * 5.2 + U2.x * 1.7, abs(q.x) * 1.8 + U2.x * 0.6));

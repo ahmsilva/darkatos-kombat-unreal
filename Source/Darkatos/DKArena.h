@@ -66,7 +66,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DeDia; // os quatro materiais de sempre: céu, mar, chão e montanhas
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DoFim; // e os do planeta destruído, na mesma ordem
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedacos; // do planeta, parados no céu
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedacos; // do planeta, boiando no ar
+	TArray<FTransform> LugarPedaco; // de onde cada um balança
 	bool bFim = false;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;

@@ -64,6 +64,10 @@ public:
 	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai }; // olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
+	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
+	double ritmo() const { return acabou ? 1 : ritmoDe(qual, final, i, t); }
+	static double ritmoDe(Qual q, bool f, int trecho, double hora);
+	double real = 0, batidaEm = 0; // segundos de verdade desde que a cena abriu, com câmera lenta e paradas (Partida::quadro soma); e quando vem a explosão do especial, para a música
 	/** a cena acabou e a luta volta */
 	bool acabou = false;
 
@@ -81,6 +85,8 @@ public:
 	struct Astro { bool ativo = false; V p; double r = 1, giro = 0, calor = 1; } meteoros[2], meteorosAntes[2];
 	/** o que o Tengai Shinsei deixa: a cratera que toma o lugar da ilha e os estilhaços da pedra, t segundos depois da batida. No espaço eles saem voando para o lado n; no chão, caem dentro da cratera */
 	struct { bool ativa = false; V p; } cratera; struct { bool ativo = false, noEspaco = false; V p, n; double t = 0; } cacos;
+	/** a massa de energia do Raff: a esfera depois que começa a engolir planetas. forca: brilho e disco de coisas caindo nela, de 0 a 1 */
+	struct Massa { bool ativo = false; V p; double r = 1, forca = 0; } massa, massaAntes;
 	/** altura da cratera a r metros do meio dela: fundo raso, parede até a beira e a terra jogada do lado de fora */
 	static double alturaCratera(double r);
 	bool visivel[2] = { true, true };
@@ -92,20 +98,27 @@ public:
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
 	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
-	struct { double t = 0, brilho = 1, furo = 0, desde = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; double racha = 0, ex = 0, fogo = 0, raioF = 0, raios = 0, verde = 0, tam = 1; } astro; // racha, ex, fogo e raioF: a lua se partindo, como na terra; raios: clarão do último que caiu nela; verde: a lua e o sol ardem na cor do Raff; tam: o sol inchando
-	struct Planeta { bool ativo = false; Eixos e; double r = 8, luz = 0; V bola{ 0, 0, 1 }; } saturno, saturnoAntes;             // e.y: o polo; bola e luz: de que lado a esfera do Raff o ilumina, e quanto
-	struct { bool ativo = false; Eixos e; double t = 0, onda = 0; } galaxia;                             // onda: até onde ela já se apagou, em metades do tamanho dela
+	struct { double t = 0, brilho = 1, furo = 0, desde = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; double racha = 0, ex = 0, fogo = 0, raioF = 0, raios = 0, verde = 0, tam = 1, bico = 0, poco = 0, suga = 0; V paraOnde{ 0, 0, -1 }; } astro; // racha, ex, fogo e raioF: a lua se partindo, como na terra; raios: clarão do último que caiu nela; suga: os pedaços da lua indo para a massa, 1 = todos; verde: a lua e o sol ardem na cor do Raff; tam: o sol encolhendo; bico: quanto ele estica para o lado da massa; poco e paraOnde: as estrelas escorrendo para aquele lado (33 = não sobrou nenhuma)
+	struct Planeta { bool ativo = false, anel = false; Eixos e; double r = 70, luz = 0, giro = 0; V bola{ 0, 0, 1 }; double racha = 0, ex = 0, fogo = 0, raioF = 0, quebra = 0, suga = 0; } planeta, planetaAntes; // Marte ou, com anel, Saturno no sistema solar. e.y: o polo; bola e luz: de que lado a esfera do Raff o ilumina, e quanto; giro: quanto ele rodou; racha a raioF: ele se partindo, como na terra; quebra: o anel se desfazendo; suga: os pedaços indo para a massa, 1 = todos
+	/** o sistema solar visto de longe, com as órbitas: cada planeta é puxado na sua hora. poco e puxa entortam as linhas das órbitas */
+	static constexpr int MUNDOS = 6; struct Mundo { bool ativo = false; V p; double r = 1; } mundos[MUNDOS], mundosAntes[MUNDOS]; struct { bool ativo = false; double puxa = 0; V poco; } orbitas;
+	/** o chão de Marte, com o meio em centro. gira: quanto o céu já rodou, em radianos; vel: a pressa dele; crava: as fendas que saem das mãos do Raff, de 0 a 1 */
+	struct { bool ativo = false; double gira = 0, vel = 0, crava = 0; } marte;
+	double some = 0, piso = 0;                                                                           // some: quanto quem apanha já se desintegrou, de 0 a 1; piso: a altura do chão em que os dois pisam
+	enum FinalRaff { fSai, fLua, fObserva, fMarte, fChao, fGira, fConsome, fSistema, fSol, fGalaxia, fVazio };   // os trechos da Galáxia Apagada, na ordem
+	enum FinalDedos { dRaio, dOutroLado, dAtravessa, dRacha, dExplode, dPaira };                       // e os do Fim do Mundo
+	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
-	bool legenda = false; int cartao = 0;                                                               // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
+	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
 	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : "tempestade"; }
 	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Tengai Shinsei"; }
-	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == olhar_ ? "Eu já tinha visto." : qual == meteoro ? "Uma galáxia inteira... E EU AINDA TÔ COM RAIVA!" : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : ""; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
 	static constexpr double RT = 60, RL = 8.5, RS = 55, GALAXIA = 110; // raios da Terra, da lua, do sol e metade da chapa da galáxia
+	static constexpr double RLUA = 45, RMARTE = 70, SOLTA_GIRO = 1.3; // a lua e Marte do Raff, em tamanho de astro perto dele; e a hora em que ele larga o rival depois de girar
 	static V longe() { return { 0, 3000, 0 }; }
 private:
 	/* ferramentas dos roteiros, com os nomes do original */
@@ -184,6 +197,10 @@ private:
 	/** para que lado da Terra, vista do espaço, as pedras caem: o mesmo ponto de onde ela racha (Ferramentas/materiais/espaco.hlsl) */
 	V ondeCai() const { const double c = std::cos(terra.giro), s = std::sin(terra.giro); return { -0.735913 * c + 0.662619 * s, -0.139173, 0.662619 * c + 0.735913 * s }; }
 	void afunda(); void bateTudo(); void abreCratera();
+	/** a esfera depois que cresce: uma bola de plasma de raio r, em metros, maior do que a ilha. forca: o brilho e o disco de coisas caindo nela */
+	void bolona(const V& p, double r, double forca) { massa = { true, p, r * (1 + 0.012 * std::sin(t * 11)), forca }; }
+	/** a bolona em cima da mão dele, sem encostar no chão. Os raios vão da palma até ela, e o dia escurece debaixo dela */
+	void segura(double r, double dt);
 	/** a esfera de raio r flutuando em cima da mão direita */
 	void naPalma(double r) { esfera = { true, a.corpo->mao(true) + V(0, 0.1 + r, 0), r }; }
 	/* cenas finais */
@@ -193,7 +210,9 @@ private:
 	void mostrarAstro(Espaco qualE, const V& onde);
 	void passoTerra(double dt, double racha, double ex);
 	void fixa(double z, double x = 0);
-	void encerramento(double t0);
+	/** o que a massa arrancou cai nela em espiral; e poeira de Marte em volta de p */
+	void espiral(double de_, double ate_, const char* cor2, int quantas); void poMarte(const V& p, double raio, int quantas, double sobe);
+	void encerramento(double t1);
 
 	/* o que um trecho deixa para o outro */
 	double vozEm = -1; bool temVoz = true;

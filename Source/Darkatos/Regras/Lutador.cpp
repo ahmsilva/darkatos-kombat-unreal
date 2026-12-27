@@ -239,7 +239,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	case Est::ki:
 		aura = 1; vel *= 1 - amort(8, dt); ki = std::fmin(R.ki, ki + R.kiCarga * cfg.energia * dt); emanar(0.35 + ki / R.ki * 0.65);
 		if (!cfg.usaKi) concentrar(); else if (cfg.furia) explodirKi(dt);
-		if ((tKi -= dt) <= 0) { tKi = 0.26; jogo.saida.tocar(somEnergia()); if (t > 0.3) jogo.saida.fala(lado, "ki"); if (cfg.usaKi && !noAr()) fx(Fx::Po, pos, 0.3); }
+		if ((tKi -= dt) <= 0) { tKi = 0.26; jogo.saida.tocar(somEnergia()); if (t > 0.3) jogo.saida.fala(lado, "ki"); }
 		if (tecnica(it)) break;
 		if (it.defesaP) muda(Est::defesa); else if (ataca) atacar(0, nullptr, &it); else if (!it.carregar || ki >= R.ki) muda(Est::livre);
 		break;
@@ -330,7 +330,8 @@ void Lutador::ascender(double dt, const Comandos& it)
 		if (passou(R.soberCarga)) { jogo.saida.tocar("carga"); jogo.saida.tocar("campo_mao"); }
 		if (passou(R.soberCarga + 1)) jogo.saida.tocar("ar_suga");
 		if (passou(R.soberOlhar)) jogo.saida.tocar("olhos_abre");
-		if (passou(R.soberOlhar + 0.62)) { jogo.saida.tocar("olhos_maxabre"); jogo.saida.tocar("olhos_tiro"); jogo.saida.fala(lado, "ki"); }
+		if (passou(R.soberOlhar + 0.62)) { jogo.saida.tocar("olhos_maxabre"); jogo.saida.fala(lado, "ki"); } // os olhos brilham no máximo, sem disparar
+		if (passou(R.soberPleno)) jogo.saida.tocar("ar_suga"); // de braços abertos, cheio de sol, até o clarão
 		if (t >= R.soberTroca && !transformado()) virarSoberano();
 		if (passou(R.soberTroca + 0.5)) jogo.saida.tocar("ar_solta"); // a capa enche de vento
 		if (t < R.soberTroca) tremor(0.12 * cargaSolar()); return;
@@ -420,7 +421,7 @@ void Lutador::concentrar()
 	const double dt = Partida::PASSO, cheio = ki / jogo.R.ki; auto passou = [&](double q) { return t >= q && t - dt < q; };
 	if (!concentra) { concentra = true; if (noAr()) { jogo.saida.tocar("ar_suga"); fx(Fx::Suga, meio(), 4); } }
 	concentrou = t; if (noAr()) { tremor(0.02 + 0.04 * cheio); return; }
-	if (passou(0.17)) { jogo.saida.tocar("campo_mao"); fx(Fx::PoRasteiro, pos, 2.6, 0.8, "#a98663"); fx(Fx::Marca, pos, 1.2); tremor(0.3); } // a palma encosta
+	if (passou(0.17)) { jogo.saida.tocar("campo_mao"); fx(Fx::Marca, pos, 1.2); tremor(0.3); } // a palma encosta
 	if (t > 0.17) tremor(0.05 + 0.1 * cheio);
 }
 /** o Raff junta energia encolhido e estoura uma vez só; daí até soltar o botão ele fica firme e o ki corre para dentro dele. O corpo está em ki_raff_abre; o ki, os raios e as pedras, em ADKLutador::Energia */
@@ -429,14 +430,14 @@ void Lutador::explodirKi(double dt)
 	constexpr double ABRE = 0.26; const double cheio = ki / jogo.R.ki; const char* cr = cfg.corRaio.c_str(); const bool chao = !noAr();
 	if (t < ABRE) { aura = 0.3; tremor(0.12 * t / ABRE); return; } // prende a energia: a aura só abre no estouro
 	tremor(0.04 + 0.08 * cheio); if (t - dt >= ABRE) return;
-	jogo.saida.tocar("barreira_forte"); tremor(0.8); fx(Fx::Onda, meio(), 5.5, 0.4, cr); fx(Fx::Onda, meio(), 3.2, 0.28, "#ffffff"); fx(Fx::Faiscas, meio(), 1.6, 7, cr);
-	if (chao) { fx(Fx::PoRasteiro, pos, 7, 1, "#a98663"); fx(Fx::Pedra, pos, 0.8, 14); fx(Fx::Marca, pos, 2.2); }
+	jogo.saida.tocar("barreira_forte"); tremor(0.8); fx(Fx::Onda, meio(), 5.5, 0.4, cr); fx(Fx::Onda, meio(), 3.2, 0.28, "#ffffff");
+	if (chao) { fx(Fx::Pedra, pos, 0.8, 14); fx(Fx::Marca, pos, 2.2); }
 }
 void Lutador::largarConcentracao()
 {
 	concentra = false; if (concentrou < 0.35 || e(estado, { Est::atingido, Est::arremessado, Est::caido, Est::congelado, Est::preso })) return; // apanhou: o campo só se desfaz
 	if (noAr()) { jogo.saida.tocar("ar_solta"); fx(Fx::Onda, meio(), 4.2, 0.4, "#ffffff"); }
-	else { tSolta = 0; fx(Fx::PoRasteiro, pos, 3.6, 0.8, "#a98663"); }
+	else tSolta = 0;
 }
 void Lutador::romper(bool anel)
 {

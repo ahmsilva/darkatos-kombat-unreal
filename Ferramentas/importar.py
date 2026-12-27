@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), marcao, boris, raff ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), colossal (só o que o Ultimate do Dedos usa), marcao, boris, raff ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
@@ -479,7 +479,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -712,7 +712,7 @@ def materiais_da_arena():
     materiais_das_arvores()
     m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     fosco(m, 0.97, 0.1)
-    hlsl('M_Nevoa', ['nevoa'], ['Lugar', 'T'], [('Extincao', 3, PROP.MP_SUBSURFACE_COLOR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [R], dict(Tempestade=0.0, Fogo=0.0), dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1)), liga=COR, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME)  # DKArena mexe nos números
+    material_da_nevoa()
     material_do_ceu()
 
 
@@ -899,8 +899,29 @@ def material_do_ceu():
     hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
+def material_da_nevoa():
+    hlsl('M_Nevoa', ['nevoa'], ['Lugar', 'T'], [('Extincao', 3, PROP.MP_SUBSURFACE_COLOR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tR', 'T_Ruido_Chao')], dict(Tempestade=0.0, Fogo=0.0, Fim=0.0), dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1)), liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME)  # DKArena mexe nos números
+
+
+def no_da_pedra(face):
+    """o lugar, ou o rumo da face, no espaço da própria pedra: assim a textura acompanha a rocha que gira no ar"""
+    def faz(m):
+        if face:
+            a, x = MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -1300, 900), MEL.create_material_expression(m, unreal.MaterialExpressionTransform, -1100, 900)
+            x.set_editor_property('transform_source_type', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
+            x.set_editor_property('transform_type', unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+        else:
+            a, x = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -1300, 700), MEL.create_material_expression(m, unreal.MaterialExpressionTransformPosition, -1100, 700)
+            x.set_editor_property('transform_source_type', unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+            x.set_editor_property('transform_type', unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        if not MEL.connect_material_expressions(a, '', x, ''):
+            erros.append('M_Pedaco_Fim: não liguei o espaço da pedra')
+        return x
+    return faz
+
+
 def materiais_do_fim():
-    """o planeta destruído, que fica no lugar da arena depois do especial de quem está transformado"""
+    """o planeta destruído, que fica no lugar da arena depois do Tengai Shinsei do Boris, quando o rival sobrevive"""
     COR = PROP.MP_BASE_COLOR
     solido = [('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)]
     rocha = [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')]
@@ -908,17 +929,27 @@ def materiais_do_fim():
         MEL.connect_material_property(constante(m, brilho), '', PROP.MP_SPECULAR)
         MEL.recompile_material(m)
         E.save_asset('/Game/Materiais/' + nome)
-    m, _ = hlsl('M_Chao_Fim', ['buraco', 'fim', 'chao_fim'], ['Lugar', 'T'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha, cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    m, _ = hlsl('M_Chao_Fim', ['buraco', 'fim', 'chao_fim'], ['Lugar', 'T', 'Olhar'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha, cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     fecha('M_Chao_Fim', m, 0.2)
     m, _ = hlsl('M_Mar_Fim', ['fim', 'mar_fim'], ['Lugar', 'T', 'Fundo'], solido, liga=COR, tangent_space_normal=False)
     fecha('M_Mar_Fim', m, 0.15)
     m, _ = hlsl('M_Montanhas_Fim', ['fim', 'monte_fim'], ['Lugar', 'Face', 'T'], solido, [('tA', 'T_Paredao'), ('tAn', 'T_Paredao_N')], dict(Escala=0.022, Tam=1.0), antes='float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);', liga=COR, tangent_space_normal=False)
     fecha('M_Montanhas_Fim', m, 0.2)
-    hlsl('M_Ceu_Fim', ['fim', 'ceu_fim'], ['Lugar', 'Meio', 'T'], antes='float Medindo = View.RenderingReflectionCaptureMask;', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    m, _ = hlsl('M_Pedaco_Fim', ['fim', 'monte_fim'], ['Face', 'T'], solido, [('tA', 'T_Paredao'), ('tAn', 'T_Paredao_N')], dict(Escala=0.22, Tam=0.35), antes='#define PEDACO 1\nfloat3 p = Perto * 0.01, n = normalize(PertoFace.xzy); p = p.xzy; float baixo = normalize(Face).z;', extra={'Perto': no_da_pedra(False), 'PertoFace': no_da_pedra(True)}, liga=COR, tangent_space_normal=False)
+    fecha('M_Pedaco_Fim', m, 0.2)
+    hlsl('M_Ceu_Fim', ['fim', 'ceu_fim'], ['Lugar', 'Meio', 'T'], (), [('tG', 'T_Galaxia')], antes='float Medindo = View.RenderingReflectionCaptureMask;', shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
 def material_do_raio():
     hlsl('M_Raio', ['feixe', 'raio'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+
+
+def material_da_aura_solar():
+    hlsl('M_Aura_Solar', ['aura_solar'], ['Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+
+
+def material_da_luz():
+    hlsl('M_Luz', ['luz'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
 def materiais_dos_efeitos(so_raios=False):
@@ -927,11 +958,12 @@ def materiais_dos_efeitos(so_raios=False):
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
     prof = ['Vc', 'Fundo', 'FundoCena']
     hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
-    hlsl('M_Luz', ['luz'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
+    material_da_luz()
     if so_raios:
         return
     material_do_raio()
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
+    material_da_aura_solar()
     hlsl('M_Ar', ['ar', 'ar_veu'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Bola', ['bola'], prof, cobre, [('tF', 'T_Fx_Fogo'), N], uvs=8, **luz)
     for nome, arquivos in (('M_Torto_Raio', ['feixe', 'raio_torto']), ('M_Torto_Onda', ['onda_torta']), ('M_Torto_Ar', ['ar', 'ar_torto'])):  # não aparecem: só entortam a imagem
@@ -972,9 +1004,10 @@ def materiais_da_lua(fim=''):
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
     cobre, vai = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)]
     # a lua que se parte: os mesmos pedaços, pedras e bola de fogo da Terra, no tamanho dela e com eletricidade no lugar da lava
-    lua = '#define ASTRO 850\n#define LUA'
-    hlsl('M_Lua_Partida' + fim, ['espaco', 'lua_partida'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, raios=0.0, verde=0.0), uvs=5, antes=lua, has_pixel_animation=True, two_sided=True, **solido)
-    hlsl('M_Cascalho_Lua' + fim, ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, verde=0.0), uvs=2, antes=lua, two_sided=True, has_pixel_animation=True, **solido)
+    some, poco = (dict(suga=0.0), dict(poco=(1, 0, 0, 1))) if fim else ({}, None)  # os pedaços da do Raff caem na massa dele
+    lua = '#define ASTRO %d\n#define LUA%s' % ((4500, '\n#define SUGA') if fim else (850, ''))  # a do Raff é do tamanho de uma lua: RLUA, em Regras/Cena.h
+    hlsl('M_Lua_Partida' + fim, ['espaco', 'lua_partida'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, raios=0.0, verde=0.0, **some), poco, uvs=5, antes=lua, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Cascalho_Lua' + fim, ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.0, fogo=0.0, verde=0.0, **some), poco, uvs=2, antes=lua, two_sided=True, has_pixel_animation=True, **solido)
     hlsl('M_Fogo_Lua' + fim, ['espaco', 'fogo_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, verde=0.0), antes=lua, disable_depth_test=True, **luz)
 
 
@@ -987,7 +1020,7 @@ def materiais_das_cenas(so_lua=False):
     if so_lua:
         return
     hlsl('M_Fera', ['fera'], ['Face', 'Olhar', 'Pixel'], mascara, [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=3, has_pixel_animation=True, **recorte)
-    hlsl('M_Estrelas', ['espaco', 'estrelas'], ['Lugar', 'Centro'], [], [], dict(t=0.0, brilho=1.0), two_sided=True, **solido)
+    material_das_estrelas()
     hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Planeta'), ('tFn', 'T_Planeta_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=5, has_pixel_animation=True, two_sided=True, **solido)
     hlsl('M_Cascalho', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=2, two_sided=True, has_pixel_animation=True, **solido)
     hlsl('M_Halo', ['espaco', 'halo'], ['Lugar', 'Centro', 'Olho'], cobre, [], dict(racha=0.0, ex=0.0), **luz)
@@ -997,7 +1030,13 @@ def materiais_das_cenas(so_lua=False):
     hlsl('M_Clarao_Lua', ['espaco', 'clarao_lua'], [], cobre, [], uvs=1, **luz)
     materiais_do_sol()
     materiais_da_galaxia()
+    materiais_do_raio()
     material_da_orbita()
+
+
+def material_das_estrelas():
+    """o céu das cenas do espaço; puxa e poco fazem ele escorrer para a massa do Raff"""
+    hlsl('M_Estrelas', ['espaco', 'estrelas'], ['Lugar', 'Centro'], [], [], dict(t=0.0, brilho=1.0, puxa=0.0), dict(poco=(0, 0, -1, 1)), two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
 
 
 def material_da_orbita():
@@ -1006,22 +1045,41 @@ def material_da_orbita():
 
 
 def materiais_da_galaxia():
-    """o que o Raff destrói: Saturno, que ele arranca pelo anel, a Via Láctea, e cópias da lua e do sol que ardem em verde"""
+    """o que o Raff destrói: Marte, que ele arremessa, o sistema solar, a Via Láctea, e cópias da lua e do sol que ardem em verde"""
+    material_das_estrelas()
     materiais_da_lua('_Raff')
     materiais_do_sol('_Raff')
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
     cobre, anel = [('Alfa', 1, PROP.MP_OPACITY)], ('tA', 'T_Saturno_Anel')
     hlsl('M_Saturno', ['espaco', 'saturno'], ['Lugar', 'Meio', 'Olho'], [], [('tF', 'T_Saturno'), anel], dict(giro=0.0, luzBola=0.0), dict(eixo=(0, 1, 0, 1), bola=(0, 0, 1, 1)), **solido)
-    hlsl('M_Saturno_Anel', ['espaco', 'anel_saturno'], ['Lugar', 'Meio'], cobre, [anel], dict(luzBola=0.0), dict(bola=(0, 0, 1, 1)), uvs=1, **luz)
-    hlsl('M_Galaxia', ['espaco', 'galaxia'], [], cobre, [('tG', 'T_Galaxia')], dict(t=0.0, onda=0.0), dict(astro=(0, -0.42, 0, 1)), uvs=1, **luz)
+    hlsl('M_Saturno_Anel', ['espaco', 'anel_saturno'], ['Lugar', 'Meio'], cobre, [anel], dict(luzBola=0.0, giro=0.0, quebra=0.0), dict(bola=(0, 0, 1, 1)), uvs=1, **luz)
+    # Marte inteiro e em pedaços, as pedras e o fogo dele: os mesmos modelos da Terra. RMARTE, em Regras/Cena.h
+    vai, dele = [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], '#define ASTRO 7000\n#define LUA\n#define MARTE'
+    hlsl('M_Marte', ['espaco', 'marte'], ['Lugar', 'Meio', 'Olho'], [], [('tF', 'T_Lua'), ('tFn', 'T_Lua_N')], dict(giro=0.0, luzBola=0.0), dict(eixo=(0, 1, 0, 1), bola=(0, 0, 1, 1)), **solido)
+    hlsl('M_Marte_Partido', ['espaco', 'marte_partido'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Lua'), ('tFn', 'T_Lua_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, racha=0.0, ex=0.0, roda=0.0, fogo=0.0, suga=0.0), dict(eixo=(0, 1, 0, 1), poco=(1, 0, 0, 1)), uvs=5, antes=dele, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Cascalho_Marte', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=1.357, fogo=0.0, verde=1.0, suga=0.0), dict(poco=(1, 0, 0, 1)), uvs=2, antes=dele, two_sided=True, has_pixel_animation=True, **solido)
+    hlsl('M_Marte_Ceu', ['espaco', 'marte_ceu'], ['Lugar', 'Centro'], [], [], dict(t=0.0, gira=0.0, vel=0.0), dict(bola=(0, -1, 0, 1)), two_sided=True, **solido)
+    hlsl('M_Marte_Chao', ['espaco', 'marte_chao'], ['Lugar', 'Centro', 'Face'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')], dict(t=0.0, crava=0.0), dict(bola=(0, -1, 0, 1)), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
+    hlsl('M_Planeta', ['espaco', 'planeta'], ['Lugar', 'Meio', 'Olho'], [], [], dict(t=0.0, faixas=0.0, sorte=0.0), dict(corA=(0.5, 0.4, 0.3, 1), corB=(0.2, 0.15, 0.1, 1), luz=(1, 0, 0, 1), bola=(0, 0, 1, 1)), **solido)
+    hlsl('M_Orbitas', ['espaco', 'orbitas'], ['Lugar', 'Centro'], cobre, [], dict(puxa=0.0), dict(poco=(0, 0, 0, 1)), **luz)
+    hlsl('M_Fogo_Marte', ['espaco', 'fogo_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, verde=1.0), antes=dele, disable_depth_test=True, **luz)
+    hlsl('M_Massa', ['espaco', 'massa'], ['Lugar', 'Meio', 'Olho', 'Fundo', 'FundoCena'], cobre, [], dict(t=0.0, raio=6.0, forca=0.0), disable_depth_test=True, **luz)
+    hlsl('M_Galaxia', ['espaco', 'galaxia'], [], cobre, [('tG', 'T_Galaxia')], dict(t=0.0, onda=0.0, puxa=0.0), dict(astro=(0, -0.42, 0, 1)), uvs=1, **luz)
+
+
+def materiais_do_raio():
+    """o Ultimate do Dedos: o corpo do rival se desfazendo"""
+    recorte = dict(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    mascara = [('Mascara', 1, PROP.MP_OPACITY_MASK)]
+    hlsl('M_Desintegra', ['espaco', 'desintegra'], ['Face', 'Olhar'], mascara, [], dict(some=0.0), extra={'Rep': repouso(False)}, used_with_skeletal_mesh=True, **recorte)
 
 
 def materiais_do_sol(fim=''):
     """o sol que o Marcão apaga: a bola que se parte (o mesmo modelo da Terra), o que sai para fora do disco e o jato do furo"""
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     luz = dict(blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
-    cobre, vai, anda, alvo = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], dict(t=0.0, desde=0.0, apaga=0.0, verde=0.0, tam=1.0), dict(alvo=(0, 0, 1, 1))
+    cobre, vai, anda, alvo = [('Alfa', 1, PROP.MP_OPACITY)], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], dict(t=0.0, desde=0.0, apaga=0.0, verde=0.0, tam=1.0, bico=0.0), dict(alvo=(0, 0, 1, 1))
     hlsl('M_Sol' + fim, ['espaco', 'sol'], ['Solto', 'Centro', 'Face', 'Olho'], vai, [('tF', 'T_Sol'), ('tL', 'T_Rocha'), ('tLn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], anda, alvo, uvs=5, has_pixel_animation=True, two_sided=True, **solido)
     hlsl('M_Coroa' + fim, ['espaco', 'coroa'], ['Lugar', 'Centro', 'Olho'], cobre, [('tB', 'T_Sol_Borda')], anda, **luz)
     hlsl('M_Jato_Sol' + fim, ['espaco', 'jato_sol'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], anda, alvo, disable_depth_test=True, **luz)
@@ -1115,6 +1173,8 @@ if 'sol' in partes:  # só o sol da cena final do Marcão
     materiais_do_sol()
 if 'orbita' in partes:  # só o espaço da transformação do Soberano
     material_da_orbita()
+if 'colossal' in partes:  # só o que o Ultimate do Dedos usa: o corpo do rival se desfazendo
+    materiais_do_raio()
 if 'galaxia' in partes:  # só o que o especial e o final do Raff usam
     for a in ('T_Saturno', 'T_Saturno_Anel', 'T_Galaxia'):
         textura(os.path.join(FONTE, 'Arena', a + '.png'))
@@ -1144,14 +1204,17 @@ if 'vfx' in partes:  # só os shaders de raios, fogo, aura, bola e as roupas (Bo
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
     prof = ['Vc', 'Fundo', 'FundoCena']
     hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
-    hlsl('M_Luz', ['luz'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
+    material_da_luz()
     hlsl('M_Raio', ['feixe', 'raio'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
+    material_da_aura_solar()
     hlsl('M_Bola', ['bola'], prof, cobre, [('tF', 'T_Fx_Fogo'), N], uvs=8, **luz)
     material_do_capim()
     materiais_das_arvores()
     pele_do_boris()
     pele_do_raff()
+if 'solar' in partes:  # só a aura do Soberano
+    material_da_aura_solar()
 if 'feixe' in partes:  # só os raios de energia
     material_do_raio()
 if 'vento' in partes:  # só o capim, árvores e as roupas (vento global)
@@ -1182,6 +1245,9 @@ if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar 
     pele_do_raff()
 if {'fim', 'materiais', 'efeitos'} & set(partes):  # o planeta destruído
     materiais_do_fim()
+    if 'fim' in partes:  # a fumaça com volume e as gotas de lava
+        material_da_nevoa()
+        material_da_luz()
 if 'capim' in partes:
     material_do_capim()
 if 'capa' in partes:

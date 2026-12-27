@@ -41,6 +41,24 @@ struct FEspaco
 		x = gira(x, kP, aP); n = gira(n, kP, aP);
 		return x + P + dP * (foi * (0.008 + 0.045 * sP) + g * (0.4 + 0.95 * sP) * (0.3 + 0.95 * r) + e * 0.018);
 	}
+	/** as tempestades e as faixas de Saturno no ponto q do mapa: sem elas não se vê que ele gira */
+	float3 manchas(float3 c, float3 q)
+	{
+		float a = length((q - normalize(float3(0.35, -0.36, 0.86))) * float3(1, 2.1, 1)) / 0.24, b = length((q - normalize(float3(-0.8, 0.42, -0.4))) * float3(1, 1.9, 1)) / 0.15;
+		c = lerp(c, float3(0.62, 0.36, 0.17) * (0.55 + 0.6 * fb(float3(a * 5 + n3(q * 9) * 2, 1, 1))), 0.6 * (1 - sv(0.6, 1, a))); c = lerp(c, float3(0.85, 0.78, 0.62), 0.55 * (1 - sv(0.5, 1, b))); return c * (0.9 + 0.2 * fb(q * float3(7, 30, 7) + 3));
+	}
+	/** a cor de Marte no ponto q do mapa: pó de ferro, planícies de basalto, o grande cânion e o gelo dos polos. foto = o cinza das crateras da lua ali */
+	float3 marte(float foto, float3 q)
+	{
+		float a = fb(q * 2.2 + 3), b = fb(q * 6 + 11); float3 c = lerp(float3(0.60, 0.235, 0.085), float3(0.15, 0.068, 0.042), 0.85 * sv(0.44, 0.64, a * 0.75 + b * 0.25)); c = lerp(c, float3(0.80, 0.43, 0.21), 0.55 * sv(0.5, 0.72, fb(q * 3.3 + 27)));
+		float vale = abs(q.y + 0.11 + (b - 0.5) * 0.2), racha_ = (1 - sv(0.006, 0.034, vale)) * sv(0.1, 0.45, q.x); c *= (0.5 + 1.1 * foto) * (1 - 0.7 * racha_); return lerp(c, float3(0.86, 0.83, 0.80), 0.92 * sv(0.90, 0.935, abs(q.y) + (b - 0.5) * 0.09));
+	}
+	/** o ponto p caindo em espiral no poço: s vai de 0 a 1 e leva todos; sorte separa quem vai antes, e os de perto vão primeiro. resta = quanto do pedaço ainda sobra */
+	float3 traga(float3 p, float3 poco, float s, float sorte, out float resta)
+	{
+		float3 v = p - poco; float k = pow(saturate((s * 2.1 - sorte * 0.55 - 0.14 * length(v)) / 0.9), 1.7) * step(0.0001, s); resta = 1 - sv(0.55, 1, k);
+		return poco + gira(v, normalize(float3(0.25, 0.94, 0.3)), k * k * 3.6) * (1 - k);
+	}
 #if !VERTEXSHADER
 	/** foto da rocha pelos três lados, para as paredes não esticarem */
 	float3 rocha(Texture2D f, SamplerState s, float3 q, float3 w) { return f.Sample(s, q.yz).rgb * w.x + f.Sample(s, q.xz).rgb * w.y + f.Sample(s, q.xy).rgb * w.z; }

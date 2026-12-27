@@ -73,6 +73,8 @@ private:
 	void Majestade(const FVector3f& Pes, float DtLuta);
 	/** a transformação do Soberano enquanto o tempo está parado: o ar da raiva, a força do sol entrando nele e o fogo da volta */
 	void Ascensao(const FVector3f& Pes, float DtLuta);
+	/** a aura solar do Soberano: acende na transformação e nunca mais apaga enquanto ele for um */
+	void AuraDoSol(float DtLuta);
 	/** o feixe colossal: sai fino dos dois olhos e vira uma coluna de força, com o ar dobrado, ondas de choque e o chão varrido embaixo */
 	void FeixeSoberano(const FVector3f& Meio, const FVector3f& Fim, float Grosso, float Tempo, float DtLuta);
 	/** veste o modelo de outro corpo sem mudar de lutador: a pose, as molas e a luta seguem de onde estavam */
@@ -88,6 +90,10 @@ private:
 	void Queimando(float DtLuta);
 	/** o bloco de gelo sobe em volta de quem congelou e a geada cobre a pele, a capa e a espada; solto, ela derrete aos poucos */
 	void Gelar(float DtLuta);
+	/** no Ultimate do Dedos: o corpo vira carvão e se desfaz de fora para dentro. Quanto: de 0 (inteiro, com a roupa dele) a 1 */
+	void Desfazer(float Quanto);
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCinza;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Vestia; // o que cada parte vestia antes de virar carvão
 	void UsarEspada(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
@@ -115,6 +121,7 @@ private:
 	float DanoVisual = 0.f, QueimadoVisual = 0.f, CorteVisual = 0.f; // quanto a capa já se gastou na luta (0..1)
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
+	float SolAgora = 0.f; // quanto a aura solar está acesa
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;

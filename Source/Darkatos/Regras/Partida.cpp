@@ -219,7 +219,7 @@ void Partida::nocaute(Lutador* quem, Lutador* de)
 {
 	if (fase != Fase::luta) return;
 	fase = Fase::ko; tFase = 0; vencedor = de; lento = 0.22; de->pararRaio(); if (de->estado == Est::raio || de->estado == Est::laser) de->muda(Est::livre);
-	ganhou(de); saida.letreiro("K.O.", 2.2); saida.narrador("ko"); saida.fala(quem->lado, acabou ? "derrota" : "dano_forte"); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.8, 0);
+	ganhou(de); saida.letreiro("K.O.", 2.2); saida.narrador("ko"); if (!cena) saida.fala(quem->lado, acabou ? "derrota" : "dano_forte"); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.8, 0); // depois de um Ultimate ninguém fala
 }
 // acabou o tempo: ganha quem tem mais vida; com vidas iguais ninguém pontua e o round se repete
 void Partida::esgotou()
@@ -468,7 +468,7 @@ void Partida::simular(double dt)
 void Partida::quadro(double real)
 {
 	double dt = real; if (gelo > 0) { gelo -= real; dt = 0; }
-	dt *= fase == Fase::ko && lento < 1 ? lento : 1;
+	dt *= fase == Fase::ko && lento < 1 ? lento : 1; if (cena) { cena->real += real; dt *= cena->ritmo(); }
 	if (fase == Fase::ko && lento < 1) tFase += real * 0.5;
 	sobra += dt; int n = 0;
 	while (sobra >= PASSO && n++ < 5) { sobra -= PASSO; for (Lutador* q : l) q->guardar(); for (Projetil& p : projeteis) p.antes = p.pos; simular(PASSO); }

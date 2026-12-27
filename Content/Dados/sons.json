@@ -164,16 +164,6 @@
     "prio": 0,
     "espera": 0.9
    },
-   "final": {
-    "chance": 1,
-    "prio": 6,
-    "espera": 0
-   },
-   "especial_fim": {
-    "chance": 1,
-    "prio": 5,
-    "espera": 0
-   },
    "especial_grito": {
     "chance": 1,
     "prio": 5,
@@ -315,16 +305,6 @@
     "chance": 0.4,
     "prio": 0,
     "espera": 0.9
-   },
-   "final": {
-    "chance": 1,
-    "prio": 6,
-    "espera": 0
-   },
-   "especial_fim": {
-    "chance": 1,
-    "prio": 5,
-    "espera": 0
    },
    "especial_grito": {
     "chance": 1,
@@ -472,16 +452,6 @@
     "chance": 0.4,
     "prio": 0,
     "espera": 0.9
-   },
-   "final": {
-    "chance": 1,
-    "prio": 6,
-    "espera": 0
-   },
-   "especial_fim": {
-    "chance": 1,
-    "prio": 5,
-    "espera": 0
    },
    "especial_grito": {
     "chance": 1,
@@ -644,16 +614,6 @@
     "chance": 0.4,
     "prio": 0,
     "espera": 0.9
-   },
-   "final": {
-    "chance": 1,
-    "prio": 6,
-    "espera": 0
-   },
-   "especial_fim": {
-    "chance": 1,
-    "prio": 5,
-    "espera": 0
    },
    "especial_grito": {
     "chance": 1,

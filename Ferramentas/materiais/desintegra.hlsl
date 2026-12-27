@@ -1,0 +1,4 @@
+// Quem é pego pelo raio colossal do Dedos: o corpo vira carvão com a brasa correndo por dentro e se desfaz, da frente para trás. some = de 0 a 1. O desenho fica preso ao corpo parado (Rep), por isso não escorrega quando ele se mexe
+float3 r = Rep * 0.01, n = normalize(Face), v = normalize(Olhar); float f = E.fb(r * 8 + 5), g = E.fb(r * 27 + 2), hora = saturate((f * 0.6 + g * 0.4 - 0.24) / 0.52) * 0.62 + 0.38 * saturate(0.45 - r.y * 1.6), falta = hora - some * 1.06 + 0.02; Mascara = step(0, falta);
+float beira = 1 - K.sv(0, 0.07, falta), quase = 1 - K.sv(0, 0.3, falta), veio = pow(1 - abs(2 * E.n3(r * 17 + (f - 0.5) * 4) - 1), 9), contra = pow(1 - saturate(abs(dot(n, v))), 2);
+float3 c = float3(0.02, 0.014, 0.012) * (0.4 + 1.6 * g); c += E.calor(saturate(veio * (0.35 + 0.9 * quase + 0.4 * some))) * 0.8 + E.calor(beira) * 1.3 + float3(1, 0.1, 0.03) * (contra * 1.6 + quase * 0.25); return min(c, 9);

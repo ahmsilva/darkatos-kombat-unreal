@@ -67,7 +67,7 @@ namespace
 				const V3 A = P.P, T = P.P - P.Q * 0.03f; const float ZA = Longe(A), ZT = Longe(T); if (ZA < 5.f || ZT < 5.f) return;
 				const V3 a = A - Olho, b = T - Olho; V2 D(V3::DotProduct(a, Dir) / ZA - V3::DotProduct(b, Dir) / ZT, V3::DotProduct(a, Cima) / ZA - V3::DotProduct(b, Cima) / ZT); const float L = D.Size(); D = L > 1e-5f ? D / L : V2(0, 1);
 				const float W = FMath::Max(P.Tam, ZA * 0.0011f); const V3 Lado = (Dir * -D.Y + Cima * D.X) * W, Vai = (Dir * D.X + Cima * D.Y) * W;
-				FDynamicMeshVertex V(A); V.Color = Cor; V.TextureCoordinate[1] = V2(2, 0); V.TextureCoordinate[2] = V2(N[0], 0); int32 I[4]; const float K[4][2] = { { -1, 0 }, { 1, 0 }, { 1, 1 }, { -1, 1 } };
+				FDynamicMeshVertex V(A); V.Color = Cor; V.TextureCoordinate[1] = V2(2, 0); V.TextureCoordinate[2] = V2(N[0], V3::Dist(A + Vai, T - Vai) / W); int32 I[4]; const float K[4][2] = { { -1, 0 }, { 1, 0 }, { 1, 1 }, { -1, 1 } };
 				for (int32 i = 0; i < 4; i++) { V.Position = (K[i][1] > 0 ? A + Vai : T - Vai) + Lado * K[i][0]; V.TextureCoordinate[0] = V2(K[i][0], K[i][1]); I[i] = B.AddVertex(V); }
 				B.AddTriangle(I[0], I[1], I[2]); B.AddTriangle(I[0], I[2], I[3]); return;
 			}
@@ -92,6 +92,12 @@ namespace
 					B.AddTriangle(I[0], I[1], I[2]); B.AddTriangle(I[0], I[2], I[3]);
 				}
 				return;
+			}
+			case ETipo::Solar: // N = tempo, quanto acende, carga, puxão do movimento (x, y, z); Q = do meio do corpo até a cabeça. Fica atrás do corpo, no mesmo lugar da tela, e ele e a capa tampam o miolo
+			{
+				if (Z < 30.f) return;
+				const V3 Vai = (P.P - Olho).GetSafeNormal(1e-6f, Frente); const float K = (Z + 120.f) / Z; const V3 Puxa(N[3], N[4], N[5]); const V2 U[7] = { V2(V3::DotProduct(P.Q, Dir), V3::DotProduct(P.Q, Cima)) * 0.01f, V2(P.Tam * 0.01f, N[0]), V2(N[1], N[2]), V2(Z * 0.01f, 0), V2(V3::DotProduct(Puxa, Dir), V3::DotProduct(Puxa, Cima)) };
+				Placa(P.P + Vai * (120.f / FMath::Max(V3::DotProduct(Vai, Frente), 0.2f)), Dir * P.Tam * K, Cima * P.Tam * K, -1.f, Cor, U); return;
 			}
 			case ETipo::Raio: // N = tempo, raio, começo, fim, alfa, sinais, sorteio (metros); Q = direção. Só as faces de trás da caixa, para valer também com a câmera dentro
 			{
