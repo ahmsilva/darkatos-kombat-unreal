@@ -93,7 +93,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (ataca)
 		{
 			if (podePerseguir()) perseguir(!it.socoP);
-			else if (it.socoP && cfg.investida && vinhaDash && dist > 3.5) { atacar(0, prepara(jogo.D.investida, [](Golpe&) {})); romper(); } // soco voador
+			else if (it.socoP && cfg.investida && vinhaDash && dist > 3.5) { atacar(0, prepara(jogo.D.investida, [](Golpe& f) { f.quadro = true; })); romper(); } // soco voador
 			else atacar(0, nullptr, &it);
 			break;
 		}
@@ -154,7 +154,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		{
 			const double c = std::fmin(1.0, t / 0.8); const int alt = static_cast<int>(nivelZ(it.z)); // cima = golpe alto, baixo = golpe baixo
 			const Golpe* g = (pe ? estilo().forteC : estilo().forte).at(alt);
-			atacar(0, prepara(*g, [&](Golpe& f) { f.bate = 0.16; f.dur = 0.62; f.sobe = alt >= 0; f.altura = alt; f.carga = c; f.dano = 45 + 55 * c; f.lanca = 40 * (0.7 + 0.5 * c); }));
+			atacar(0, prepara(*g, [&](Golpe& f) { f.bate = 0.16; f.dur = 0.62; f.sobe = alt >= 0; f.altura = alt; f.carga = c; f.dano = 45 + 55 * c; f.lanca = 40 * (0.7 + 0.5 * c); f.quadro = c > 0.95; }));
 		}
 		break;
 	case Est::especial: // carrega, avança e, se acertar, começa a cena
@@ -472,7 +472,7 @@ bool Lutador::sumirAtacar()
 	const Regras& R = jogo.R; Lutador& o = *alvo; const double custa = transformado() ? 0 : R.sumirHab; // transformado, nenhum poder gasta losango
 	if (ki < R.sumirKi || hab < custa || e(o.estado, { Est::caido, Est::vitoria }) || o.derrotado()) return false;
 	ki -= R.sumirKi; hab -= custa; sumirAtras("INVESTIDA!"); invul = 0.12; a = o.meio(); pos.y = std::fmax(0.0, o.pos.y); mirar(1, 99);
-	atacar(0, prepara(*estilo().some, [](Golpe& f) { f.bate = 0.17; f.dur = 0.54; f.altura = 0; f.dano = 46; f.lanca = 32; f.carga = 0.4; })); return true;
+	atacar(0, prepara(*estilo().some, [](Golpe& f) { f.bate = 0.17; f.dur = 0.54; f.altura = 0; f.dano = 46; f.lanca = 32; f.carga = 0.4; f.quadro = true; })); return true;
 }
 // empurra o rival para longe se ele estiver perto
 void Lutador::estourar(double r, double dano)
@@ -886,7 +886,8 @@ Deu Lutador::receber(Pancada h)
 	{
 		vel = h.dir; vel *= h.tipo == Tipo::raio ? 9 : leveRajada ? 3 : 7.5; atordoado = h.quebra ? 0.8 : leveRajada ? 0.2 : h.tipo == Tipo::raio ? 0.3 : std::fmax(0.5, 0.58 - comboTomado * 0.01); chute ^= 1; muda(Est::atingido);
 	}
-	if (vida <= 0) jogo.nocaute(this, h.de);
+	if (vida <= 0) { if (jogo.fase == Fase::luta) fx(Fx::Quadro, p, 1); jogo.nocaute(this, h.de); }
+	else if (forte && h.golpe && h.de->estado == Est::ataque && h.de->golpe && h.de->golpe->quadro) fx(Fx::Quadro, p, 0);
 	return Deu::acertou;
 }
 

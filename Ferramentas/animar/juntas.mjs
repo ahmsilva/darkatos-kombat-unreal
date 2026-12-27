@@ -8,7 +8,11 @@ export const corpo = (q) => { const y = gira(q, [0, 1, 0]), x = gira(q, [1, 0, 0
 const PERNA = 82; // cm da coxa ao tornozelo dos nossos lutadores
 
 export function juntas({ ossos, repouso }) {
-  const I = Object.fromEntries(ossos.map((o, i) => [o, i])), p = (f, o) => f[I[o]].slice(0, 3), r = (f, o) => f[I[o]].slice(3), desde = (f, o) => mul(r(f, o), inv(r(repouso, o))); // giro a partir do repouso
+  const I = Object.fromEntries(ossos.map((o, i) => [o, i]));
+  /** o quadro visto da raiz: nos clipes que saem do lugar é ela que anda, e no jogo quem anda é o lutador */
+  const daRaiz = (f) => { if (I.root === undefined) return f; const O = f[I.root].slice(0, 3), q = inv(f[I.root].slice(3)); return f.map((b) => [...gira(q, sub(b.slice(0, 3), O)), ...mul(q, b.slice(3))]); };
+  repouso = daRaiz(repouso);
+  const p = (f, o) => f[I[o]].slice(0, 3), r = (f, o) => f[I[o]].slice(3), desde = (f, o) => mul(r(f, o), inv(r(repouso, o))); // giro a partir do repouso
   const dele = tam(sub(p(repouso, 'calf_r'), p(repouso, 'thigh_r'))) + tam(sub(p(repouso, 'foot_r'), p(repouso, 'calf_r'))), ESC = PERNA / dele, chaoPe = p(repouso, 'foot_r')[2];
   /** quadril, tronco, braços e pés no chão: o que as passadas usam */
   function pose(f) {
@@ -33,5 +37,5 @@ export function juntas({ ossos, repouso }) {
     }
     return s;
   }
-  return { I, p, r, desde, pose, inteira, ESC };
+  return { I, p, r, desde, pose, inteira, daRaiz, ESC };
 }

@@ -138,6 +138,8 @@ private:
 	void tocar(const char* n) { jogo.saida.tocar(n); }
 	void fala(const char* ev) { jogo.saida.fala(a.lado, ev); }
 	void clarao(double k) { jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", k, 0); }
+	/** o golpe que decide cada Ultimate, um só por cena */
+	void quadroForte(const V& p) { jogo.saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); }
 	void tremor(double k) { jogo.tremor = std::fmax(jogo.tremor, k); }
 	void impacto(const V& p, const std::string& cor, double f) { jogo.saida.efeito(Fx::Impacto, p, {}, cor, f, 0); tremor(0.08 + f * 0.2); }
 	void onda(const V& p, const std::string& cor, double r, double dura) { jogo.saida.efeito(Fx::Onda, p, {}, cor, r, dura); }

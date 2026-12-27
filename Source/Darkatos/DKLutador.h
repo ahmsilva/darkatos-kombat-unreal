@@ -111,4 +111,6 @@ private:
 	// agarrado: quanto o corpo saiu do lugar das regras para ficar na mão do outro, em centímetros; Massa: o peso que pende da mão, a partir de quem segura
 	FVector Desvio = FVector::ZeroVector, Massa = FVector::ZeroVector, MassaVel = FVector::ZeroVector, MaoAntes = FVector::ZeroVector; float Prende = 0.f, PrendeMao = 0.f, NoPiso = 0.f; bool bPego = false, bLevou = false;
 	float TSolta = 9.f; bool bAgarrava = false; // há quanto tempo largou o rival
+	float TErgue = 9.f; // há quanto tempo começou a se levantar apoiado no joelho; a captura termina já com o lutador livre
+	float TFreia = 9.f, VelPico = 0.f, FreiaForca = 0.f; FVector2D RumoFreia = FVector2D(0, 1); FString Freada; // parou de correr: a passada que trava. VelPico: a maior velocidade de há pouco
 };

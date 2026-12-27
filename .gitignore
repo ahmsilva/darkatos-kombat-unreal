@@ -9,3 +9,9 @@ Pacote/
 *.slnx
 *.vsconfig
 __pycache__/
+
+# Pacotes da Fab: a licença não deixa publicar os arquivos deles. Veja "Pacotes da Fab" no LEIAME
+Content/Vefects/
+Content/FreeAnimationLibrary/
+Content/__ExternalActors__/
+Content/__ExternalObjects__/

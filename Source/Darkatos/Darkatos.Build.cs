@@ -10,6 +10,6 @@ public class Darkatos : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
 		if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib" }); // controles que não são de Xbox
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "RenderCore", "RHI", "Slate", "SlateCore", "ApplicationCore", "AudioMixer" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "RenderCore", "RHI", "Slate", "SlateCore", "ApplicationCore", "AudioMixer", "Niagara" });
 	}
 }

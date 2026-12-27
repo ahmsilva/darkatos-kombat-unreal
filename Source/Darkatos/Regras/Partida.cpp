@@ -249,7 +249,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 	if (choque.pos > 1 - CHOQUE_LIMITE || choque.pos < CHOQUE_LIMITE || choque.t > CHOQUE_TEMPO)
 	{
 		Lutador &g = choque.pos >= 0.5 ? a : b, &q = *g.alvo; choque.ativo = false; q.pararRaio(); g.raio->choque = false; g.raio->t = 0.1; q.atordoado = 1; q.muda(Est::atingido); q.nReacao++;
-		saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 4, 0); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
+		saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 4, 0); saida.tocar("explosao"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
 	}
 }
 
@@ -327,7 +327,7 @@ void Partida::fimDaTroca(int vence)
 	saida.efeito(Fx::Onda, p, {}, "#ffffff", 7, 0.4); saida.tocar("explosao"); tremor = std::fmax(tremor, 0.9);
 	if (vence < 0) { for (Lutador* q : l) { q->muda(Est::livre); q->vel = q->dir * -20.0; q->invul = 0.4; } return; } // os dois erraram: cada um para o seu lado
 	Lutador &g = *l[vence], &q = *g.alvo; g.rematar(); q.invul = q.janela = q.janelaS = 0; q.muda(Est::atingido);
-	saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 2.4, 0); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
+	saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 2.4, 0); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
 	Pancada h; h.poder = true; h.golpe = true; h.fim = true; h.dano = 90; h.dir = V(g.dir.x, 0.12, g.dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 38; h.de = &g; q.receber(h); congelar(0.18);
 }
 

@@ -1,5 +1,6 @@
 #include "DKEfeitos.h"
 #include "DKArena.h"
+#include "DKPacotes.h"
 #include "DKPonte.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
@@ -23,6 +24,8 @@ namespace
 	const FLinearColor& CorFogo() { static const FLinearColor C = Hex("#ff7a1a"); return C; }
 	const FLinearColor& CorFogoClaro() { static const FLinearColor C = Hex("#ffc23d"); return C; }
 	bool Escura(const FLinearColor& C) { return C.R + C.G + C.B < 0.03f; }
+	/** laranja ou amarelo de fogo, que deixa o chão ardendo; energia de outra cor, e o vermelho do Dedos, não */
+	bool DeFogo(const FLinearColor& C) { return C.R > 0.6f && C.G > 0.08f && C.G < C.R * 0.75f && C.B < C.R * 0.4f; }
 	/** cor de lava ou de energia, que ilumina o que está em volta; as outras são cor de terra */
 	bool Acesa(const FLinearColor& C) { return Escura(C) || FMath::Max3(C.R, C.G, C.B) > 0.75f; }
 	const FLinearColor& TerraClara() { static const FLinearColor C = Hex("#a98663"); return C; }
@@ -52,7 +55,7 @@ FDKPaleta::FDKPaleta(const FLinearColor& C)
 
 ADKEfeitos::ADKEfeitos()
 {
-	RootComponent = CreateDefaultSubobject<USceneComponent>("Raiz");
+	RootComponent = CreateDefaultSubobject<USceneComponent>("Raiz"); Pacotes = CreateDefaultSubobject<UDKPacotes>("Pacotes");
 	for (int32 i = 0; i < NLotes; i++) { UDKLote* L = CreateDefaultSubobject<UDKLote>(*FString::Printf(TEXT("Lote%d"), i)); L->SetupAttachment(RootComponent); Lotes.Add(L); }
 	for (int32 i = 0; i < 4; i++) // quatro luzes emprestadas a cada quadro para as fontes mais fortes
 	{
@@ -82,7 +85,7 @@ ADKEfeitos::ADKEfeitos()
 
 void ADKEfeitos::BeginPlay()
 {
-	Super::BeginPlay();
+	Super::BeginPlay(); Pacotes->Ler();
 	const TCHAR* Nomes[NLotes] = { TEXT("M_Luz"), TEXT("M_Filme"), TEXT("M_Aura"), TEXT("M_Bola"), TEXT("M_Raio"), TEXT("M_Luz"), TEXT("M_Torto_Raio"), TEXT("M_Torto_Onda"), TEXT("M_Ar"), TEXT("M_Torto_Ar") };
 	for (int32 i = 0; i < NLotes; i++) Lotes[i]->Usar(DK::Material(Nomes[i]), 4 + i);
 	Lascas.SetNum(MaxLascas); Blocos.SetNum(MaxBlocos); UMaterialInterface* Rocha = DK::Material(TEXT("M_Lasca"));
@@ -230,6 +233,7 @@ void ADKEfeitos::Explodir(const V3& P, FLinearColor Cor, float R)
 	FFagulhaOp O; O.Vida = 0.9f + R * 0.06f; O.Larg = 0.014f + R * 0.004f; O.Brilho = 12; Chuva(P, Cor, FMath::CeilToInt32(24 + R * 9), 9 + R * 3.2f, O);
 	FPontoOp Q; Q.Freio = 0.6f; for (int32 i = 0; i < 6 + R * 3; i++) Brilho(P + V3(Ale(-R, R) * 0.6f, Ale(-R, R) * 0.6f, Ale(0, R)), V3(Ale(-1, 1), Ale(-1, 1), Ale(0.6f, 2.6f)), C.bPreto ? Cor : FLinearColor(C.Cor), Ale(0.05f, 0.13f), Ale(0.7f, 1.8f), Q); // brasas que sobem
 	if (P.Z < R) Po(P, R * 0.9f);
+	if (const float Piso_ = Chao(P); R >= 2.2f && DeFogo(Cor) && P.Z - Piso_ < R && P.Z > Piso_ - 1.f) Pacotes->Queimar(FVector(P.X, P.Y, Piso_) * 100.0, R, 3.f + R * 0.3f);
 	if (P.Z < R && R >= 3.f) { FFilmeOp T; T.Tam = R * 2.4f; T.Cresce = 1.5f; T.Vida = Vida * 1.3f; T.Vel = V3(0, 0, R * 0.7f); T.Freio = 1.2f; T.Alfa = 0.85f; T.Luz = Cor; T.Acende = 1.4f; Filme(Terra, V3(P.X, P.Y, P.Z + R * 0.5f), TerraFunda(), T); } // as grandes levantam o chão
 }
 
@@ -540,7 +544,8 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::PoRasteiro: PoRasteiro(P, Cor, Tam, Outro); break;
 	case dk::Fx::Suga: Sugar(P, Tam); break;
 	case dk::Fx::Barreira: Barreira(P, Ate - P, Tam); break;
-	case dk::Fx::Clarao: Clarao = FMath::Max(Clarao, Tam); break;
+	case dk::Fx::Clarao: { float& C = TQuadro > 0.f ? ClaraoDepois : Clarao; C = FMath::Max(C, Tam); break; }
+	case dk::Fx::Quadro: if (!bQuadro && Pacotes->PodeQuadro(Tam > 0.5f)) { bQuadro = true; OndeQuadro = Lugar; TQuadro = UDKPacotes::DuraQuadro; ClaraoDepois = Clarao; Clarao = 0.f; } break;
 	default: break;
 	}
 }
@@ -677,7 +682,8 @@ float ADKEfeitos::Sobra(const V3& P, float Tam) const
 
 void ADKEfeitos::Atualizar(float Dt)
 {
-	Relogio += Dt; AndaFontes(Dt); AndaLascas(Lascas, Rochas, bHaLascas, Dt); AndaLascas(Blocos, Grandes, bHaBlocos, Dt); AndaLascas(Cacos, Gelos, bHaCacos, Dt); AndaGeada(Dt); Clareia(Dt);
+	if (TQuadro > 0.f && Dt > 0.f && !bQuadro) if ((TQuadro -= GetWorld()->GetDeltaSeconds()) <= 0.f) { Clarao = FMath::Max(Clarao, ClaraoDepois); ClaraoDepois = 0.f; }
+	Relogio += Dt; Pacotes->Passo(Dt); if (bQuadro) { bQuadro = false; Pacotes->Quadro(OndeQuadro, Olho); } AndaFontes(Dt); AndaLascas(Lascas, Rochas, bHaLascas, Dt); AndaLascas(Blocos, Grandes, bHaBlocos, Dt); AndaLascas(Cacos, Gelos, bHaCacos, Dt); AndaGeada(Dt); Clareia(Dt);
 	TArray<FDKPeca> F, L, TO; F.Reserve(Filmes.Num() + 256); L = MoveTemp(Agora); Agora.Reset();
 	for (int32 i = Pontos.Num() - 1; i >= 0; i--)
 	{
@@ -743,11 +749,12 @@ void ADKEfeitos::Limpar()
 	Pontos.Reset(); Filmes.Reset(); Fagulhas.Reset(); Fios.Reset(); Ondas.Reset(); Cortes.Reset(); Rapidas.Reset(); Fixas.Reset(); Agora.Reset(); Raios.Reset(); Tortos.Reset(); Auras.Reset(); Bolas.Reset(); Fontes.Reset(); Dobras.Reset(); Ares.Reset();
 	for (TArray<FLasca>* Q : { &Lascas, &Blocos, &Cacos }) for (FLasca& D : *Q) { D.Vida = 0; D.Paira = -9; }
 	for (FGeada& G : Geadas) G = FGeada();
+	Pacotes->Limpar(); bQuadro = false; TQuadro = ClaraoDepois = 0.f;
 }
 
 void ADKEfeitos::Aquecer(const FVector& Olho, const FVector& Frente)
 {
 	const V3 P = Metros(Olho + Frente * 600.0), D(1, 0, 0); const FLinearColor Vermelho(1, 0.02f, 0.01f);
 	if (Filmes.IsEmpty()) { Explodir(P, Vermelho, 2); Explodir(P, FLinearColor::Black, 1); Impacto(P, Vermelho, 1); Po(P, 1); Pedra(P, 4, 0.6f, 5); Labareda(P, 0.6f, V3::ZeroVector, 3); Relampago(P, P + D, FLinearColor::White); Raiao(P, P + D, FLinearColor::White, 0.1f, 0.3f); Negra(P, V3(0, 0, 1), 0.5f, 0.6f); Detritos(P, P, Vermelho, 0.6f, 3); PoRasteiro(P, Vermelho, 2, 0.6f); Brasas(P, Vermelho, 1, 12); Barreira(P, D, 1); Sugar(P, 1); QuebrarGelo(P); Gear(2, V3(P.X, P.Y, Chao(P)), D, 0.5f, 0.f); Cortes.Add({ P, V3::OneVector, 0.f, 2.f, 1.f, 0.f, false }); }
-	Raio(P, D, 4, 0.3f, Relogio, Vermelho, 0.3f); Tiro(P, D, 0.2f, -2, 0, true, Vermelho, 0.1f); Bola(P, 0.5f); Aura(P, 1, Relogio, 1, V3::ZeroVector, Vermelho); Vibra(P, 1, 1, false, Vermelho, 0.1f);
+	Pacotes->Aquecer(FVector(P) * 100.0); Raio(P, D, 4, 0.3f, Relogio, Vermelho, 0.3f); Tiro(P, D, 0.2f, -2, 0, true, Vermelho, 0.1f); Bola(P, 0.5f); Aura(P, 1, Relogio, 1, V3::ZeroVector, Vermelho); Vibra(P, 1, 1, false, Vermelho, 0.1f);
 }

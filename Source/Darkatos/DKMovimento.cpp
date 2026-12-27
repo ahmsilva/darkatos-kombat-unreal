@@ -165,6 +165,19 @@ void FDKAcervo::Ler()
 		}
 		Reacoes.Add(FString(Par.Key), R);
 	}
+	// poses inteiras (levantar) e o ciclo do voo mole: quadril, tronco e cabeça seguidos e, de cada lado, ombro, braço, perna solta, pé no chão e quanto ele está preso
+	static const int32 LugarInteiro[17] = { OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, CoxaFrente, CoxaAbre, CoxaTorce, Joelho, Pe, PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta, Planta };
+	if (const TSharedPtr<FJsonObject>* In; Re->TryGetObjectField(TEXT("inteiras"), In)) for (const auto& Par : (*In)->Values)
+	{
+		FDKReacao R; for (const TSharedPtr<FJsonValue>& Q : Par.Value->AsObject()->GetArrayField(TEXT("quadros")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& V = Q->AsArray(); if (V.Num() < 47) { Faltando++; break; } FDKPose P;
+			for (int32 i = 0; i < 13; i++) P[QuadrilX + i] = V[i]->AsNumber();
+			for (int32 l = 0; l < 2; l++) for (int32 i = 0; i < 17; i++) P[LugarInteiro[i] + l * PorLado] = V[13 + l * 17 + i]->AsNumber();
+			R.Quadros.Add(P);
+		}
+		Reacoes.Add(FString(Par.Key), R);
+	}
 	for (const auto& Par : Re->GetObjectField(TEXT("dor"))->Values)
 	{
 		TArray<FString>& L = QuaisDores.Add(FString(Par.Key));

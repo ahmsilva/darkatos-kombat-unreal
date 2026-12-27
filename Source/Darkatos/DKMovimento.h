@@ -15,7 +15,7 @@ struct FDKSequencia
 	FDKPose Em(float T) const;
 };
 
-/** captura de gente de verdade somada à pose: só a diferença, 30 quadros por segundo. Fora do tempo dela não muda nada */
+/** captura de gente de verdade, 30 quadros por segundo. Quase todas são só a diferença, somada à pose: fora do tempo dela não muda nada. "Levanta" é a pose inteira: quem usa cuida de não passar do fim */
 struct FDKReacao
 {
 	TArray<FDKPose> Quadros;

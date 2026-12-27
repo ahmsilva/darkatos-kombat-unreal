@@ -8,6 +8,7 @@ class ADKArena;
 class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
+class UDKPacotes;
 namespace dk { class Partida; enum class Fx; }
 
 /** cor da borda, cor do miolo quente e se é energia preta */
@@ -120,6 +121,7 @@ public:
 	/** põe um de cada na tela, atrás do aviso de preparo, para nada engasgar na primeira explosão */
 	void Aquecer(const FVector& Olho, const FVector& Frente);
 	float Clarao = 0.f; // brilho branco na tela inteira
+	FVector Olho = FVector::ZeroVector; // a câmera deste quadro, em centímetros; DKModo avisa antes de Atualizar
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
 	void Livrar(const V3& De, const V3& Ate) { bLivra = true; LivraDe = De; LivraAte = Ate; }
@@ -163,6 +165,8 @@ private:
 	enum ELote { LSombra, LFilme, LAura, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, LAr, LTortoAr, NLotes };
 	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lampadas;
+	float TQuadro = 0.f, ClaraoDepois = 0.f; bool bQuadro = false; FVector OndeQuadro = FVector::ZeroVector; // o quadro de tinta aparece primeiro e o clarão branco espera ele acabar, senão um esconde o outro
+	UPROPERTY() TObjectPtr<UDKPacotes> Pacotes; // os efeitos prontos da Fab, se estiverem no disco
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Rochas;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Grandes;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Gelos;

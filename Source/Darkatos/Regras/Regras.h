@@ -79,6 +79,7 @@ struct Golpe
 	std::string zona = "corpo", membro; // onde pega no rival e com que parte do corpo
 	int lado = 1;
 	bool varre = false;
+	bool quadro = false;          // de grande força (investida, golpe carregado até o fim): se acertar, pede Fx::Quadro
 };
 
 /** um lugar da árvore de combos */
@@ -192,6 +193,7 @@ enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura
 	PoRasteiro,  // anel de poeira que corre pelo chão; tamanho = raio final, outro = segundos
 	/* quem não usa ki mexe com o ar */
 	Suga,        // o ar em volta é puxado para dentro; tamanho = de que distância
+	Quadro,      // a tela vira tinta preta e branca por um instante, saindo de `onde`: só para os momentos de grande força; tamanho = 1 nos que decidem a luta, 0 nos golpes
 	Barreira     // quebra da barreira do som: disco de vapor atravessado no caminho; `ate` = um ponto adiante, tamanho = raio
 };
 struct Saida
