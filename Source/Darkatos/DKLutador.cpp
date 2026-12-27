@@ -144,7 +144,7 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	Pose(DtLuta);
 	if (L->cfg.espada) UsarEspada(DtLuta);
 	FVector Treme = FVector::ZeroVector; // estremece enquanto a imagem segura o impacto
-	if (DtLuta <= 0.f && E(L->estado, { dk::Est::atingido, dk::Est::arremessado })) Treme.X = FMath::Sin(GetWorld()->GetRealTimeSeconds() * 170.f) * 2.f;
+	if (DtLuta <= 0.f && E(L->estado, { dk::Est::atingido, dk::Est::arremessado })) Treme.X = FMath::Sin(GetWorld()->GetRealTimeSeconds() * 170.f) * FMath::Clamp(static_cast<float>(L->jogo.gelo) * 42.f, 1.5f, 8.f); // quanto mais forte, mais sacode
 	Malha->SetRelativeScale3D(FVector(Escala));
 	Malha->SetRelativeLocation(Treme);
 	Gelar(DtLuta); if (L->cfg.capa) Capa->Agendar(Malha, L->estado == dk::Est::congelado && T > 0.25 ? 0.f : DtLuta); // a capa endurece junto
@@ -370,9 +370,10 @@ void ADKLutador::Pose(float DtLuta)
 	{
 		if (!L->golpe) break;
 		if (bChega) { X.Mostra(TEXT("voo"), X.Voo(), 0.05f); GolpeVisto = nullptr; break; } // ainda chegando perto
-		const dk::Golpe& G = *L->golpe; const std::string& Id = G.id; const auto Dados = DK::Dados(); const auto It = Dados->golpes.find(Id); const dk::Golpe& Base = It != Dados->golpes.end() ? It->second : Dados->investida; const double B = Base.bate, Dur = Base.dur;
+		const dk::Golpe& G = *L->golpe; const std::string& Id = G.id; const auto Dados = DK::Dados(); const auto It = Dados->golpes.find(Id); const dk::Golpe& Base = It != Dados->golpes.end() ? It->second : Dados->investida; const double B = Base.bateAnim, Dur = Base.durAnim;
 		// golpe carregado ou de perseguição tem outro tempo: o movimento estica para o impacto cair na mesma hora
-		const double Q = T < G.bate ? T / FMath::Max(G.bate, 0.001) * B : B + (T - G.bate) / FMath::Max(G.dur - G.bate, 0.001) * (Dur - B);
+		// arma devagar, solta de uma vez e demora a sair do impacto
+		const double Q = T < G.bate ? FMath::Pow(FMath::Max(T, 0.0) / FMath::Max(G.bate, 0.001), 1.5) * B : B + FMath::Pow(FMath::Min((T - G.bate) / FMath::Max(G.dur - G.bate, 0.001), 1.0), 1.25) * (Dur - B);
 		const bool bNovo = L->golpeNovo || !GolpeVisto; L->golpeNovo = bPerto; GolpeVisto = &G; // enquanto chega perto ainda não começou
 		const FString Nome = It != Dados->golpes.end() ? DK::Texto(Id) : FString(TEXT("investida")); const FDKSequencia* Sq = A.Golpe(Nome);
 		if (!Sq) { if (bNovo) { AnimsFaltando++; UE_LOG(LogTemp, Error, TEXT("Falta o golpe %s em movimentos.json"), *Nome); } break; }

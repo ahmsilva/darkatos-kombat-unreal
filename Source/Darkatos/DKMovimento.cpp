@@ -113,7 +113,7 @@ void FDKAcervo::Ler()
 	for (const auto& Par : J->GetObjectField(TEXT("golpes"))->Values)
 	{
 		const FString Nome(Par.Key); const std::string Id = DK::Simples(Nome); const auto It = D->golpes.find(Id); const bool bInv = Nome == TEXT("investida"); if (It == D->golpes.end() && !bInv) continue;
-		const dk::Golpe& G = bInv ? D->investida : It->second; const float Bate = G.bate, Dur = G.dur; const TSharedPtr<FJsonObject> O = Par.Value->AsObject();
+		const dk::Golpe& G = bInv ? D->investida : It->second; const float Bate = G.bateAnim, Dur = G.durAnim; const TSharedPtr<FJsonObject> O = Par.Value->AsObject();
 		double Passa = 0.1, Segura = 0.0; O->TryGetNumberField(TEXT("passa"), Passa); O->TryGetNumberField(TEXT("segura"), Segura); bool bLivre = false; O->TryGetBoolField(TEXT("livre"), bLivre);
 		FDKSequencia S; for (const TSharedPtr<FJsonValue>& K : O->GetArrayField(TEXT("k"))) { const double t = K->AsArray()[0]->AsNumber(); S.Chaves.Add(Chave(K->AsArray(), t <= 1.0 ? t * (Bate - 0.01f) : Bate + (t - 1.0) * (Dur - Bate))); }
 		const FDKChave Fim = S.Chaves.Last(), Arma = S.Chaves.Num() > 1 ? S.Chaves[S.Chaves.Num() - 2] : Fim; const float Voltas = FMath::RoundToFloat(Fim.P[QuadrilGira] / 360.f) * 360.f, Tomba = FMath::RoundToFloat(Fim.P[QuadrilFrente] / 360.f) * 360.f;

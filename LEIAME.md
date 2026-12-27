@@ -23,10 +23,11 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Defesa; na hora do golpe, contra-ataque | L | RB |
 | Carregar ki ou, sem ki, concentrar | U | RT |
 | Raio | I | RT + Y |
-| Habilidade (Sopro Congelante, Agarrão, Passo do Trovão) | O | RT + X |
+| Habilidade (Sopro Congelante, Agarrão, Passo do Trovão), por 1 losango | O | RT + X |
 | Especial, com a barra cheia | P | RT + B |
 | Perseguição voando | U + Shift | RT + A |
-| Investida (some e ataca) | J + Shift juntos | X + A juntos |
+| Investida (some e ataca), por 1 losango e um pouco de ki | J + Shift juntos | X + A juntos |
+| Combo aéreo: depois do golpe que joga para cima, aperte outro golpe | W + J, depois J ou N | ↑ + X, depois X ou B |
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Transformação do Boris (Olho da Tempestade), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |

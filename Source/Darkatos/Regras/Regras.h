@@ -49,7 +49,7 @@ struct V
 #define DK_REGRAS(R) \
 	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(voarVertical) R(dash) R(dashKi) \
 	R(rajadaDano) R(rajadaKi) R(rajadaVel) R(raioKi) R(raioCarga) R(raioDur) R(raioDano) R(raioVel) \
-	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(vingaCusto) \
+	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
 	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
@@ -70,6 +70,7 @@ struct Golpe
 	std::string id;               // também é o nome da animação
 	uint64_t obj = 0;             // cada golpe "solto" (carregado, perseguição) ganha um número novo: o rival reage uma vez a cada um
 	double bate = 0, dur = 0, dano = 0;
+	double bateAnim = 0, durAnim = 0; // os tempos do movimento gravado: os golpes que arremessam demoram mais na luta, e a tela estica o movimento
 	double lanca = 0;             // arremessa
 	int altura = 0;               // 1 joga para cima, -1 para baixo
 	double gira = 0, alcance = 0, carga = 0, risco = 0, fio = 50;
@@ -278,6 +279,7 @@ public:
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
 	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
+	bool subiu = false; std::string ultimoCombo; // subiu: já seguiu o rival no ar neste combo; ultimoCombo: repetir o mesmo não rende losango
 	std::shared_ptr<FeixeE> raio, laser; std::shared_ptr<SoproE> sopro; std::shared_ptr<TrovaoE> golpeT;
 	Lutador* agressor = nullptr;
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
@@ -300,6 +302,7 @@ private:
 	void perseguir(bool pe);
 	bool tecnica(const Comandos& it);
 	bool sumirAtacar();
+	bool subirAtras();
 	void estourar(double raio, double dano);
 	void vingar();
 	void transformar();

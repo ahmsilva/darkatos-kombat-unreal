@@ -225,6 +225,13 @@ void ADKModo::Lutar(float Dt, float Real)
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) Luta->quadro(Dt);
 	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); } }
+	if (Dt > 0.f && Luta->gelo > FMath::Max(Antes, 0.0) + 0.02) for (int32 i = 0; i < 2; i++) // o impacto vibra no controle de quem bateu e, mais forte, no de quem apanhou
+	{
+		if (Luta->op.demo || (i == 1 && !Luta->op.dois)) continue;
+		const int32 Q = Telas->PadDe[i] == -2 ? (Entrada->bControle ? Entrada->PadUsado : -1) : Telas->PadDe[i]; APlayerController* Pc = Q >= 0 ? UGameplayStatics::GetPlayerController(this, Q) : nullptr; if (!Pc) continue;
+		const dk::Est X = Luta->l[i]->estado; const float K = FMath::Clamp(static_cast<float>(Luta->gelo) / 0.16f, 0.25f, 1.f) * (X == dk::Est::atingido || X == dk::Est::arremessado ? 1.f : 0.75f);
+		Pc->PlayDynamicForceFeedback(K, 0.06f + static_cast<float>(Luta->gelo) * 0.8f, true, true, true, true);
+	}
 	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0);
 	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre);
 

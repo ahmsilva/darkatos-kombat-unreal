@@ -58,6 +58,7 @@ Golpe golpe(const std::string& id, const Json& j)
 {
 	Golpe g; g.id = id; g.obj = novoObj();
 	g.bate = j.n("bate"); g.dur = j.n("dur"); g.dano = j.n("dano"); g.lanca = j.n("lanca"); g.altura = static_cast<int>(j.n("altura"));
+	g.bateAnim = g.bate; g.durAnim = g.dur; if (g.lanca) { g.bate += 0.05; g.dur += 0.07; } // o golpe que arremessa arma mais: é o que dá peso a ele
 	g.gira = j.n("gira"); g.alcance = j.n("alcance"); g.carga = j.n("carga"); g.risco = j.n("risco"); g.fio = j.n("fio", 50);
 	g.efeito = j.s("efeito"); g.esp = j.b("esp"); g.inteiro = j.b("inteiro");
 	g.zona = j.s("zona", "corpo"); g.membro = j.s("membro"); g.lado = static_cast<int>(j.n("lado", 1)); g.varre = j.b("varre");
