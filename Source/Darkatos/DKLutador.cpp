@@ -299,6 +299,15 @@ void ADKLutador::Pose(float DtLuta)
 			if (Tela->bSeco) X.Esquece();
 			X.Mostra(TEXT("cena_soco"), A.Seq(TEXT("cena_soco"))->Em(C->mostrador(Entre)), 0.03f); FDKPose P = X.Fim(DtLuta, false); Maos(DtLuta, &P); Tela->Mostrar(P, -GetActorLocation().Z / Escala); return;
 		}
+		if (C && C->qual == dk::Cena::olhar_) // também feita à mão: ele transforma e olha; o rival queima, ajoelha e cai
+		{
+			const FString N = bAtaca ? TEXT("cena_olhar") : TEXT("cena_vitima_olhar"); const double Hora = C->mostrador(Entre); const FDKSequencia* Q = A.Seq(N);
+			if (!Q) { X.Esquece(); Maos(DtLuta, nullptr); return; }
+			FDKPose P = Q->Em(Hora); const float t = Relogio; P[TroncoFrente] += FMath::Sin(t * 1.7f) * 0.8f;
+			const float K = bAtaca ? (C->i == 0 ? 1.f : C->i == 2 ? 0.7f : 0.f) : L->fogoNegro > 0 && Hora < 7.2 ? 1.8f : 0.f; // força ou desespero: treme inteiro
+			if (K > 0.f) { P[QuadrilX] += FMath::Sin(t * 71.f) * 0.4f * K; P[TroncoFrente] += FMath::Sin(t * 59.f) * 0.7f * K; for (int32 l = 0; l < 2; l++) { P[BracoFrente + l * PorLado] += FMath::Sin(t * (bAtaca ? 67.f : 19.f) + l * 2) * (bAtaca ? 1.2f : 6.f) * K; P[Cotovelo + l * PorLado] += FMath::Sin(t * (bAtaca ? 79.f : 23.f) + l) * (bAtaca ? 1.4f : 6.f) * K; } }
+			X.Mostra(N, P, 0.03f, C->t < 0.03); P = X.Fim(DtLuta, false); Maos(DtLuta, &P); Tela->Mostrar(P, 0.f); return;
+		}
 		if (C && C->qual == dk::Cena::meteoro) // esta cena é toda feita à mão, para os dois
 		{
 			if (Tela->bSeco) X.Esquece();
@@ -652,7 +661,7 @@ void ADKLutador::FeixeDosOlhos(const V3& Fim, float Comp, float Larg, float Temp
 void ADKLutador::Queimando(float DtLuta)
 {
 	const float Resta = static_cast<float>(L->fogoNegro); const bool bPegou = Resta > FogoVisto + 0.05f; FogoVisto = Resta;
-	if (L->jogo.cena || L->estado == dk::Est::cine) return;
+	const dk::Cena* Ce = L->jogo.cena.get(); const bool bOlhar = Ce && Ce->qual == dk::Cena::olhar_ && &Ce->v == L; if (!bOlhar && (Ce || L->estado == dk::Est::cine)) return; // nas cenas o fogo some, menos no Olhar Negro
 	static const FName Lugares[] = { "Hips", "Spine1", "Spine2", "Spine2", "Neck", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg" }; ADKEfeitos& Fx = *Efeitos;
 	const float F = FMath::Min(1.f, Resta / 1.2f), Alt = L->cfg.altura; const V3 Pes = Metros(GetActorLocation()), Vai(DK::Dir(L->vel)), Meio = Pes + V3(0, 0, Alt * 0.55f), Olhar = (V3(DK::Dir(L->jogo.camera)) - Meio).GetSafeNormal();
 	const V3 Leva = Vai * 0.55f; // o fogo acompanha o corpo e fica um pouco para trás
@@ -679,6 +688,17 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 {
 	using dk::Est; ADKEfeitos& Fx = *Efeitos; const dk::Regras& R = L->jogo.R; const bool bLigando = L->estado == Est::transformando, bTem = L->transformado(); const dk::Cena* C = L->jogo.cena.get();
 	const float t = static_cast<float>(T), Raio0 = static_cast<float>(R.transRaio), Direito = static_cast<float>(R.transOlhoD), Esquerdo = static_cast<float>(R.transOlhoE); const bool bCena = bLigando && t < Raio0;
+	if (C && C->qual == dk::Cena::olhar_ && &C->a == L) // o Ultimate sem transformação: fecha os olhos, abre os dois juntos e eles ficam acesos até o fim
+	{
+		const float h = static_cast<float>(C->mostrador(Entre)), Abriu = 1.3f, Fecha = FMath::SmoothStep(0.5f, 0.85f, h) * (1.f - FMath::SmoothStep(Abriu, Abriu + 0.26f, h));
+		PoderOlho = h < 0.85f ? 0.f : 1.f + (h < Abriu ? 0.f : 0.9f * FMath::Exp(-(h - Abriu) * 2.5f)) + (C->i == 2 ? 0.6f : 0.f); Sangue = FMath::Clamp((h - 1.5f) / 2.2f, 0.f, 1.f);
+		if (MatOlho) { MatOlho->SetScalarParameterValue("FechaD", Fecha); MatOlho->SetScalarParameterValue("FechaE", Fecha); MatOlho->SetScalarParameterValue("Poder", PoderOlho); MatOlho->SetScalarParameterValue("Sangue", Sangue); }
+		if (C->i == 0) for (int32 i = Vezes(1.4f, DtLuta); i > 0; i--) // o anel de fogo negro da transformação
+		{
+			const float A = Ale(0, UE_TWO_PI), Rd = 0.7f + FMath::Min(2.4f, h * 5.f) * Ale(0.7f, 1.f); Fx.Negra(Pes + V3(FMath::Cos(A) * Rd, FMath::Sin(A) * Rd, 0.02f), V3(FMath::Cos(A) * 0.6f, FMath::Sin(A) * 0.6f, Ale(1.f, 2.4f)), Ale(0.7f, 1.3f), Ale(0.4f, 0.7f), 1.2f);
+		}
+		return;
+	}
 	if (bCena) // de olhos fechados eles já mudaram; cada um abre na sua vez, com um clarão
 	{
 		auto Abre = [&](float Quando) { const float K = FMath::Clamp((t - Quando) / 0.34f, 0.f, 1.f); return 1.f - (K < 0.45f ? 0.35f * FMath::SmoothStep(0.f, 0.45f, K) : FMath::Lerp(0.35f, 1.f, FMath::SmoothStep(0.45f, 1.f, K))); }; // uma fresta e então de uma vez

@@ -28,6 +28,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Perseguição voando | U + Shift | RT + A |
 | Investida (some e ataca), por 1 losango e um pouco de ki | J + Shift juntos | X + A juntos |
 | Combo aéreo: depois do golpe que joga para cima, aperte outro golpe | W + J, depois J ou N | ↑ + X, depois X ou B |
+| Ultimate do Boris: sem transformação, o Olhar Negro; transformado, a Noite sem Lua | P | RT + B |
 | Percepção | H | apertar o analógico esquerdo |
 | Vingança, para sair de um combo | F | apertar o analógico direito |
 | Transformação do Boris (Olho da Tempestade), com 3 losangos e sem estar apanhando; dura até o fim do round | F | apertar o analógico direito |

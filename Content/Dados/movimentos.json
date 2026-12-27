@@ -289,6 +289,8 @@
 "cena_vitima_meteoro": [[0,"dor_corpo"],[0.7,"dor_corpo",0,8],[0.95,"preso"],[1.45,"preso"],[1.6,"caido_bate"],[1.75,"caido"],[2.7,"caido"],[3.4,"levanta_agacha"],[5.0,"levanta_agacha"],[5.6,"olha_cima"],[6.5,"olha_cima"],[7.0,"segura_ceu"],[8.2,"segura_ceu"],[9.2,"esmagado"],[9.65,"esmagado"],[9.75,"arremesso"],[10.0,"arremesso_voa"],[10.72,"arremesso_voa"],[10.8,"caido_bate"],[10.95,"caido"]],
 "cena_meteoro_final": [[0,"meteoro_aperta"],[0.5,"meteoro_aperta"],[1.0,"risada"],[1.89,"risada"],[1.9,"esfera"],[2.75,"esfera"],[2.95,"pre_lanca_esfera"],[3.15,"lanca_esfera"],[3.7,"lanca_esfera"],[4.4,"paira_raff"],[6.9,"paira_raff"],[7.9,"risada"]],
 "cena_vitima_meteoro_final": [[0,"esmagado"],[1.0,"esmagado",0,20]],
+"cena_olhar": [[0,"palma"],[0.12,"ki_junta"],[0.35,"especial_carga"],[0.99,"especial_carga"],[1.0,"repouso_boris"],[2.49,"repouso_boris"],[2.5,"olhos_carga"],[2.8,"olhos_carga"],[2.86,"olhos_fogo"],[4.09,"olhos_fogo"],[4.1,"repouso_boris"]],
+"cena_vitima_olhar": [[0,"dor_corpo"],[0.35,"dor_corpo"],[0.9,"g"],[2.84,"g"],[2.95,"dor_cabeca"],[3.3,"preso"],[3.7,"dor_corpo"],[4.1,"dor_cabeca"],[4.6,"preso"],[5.1,"dor_corpo"],[5.5,"dor_perna"],[5.95,"levanta_agacha"],[6.75,"levanta_agacha",0,12],[7.2,"caido_bate"],[7.35,"caido"]],
 "pousa": [[0,"agacha_pouso"],[0.08,"agacha_pouso",0,4],[0.38,"g"]],
 "pousa_forte": [[0,"pouso_heroi"],[0.05,"pouso_heroi",0,5],[0.3,"pouso_heroi"],[0.62,"g"]],
 "vitoria_boris": [[0,"corte_lado_fim"],[0.4,"corte_lado_fim"],[1.1,"vitoria_boris"],[1.5,"vitoria_boris"],[1.9,"repouso_boris"]]
