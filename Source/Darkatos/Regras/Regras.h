@@ -53,7 +53,8 @@ struct V
 	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
-	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto)
+	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
+	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -98,6 +99,12 @@ struct Ficha // um personagem
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
 	bool usaKi = false;               // só quem vem de anime, ou quem o criador quiser: os outros enchem a mesma barra concentrando
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false;
+	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
+	bool peito = false;               // o raio sai do peito, com os braços abertos
+	bool furia = false;               // com pouca vida ele perde o controle e bate mais forte até o fim do round
+	bool arrasta = false;             // o agarrão mergulha e esfrega o rival no chão
+	bool pesado = false;              // cai com estrondo de qualquer altura
+	int couraca = 0;                  // quantos golpes leves ele aguenta sem parar o que está fazendo
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
@@ -255,6 +262,7 @@ public:
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
+	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
@@ -296,6 +304,9 @@ private:
 	void quebrarGelo();
 	bool serAgarrado(Lutador* de);
 	void atualizarAgarrao();
+	void atualizarArrasto(double dt);
+	void enfurecer();
+	bool aguentar(const Pancada& h, double dano, const V& p);
 	void sentir(const Pancada& h);
 	void voarLonge(double dt, const Comandos& it);
 	void limites();
@@ -303,7 +314,7 @@ private:
 	void tremor(double k);
 };
 
-struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false; uint64_t obj = 0; };
+struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano = -1; bool fogo = false, laser = false, esfera = false; uint64_t obj = 0; };
 
 /** rival controlado pelo computador: devolve os mesmos comandos que um jogador daria */
 class Rival

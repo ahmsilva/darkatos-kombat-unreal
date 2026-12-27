@@ -253,7 +253,7 @@ void FDKMovimento::Voar(float Dt)
 
 	// inclinação do corpo inteiro
 	const float Sobe = FMath::RadiansToDegrees(FMath::Atan2(V.Z, FMath::Max(Chato, 0.5f))), A1 = 1.f / 140.f; const FVector A(Acel * A1); // aceleração em partes de 140 m/s²
-	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante ? 50.f : FMath::Clamp(84.f - Sobe, 4.f, 168.f);
+	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante ? 50.f : FMath::Clamp((Quem == TEXT("raff") ? 58.f + 14.f * Turbo : 84.f) - Sobe, 4.f, 168.f); // o Raff voa de peito erguido, quase em pé, e só no turbo se joga de ombro
 	// rápido de lado ou de ré: o corpo se deita para onde vai. A conta é no rumo do rival e o quadril pode estar um pouco virado
 	const float Giro = bVeloz ? Azimute * C : 0.f, Sn = FMath::Sin(FMath::DegreesToRadians(Giro)), Cs = FMath::Cos(FMath::DegreesToRadians(Giro));
 	const float CaiF = FMath::Clamp(V.Y * 1.2f, -40.f, 40.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), CaiL = FMath::Clamp(V.X * 1.2f, -42.f, 42.f) * M + FMath::Clamp(A.X * 13.f, -14.f, 14.f), VelozF = Pitch0 + CaiF * Cs + CaiL * Sn, VelozL = CaiL * Cs - CaiF * Sn;
@@ -352,6 +352,7 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 	C[QuadrilFrente] += ParaFrente * Cs + ParaLado * Sn; C[QuadrilLado] += ParaLado * Cs - ParaFrente * Sn;
 	if (Quem == TEXT("boris")) { const FDKPose& G = Minha(TEXT("guarda")); for (int32 i = E(OmbroSobe); i <= E(MaoDobra); i++) C[i] += (G[i] - C[i]) * 0.8f; } // corre com a mão na bainha
 	else if (Quem == TEXT("marcao") && RumoChao.Y > 0.3f) for (int32 l = 0; l < 2; l++) { C[BracoFrente + l * PorLado] -= 14.f * Corre; C[BracoAbre + l * PorLado] += 6.f * Corre; }
+	else if (Quem == TEXT("raff")) for (int32 l = 0; l < 2; l++) { C[BracoAbre + l * PorLado] += 15.f; C[Cotovelo + l * PorLado] -= 12.f * (1.f - Corre); } // grande demais para encostar os braços no corpo
 	P.Rumo(C, Anda); return P;
 }
 

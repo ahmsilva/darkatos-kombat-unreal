@@ -48,6 +48,7 @@ void Lutador::reset(const V& p)
 	estado = Est::livre; t = 0; golpe = nullptr; n = 0; buffer = 0; no = nullptr; cmd.clear(); zPreso = 0; segura = 0;
 	cdKi = janela = cdJanela = invul = 0; perseg = 0; maoAlt = dashing = false; tRajada = 9; brilhoHit = 0;
 	comboTomado = 0; tCombo = tKi = 0; pararRaio(); cargaL = 1; recarga = false; negou = 0; sopro.reset(); cdGelo = 0; congelouAgora = false; quicou = false; chute = 0; mexe = V();
+	casca = cfg.couraca; cdCasca = arrasto = 0; furioso = false;
 	tSolta = 9; concentrou = 0; concentra = false; usouEsp = avisouVida = false; fuga = nBate = 0; stats = {}; guardar();
 }
 
@@ -72,6 +73,9 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	const bool vinhaDash = dashing && passo <= 0; dashing = false; aura = 0; cdGelo -= dt;
 	if (congelouAgora && estado != Est::congelado) quebrarGelo();
 	tSolta += dt; if (concentra && estado != Est::ki) largarConcentracao();
+	if (casca < cfg.couraca && (cdCasca -= dt) <= 0) casca = cfg.couraca;
+	if (cfg.furia && !furioso && vida < R.vida * R.furiaVida && !derrotado() && jogo.fase == Fase::luta && e(estado, { Est::livre, Est::defesa })) enfurecer();
+	else if (furioso && vida > R.vida * 0.7) furioso = false; // no Treino a vida volta a encher
 	const bool solto = e(estado, { Est::livre, Est::ataque, Est::defesa, Est::ki, Est::segurando, Est::raio, Est::percepcao, Est::bola, Est::especial, Est::metralha, Est::agarrar });
 	if (solto && estado != Est::raio) mirar(dt); else { d3 = o.pos - pos; dist = d3.tam(); if (dist == 0) dist = 0.001; temDist = true; d3 *= 1 / dist; }
 	if (it.defesaP && cdJanela <= 0) { janela = R.desvioJanela; cdJanela = 0.55; }
@@ -163,12 +167,18 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		break;
 	case Est::bola: // rajada segurada
 	{
-		aura = 0.5; vel *= 1 - amort(8, dt); const V de = bocaKi(); const double c = std::fmin(1.0, t / 0.7); if (cfg.fogo && c > 0.95) tremor(0.1);
-		if (it.defesaP) muda(Est::defesa);
-		else if (!it.ki || t > (cfg.fogo ? 1.6 : 1.1))
+		const V de = bocaKi(); const double c = std::fmin(1.0, t / (cfg.esfera ? 1.25 : 0.7)), rapida = cfg.esfera ? R.esferaVel : R.bolaVel; aura = cfg.esfera ? 0.5 + 0.4 * c : 0.5; if ((cfg.fogo || cfg.esfera) && c > 0.95) tremor(0.1);
+		if (cfg.esfera) // continua vindo para cima do rival, sem pressa, enquanto a esfera cresce
 		{
-			ki -= R.bolaKi; tRajada = 0; jogo.saida.tocar(cfg.fogo ? "fogao" : "raio"); if (cfg.fogo) { grande = true; jogo.saida.fala(lado, "rajadas"); }
-			a = o.meio(); a.soma(o.vel, dist / R.bolaVel * 0.5); a -= de; a.normaliza(); jogo.projetil(this, de, a * R.bolaVel, 0.5 + c); cdKi = 0.35; muda(Est::livre);
+			b = dir.cruz(UP); b *= it.x; b.soma(dir, it.z); if (b.tam() > 1) b.normaliza();
+			b *= R.esferaAndar; b.y = ((it.subir ? 1 : 0) - (it.descer ? 1 : 0)) * R.esferaAndar; vel.rumo(b, amort(8, dt)); if ((tKi -= dt) <= 0) { tKi = 0.3; jogo.saida.tocar("ki"); }
+		}
+		else vel *= 1 - amort(8, dt);
+		if (it.defesaP) muda(Est::defesa);
+		else if (!it.ki || t > (cfg.esfera ? R.esferaDur : cfg.fogo ? 1.6 : 1.1))
+		{
+			ki -= R.bolaKi; tRajada = 0; jogo.saida.tocar(cfg.fogo ? "fogao" : "raio"); if (cfg.fogo || cfg.esfera) { grande = true; jogo.saida.fala(lado, "rajadas"); }
+			a = o.meio(); a.soma(o.vel, dist / rapida * 0.5); a -= de; a.normaliza(); jogo.projetil(this, de, a * rapida, 0.5 + c * (cfg.esfera ? 1.1 : 1)); cdKi = 0.35; muda(Est::livre);
 		}
 		break;
 	}
@@ -183,13 +193,13 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		dashing = true; b = d3; b *= dist < 1.6 ? 4 : R.agarraVel; vel.rumo(b, amort(18, dt));
 		if (dist < 1.75)
 		{
-			vel = V(); if (o.serAgarrado(this)) { muda(Est::agarrando); nBate = 0; jogo.saida.tocar("punho_forte"); fx(Fx::Impacto, o.meio(), 0.5); jogo.congelar(0.08); jogo.saida.fala(lado, "habilidade_acerto"); }
+			vel = V(); if (o.serAgarrado(this)) { muda(Est::agarrando); nBate = 0; arrasto = 0; jogo.saida.tocar("punho_forte"); fx(Fx::Impacto, o.meio(), 0.5); jogo.congelar(0.08); jogo.saida.fala(lado, "habilidade_acerto"); }
 			else if (estado == Est::agarrar) muda(Est::livre);
 			break;
 		}
 		if (t > R.agarraDur) { vel *= 0.3; muda(Est::livre); }
 		break;
-	case Est::agarrando: atualizarAgarrao(); aura = 0.4; break;
+	case Est::agarrando: if (cfg.arrasta) { atualizarArrasto(dt); aura = 0.8; } else { atualizarAgarrao(); aura = 0.4; } break;
 	case Est::preso:
 		vel = V(); tCombo = std::fmax(tCombo, 0.5); if (o.estado != Est::agarrando) { muda(Est::livre); break; }
 		if (it.vingaP && hab >= R.vingaCusto) { o.invul = 0; vingar(); break; }
@@ -235,6 +245,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	case Est::vitoria: vel = V(); pos.y = std::fmax(0.0, pos.y - 6 * dt); break;
 	case Est::espera: vel = V(); mirar(dt); break;
 	}
+	if (furioso && !derrotado()) aura = std::fmax(aura, 0.45); // enfurecido, a energia não para de sair
 	pos.soma(vel, dt); limites();
 }
 
@@ -403,6 +414,8 @@ void Lutador::vingar() { hab -= jogo.R.vingaCusto; invul = 0.5; comboTomado = 0;
 V Lutador::bocaKi()
 {
 	if (cfg.fogo && estado == Est::bola) return { pos.x, pos.y + cfg.altura + 0.25 + 0.3 + (0.5 + std::fmin(1.0, t / 0.7)) * 0.5, pos.z };
+	if (cfg.esfera && estado == Est::bola) return corpo->mao(true) + UP * (0.1 + 0.42 * (0.5 + 1.1 * std::fmin(1.0, t / 1.25))); // flutua em cima da palma
+	if (cfg.peito && estado == Est::raio) return { pos.x + dir.x * 0.42, pos.y + cfg.altura * 0.735, pos.z + dir.z * 0.42 };
 	if (cfg.espada && estado == Est::raio) return corpo->ponta();
 	if (cfg.olhos) return (corpo->rosto(1) + corpo->rosto(-1)) * 0.5;
 	if (cfg.duasMaos) return (corpo->mao(true) + corpo->mao(false)) * 0.5;
@@ -577,6 +590,55 @@ void Lutador::atualizarAgarrao()
 	}
 }
 
+/** agarrão do Raff: segura pelo rosto, mergulha, corre esfregando o rival de costas no chão e estoura uma esfera à queima-roupa */
+void Lutador::atualizarArrasto(double dt)
+{
+	const Regras& R = jogo.R; Lutador& o = *alvo; if (o.estado != Est::preso) { vel = V(); muda(Est::livre); return; }
+	const char* cr = cfg.corRaio.c_str(); invul = std::fmax(invul, 0.05); double frente = 0.78, sobe = 0.3 * std::fmin(1.0, t / 0.16); bool fim = t > 3.6;
+	if (t < 0.24) vel = V();
+	else if (arrasto <= 0 && pos.y > 0.35) { vel = dir * 20; vel.y = -36; } // no ar, primeiro leva o rival até o chão
+	else
+	{
+		if (arrasto <= 0) { pos.y = 0; tremor(0.8); jogo.congelar(0.07); jogo.saida.tocar("explosao"); jogo.saida.tocar("decola_forte"); fx(Fx::Onda, o.pos, 4, 0.3, "#ffffff"); fx(Fx::Pedra, o.pos, 0.9, 14); fx(Fx::Po, o.pos, 3); fx(Fx::Marca, o.pos, 1.8); }
+		const double antes = arrasto; arrasto += dt; auto passou = [&](double cada) { return std::floor(arrasto / cada) != std::floor(antes / cada); };
+		vel = dir * (R.arrastaVel * std::fmin(1.0, 0.5 + arrasto * 3)); frente = 0.32; sobe = 0; tremor(0.3);
+		const V rosto = o.pos + dir * 0.7;
+		if (passou(0.05)) { fx(Fx::Po, rosto, 1.3); fx(Fx::Pedra, rosto, 0.7, 3); }
+		if (passou(0.1)) { fx(Fx::Marca, rosto, 1.3); jogo.saida.tocar("voo"); }
+		if (Pedra* q = jogo.pedraEm(o.pos + dir * 1.1, 0.6)) { jogo.quebrar(*q); jogo.saida.tocar("explosao"); jogo.congelar(0.05); o.vida = std::fmax(1.0, o.vida - 20 * multDano); }
+		if (nBate < 3 && arrasto > 0.1 + nBate * 0.2)
+		{
+			nBate++; const double d = R.arrastaSoco * cfg.forca * multDano * (furioso ? R.furiaDano : 1); o.vida = std::fmax(1.0, o.vida - d); o.brilhoHit = 0.08; o.comboTomado++; stats.golpes++; stats.dano += d; stats.maiorCombo = std::max(stats.maiorCombo, o.comboTomado);
+			fx(Fx::Impacto, rosto, 0.4); jogo.saida.tocar("punho"); if (nBate == 1) jogo.saida.fala(lado, "ataque");
+		}
+		fim = fim || arrasto > R.arrastaDur || hipo(pos.x + vel.x * dt, pos.z + vel.z * dt) > R.raioArena - 2;
+	}
+	V eu = pos + vel * dt; eu.y = std::fmax(0.0, eu.y); o.pos = eu + dir * frente; o.pos.y = eu.y + sobe; o.dir = -dir;
+	if (!fim) return;
+	// a esfera estoura entre a mão e o rosto, e o rival sai voando
+	const V p = o.pos + dir * 0.7; vel = dir * -7; muda(Est::livre); cdKi = 0.3; o.invul = 0; o.muda(Est::atingido);
+	Pancada h; h.dano = R.arrastaDano * cfg.forca; h.dir = V(dir.x, 0.28, dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 30; h.de = this; h.fim = true; o.receber(h);
+	fx(Fx::Explosao, p, 3.6, 0, cr); fx(Fx::Onda, p, 6, 0.35, cr); fx(Fx::Onda, p, 3.6, 0.3, "#ffffff"); tremor(0.9); jogo.congelar(0.1); jogo.saida.tocar("explosao"); jogo.saida.tocar("blast_forte");
+	if (!noAr()) { fx(Fx::Pedra, p, 1.1, 20); fx(Fx::Po, p, 4); fx(Fx::PoRasteiro, p, 8, 1, "#a98663"); fx(Fx::Marca, p, 2.8); }
+}
+
+/** o lado lendário: com pouca vida ele perde o controle até o fim do round */
+void Lutador::enfurecer()
+{
+	furioso = true; ki = std::fmin(jogo.R.ki, ki + jogo.R.furiaKi); casca = cfg.couraca; invul = std::fmax(invul, 0.35); const char* cr = cfg.corRaio.c_str();
+	jogo.saida.aviso(lado, "FÚRIA!"); jogo.saida.fala(lado, "vinganca"); jogo.saida.tocar("barreira_forte"); jogo.saida.tocar("explosao"); jogo.congelar(0.08); tremor(1);
+	fx(Fx::Onda, meio(), 9, 0.5, cr); fx(Fx::Onda, meio(), 5, 0.35, "#ffffff"); fx(Fx::Explosao, meio(), 2.6, 0, cr); if (!noAr()) { fx(Fx::PoRasteiro, pos, 9, 1.2, "#a98663"); fx(Fx::Pedra, pos, 1.2, 16); fx(Fx::Marca, pos, 2.4); }
+}
+/** couraça: golpe leve não interrompe o que ele está fazendo; dói um pouco menos e gasta uma camada */
+bool Lutador::aguentar(const Pancada& h, double dano, const V& p)
+{
+	if (casca <= 0 || !h.golpe || h.lanca || h.quebra || h.fim || h.tipo == Tipo::raio || h.tipo == Tipo::rajada || !e(estado, { Est::ataque, Est::segurando, Est::bola, Est::agarrar, Est::raio, Est::ki })) return false;
+	dano *= jogo.R.couracaDano; if (vida <= dano) return false;
+	casca--; cdCasca = jogo.R.couracaVolta; vida -= dano; brilhoHit = 0.08; tCombo = 1.1; agressor = h.de; h.de->stats.dano += dano; vel.soma(h.dir, 1.5);
+	if (h.conta) { comboTomado++; h.de->stats.golpes++; h.de->stats.maiorCombo = std::max(h.de->stats.maiorCombo, comboTomado); }
+	fx(Fx::Impacto, p, 0.3, 0, cfg.corRaio.c_str()); fx(Fx::Onda, p, casca ? 1.5 : 2.6, 0.2, cfg.corRaio.c_str()); jogo.saida.tocar("defesa"); jogo.saida.tocar("punho"); jogo.congelar(0.05); return true;
+}
+
 /** o corpo reage ao lugar e ao lado em que o golpe pegou; só visual */
 void Lutador::sentir(const Pancada& h)
 {
@@ -609,6 +671,7 @@ Deu Lutador::receber(Pancada h)
 	// combo longo demais sempre termina em arremesso: ninguém fica preso
 	if (h.tipo == Tipo::leve && comboTomado >= 9 && estado != Est::defesa) h.lanca = 26;
 	double dano = h.dano * h.de->multDano; if (estado == Est::congelado) dano *= 1.15;
+	if (h.de->furioso) dano *= R.furiaDano;
 	if (leveRajada && cfg.resistencia && estado != Est::defesa) { dano *= cfg.resistencia; if (vida > dano) { vida -= dano; h.de->stats.dano += dano; tCombo = 0.6; fx(Fx::Impacto, p, 0.1, 0, "#ffffff"); jogo.saida.tocar("defesa"); return Deu::acertou; } }
 	// golpe alto ou baixo carregado só para na guarda do mesmo lado
 	if (estado == Est::defesa && (!h.quebra || (h.altura && h.altura == altGuarda)))
@@ -618,6 +681,7 @@ Deu Lutador::receber(Pancada h)
 		return Deu::defendeu;
 	}
 	if (raio && raio->choque) return Deu::nada;
+	if (aguentar(h, dano, p)) return Deu::acertou;
 	sentir(h);
 	vida = std::fmax(jogo.treino ? 1.0 : 0.0, vida - dano); brilhoHit = 0.08; tCombo = 1.1; agressor = h.de; h.de->stats.dano += dano;
 	if (h.conta) { comboTomado++; h.de->stats.golpes++; h.de->stats.maiorCombo = std::max(h.de->stats.maiorCombo, comboTomado); }

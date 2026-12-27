@@ -47,6 +47,7 @@ private:
 	void Pose(float DtLuta);
 	/** escolhe a forma de cada mão e balança os pulsos no voo; não faz nada em quem não tem ossos nos dedos */
 	void Maos(float DtLuta, FDKPose* P);
+	void Risada(FDKPose& P, float t, float Dura);
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);
 	/** o que se vê em volta de quem não tem ki: campo magnético no chão, ar suprimido no voo. F de 0 a 1 */

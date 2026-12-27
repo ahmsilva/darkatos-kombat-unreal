@@ -51,7 +51,7 @@ void Partida::pularConversa() { saida.calar(); tFase = introFim - anuncio; vez =
 
 std::string quemComeca(const std::string& a, const std::string& b)
 {
-	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" } };
+	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" }, { "boris raff", "boris" }, { "dedos raff", "dedos" }, { "marcao raff", "marcao" } }; // o Raff nunca puxa conversa
 	const auto p = PUXA.find(a < b ? a + " " + b : b + " " + a); return p == PUXA.end() ? a : p->second;
 }
 std::string maiusculas(std::string s)
@@ -66,9 +66,15 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival)
 		{ "dedos", "marcao", "entrada", "Última chance, Marcão. Vai pra casa." },
 		{ "dedos", "boris", "entrada_boris", "Cuidado, Boris. Essa espada vai ficar cega." },
 		{ "dedos", "dedos", "entrada_dedos", "Bela roupa. Agora devolve." },
+		{ "dedos", "raff", "entrada_raff", "Calma, Raff. Ninguém precisa se machucar hoje." },
 		{ "marcao", "dedos", "entrada", "Hoje eu arranco essa capa e faço de pano de chão." },
 		{ "marcao", "boris", "entrada_boris", "Trouxe a espadinha, Boris? Pra lutar ou fazer churrasco?" },
 		{ "marcao", "marcao", "entrada_marcao", "Marcão só tem um. Some daqui, imitação barata!" },
+		{ "marcao", "raff", "entrada_raff", "Tamanho não é documento, Raff. Ajoelha!" },
+		{ "raff", "dedos", "entrada_dedos", "Eu estava calmo. Aí você chegou." },
+		{ "raff", "marcao", "entrada_marcao", "Marcão... você fala demais." },
+		{ "raff", "boris", "entrada_boris", "Espada? Vai precisar de uma maior." },
+		{ "raff", "raff", "entrada_raff", "Outro igual a mim? Melhor. Vou bater sem dó." },
 		{ "boris", "dedos", "entrada_dedos", "Dizem que você é de aço. Vim testar." },
 		{ "boris", "marcao", "entrada_marcao", "Eu vim cortar essa sua risada." },
 		{ "boris", "", "entrada", "Não pisca. Vai acabar rápido." } }; // rival vazio: serve para qualquer um
@@ -82,7 +88,7 @@ Ficha chefao(const Ficha& p)
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
-	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo; p.laser = de->cfg.olhos && !bola; p.obj = novoObj(); projeteis.push_back(p);
+	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo; p.laser = de->cfg.olhos && !bola; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
 }
 Pedra* Partida::pedraEm(const V& p, double folga)
 {
@@ -160,7 +166,13 @@ void Partida::simular(double dt)
 			p.pos.soma(p.vel, dt / 2); const std::string cor = p.fogo ? "#ff7a1a" : p.de->cfg.corRaio;
 			auto estoura = [&]
 			{
-				saida.efeito(Fx::Explosao, p.pos, {}, cor, (p.fogo ? 2.2 : 1.4) + p.bola, 0); saida.tocar("blast_forte"); if (!p.fogo) return;
+				saida.efeito(Fx::Explosao, p.pos, {}, cor, (p.fogo || p.esfera ? 2.2 : 1.4) + p.bola * (p.esfera ? 1.5 : 1), 0); saida.tocar("blast_forte");
+				if (p.esfera) // a esfera leva o chão junto
+				{
+					const bool baixo = p.pos.y < 3; const V c(p.pos.x, 0, p.pos.z); saida.tocar("explosao"); saida.efeito(Fx::Onda, p.pos, {}, cor, 4 + p.bola * 3, 0.45); tremor = std::fmax(tremor, 0.4 + p.bola * 0.3);
+					if (baixo) { saida.efeito(Fx::Marca, c, {}, "#2a1a12", 2.4, 0); saida.efeito(Fx::Pedra, c, {}, cor, 1, 6 + p.bola * 8); saida.efeito(Fx::PoRasteiro, c, {}, "#a98663", 4 + p.bola * 3, 1); }
+				}
+				if (!p.fogo) return;
 				saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 1.6, 0); saida.efeito(Fx::Onda, p.pos, {}, "#ffc23d", 6, 0.4); tremor = std::fmax(tremor, 0.6); if (p.pos.y < 2.5) saida.efeito(Fx::Marca, V(p.pos.x, 0, p.pos.z), {}, "#2a1a12", 2.4, 0);
 			};
 			if ((o.meio() - p.pos).tam() < 0.95 + p.bola * 0.45)
@@ -169,7 +181,8 @@ void Partida::simular(double dt)
 				if (p.bola) { h.dano = R.bolaDano * (0.6 + p.bola * 0.6) * p.de->cfg.energia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = (p.dano >= 0 ? p.dano : R.rajadaDano) * p.de->cfg.energia; h.tipo = Tipo::rajada; }
 				const Deu r = o.receber(h); if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); }
 			}
-			else if (p.pos.y < 0.1 || pedraEm(p.pos, 0)) { if (p.bola) estoura(); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true; }
+			else if (p.pos.y < 0.1 || pedraEm(p.pos, 0)) { if (p.bola) estoura(); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
+				if (const V d = o.meio() - p.pos; p.esfera && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.dano = R.bolaDano * p.bola * 0.45 * p.de->cfg.energia; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
 		}
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;
 	}

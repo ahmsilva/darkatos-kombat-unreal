@@ -1,7 +1,10 @@
 """Põe num clipe do modelo os braços de uma pose de Content/Dados/movimentos.json. O tronco, a cabeça e as pernas do clipe ficam como estavam.
+As ombreiras, no modelo que tem osso para elas, acompanham os braços novos.
 Feito para o clipe Repouso do Marcão (menu, escolha e retratos) ter os mesmos braços cruzados da luta, a pose repouso_marcao.
 Uso, na raiz do projeto, e depois importar.py clipe=Marcao/Repouso:
   uv run --no-project --with numpy python Ferramentas/animar/bracos.py Marcao Repouso repouso_marcao
+Um quarto argumento diz a partir de que segundo os braços valem; antes dele o clipe fica como estava. O fim da cena final do Marcão é assim:
+  uv run --no-project --with numpy python Ferramentas/animar/bracos.py Marcao Cena_flash_Final repouso_marcao 5.6
 Os números da pose são os da linha _leia do movimentos.json e a conta é a de FDKEsqueleto::Aplicar (DKPose.cpp).
 """
 import json
@@ -10,7 +13,10 @@ import sys
 
 import numpy as np
 
+import armadura
+
 quem, clipe, nome = sys.argv[1:4]
+desde = float(sys.argv[4]) if len(sys.argv) > 4 else 0
 arq = f'Fonte/Modelos/SK_{quem}.glb'
 dados = bytearray(open(arq, 'rb').read())
 n = struct.unpack('<I', dados[12:16])[0]
@@ -85,6 +91,8 @@ for lado, l, s in (('Right', 'd', -1), ('Left', 'e', 1)):
         meu = TROCA @ giro[o] @ TROCA @ ref[o][0]
         novos[qual[lado + o]] = quat(antes.T @ meu)
         antes = meu
+    if lado + 'Ombreira' in qual:  # os ossos deste modelo não têm giro de repouso, como armadura.py espera
+        novos[qual[lado + 'Ombreira']] = armadura.ombreira(novos[qual[lado + 'Arm']][None], ref['ForeArm'][1] - ref['Arm'][1])[0]
 
 anim = next(a for a in glb['animations'] if a['name'] == clipe)
 usos = [s['output'] for a in glb['animations'] for s in a['samplers']]
@@ -93,15 +101,21 @@ for c in anim['channels']:
     if c['target']['path'] != 'rotation' or c['target']['node'] not in novos:
         continue
     fora = anim['samplers'][c['sampler']]['output']
+    ta = glb['accessors'][anim['samplers'][c['sampler']]['input']]
+    tv = glb['bufferViews'][ta['bufferView']]
+    assert ta['componentType'] == 5126 and tv.get('byteStride', 4) == 4
+    horas = np.frombuffer(dados, '<f4', ta['count'], bin0 + tv.get('byteOffset', 0) + ta.get('byteOffset', 0))
+    antes = int(np.searchsorted(horas, desde - 1e-3))  # chaves que ficam como estavam
+    del horas
     a = glb['accessors'][fora]
     v = glb['bufferViews'][a['bufferView']]
     assert usos.count(fora) == 1 and a['componentType'] == 5126 and v.get('byteStride', 16) == 16, 'chaves divididas com outro clipe'
-    de = bin0 + v.get('byteOffset', 0) + a.get('byteOffset', 0)
+    de = bin0 + v.get('byteOffset', 0) + a.get('byteOffset', 0) + 16 * antes
     q = novos[c['target']['node']].astype('<f4')
-    dados[de:de + 16 * a['count']] = np.tile(q, a['count']).tobytes()
-    if 'min' in a:
+    dados[de:de + 16 * (a['count'] - antes)] = np.tile(q, a['count'] - antes).tobytes()
+    if 'min' in a and not antes:
         a['min'] = a['max'] = [float(x) for x in q]
     postos += 1
-assert postos == 8, f'só {postos} dos 8 ossos dos braços têm chaves'
+assert postos == len(novos), f'só {postos} dos {len(novos)} ossos dos braços têm chaves'
 open(arq, 'wb').write(dados)
 print(f'{arq}: {clipe} com os braços de {nome}')

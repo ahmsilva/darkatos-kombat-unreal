@@ -61,7 +61,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash };
+	enum Qual { tempestade, aco, flash, meteoro };
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** a cena acabou e a luta volta */
@@ -76,6 +76,7 @@ public:
 	/* só para a imagem */
 	struct Feixe { bool ativo = false; V orig, dir; double comp = 0, larg = 0, t = 0; } rv, rv2, olhos; // olhos: a visão de calor, que vira dois feixes finos
 	struct { bool fora = false, risca = false; double carga = 0; } espada[2];                          // pela posição (lado) do lutador
+	struct Globo { bool ativo = false; V p; double r = 0; } esfera, esferaAntes;                       // a esfera do Raff: do tamanho da palma até maior que uma casa
 	bool visivel[2] = { true, true };
 	double nublado = 0, tNublado = 0;
 	bool ceu = true, luzPropria = false; double sol = 2.6, luzCeu = 1.5;                               // luzPropria: a cena manda na luz em vez do céu
@@ -85,14 +86,14 @@ public:
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
 	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
-	struct { double t = 0, brilho = 1, furo = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; } astro;
+	struct { double t = 0, brilho = 1, furo = 0, desde = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; } astro;
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	bool legenda = false; int cartao = 0;                                                               // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : "tempestade"; }
-	const char* nomeFinal() const { return qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Noite sem Lua"; }
-	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : "tempestade"; }
+	const char* nomeFinal() const { return qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Noite sem Lua"; }
+	const char* textoFinal() const { return !a.cfg.sombra.empty() ? "" : qual == meteoro ? "Acabou rápido. E eu nem estava com raiva." : qual == aco ? "Eu mandei ir pra casa. Agora não tem mais casa." : qual == flash ? "Apaguei a luz. Pode dormir, otário." : "Você piscou. E a lua sumiu."; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
@@ -121,7 +122,7 @@ private:
 	void limparPerto(const V& p, double raio);
 	void maos(V& o, double frente);
 	double raioOlhos(double comp, double larg);
-	void apaga() { rv.ativo = rv2.ativo = olhos.ativo = false; a.pararRaio(); }
+	void apaga() { rv.ativo = rv2.ativo = olhos.ativo = esfera.ativo = false; a.pararRaio(); }
 	void mostrar(Feixe& f, const V& o, const V& d, double comp, double larg, double tempo) { f = { true, o, d, comp, larg, tempo }; }
 	void ceuFecha(double k, double tempo) { nublado = k; tNublado = tempo; }
 	void corteEspada(bool risca, double carga) { auto& e = espada[a.lado]; e.fora = true; e.risca = risca; e.carga = carga; }
@@ -158,6 +159,9 @@ private:
 	void iniTempestade(); void passoTempestade(double k, double dt);
 	void iniAco(); void passoAco(double k, double dt);
 	void iniFlash(); void passoFlash(double k, double dt);
+	void iniMeteoro(); void passoMeteoro(double k, double dt);
+	/** a esfera de raio r flutuando em cima da mão direita */
+	void naPalma(double r) { esfera = { true, a.corpo->mao(true) + V(0, 0.1 + r, 0), r }; }
 	/* cenas finais */
 	void iniFinal(); void passoFinal(double k, double dt);
 	void estouro(double r1, double r2, double r3, const char* cor2, const char* marca);

@@ -60,6 +60,8 @@ public:
 	TFunction<float(float, float)> Piso;
 	/** labaredas soltas em volta de um ponto; Vel é o movimento da bola e o fogo fica para trás */
 	void Labareda(const V3& P, float Raio, const V3& Vel, int32 N);
+	/** o mesmo, em chama de energia de outra cor, sem fumaça */
+	void Labareda(const V3& P, float Raio, const V3& Vel, int32 N, const FLinearColor& Cor, bool bFumaca = false);
 	/* quem não tem ki mexe com o ar */
 	/** o ar de volta é puxado para P, vindo da distância Raio */
 	void Sugar(const V3& P, float Raio);
@@ -86,6 +88,9 @@ public:
 	void Raio(const V3& P, const V3& Dir, float Comp, float Larg, float T, const FLinearColor& Cor, float Sorteio, float Luz = -1.f);
 	void Tiro(const V3& P, const V3& Dir, float R, float De, float Ate, bool bCometa, const FLinearColor& Cor, float Sorteio);
 	void Bola(const V3& P, float R);
+	void Bola(const V3& P, float R, const FLinearColor& Cor);
+	/** esfera de energia: a bola que ferve, com o miolo claro e a luz dela no que estiver perto */
+	void Esfera(const V3& P, float R, const FLinearColor& Cor);
 	void Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor);
 	void Ponto(const V3& P, const FLinearColor& Cor, float Tam);
 	/** entorta a imagem num anel em volta de P. Forca positiva empurra para fora, negativa puxa para dentro */
