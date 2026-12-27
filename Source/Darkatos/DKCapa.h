@@ -15,10 +15,12 @@ public:
 	UDKCapa(const FObjectInitializer& Init);
 	/** move o pano com a pose que o corpo tem agora */
 	void Atualizar(USkeletalMeshComponent* Corpo, float Dt);
-	/** na luta: move o pano neste mesmo quadro, mas só depois que a animação do corpo terminar. Antes dela, o pano desviaria da pose do quadro passado */
-	void Agendar(USkeletalMeshComponent* Corpo, float Dt);
+	/** na luta: move o pano neste mesmo quadro, mas só depois que a animação do corpo terminar. Antes dela, o pano desviaria da pose do quadro passado. CargaKi em [0, 2] joga a capa para trás com chicoteio rápido de baixo para cima */
+	void Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi = 0.f);
+	/** ajusta a intensidade de carga de ki/especial [0, 2] sem precisar reagendar */
+	void DefinirEnergia(float CargaKi) { EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); }
 	/** a próxima vez começa com a capa já caída nas costas */
-	void Reiniciar() { bPronta = false; }
+	void Reiniciar() { bPronta = false; EnergiaAlvo = EnergiaKi = 0.f; }
 	virtual void TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao) override;
 private:
 	/** o corpo num instante: bolas, para onde ficam as costas em cada uma, a gola e a pele das costas, com o lado de fora dela */
@@ -32,6 +34,6 @@ private:
 	TArray<FVector> P, V, Bate;
 	FCorpo Agora, Antes, Meio;
 	FVector Tronco = FVector::ZeroVector, VelCorpo = FVector::ZeroVector; FQuat Giro = FQuat::Identity;
-	float Tempo = 0.f, Escala = 1.f, Chao = 0.f;
+	float Tempo = 0.f, Escala = 1.f, Chao = 0.f, EnergiaAlvo = 0.f, EnergiaKi = 0.f;
 	bool bPronta = false;
 };

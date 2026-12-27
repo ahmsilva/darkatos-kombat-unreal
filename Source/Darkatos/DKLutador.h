@@ -84,6 +84,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatRaff; // roupa do Raff (M_Raff)
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGeada;
@@ -92,6 +93,7 @@ private:
 	TSharedPtr<dk::Corpo> Pontos;
 	FString Pasta;
 	FVector3f Puxa = FVector3f::ZeroVector, Antes = FVector3f::ZeroVector; // o movimento puxa as chamas da aura para trás, em metros
+	FVector3f VentoAgora = FVector3f(0.85f, 0.32f, 0.12f); float VentoForca = 0.25f; // vento e turbulência das roupas (M_Boris e M_Raff)
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;

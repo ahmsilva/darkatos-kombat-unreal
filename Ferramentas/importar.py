@@ -42,7 +42,7 @@ def em_repouso(m):
 
 
 def pele_do_boris():
-    """M_Boris: a pele de sempre, mais os olhos, as pálpebras e o sangue da transformação. O modelo não muda: quem veste e mexe nos números é DKLutador"""
+    """M_Boris: a pele de sempre, os olhos/pálpebras/sangue da transformação e o movimento realista da roupa ao vento (WPO). Quem veste e mexe nos números é DKLutador"""
     fotos = {}
     for c in E.list_assets('/Game/Boris/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
@@ -51,12 +51,114 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    m, _ = hlsl('M_Boris', ['olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
     orm = foto(m, fotos['ORM'], 2100)
     if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
         erros.append('M_Boris: o relevo ou a sombra não ligou')
+    # WPO da roupa no Vertex Shader (usa só nós válidos em VS: PreSkinnedPosition, WorldPosition, VertexNormalWS, Time e parâmetros de vento)
+    wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
+    wpo.set_editor_property('description', 'M_Boris Roupa Vento')
+    wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', 'roupa_boris.hlsl'), encoding='utf-8') as f:
+        wpo.set_editor_property('code', f.read())
+    lugar = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 1320)
+    lugar.set_editor_property('world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    vento = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 1560)
+    vento.set_editor_property('parameter_name', 'Vento')
+    vento.set_editor_property('default_value', unreal.LinearColor(1.8, 0.7, 0.0, 1.0))
+    ventof = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1740)
+    ventof.set_editor_property('parameter_name', 'VentoF')
+    ventof.set_editor_property('default_value', 0.0)
+    ligas_wpo = [
+        ('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 1080), ''),
+        ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200), ''),
+        ('Lugar', lugar, ''),
+        ('Face', MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 1440), ''),
+        ('Vento', vento, 'RGBA'),
+        ('VentoF', ventof, ''),
+    ]
+    ini_wpo = []
+    for n, _, _ in ligas_wpo:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini_wpo.append(i)
+    wpo.set_editor_property('inputs', ini_wpo)
+    for n, x, s in ligas_wpo:
+        if not MEL.connect_material_expressions(x, s, wpo, n):
+            erros.append(f'M_Boris WPO: não liguei {n}')
+    if not MEL.connect_material_property(wpo, '', PROP.MP_WORLD_POSITION_OFFSET):
+        erros.append('M_Boris: o vento da roupa não ligou')
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Boris')
+
+
+def pele_do_raff():
+    """M_Raff: a pele/roupa do Raff com movimento realista ao vento e carga de Ki (WPO). Quem mexe nos números é DKLutador"""
+    fotos = {}
+    for c in E.list_assets('/Game/Raff/Bruto', recursive=True):
+        o = E.load_asset(c.split('.')[0])
+        if isinstance(o, unreal.Texture2D):
+            fotos[o.get_name().rsplit('_', 1)[1]] = o
+    corpo = E.load_asset('/Game/Raff/SK_Raff')
+    if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        erros.append('M_Raff: faltam o modelo ou as texturas do Raff')
+        return
+    c = '/Game/Materiais/M_Raff'
+    if E.does_asset_exist(c):
+        m = E.load_asset(c)
+        MEL.delete_all_material_expressions(m)
+    else:
+        m = FERR.create_asset('M_Raff', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property('used_with_skeletal_mesh', True)
+    m.set_editor_property('has_pixel_animation', True)
+    orm = foto(m, fotos['ORM'], 600)
+    if not (
+        MEL.connect_material_property(foto(m, fotos['Cor'], 0), 'RGB', PROP.MP_BASE_COLOR)
+        and MEL.connect_material_property(foto(m, fotos['Normal'], 300), 'RGB', PROP.MP_NORMAL)
+        and MEL.connect_material_property(orm, 'G', PROP.MP_ROUGHNESS)
+        and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)
+    ):
+        erros.append('M_Raff: a cor, o relevo ou a aspereza não ligou')
+    wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
+    wpo.set_editor_property('description', 'M_Raff Roupa Vento')
+    wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', 'roupa_raff.hlsl'), encoding='utf-8') as f:
+        wpo.set_editor_property('code', f.read())
+    lugar = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 1320)
+    lugar.set_editor_property('world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    vento = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 1560)
+    vento.set_editor_property('parameter_name', 'Vento')
+    vento.set_editor_property('default_value', unreal.LinearColor(1.8, 0.7, 0.0, 1.0))
+    ventof = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 1740)
+    ventof.set_editor_property('parameter_name', 'VentoF')
+    ventof.set_editor_property('default_value', 0.0)
+    ligas_wpo = [
+        ('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 1080), ''),
+        ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200), ''),
+        ('Lugar', lugar, ''),
+        ('Face', MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 1440), ''),
+        ('Vento', vento, 'RGBA'),
+        ('VentoF', ventof, ''),
+    ]
+    ini_wpo = []
+    for n, _, _ in ligas_wpo:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini_wpo.append(i)
+    wpo.set_editor_property('inputs', ini_wpo)
+    for n, x, s in ligas_wpo:
+        if not MEL.connect_material_expressions(x, s, wpo, n):
+            erros.append(f'M_Raff WPO: não liguei {n}')
+    if not MEL.connect_material_property(wpo, '', PROP.MP_WORLD_POSITION_OFFSET):
+        erros.append('M_Raff: o vento da roupa não ligou')
+    MEL.recompile_material(m)
+    E.save_asset(c)
+    pecas = []
+    for p in corpo.get_editor_property('materials'):
+        p.set_editor_property('material_interface', m)
+        pecas.append(p)
+    corpo.set_editor_property('materials', pecas)
+    E.save_asset('/Game/Raff/SK_Raff', only_if_is_dirty=False)
 
 
 def mover(de, para):
@@ -79,6 +181,8 @@ def lutador(quem):
         E.delete_asset('/Game/Materiais/M_Dedos')
     if quem == 'Boris' and E.does_asset_exist('/Game/Materiais/M_Boris'):  # idem, com pele_do_boris
         E.delete_asset('/Game/Materiais/M_Boris')
+    if quem == 'Raff' and E.does_asset_exist('/Game/Materiais/M_Raff'):  # idem, com pele_do_raff
+        E.delete_asset('/Game/Materiais/M_Raff')
     if E.does_directory_exist(pasta):
         E.delete_directory(pasta)
     importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
@@ -227,8 +331,10 @@ def pele_do_dedos():
 def material(nome, montar, dois_lados=False, energia=False):
     c = '/Game/Materiais/' + nome
     if E.does_asset_exist(c):
-        E.delete_asset(c)
-    m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
+        m = E.load_asset(c)
+        MEL.delete_all_material_expressions(m)
+    else:
+        m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property('two_sided', dois_lados)
     if energia:
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
@@ -332,8 +438,10 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
     """material com a conta escrita em Ferramentas/materiais; saidas: (nome, quantos números, onde liga)"""
     c = '/Game/Materiais/' + nome
     if E.does_asset_exist(c):
-        E.delete_asset(c)
-    m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
+        m = E.load_asset(c)
+        MEL.delete_all_material_expressions(m)
+    else:
+        m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
     if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra'):  # vestem modelos em Nanite
@@ -375,7 +483,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         x = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -1400, len(ligas) * 120)
         x.set_editor_property('parameter_name', n)
         x.set_editor_property('default_value', unreal.LinearColor(*v))
-        ligas.append((n, x, 'RGBA' if n in BURACOS else ''))  # a saída comum só leva três números; o buraco usa os quatro
+        ligas.append((n, x, 'RGBA' if n in BURACOS or n == 'Vento' else ''))  # a saída comum só leva três números; buraco e vento usam os quatro
     for n, faz in (extra or {}).items():
         ligas.append((n, faz(m), ''))
     ini = []
@@ -559,15 +667,22 @@ def materiais_da_arena():
     MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo'], relevo + [('Aspereza', 1, PROP.MP_ROUGHNESS)], [R], liga=COR, **chapado)
-    m, no = hlsl('M_Capim', ['ruina', 'capim'], ['Lugar', 'T'], [('Vento', 3, PROP.MP_WORLD_POSITION_OFFSET)], [], cores=BURACOS, uvs=1, liga=COR, two_sided=True, used_with_instanced_static_meshes=True, extra={'Cor': por_peca(3), 'Raiz': raiz}, tangent_space_normal=False)
-    fosco(m)
-    cima = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 900)
-    cima.set_editor_property('constant', unreal.LinearColor(0, 0, 1, 1))
-    MEL.connect_material_property(cima, '', PROP.MP_NORMAL)
+    material_do_capim()
     m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     fosco(m, 0.97, 0.1)
     hlsl('M_Nevoa', ['nevoa'], ['Lugar', 'T'], [('Extincao', 3, PROP.MP_SUBSURFACE_COLOR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [R], dict(Tempestade=0.0, Fogo=0.0), dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1)), liga=COR, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME)  # DKArena mexe nos números
     material_do_ceu()
+
+
+def material_do_capim():
+    m, _ = hlsl('M_Capim', ['ruina', 'capim'], ['Lugar', 'T'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [], cores={**BURACOS, 'Vento': (1.0, 0.35, 0.0, 0.6)}, uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True, used_with_instanced_static_meshes=True, extra={'Cor': por_peca(3), 'Raiz': raiz}, tangent_space_normal=False)
+    for x, p in ((0.93, PROP.MP_ROUGHNESS), (0.25, PROP.MP_SPECULAR)):
+        MEL.connect_material_property(constante(m, x), '', p)
+    cima = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 900)
+    cima.set_editor_property('constant', unreal.LinearColor(0, 0, 1, 1))
+    MEL.connect_material_property(cima, '', PROP.MP_NORMAL)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Capim')
 
 
 def material_do_ceu():
@@ -777,6 +892,25 @@ if 'raios' in partes:  # só o que a tempestade do Boris usa: fogo negro, relâm
     material_do_ceu()
     materiais_dos_efeitos(True)
     materiais_das_cenas(True)
+if 'vfx' in partes:  # só os shaders de raios, fogo, aura, bola e as roupas (Boris e Raff)
+    N = ('tN', 'T_Ruido')
+    luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+    cobre = [('Alfa', 1, PROP.MP_OPACITY)]
+    prof = ['Vc', 'Fundo', 'FundoCena']
+    hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
+    hlsl('M_Luz', ['luz'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
+    hlsl('M_Raio', ['feixe', 'raio'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
+    hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
+    hlsl('M_Bola', ['bola'], prof, cobre, [('tF', 'T_Fx_Fogo'), N], uvs=8, **luz)
+    material_do_capim()
+    pele_do_boris()
+    pele_do_raff()
+if 'vento' in partes:  # só o capim e as roupas (vento global)
+    material_do_capim()
+    pele_do_boris()
+    pele_do_raff()
+if 'capim' in partes:
+    material_do_capim()
 if 'materiais' in partes or 'telas' in partes:
     materiais_das_telas()
 for quem in ('Dedos', 'Marcao', 'Boris', 'Raff'):
@@ -789,8 +923,10 @@ for p in partes:
         clipe(*p[6:].split('/'))
 if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos()
-if {'boris', 'olho', 'materiais', 'efeitos'} & set(partes):
+if {'boris', 'olho', 'roupas', 'materiais', 'efeitos'} & set(partes):
     pele_do_boris()
+if {'raff', 'roupas', 'materiais', 'efeitos'} & set(partes):
+    pele_do_raff()
 if 'pedras' in partes:  # só o material da pedra quebrada
     pedra_quebrada()
 if 'sons' in partes:

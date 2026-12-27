@@ -40,7 +40,7 @@ namespace
 	int32 Quantas(float& Sobra, float PorSegundo, float Dt) { Sobra += PorSegundo * Dt; const int32 N = FMath::FloorToInt32(Sobra); Sobra -= N; return FMath::Min(N, 12); }
 	/** perto de assentar, o bloco tomba para a face larga em vez de parar em pé */
 	void Tomba(float& A, float K) { A += (FMath::RoundToFloat(A / 180.f) * 180.f - A) * K; }
-	constexpr int32 NR = 33, NG = 5, PG = 9, NT = NR + NG * PG; // pontos do relâmpago: caminho, galhos e pontos de cada galho
+	constexpr int32 NR = 33, NG = 7, PG = 9, NT = NR + NG * PG; // pontos do relâmpago: caminho, galhos e pontos de cada galho
 	constexpr int32 GR = 65, GG = 13, GP = 17, GT = GR + GG * GP; constexpr float Desce = 0.06f; // o raio de tempestade: sete galhos no caminho e seis nos galhos; Desce: segundos até chegar
 	/** quebra um trecho ao meio várias vezes */
 	void Parte(TArray<V3>& P, int32 De, int32 N, float Amp) { for (int32 k = N; k > 1; k >>= 1, Amp *= 0.56f) for (int32 q = De; q < De + N; q += k) P[q + k / 2] = (P[q] + P[q + k]) * 0.5f + Solto() * Amp; }
@@ -179,8 +179,10 @@ void ADKEfeitos::AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem)
 void ADKEfeitos::Queimar(const FQueda& Q)
 {
 	const V3& Pe = Q.P; const FLinearColor& C = Q.Cor; const float G = Q.G;
-	Pisca(Pe + V3(0, 0, 1.2f), C, 60.f * G, 16.f + 12.f * G, 0.3f); Faiscas(Pe, C, 0.9f + G, 3, 0.03f); Brilho(Pe, V3::ZeroVector, C, 3.5f * G, 0.16f); Chuva(Pe, C, FMath::RoundToInt32(9 * G), 9.f + 4 * G, { 0.6f, 0.02f, 16.f, 12.f });
-	if (Pe.Z < Chao(Pe) + 1.f) for (int32 i = FMath::RoundToInt32(3 * G); i > 0; i--) { FPontoOp O; O.Cresce = 2.4f; O.Alfa = 0.32f; O.Freio = 1.6f; const V3 D = Disco(1); Poeira(Pe + D * 0.4f, D * Ale(1.5f, 5.f) + V3(0, 0, Ale(0.5f, 2.2f)), Fuligem(), Ale(0.8f, 1.5f) * G, Ale(0.7f, 1.4f), O); }
+	Pisca(Pe + V3(0, 0, 1.2f), C, 85.f * G, 18.f + 14.f * G, 0.34f); Faiscas(Pe, C, 1.15f + G, 5, 0.032f); Brilho(Pe, V3::ZeroVector, C, 4.2f * G, 0.18f);
+	Onda(Pe + V3(0, 0, 0.15f), C, 2.4f * G, 0.26f);
+	Chuva(Pe, C, FMath::RoundToInt32(14 * G), 10.f + 4.5f * G, { 0.65f, 0.022f, 16.f, 15.f });
+	if (Pe.Z < Chao(Pe) + 1.f) for (int32 i = FMath::RoundToInt32(4 * G); i > 0; i--) { FPontoOp O; O.Cresce = 2.5f; O.Alfa = 0.36f; O.Freio = 1.5f; const V3 D = Disco(1); Poeira(Pe + D * 0.4f, D * Ale(1.8f, 5.5f) + V3(0, 0, Ale(0.6f, 2.5f)), Fuligem(), Ale(0.85f, 1.6f) * G, Ale(0.75f, 1.5f), O); }
 }
 void ADKEfeitos::Negra(const V3& Pe, const V3& Vel, float Tam, float Vida, float Brilho_, float Espera)
 {
@@ -264,12 +266,12 @@ void ADKEfeitos::Labareda(const V3& P, float Raio, const V3& Vel, int32 N, const
 {
 	for (int32 i = 0; i < N; i++)
 	{
-		const V3 Onde = P + Solto().GetSafeNormal() * Raio * Ale(0.2f, 0.8f), V = V3(Ale(-1, 1), Ale(-1, 1), Ale(0.6f, 2.6f)) + Vel * 0.1f;
-		FFilmeOp F; F.Vel = V; F.Tam = Raio * Ale(1.5f, 2.5f); F.Cresce = 1.5f; F.Vida = Ale(0.2f, 0.42f); F.Sobe = 5; F.Gira = Ale(-2, 2); F.Brilho = Ale(0.3f, 0.6f); Filme(Fogo, Onde, Cor, F);
-		if (Sorte(0.3f)) { FFagulhaOp O; O.Vida = Ale(0.3f, 0.8f); O.G = 4; Fagulha(Onde, V * 1.6f + V3(Ale(-3, 3), Ale(-3, 3), Ale(0, 4)), Cor, O); }
+		const V3 Onde = P + Solto().GetSafeNormal() * Raio * Ale(0.2f, 0.85f), V = V3(Ale(-1.2f, 1.2f), Ale(-1.2f, 1.2f), Ale(0.8f, 3.1f)) + Vel * 0.12f;
+		FFilmeOp F; F.Vel = V; F.Tam = Raio * Ale(1.55f, 2.65f); F.Cresce = 1.6f; F.Vida = Ale(0.22f, 0.46f); F.Sobe = 5.6f; F.Gira = Ale(-2.2f, 2.2f); F.Brilho = Ale(0.45f, 0.85f); Filme(Fogo, Onde, Cor, F);
+		if (Sorte(0.48f)) { FFagulhaOp O; O.Vida = Ale(0.32f, 0.85f); O.Larg = Ale(0.01f, 0.024f); O.G = 3.5f; O.Brilho = 10.f; Fagulha(Onde, V * 1.7f + V3(Ale(-3.5f, 3.5f), Ale(-3.5f, 3.5f), Ale(0.5f, 4.5f)), Cor, O); }
 	}
-	static const FLinearColor Escuro = Hex("#2a2522");
-	if (bFumaca && Sorte(0.12f * N)) { FFilmeOp F; F.Tam = Raio * 1.8f; F.Cresce = 2.4f; F.Vida = Ale(0.6f, 1.1f); F.Sobe = 2; F.Alfa = 0.4f; Filme(Fumaca, P + V3(0, 0, Raio * 0.6f), Escuro, F); }
+	static const FLinearColor Escuro = Hex("#24201d");
+	if (bFumaca && Sorte(0.16f * N)) { FFilmeOp F; F.Tam = Raio * 2.f; F.Cresce = 2.6f; F.Vida = Ale(0.65f, 1.25f); F.Sobe = 2.4f; F.Alfa = 0.46f; Filme(Fumaca, P + V3(0, 0, Raio * 0.6f), Escuro, F); }
 }
 
 void ADKEfeitos::Emanar(const V3& Pes, const FLinearColor& Cor, float F)
@@ -731,7 +733,7 @@ void ADKEfeitos::Atualizar(float Dt)
 		if ((X.Muda -= Dt) <= 0) // o caminho quebra ao meio várias vezes, como um relâmpago de verdade, e solta galhos que morrem no ar
 		{
 			auto Quebra = [&P](int32 De, int32 N, float Amp) { for (int32 k = N; k > 1; k >>= 1, Amp *= 0.56f) for (int32 q = De; q < De + N; q += k) P[q + k / 2] = (P[q] + P[q + k]) * 0.5f + Solto() * Amp; };
-			X.Muda = 0.045f; X.Pisca = Ale(0.6f, 1); const float Comp = V3::Dist(X.A, X.B), Amp = Comp * X.Torto * 1.25f; P[0] = X.A; P[NR - 1] = X.B; Quebra(0, NR - 1, Amp);
+			X.Muda = 0.036f; X.Pisca = Ale(0.68f, 1.15f); const float Comp = V3::Dist(X.A, X.B), Amp = Comp * X.Torto * 1.32f; P[0] = X.A; P[NR - 1] = X.B; Quebra(0, NR - 1, Amp);
 			for (int32 g = 0; g < NG; g++) { const int32 k = NR + g * PG, o = 3 + FMath::RandHelper(NR - 9); P[k] = P[o]; P[k + PG - 1] = P[o] + (P[o + 3] - P[o]).GetSafeNormal() * Comp * Ale(0.06f, 0.2f) + Solto() * FMath::Min(Comp * 0.1f, Amp * 2.5f); Quebra(k, PG - 1, Amp * 0.3f); }
 			for (int32 k = 0; k < NT; k++) X.F[k] = k < NR ? 1.f : X.Torto > 0 ? 0.6f * (1 - ((k - NR) % PG) / float(PG - 1)) : 0.f;
 		}

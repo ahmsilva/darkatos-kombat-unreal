@@ -1,5 +1,15 @@
-// tufo de capim: balança no vento e, em volta do corte dos especiais, queima e encolhe até sumir
-float3 p = WSDemote(Lugar) * 0.01; float v = sin(T * 1.7 + p.x * 0.35 + p.y * 0.22) * 0.5 + sin(T * 3.9 + p.x * 1.3) * 0.2, h = UV.y * 0.42, queima = 0;
-if (Buraco2.y > 0.001) { float2 r = WSDemote(Raiz).xy * 0.01; queima = Buraco2.y * (1 - RU.sv(Buraco2.x - 2.5, Buraco2.x + 0.5, RU.longe(r, Buraco0).z + (RU.h3(float3(floor(r * 7), 1)) - 0.5) * 2)); }
-Vento = float3(v * h * h * 55, v * h * h * 30, 0) + (WSDemote(Raiz) - WSDemote(Lugar)) * RU.sv(0.45, 1, queima);
+// tufo de capim: dobra e ondula na direção exata do vento global (N/S/L/O) e, em volta do corte dos especiais, queima e encolhe até sumir
+float3 p = WSDemote(Lugar) * 0.01; float2 r = WSDemote(Raiz).xy * 0.01;
+float2 vxy = Vento.xy; float vel = length(vxy); float2 dir = vel > 1e-4 ? vxy / vel : float2(1, 0), perp = float2(-dir.y, dir.x);
+float forca = max(Vento.w, 0.15), fase = dot(p.xy, dir), curva = UV.y * UV.y;
+float onda1 = sin(fase * 0.42 - T * 2.7 + dot(p.xy, perp) * 0.14);
+float onda2 = sin(fase * 1.15 - T * 4.8 + sin(dot(p.xy, perp) * 0.5) * 1.3);
+float trem = sin(T * 5.8 + r.x * 3.1 + r.y * 2.7);
+float dobra = min((0.55 + 0.32 * onda1 + 0.14 * onda2 + 0.06 * trem) * forca, 1.85);
+float2 horiz = dir * (dobra * curva * 13.0) + perp * ((0.12 * onda2 + 0.08 * trem) * forca * curva * 8.0);
+float quedaZ = -min(dot(horiz, horiz) * 0.012, 10.0 * curva) + Vento.z * curva * 0.35;
+float queima = 0;
+if (Buraco2.y > 0.001) { queima = Buraco2.y * (1 - RU.sv(Buraco2.x - 2.5, Buraco2.x + 0.5, RU.longe(r, Buraco0).z + (RU.h3(float3(floor(r * 7), 1)) - 0.5) * 2)); }
+float vivo = 1 - RU.sv(0.45, 1, queima);
+Vai = float3(horiz, quedaZ) * vivo + (WSDemote(Raiz) - WSDemote(Lugar)) * (1 - vivo);
 return lerp(Cor * (0.42 + 0.58 * UV.y), float3(0.02, 0.014, 0.01), RU.sv(0, 0.45, queima));
