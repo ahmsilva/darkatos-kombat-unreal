@@ -1,0 +1,261 @@
+{
+  "source": "E:\\darkatos-kombat-unreal\\Fonte\\Modelos\\SK_Lee.glb",
+  "mesh_objects": [
+    {
+      "name": "Body",
+      "verts": 32401,
+      "edges": 83960,
+      "faces": 52000,
+      "tris": 52000,
+      "quads": 0,
+      "ngons": 0,
+      "non_manifold_edges": 11920,
+      "boundary_edges": 11920,
+      "wire_edges": 0,
+      "loose_verts": 0,
+      "degenerate_faces": 0,
+      "signed_volume_m3": 0.11164,
+      "inward_flipped_faces": 5770,
+      "island_count": 459,
+      "top_islands": [
+        2949,
+        1371,
+        1154,
+        1104,
+        1055,
+        955,
+        939,
+        902,
+        803,
+        613
+      ],
+      "self_intersections": 722,
+      "uv_layers": [
+        "UVMap"
+      ],
+      "uv_out_of_bounds_faces": 0,
+      "uv_zero_area_faces": 0,
+      "bbox_m": {
+        "x": [
+          -0.4821,
+          0.4837
+        ],
+        "y": [
+          -0.1687,
+          0.1687
+        ],
+        "z": [
+          -0.0,
+          1.8056
+        ],
+        "height": 1.8056,
+        "width": 0.9657,
+        "depth": 0.3375
+      },
+      "symmetry_overall": {
+        "mean_mm": 4.21,
+        "p90_mm": 7.15,
+        "max_mm": 74.29
+      },
+      "symmetry_face": {
+        "mean_mm": 3.15,
+        "p90_mm": 5.47,
+        "max_mm": 16.19
+      },
+      "symmetry_body": {
+        "mean_mm": 4.8,
+        "p90_mm": 8.29,
+        "max_mm": 74.29
+      },
+      "proportions": {
+        "head_1.48_1.78": {
+          "count": 11228,
+          "width_x": 0.2917,
+          "x_min": -0.149,
+          "x_max": 0.1427,
+          "depth_y": 0.2953,
+          "center_x": -0.0031
+        },
+        "neck_1.41_1.48": {
+          "count": 959,
+          "width_x": 0.5012,
+          "x_min": -0.2524,
+          "x_max": 0.2488,
+          "depth_y": 0.2471,
+          "center_x": -0.0018
+        },
+        "shoulders_1.30_1.41": {
+          "count": 1552,
+          "width_x": 0.5823,
+          "x_min": -0.2923,
+          "x_max": 0.29,
+          "depth_y": 0.3184,
+          "center_x": -0.0011
+        },
+        "chest_1.15_1.30": {
+          "count": 2778,
+          "width_x": 0.7211,
+          "x_min": -0.3603,
+          "x_max": 0.3608,
+          "depth_y": 0.3341,
+          "center_x": 0.0002
+        },
+        "waist_0.96_1.08": {
+          "count": 3236,
+          "width_x": 0.8954,
+          "x_min": -0.4459,
+          "x_max": 0.4495,
+          "depth_y": 0.2993,
+          "center_x": 0.0018
+        },
+        "hips_0.82_0.96": {
+          "count": 1991,
+          "width_x": 0.9657,
+          "x_min": -0.4821,
+          "x_max": 0.4837,
+          "depth_y": 0.2761,
+          "center_x": 0.0008
+        },
+        "knees_0.44_0.52": {
+          "count": 825,
+          "width_x": 0.4374,
+          "x_min": -0.219,
+          "x_max": 0.2184,
+          "depth_y": 0.1952,
+          "center_x": -0.0003
+        },
+        "feet_0.00_0.10": {
+          "count": 1972,
+          "width_x": 0.5274,
+          "x_min": -0.2645,
+          "x_max": 0.2629,
+          "depth_y": 0.2932,
+          "center_x": -0.0008
+        }
+      }
+    },
+    {
+      "name": "Icosphere",
+      "verts": 42,
+      "edges": 120,
+      "faces": 80,
+      "tris": 80,
+      "quads": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "wire_edges": 0,
+      "loose_verts": 0,
+      "degenerate_faces": 0,
+      "signed_volume_m3": 3.65871,
+      "inward_flipped_faces": 0,
+      "island_count": 1,
+      "top_islands": [
+        42
+      ],
+      "self_intersections": 0,
+      "uv_layers": [
+        "UVMap"
+      ],
+      "uv_out_of_bounds_faces": 0,
+      "uv_zero_area_faces": 0,
+      "bbox_m": {
+        "x": [
+          -0.9511,
+          0.9511
+        ],
+        "y": [
+          -1.0,
+          1.0
+        ],
+        "z": [
+          -1.0,
+          1.0
+        ],
+        "height": 2.0,
+        "width": 1.9021,
+        "depth": 2.0
+      },
+      "symmetry_overall": {
+        "mean_mm": 132.82,
+        "p90_mm": 324.91,
+        "max_mm": 324.91
+      },
+      "symmetry_face": {},
+      "symmetry_body": {
+        "mean_mm": 132.82,
+        "p90_mm": 324.91,
+        "max_mm": 324.91
+      },
+      "proportions": {
+        "head_1.48_1.78": null,
+        "neck_1.41_1.48": null,
+        "shoulders_1.30_1.41": null,
+        "chest_1.15_1.30": null,
+        "waist_0.96_1.08": {
+          "count": 1,
+          "width_x": 0.0,
+          "x_min": 0.0,
+          "x_max": 0.0,
+          "depth_y": 0.0,
+          "center_x": 0.0
+        },
+        "hips_0.82_0.96": {
+          "count": 5,
+          "width_x": 0.9511,
+          "x_min": -0.4253,
+          "x_max": 0.5257,
+          "depth_y": 1.0,
+          "center_x": 0.0502
+        },
+        "knees_0.44_0.52": {
+          "count": 5,
+          "width_x": 1.618,
+          "x_min": -0.7236,
+          "x_max": 0.8944,
+          "depth_y": 1.7013,
+          "center_x": 0.0854
+        },
+        "feet_0.00_0.10": {
+          "count": 10,
+          "width_x": 1.9021,
+          "x_min": -0.9511,
+          "x_max": 0.9511,
+          "depth_y": 2.0,
+          "center_x": 0.0
+        }
+      }
+    }
+  ],
+  "armature_count": 1,
+  "bone_count": 25,
+  "materials": [
+    "M_Lee_Corpo"
+  ],
+  "images": [
+    {
+      "name": "T_Lee_Cor",
+      "size": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "T_Lee_Normal",
+      "size": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "T_Lee_ORM",
+      "size": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    }
+  ]
+}

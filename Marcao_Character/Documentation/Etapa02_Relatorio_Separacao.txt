@@ -1,0 +1,77 @@
+===============================================================================
+PROJETO MARCAO - ETAPA 02: SEPARACAO E ORGANIZACAO DAS MALHAS
+RELATORIO TECNICO E VISUAL DE VALIDACAO
+===============================================================================
+
+1. O QUE FOI REALIZADO
+- Partindo da versao aprovada da Etapa 01 (Marcao_Etapa01_Modelagem.blend,
+  mantida 100% intacta como backup de versao), toda a malha unificada do Marcao
+  foi segmentada topologicamente e reconstruida em 12 componentes 3D
+  independentes, organizados sob a raiz hierarquica CHARACTER_MARCAO e 5
+  sub-colecoes logicas.
+- Todas as roupas e acessorios receberam geometria 3D propria com espessura
+  fisica real (Solidify seguro com clamp geometrico e zero espinhos), vestidas
+  sobre camadas inferiores reais continuas:
+  * Sob o Colete e a Faixa existe o Macacao Verde continuo completo
+    (Clothing_Jumpsuit_Mesh).
+  * Sob o Macacao existe um Corpo Humano Anatomico continuo e estanque
+    (Body_Mesh, 0 bordas abertas, Remesh suave sem resquicios de bolsos/cinto).
+  * Sob o Cabelo Cacheado (Hair_Mesh) existe uma calota craniana anatomica
+    fechada em Head_Mesh (eliminando vazios entre os cachos).
+  * Dentro das Sandalias (Accessories_Sandals_Mesh) e Polainas existem Pes e
+    Tornozelos completos (Feet_Mesh).
+  * Dentro das Ataduras (Accessories_Bandages_Mesh) existem as Maos AAA de 5
+    dedos (Hands_Mesh).
+- Criacao de Eyebrows_Mesh (sobrancelhas 3D independentes projetadas sobre o
+  arco superciliar exato do Marco em Z = 1,637..1,643 m).
+- Criacao de 12 materiais dedicados e nomeados por componente + Vertex Groups
+  anatomicos preparados em Head_Mesh (Face_Region, Neck_Region, Scalp_Region,
+  Eyes_Socket_Etapa05, Mouth_Region_Etapa05) e Body_Mesh (Torso_Region,
+  Arms_Region, Legs_Region) sem fatiar articulacoes de pele que prejudicariam
+  o skinning/animacao.
+- Reserva organizada da sub-colecao 03_Facial_Etapa05_Reserved para olhos,
+  cilios, dentes e lingua (a serem modelados exclusivamente na ETAPA 05).
+
+2. HIERARQUIA COMPLETA SALVA (CHARACTER_MARCAO)
+Sub-colecao                  | Objeto                      | Verts  | Faces  | N-gons | Material
+-----------------------------|-----------------------------|--------|--------|--------|-----------------------
+01_Anatomy                   | Head_Mesh                   |  1.742 |  2.294 |      0 | M_Marcao_Cabeca
+01_Anatomy                   | Body_Mesh                   | 36.378 | 36.372 |      0 | M_Marcao_Pele_Corpo
+01_Anatomy                   | Hands_Mesh                  |  6.766 | 12.726 |      0 | M_Marcao_Maos
+01_Anatomy                   | Feet_Mesh                   |  1.603 |  2.335 |      0 | M_Marcao_Pes
+02_Hair_And_Brows            | Hair_Mesh                   |  6.764 |  9.865 |      0 | M_Marcao_Cabelo
+02_Hair_And_Brows            | Eyebrows_Mesh               |     84 |     80 |      0 | M_Marcao_Sobrancelhas
+03_Facial_Etapa05_Reserved   | (Reservado para ETAPA 05: Eyes_Mesh, Eyelashes_Mesh, Upper_Teeth, Lower_Teeth, Tongue_Mesh)
+04_Clothing                  | Clothing_Jumpsuit_Mesh      | 14.493 | 21.968 |      0 | M_Marcao_Macacao
+04_Clothing                  | Clothing_Vest_Mesh          |  7.908 | 12.525 |      0 | M_Marcao_Colete
+05_Accessories               | Accessories_Sash_Mesh       |  2.808 |  4.523 |      0 | M_Marcao_Faixa_Konoha
+05_Accessories               | Accessories_Bandages_Mesh   |  3.056 |  4.576 |      0 | M_Marcao_Ataduras
+05_Accessories               | Accessories_LegWarmers_Mesh |  8.966 | 12.171 |      0 | M_Marcao_Polainas
+05_Accessories               | Accessories_Sandals_Mesh    |  2.940 |  4.413 |      0 | M_Marcao_Sandalias
+
+3. VERIFICACAO DE CONTINUIDADE E JUNTAS CRITICAS (ZERO FRESTAS VISIVEIS)
+- Pescoco: extensao do pescoco de Head_Mesh encaixada dentro da gola alta verde.
+- Ombros e Axilas: manga/tronco continuos no macacao e Body_Mesh sob as ombreiras.
+- Cotovelos e Pulsos: ataduras independentes envolvendo macacao e entrada 360 das maos.
+- Cintura: faixa vermelha + placa Konoha + laco independentes sobre macacao liso.
+- Joelhos e Tornozelos: polainas independentes sobre barra da calca e tornozelos de Feet_Mesh.
+
+4. ARQUIVOS MODIFICADOS / CRIADOS
+- Nenhum arquivo do jogo (Unreal Engine / C++ / outros personagens) foi modificado.
+- Criado: Marcao_Character/Blender/Marcao_Etapa02_Separacao.blend
+- Atualizado: Marcao_Character/Blender/Marcao_Master.blend (Marcao_Etapa01_Modelagem.blend preservado intacto)
+- Criados: Marcao_Character/Documentation/Etapa02_Separacao/audit_etapa02.json + 10 renders PNG
+- Criado: Marcao_Character/Documentation/Etapa02_Relatorio_Separacao.txt
+
+5. LIMITACOES CONHECIDAS (PROPOSITADAMENTE RESERVADAS PARA ETAPAS FUTURAS)
+- Os componentes faciais internos/oculares (Eyes_Mesh, Eyelashes_Mesh,
+  Upper_Teeth, Lower_Teeth, Tongue_Mesh e cavidade oral) nao foram criados
+  ainda; pertencem exclusivamente a ETAPA 05.
+- Head_Mesh e Face_Mesh foram mantidos como pele facial continua em Head_Mesh
+  (com Vertex Group Face_Region) e Torso/Arms/Legs como Body_Mesh continuo
+  (com Vertex Groups Torso_Region/Arms_Region/Legs_Region) para evitar costuras
+  de sombreamento ou rachaduras nas articulacoes durante a animacao.
+- Ainda nao ha esqueleto, pesos nem deformacao em pose (ETAPAS 03, 04 e 08).
+
+STATUS FINAL DA ETAPA 02: ETAPA CONCLUIDA E VALIDADA.
+===============================================================================

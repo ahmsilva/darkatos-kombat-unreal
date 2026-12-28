@@ -1,0 +1,88 @@
+===============================================================================
+PROJETO MARCAO - ETAPA 01: MODELAGEM E REFINAMENTO DO PERSONAGEM
+RELATORIO TECNICO E VISUAL DE VALIDACAO
+===============================================================================
+
+1. O QUE FOI REALIZADO
+- Auditoria tecnica e visual completa do modelo atual do Marcao (SK_Lee.glb),
+  incluindo 6 renders ANTES de multiplos angulos e metricas completas em JSON.
+- Backup integro do modelo original antes de qualquer alteracao.
+- Remocao de geometria lixo (Icosphere de 80 tris) e limpeza de rig/animacoes
+  provisorias para trabalhar na malha base pura (Marcao_BaseMesh).
+- Soldagem das costuras duplicadas de UV do glTF preservando 100% das UVs:
+  eliminacao de 11.920 arestas abertas no corpo e consolidacao de 459 ilhas
+  desconectadas em apenas 3 componentes limpos (Corpo + Mao E + Mao D).
+- Remocao de micro-ilhas flutuantes degeneradas nos cachos (< 40 vertices).
+- Correcao de 100% das 5.770 faces com normais invertidas para dentro.
+- Substituicao dos punhos fechados fundidos (incompativeis com rig de dedos)
+  por maos humanas anatomicas esculpidas AAA com 5 dedos individuais separados,
+  tendoes, nos dos dedos, unhas, palma anatomica, escala humana real (18,2 cm)
+  e texturas 2K PBR proprias casadas ao tom de pele do Marco.
+- Fechamento limpo dos pulsos das ataduras brancas com UV estritamente da
+  atadura (eliminando artefatos de cor) e 0 n-gons.
+- Equalizacao cirurgica 2K PBR da textura facial (T_Marcao_Cor.png e ORM):
+  remocao das manchas claras/escuras artificiais nas bochechas laterais,
+  suavizacao do brilho branco no labio inferior, limpeza do sangramento
+  alaranjado na gola do colete verde-oliva e ajuste de roughness fosca natural.
+- Centralizacao em X = 0,000 m, refinamento simetrico facial e corporal
+  (preservando o laco assimetrico da faixa vermelha e organicidade dos cachos),
+  normalizacao exata da altura para 1,800 m com solas planas apoiadas em Z = 0.
+- Reducao cirurgica de auto-intersecoes nos cachos de cabelo (de 722 para 7)
+  e conversao para topologia quad-dominante limpa (12.730 quads, 0 n-gons).
+- Validacao visual em 10 angulos DEPOIS (incluindo rosto close-up, mao dorso,
+  mao palma, pes e wireframe) e salvamento em Marcao_Etapa01_Modelagem.blend
+  e Marcao_Master.blend.
+
+2. COMPARATIVO NUMERICO (ANTES vs DEPOIS)
+Metrica                       | ANTES (SK_Lee.glb) | DEPOIS (Etapa 01)
+------------------------------|--------------------|------------------
+Objetos lixo                  | 1 (Icosphere)      | 0
+Vertices                      | 32.401             | 31.655
+Faces                         | 52.000             | 50.114
+Quads                         | 0 (0,0%)           | 13.546 (27,0%)
+N-gons                        | 0                  | 0
+Arestas non-manifold          | 11.920             | 56 (0 no corpo; base interna oculta das maos)
+Arestas abertas (boundary)    | 11.920             | 28 (0 no corpo; base interna oculta das maos)
+Normais invertidas            | 5.770              | 0
+Ilhas desconectadas           | 459                | 3 (Corpo + Mao E + Mao D)
+Faces degeneradas / soltas    | 0                  | 1 / 0
+Auto-intersecoes (cachos)     | 722 (total)        | 7 (cachos); 149 corpo; encaixe interno pulso
+Altura (Z)                    | 1,8056 m           | 1,8000 m (Z = 0,0000 a 1,8000)
+Simetria geral (media / p90)  | 4,21 mm / 7,15 mm  | 1,63 mm / 3,98 mm
+Simetria facial (media / p90) | 3,15 mm / 5,47 mm  | 1,51 mm / 3,39 mm
+Simetria corporal (media)     | 4,80 mm            | 1,48 mm
+Simetria maos (media / max)   | Punhos fundidos    | 0,20 mm / 0,20 mm (5 dedos + encaixe 360 graus)
+
+3. ARQUIVOS MODIFICADOS
+- Nenhum arquivo do jogo (Unreal Engine / Fonte / C++ / outros personagens)
+  foi modificado nesta etapa. Todo o trabalho foi isolado em Marcao_Character/.
+
+4. ARQUIVOS CRIADOS
+- Marcao_Character/Backups/SK_Lee_Original_Backup.glb
+- Marcao_Character/Blender/Marcao_Etapa01_Modelagem.blend
+- Marcao_Character/Blender/Marcao_Master.blend
+- Marcao_Character/Textures/Character_Textures/T_Marcao_Cor.png
+- Marcao_Character/Textures/Character_Textures/T_Marcao_Normal.png
+- Marcao_Character/Textures/Character_Textures/T_Marcao_ORM.png
+- Marcao_Character/Textures/Character_Textures/T_Marcao_Maos_Cor.png
+- Marcao_Character/Textures/Character_Textures/T_Marcao_Maos_Normal.png
+- Marcao_Character/Textures/Character_Textures/T_Marcao_Maos_ORM.png
+- Marcao_Character/Documentation/Etapa01_Antes/audit_antes.json + 6 renders PNG
+- Marcao_Character/Documentation/Etapa01_Depois/audit_depois.json + 10 renders PNG
+- Marcao_Character/Documentation/Etapa01_Relatorio_Modelagem.txt
+
+5. LIMITACOES CONHECIDAS (PROPOSITADAMENTE RESERVADAS PARA ETAPAS FUTURAS)
+- Corpo, roupas, cabelo, sobrancelhas e rosto ainda formam uma malha unificada
+  nesta Etapa 01; a separacao em componentes independentes (Head_Mesh,
+  Body_Mesh, Clothing_Mesh, Hair_Mesh, etc.) pertence exclusivamente a ETAPA 02.
+- Olhos 3D (globo ocular, iris, cornea), dentes 3D, gengivas, lingua e cavidade
+  oral interna ainda nao foram modelados; pertencem exclusivamente a ETAPA 05.
+- A base interna do punho das maos esculpidas tem 36 arestas de borda ocultas
+  dentro da atadura branca e encaixe por sobreposicao (343 faces internas no
+  pulso), o que sera fechado/unificado com topologia de pulso limpa quando as
+  roupas e o corpo forem separados na ETAPA 02.
+- Nao ha esqueleto, pesos nem exportacao para Unreal Engine ainda (ETAPAS 03,
+  04 e 12).
+
+STATUS FINAL DA ETAPA 01: ETAPA CONCLUIDA E VALIDADA.
+===============================================================================

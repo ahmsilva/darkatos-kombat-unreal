@@ -1,0 +1,8 @@
+# Arquivos locais intermediarios e autosaves do Blender (preservados localmente em disco)
+*.blend1
+*.blend2
+Backups/
+Blender/Marcao_Etapa*.blend
+Blender/Marcao_Rig.blend
+Blender/Marcao_Facial.blend
+Documentation/Etapa06_RigFacial/individual/

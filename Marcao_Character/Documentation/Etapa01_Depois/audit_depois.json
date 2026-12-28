@@ -1,0 +1,77 @@
+{
+  "object": "Marcao_BaseMesh",
+  "verts": 31655,
+  "edges": 81943,
+  "faces": 50114,
+  "quads": 13546,
+  "tris": 36568,
+  "ngons": 0,
+  "quad_ratio_pct": 27.0,
+  "non_manifold_edges": 56,
+  "boundary_edges": 28,
+  "wire_edges": 0,
+  "loose_verts": 0,
+  "degenerate_faces": 1,
+  "inward_flipped_faces": 0,
+  "island_count": 3,
+  "top_islands": [
+    24886,
+    3385,
+    3384
+  ],
+  "self_intersections": {
+    "total": 2430,
+    "hair_curls": 7,
+    "wrist_cuff_embed": 2274,
+    "body_other": 149
+  },
+  "materials": [
+    "M_Marcao_Corpo",
+    "M_Marcao_Maos"
+  ],
+  "textures": [
+    "T_Marcao_Cor",
+    "T_Marcao_Maos_Cor",
+    "T_Marcao_Maos_Normal",
+    "T_Marcao_Maos_ORM",
+    "T_Marcao_Normal",
+    "T_Marcao_ORM"
+  ],
+  "bbox_m": {
+    "x": [
+      -0.4964,
+      0.4966
+    ],
+    "y": [
+      -0.1683,
+      0.1683
+    ],
+    "z": [
+      0.0,
+      1.8
+    ],
+    "height": 1.8,
+    "width": 0.993,
+    "depth": 0.3366
+  },
+  "symmetry_overall": {
+    "mean_mm": 1.63,
+    "p90_mm": 3.98,
+    "max_mm": 26.45
+  },
+  "symmetry_face": {
+    "mean_mm": 1.51,
+    "p90_mm": 3.39,
+    "max_mm": 13.75
+  },
+  "symmetry_body": {
+    "mean_mm": 1.48,
+    "p90_mm": 4.17,
+    "max_mm": 26.45
+  },
+  "symmetry_hands": {
+    "mean_mm": 0.2,
+    "p90_mm": 0.2,
+    "max_mm": 0.2
+  }
+}

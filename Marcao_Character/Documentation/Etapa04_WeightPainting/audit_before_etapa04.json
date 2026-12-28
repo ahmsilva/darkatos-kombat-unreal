@@ -1,0 +1,178 @@
+{
+  "meshes": {
+    "Head_Mesh": {
+      "verts": 1742,
+      "vgroups": 2,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Body_Mesh": {
+      "verts": 36378,
+      "vgroups": 22,
+      "unweighted": 0,
+      "over_4_influences": 4166,
+      "max_influences": 7,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Hands_Mesh": {
+      "verts": 6766,
+      "vgroups": 32,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 4,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Feet_Mesh": {
+      "verts": 2948,
+      "vgroups": 4,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Hair_Mesh": {
+      "verts": 6764,
+      "vgroups": 1,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 1,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Eyebrows_Mesh": {
+      "verts": 84,
+      "vgroups": 1,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 1,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Clothing_Jumpsuit_Mesh": {
+      "verts": 14493,
+      "vgroups": 22,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 4,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Clothing_Vest_Mesh": {
+      "verts": 7908,
+      "vgroups": 7,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 4,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Accessories_Sash_Mesh": {
+      "verts": 2808,
+      "vgroups": 2,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Accessories_Bandages_Mesh": {
+      "verts": 3056,
+      "vgroups": 2,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 1,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Accessories_LegWarmers_Mesh": {
+      "verts": 8966,
+      "vgroups": 4,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    },
+    "Accessories_Sandals_Mesh": {
+      "verts": 2940,
+      "vgroups": 4,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_weighted_verts": 0,
+      "preserve_volume": true,
+      "shape_keys": 0
+    }
+  },
+  "twist_bones": {
+    "LeftArmTwist": {
+      "exists": true,
+      "constraints": [
+        [
+          "COPY_ROTATION",
+          "LeftArm",
+          0.44999998807907104
+        ]
+      ]
+    },
+    "RightArmTwist": {
+      "exists": true,
+      "constraints": [
+        [
+          "COPY_ROTATION",
+          "RightArm",
+          0.44999998807907104
+        ]
+      ]
+    },
+    "LeftForeArmTwist": {
+      "exists": true,
+      "constraints": [
+        [
+          "COPY_ROTATION",
+          "LeftHand",
+          0.5
+        ]
+      ]
+    },
+    "RightForeArmTwist": {
+      "exists": true,
+      "constraints": [
+        [
+          "COPY_ROTATION",
+          "RightHand",
+          0.5
+        ]
+      ]
+    }
+  }
+}
