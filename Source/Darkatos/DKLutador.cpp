@@ -175,7 +175,8 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	OutroCorpo = F->soberano ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Soberano/SK_Soberano.SK_Soberano")) : nullptr; if (F->soberano && !OutroCorpo) UE_LOG(LogTemp, Error, TEXT("Falta importar Soberano: rode Ferramentas/importar.py soberano"));
 	CorpoPortao6 = F->portoes ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Lee6/SK_Lee6.SK_Lee6")) : nullptr;
 	CorpoPortao8 = F->portoes ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Lee8/SK_Lee8.SK_Lee8")) : nullptr;
-	PortaoVisto = 0;
+	CorpoFera = F->prego ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Orelha2/SK_Orelha2.SK_Orelha2")) : nullptr;
+	PortaoVisto = 0; bFeraVista = false; MatOrelha2 = nullptr;
 	Mov.Vestir(Id); if (FDKAcervo::Pegar().Faltando) AnimsFaltando += FDKAcervo::Pegar().Faltando;
 	AnimsFaltando += FDKMao::Faltando();
 	{
@@ -222,6 +223,19 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	{
 		PortaoVisto = L->portao;
 		VestirCorpo(PortaoVisto == 2 && CorpoPortao8 ? TEXT("Lee8") : PortaoVisto == 1 && CorpoPortao6 ? TEXT("Lee6") : TEXT("Lee"));
+	}
+	if (L->cfg.prego && L->transformado() != bFeraVista)
+	{
+		bFeraVista = L->transformado();
+		VestirCorpo(bFeraVista && CorpoFera ? TEXT("Orelha2") : TEXT("Orelha"));
+		MatOrelha2 = nullptr;
+		if (bFeraVista) if (UMaterialInterface* M = DK::Material(TEXT("M_Orelha2"))) MatOrelha2 = Malha->CreateDynamicMaterialInstance(0, M);
+	}
+	if (MatOrelha2)
+	{
+		const bool bAgitado = E(L->estado, { dk::Est::ki, dk::Est::ataque, dk::Est::especial, dk::Est::bola, dk::Est::transformando });
+		const float RaboF = FMath::Clamp(0.45f + AuraAgora * 0.9f + (bAgitado ? 0.85f : 0.f), 0.25f, 2.2f);
+		MatOrelha2->SetScalarParameterValue("VentoF", RaboF);
 	}
 	Relogio += DtLuta; TPouso += DtLuta; TSolta += DtLuta; TErgue += DtLuta; TFreia += DtLuta;
 	if (const bool bAgarra = L->estado == dk::Est::agarrando; bAgarra != bAgarrava) { if (!bAgarra && L->estado == dk::Est::livre) TSolta = 0.f; bAgarrava = bAgarra; }

@@ -138,6 +138,32 @@
     "nome": "Purgatório Carmesim",
     "cena": "purgatorio"
    }
+  },
+  {
+   "id": "orelha",
+   "usaKi": true,
+   "nome": "Marcão Orelha",
+   "estilo": "Fera dos Pregos",
+   "altura": 1.82,
+   "forca": 1.0,
+   "velocidade": 1.06,
+   "energia": 1.0,
+   "golpes": "marcao",
+   "raio": "Prego Flamejante",
+   "cor": "#ff9e2c",
+   "corRaio": "#ff6a14",
+   "corUI": "#ff9e2c",
+   "espada": false,
+   "capa": false,
+   "poderes": {
+    "prego": true,
+    "agarrao": "Saraivada de Pregos",
+    "transformacao": "Fera Orelha"
+   },
+   "especial": {
+    "nome": "Chuva de Pregos",
+    "cena": "flash"
+   }
   }
  ]
 }

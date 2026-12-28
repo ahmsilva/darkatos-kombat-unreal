@@ -82,6 +82,8 @@ ADKEfeitos::ADKEfeitos()
 		C->SetupAttachment(RootComponent); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetReceivesDecals(false); C->bAffectDistanceFieldLighting = false; C->bAffectDynamicIndirectLighting = false; C->SetVisibility(false);
 		Gelos.Add(C);
 	}
+	Pregos = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Pregos"));
+	Pregos->SetupAttachment(RootComponent); Pregos->SetCollisionEnabled(ECollisionEnabled::NoCollision); Pregos->SetReceivesDecals(false); Pregos->SetCastShadow(true); Pregos->bAffectDistanceFieldLighting = false; Pregos->bAffectDynamicIndirectLighting = false; Pregos->SetVisibility(false);
 }
 
 void ADKEfeitos::BeginPlay()
@@ -101,6 +103,14 @@ void ADKEfeitos::BeginPlay()
 	{
 		UInstancedStaticMeshComponent* C = Gelos[i]; C->SetStaticMesh(DK::Forma(*FString::Printf(TEXT("SM_Lasca%d"), i + 1))); C->SetMaterial(0, DK::Material(TEXT("M_Caco"))); C->SetNumCustomDataFloats(6);
 		TArray<FTransform> T; T.Init(FTransform(FQuat::Identity, FVector(0, 0, -9900), FVector(0.0001)), MaxCacos / 3); C->AddInstances(T, false, true);
+	}
+	if (Pregos)
+	{
+		UStaticMesh* MPrego = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Efeitos/SM_Prego.SM_Prego"));
+		if (!MPrego) MPrego = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		if (MPrego) Pregos->SetStaticMesh(MPrego);
+		TArray<FTransform> TP; TP.Init(FTransform(FQuat::Identity, FVector(0, 0, -9900), FVector(0.0001)), MaxPregos);
+		Pregos->AddInstances(TP, false, true);
 	}
 }
 
@@ -618,10 +628,33 @@ void ADKEfeitos::Luz(const V3& P, const V3& Cor, float Forca, float Alcance) { F
 void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 {
 	const float Passos = Dt * 60.f;
+	int32 NPregos = 0; TArray<FTransform> TransPregos;
 	if (P.choque.ativo && Passos > 0 && P.choque.t > 0) Brilho(Metros(DK::Lugar(P.choque.p)), V3::ZeroVector, FLinearColor::White, P.a.raio && P.b.raio ? 5.f : 2.6f, 0.08f); // com a mão no meio brilha menos, senão tampa o Boris
 	for (const dk::Projetil& T : P.projeteis)
 	{
 		dk::V Lugar = T.antes; Lugar.rumo(T.pos, P.entre); const V3 Onde = Metros(DK::Lugar(Lugar)), Vel(DK::Dir(T.vel)); const FLinearColor Cor = T.fogo ? CorFogo() : DK::Cor(T.de->cfg.corRaio); const float Bo = T.bola, Sorteio = FMath::Frac(T.obj * 0.618034);
+		if (T.de && T.de->cfg.prego) // Marcão Orelha: pregos metálicos 3D (e prego gigante pegando fogo quando carregado/poder/chuva!)
+		{
+			if (NPregos < MaxPregos)
+			{
+				const FVector DirV = FVector(Vel).GetSafeNormal(1e-4, FVector(1, 0, 0));
+				const FQuat Rot = FRotationMatrix::MakeFromX(DirV).ToQuat();
+				const float Esc = Bo > 1.8f ? 3.2f : Bo > 0.1f ? (1.5f + Bo * 0.85f) : 0.72f;
+				TransPregos.Emplace(Rot, FVector(Onde) * 100.0, FVector(Esc, Esc * 1.15f, Esc * 1.15f));
+				NPregos++;
+			}
+			if (T.fogo || Bo > 0.1f)
+			{
+				const float R = Bo > 1.8f ? 0.65f : Bo > 0.1f ? (0.28f + Bo * 0.25f) : 0.18f;
+				if (Passos > 0) { const float N = (Bo > 0.1f ? 3.5f : 1.5f) * Passos; Labareda(Onde - Vel.GetSafeNormal() * (R * 0.8f), R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N))); }
+				Luz(Onde, FDKPaleta(CorFogo()).Quente, 14 + Bo * 20, 18);
+			}
+			else if (Sorte(0.45f * Passos))
+			{
+				FFagulhaOp O; O.Vida = 0.25f; O.Larg = 0.011f; O.G = 8; Fagulha(Onde, Vel * 0.2f + V3(Ale(-1, 1), Ale(-1, 1), Ale(-0.5f, 1)) * 4, CorFogoClaro(), O);
+			}
+			continue;
+		}
 		if (T.negro) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f, N = (Bo ? 4 : 2) * Passos; BolaNegra(Onde, R, Vel, Passos > 0 ? FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)) : 0); continue; }
 		if (T.fogo && T.de->cfg.chamas) // o corte que saiu da lâmina: uma meia-lua de fogo deitada no ar; carregada, uma fênix de asas abertas
 		{
@@ -640,6 +673,14 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 		if (!T.fogo && Sorte(0.5f * Passos)) { FFagulhaOp O; O.Vida = 0.35f; O.Larg = 0.012f; O.G = 6; Fagulha(Onde, Vel * 0.25f + V3(Ale(-0.5f, 0.5f), Ale(-0.5f, 0.5f), Ale(-0.3f, 0.7f)) * 5, Cor, O); }
 		if (!T.laser && !T.esfera) Luz(Onde, FDKPaleta(Cor).Quente, 9 + Bo * 22, 16);
 		if (T.t < 0.05 && Passos > 0) Ponto(Onde, Cor, 1.2f);
+	}
+	if (Pregos && (NPregos > 0 || bHaPregos))
+	{
+		TransPregos.Reserve(MaxPregos);
+		while (TransPregos.Num() < MaxPregos) TransPregos.Emplace(FQuat::Identity, FVector(0, 0, -9900), FVector(0.0001));
+		Pregos->BatchUpdateInstancesTransforms(0, TransPregos, true, true, true);
+		if ((NPregos > 0) != bHaPregos) Pregos->SetVisibility(NPregos > 0);
+		bHaPregos = NPregos > 0;
 	}
 }
 

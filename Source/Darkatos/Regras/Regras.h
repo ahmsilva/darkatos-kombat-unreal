@@ -118,6 +118,7 @@ struct Ficha // um personagem
 	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
 	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica, a Volta ao Mundo e o Eclipse no lugar do resto: a do Dedos
 	bool portoes = false;             // Oito Portões Internos (Rock Lee): 1ª transformação = 6º Portão, 2ª = 8º Portão
+	bool prego = false;               // Marcão Orelha: blast de pregos metálicos, prego carregado em chamas, chuva de pregos e Fera Orelha com rabo animado
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
