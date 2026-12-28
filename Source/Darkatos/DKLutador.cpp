@@ -173,6 +173,9 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	Desfazer(0.f); const dk::Ficha* F = &Qual; const FString Id = DK::Texto(F->modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1);
 	Escala = F->altura / 1.8; bForma = false; Altivo = 0.f; MatCapaMario = nullptr; Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); VestirCorpo(Nome); // os modelos têm todos 1,80 m
 	OutroCorpo = F->soberano ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Soberano/SK_Soberano.SK_Soberano")) : nullptr; if (F->soberano && !OutroCorpo) UE_LOG(LogTemp, Error, TEXT("Falta importar Soberano: rode Ferramentas/importar.py soberano"));
+	CorpoPortao6 = F->portoes ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Lee6/SK_Lee6.SK_Lee6")) : nullptr;
+	CorpoPortao8 = F->portoes ? LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Lee8/SK_Lee8.SK_Lee8")) : nullptr;
+	PortaoVisto = 0;
 	Mov.Vestir(Id); if (FDKAcervo::Pegar().Faltando) AnimsFaltando += FDKAcervo::Pegar().Faltando;
 	AnimsFaltando += FDKMao::Faltando();
 	{
@@ -215,6 +218,11 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	Olhar = L->dirAntes; Olhar.rumo(L->dir, Entre); if (Olhar.tam2() < 0.01) Olhar = L->dir;
 	if (L->estadoAntes == L->estado && L->tAntes <= L->t && !L->pulou()) T = L->tAntes + (L->t - L->tAntes) * Entre;
 	if (L->soberano() != bForma) Trocar(L->soberano()); // no clarão da cena, ou quando o round recomeça
+	if (L->cfg.portoes && L->portao != PortaoVisto)
+	{
+		PortaoVisto = L->portao;
+		VestirCorpo(PortaoVisto == 2 && CorpoPortao8 ? TEXT("Lee8") : PortaoVisto == 1 && CorpoPortao6 ? TEXT("Lee6") : TEXT("Lee"));
+	}
 	Relogio += DtLuta; TPouso += DtLuta; TSolta += DtLuta; TErgue += DtLuta; TFreia += DtLuta;
 	if (const bool bAgarra = L->estado == dk::Est::agarrando; bAgarra != bAgarrava) { if (!bAgarra && L->estado == dk::Est::livre) TSolta = 0.f; bAgarrava = bAgarra; }
 	if (!bPego) { Prende = PrendeMao = NoPiso = 0.f; bLevou = false; Desvio *= FMath::Exp(-DtLuta * 13.f); } bPego = false; // solto, volta aos poucos ao lugar das regras
@@ -399,7 +407,8 @@ void ADKLutador::Energia(float Dt, float DtLuta)
 		{
 			Cresce = 1.12f + 0.28f * FMath::Clamp(static_cast<float>(L->ki / L->jogo.R.ki), 0.f, 1.f) + 0.24f * FMath::Exp(-(static_cast<float>(T) - 0.26f) * 4.5f); Fx.Aura(Pes, Escala * 0.82f, Relogio * 1.35f + 3.f, AuraAgora * 0.8f, Puxa, CorR);
 		}
-		Fx.Aura(Pes, Escala * Cresce, Relogio, AuraAgora, Puxa, L->transformado() ? DK::Cor("#b79cff") : Cor);
+		Fx.Aura(Pes, Escala * Cresce, Relogio, AuraAgora, Puxa, L->transformado() ? (L->cfg.portoes ? (L->portao >= 2 ? DK::Cor("#ff2414") : DK::Cor("#1e90ff")) : DK::Cor("#b79cff")) : Cor);
+		if (L->cfg.portoes && L->portao >= 2) Fx.Aura(Pes, Escala * Cresce * 1.18f, Relogio * 1.4f + 2.f, AuraAgora * 0.85f, Puxa, DK::Cor("#1e90ff")); // 8º Portão: aura azul + carmesim!
 	}
 
 	if (L->estado == Est::especial && T < 0.8 && !L->noAr()) for (int32 i = Vezes(0.6f, DtLuta); i > 0; i--) Fx.Pedra(Pes, 1, 1.4f, 5.f);

@@ -133,7 +133,7 @@ std::string Dados::ler(const std::string& regras, const std::string& golpesJson,
 		f.altura = j.n("altura", 1.8); f.forca = j.n("forca", 1); f.velocidade = j.n("velocidade", 1); f.energia = j.n("energia", 1); f.espada = j.b("espada"); f.usaKi = j.b("usaKi");
 		f.olhos = w.b("olhos"); f.heroi = w.b("heroi"); f.investida = w.b("investida"); f.metralha = w.b("metralha"); f.duasMaos = w.b("duasMaos"); f.fogo = w.b("fogo"); f.chidori = w.b("chidori"); f.resistencia = w.n("resistencia");
 		f.esfera = w.b("esfera"); f.peito = w.b("peito"); f.furia = w.b("furia"); f.chamas = w.b("chamas"); f.arrasta = w.b("arrasta"); f.pesado = w.b("pesado"); f.couraca = static_cast<int>(w.n("couraca"));
-		f.sopro = w.s("sopro"); f.agarrao = w.s("agarrao"); f.trovao = w.s("trovao"); f.transforma = w.s("transformacao"); f.soberano = w.b("soberano");
+		f.sopro = w.s("sopro"); f.agarrao = w.s("agarrao"); f.trovao = w.s("trovao"); f.transforma = w.s("transformacao"); f.soberano = w.b("soberano"); f.portoes = w.b("portoes");
 		if (!estilos.count(f.golpes)) erro = "o personagem " + f.id + " usa golpes que não existem: " + f.golpes;
 		fichas.push_back(f);
 	}

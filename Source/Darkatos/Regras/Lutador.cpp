@@ -52,7 +52,7 @@ void Lutador::reset(const V& p)
 	comboTomado = 0; tCombo = tKi = 0; pararRaio(); cargaL = 1; recarga = false; negou = 0; sopro.reset(); palma.reset(); toqueK = false; voo = V(); cdGelo = 0; congelouAgora = false; quicou = false; chute = 0; mexe = V();
 	cdCasca = arrasto = ergueu = tGelo = 0; furioso = false;
 	subiu = false; ultimoCombo.clear();
-	tSolta = 9; concentrou = 0; concentra = false; usouEsp = avisouVida = false; fuga = nBate = 0; tTrans = cdPuxa = cdNegras = fogoNegro = tFogo = 0; nCorrente = 0; casca = couraca(); puxando = false; stats = {}; guardar();
+	tSolta = 9; concentrou = 0; concentra = false; usouEsp = avisouVida = false; fuga = nBate = 0; tTrans = cdPuxa = cdNegras = fogoNegro = tFogo = 0; nCorrente = 0; portao = 0; casca = couraca(); puxando = false; stats = {}; guardar();
 }
 
 void Lutador::mirar(double dt, double rapidez)
@@ -71,7 +71,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	if (o.comboTomado == 0) subiu = false;
 	vidaFantasma += (vida - vidaFantasma) * amort(tCombo > 0 ? 0 : 4, dt);
 	if (!derrotado()) ki = std::fmin(R.ki, ki + R.kiNatural * dt);
-	if (transformado()) { cdPuxa -= dt; cdNegras -= dt; if (derrotado() && !cfg.soberano) tTrans = 0; } // a forma não tem prazo: só cai com ele. O Soberano cai com o corpo que está
+	if (transformado()) { cdPuxa -= dt; cdNegras -= dt; if (derrotado() && !cfg.soberano) { tTrans = 0; portao = 0; } } // a forma não tem prazo: só cai com ele. O Soberano cai com o corpo que está
 	if (fogoNegro > 0) queimar(dt);
 	if (!derrotado() && !e(estado, { Est::espera, Est::transformando })) hab = std::fmin(R.habMax, hab + dt / R.habTempo);
 	if (!laser && cargaL < 1) { cargaL = std::fmin(1.0, cargaL + dt / R.laserDescanso); if (cargaL >= 1) { recarga = false; if (jogo.fase == Fase::luta) jogo.saida.tocar("pronto"); } }
@@ -266,6 +266,24 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	case Est::palma: atualizarPalma(dt); break;
 	case Est::volta: atualizarVolta(dt); break;
 	case Est::transformando: if (cfg.soberano) { ascender(dt, it); break; } // olhos fechados, sangue, um olho de cada vez e a explosão; não dá para interromper. O rival fica parado no tempo até transRaio
+	if (cfg.portoes)
+	{
+		vel = V(); invul = std::fmax(invul, 0.05); aura = 1; emanar(1);
+		if (t < 1.05) { tremor(0.06 + 0.14 * t); break; }
+		if (!soltou)
+		{
+			soltou = true; portao = std::min(2, portao + 1); tTrans = 1; cdPuxa = cdNegras = 0; nCorrente = 0;
+			const V p = meio(); const char* cr = portao >= 2 ? "#ff2414" : cfg.corRaio.c_str();
+			jogo.saida.efeito(Fx::Clarao, {}, {}, portao >= 2 ? "#ff6644" : "#66c8ff", 0.85, 0);
+			fx(Fx::Onda, p, 7.5, 0.45, cr); fx(Fx::Faiscas, p, 2.2, 10, cr);
+			if (!noAr()) { fx(Fx::Po, pos, 4.5); fx(Fx::Pedra, pos, 0.9, 14); fx(Fx::Marca, pos, 2.8); }
+			jogo.saida.tocar("barreira_forte"); jogo.saida.tocar("explosao");
+			jogo.saida.aviso(lado, portao >= 2 ? "8º PORTÃO: PORTÃO DA MORTE!" : "6º PORTÃO: PORTÃO DA VISÃO!");
+			tremor(1); estourar(R.ondaRaio * 1.15, R.ondaDano * 0.45);
+		}
+		if (t > 1.75) { invul = 0.35; muda(Est::livre); }
+		break;
+	}
 	{
 		const auto passou = [&](double q) { return t >= q && t - dt < q; }; vel = V(); invul = std::fmax(invul, 0.05);
 		if (it.defesaP && t > 0.4 && t < R.transRaio - 0.1) t = R.transRaio; // a defesa pula a cena
@@ -558,8 +576,8 @@ bool Lutador::tecnica(const Comandos& it)
 	if (it.esp2P && temHabilidade())
 	{
 		if (soberano()) { baterPalma(); return true; }
-		if (transformado()) { cdPuxa = R.puxaDescanso; soltou = puxando = false; muda(Est::puxar); jogo.saida.tocar("rinnegan"); jogo.saida.tocar("ar_suga"); return true; } // no lugar da habilidade de sempre
-		hab -= R.habCusto;
+		if (transformado() && !cfg.portoes) { cdPuxa = R.puxaDescanso; soltou = puxando = false; muda(Est::puxar); jogo.saida.tocar("rinnegan"); jogo.saida.tocar("ar_suga"); return true; } // no lugar da habilidade de sempre
+		if (!cfg.portoes || !transformado()) hab -= R.habCusto; else cdPuxa = 2.0;
 		if (!cfg.sopro.empty()) { soprar((cfg.sopro + "!").c_str()); return true; }
 		else if (!cfg.agarrao.empty()) { muda(Est::agarrar); jogo.saida.tocar("dash"); jogo.saida.aviso(lado, cfg.agarrao + "!"); }
 		else if (!cfg.trovao.empty()) { muda(Est::trovao); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = d3; jogo.saida.tocar(cfg.chamas ? "fogo" : "eletrico"); jogo.saida.tocar("ki"); jogo.saida.aviso(lado, cfg.trovao + "!"); }
@@ -584,7 +602,7 @@ void Lutador::estourar(double r, double dano)
 	if (dist < r) { Pancada h; h.dano = dano; h.dir = d3; h.tipo = Tipo::forte; h.lanca = 34; h.de = this; alvo->receber(h); }
 }
 bool Lutador::temHabilidade() const { return transformado() ? cdPuxa <= 0 : hab >= jogo.R.habCusto; }
-bool Lutador::podeTransformar() const { return !cfg.transforma.empty() && !transformado() && hab >= jogo.R.transCusto - 1e-6; }
+bool Lutador::podeTransformar() const { return !cfg.transforma.empty() && (cfg.portoes ? portao < 2 : !transformado()) && hab >= jogo.R.transCusto - 1e-6; }
 void Lutador::transformar()
 {
 	hab -= jogo.R.transCusto; soltou = false; dragao = 0; ergueu = pos.y; decolou = pos; muda(Est::transformando); mirar(1); rumoSol = V(dir.x, 0, dir.z); if (rumoSol.tam2() < 0.01) rumoSol = V(0, 0, 1); rumoSol.normaliza();
@@ -593,7 +611,7 @@ void Lutador::transformar()
 /** RT + Y: o raio de sempre, que no Soberano é muito maior, ou, transformado, as Chamas Negras */
 bool Lutador::soltarRaioOuChamas()
 {
-	const Regras& R = jogo.R; if (!transformado() || cfg.soberano) { if (ki < (soberano() ? R.soberFeixeKi : R.raioKi)) return false; if (!cfg.chidori) { iniciarRaio(); return true; }
+	const Regras& R = jogo.R; if (!transformado() || cfg.soberano || cfg.portoes) { if (ki < (soberano() ? R.soberFeixeKi : R.raioKi)) return false; if (!cfg.chidori) { iniciarRaio(); return true; }
 		ki -= R.raioKi; muda(Est::chidori); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = d3; jogo.saida.tocar("chidori"); jogo.saida.aviso(lado, cfg.raio + "!"); return true;
 	}
 	if (cdNegras > 0 || ki < R.negrasKi) { jogo.saida.tocar("falhou"); return false; }
