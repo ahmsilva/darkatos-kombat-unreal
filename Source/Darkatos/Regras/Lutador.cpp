@@ -203,32 +203,8 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		else if (!it.percep || ki <= 0) { muda(Est::livre); if (ataca) atacar(0, nullptr, &it); }
 		else if (ataca) atacar(0, nullptr, &it);
 		break;
-	case Est::bola: // rajada segurada (para Taijutsu/Portões: pressão do ar + chute furacão, SEM bola de ki!)
+	case Est::bola: // rajada segurada (bola de ki carregada)
 	{
-		if (cfg.portoes)
-		{
-			const double c = std::fmin(1.0, t / 0.55); aura = 0.65 + 0.35 * c; vel *= 1 - amort(10, dt);
-			if (it.defesaP) { muda(Est::defesa); break; }
-			if (!it.ki || t > 0.72)
-			{
-				ki = std::fmax(0.0, ki - R.bolaKi); tRajada = 0; cdKi = 0.35;
-				const char* cr = portao >= 2 ? "#ff2414" : "#38b6ff";
-				vel = d3 * 28.0; dashing = true;
-				jogo.saida.tocar("decola_forte"); jogo.saida.tocar("vento");
-				fx(Fx::Onda, meio() + d3 * 1.2, 4.5 + 2.0 * c, 0.32, "#ffffff");
-				fx(Fx::Onda, meio() + d3 * 1.4, 3.6 + 1.5 * c, 0.28, cr);
-				if (!noAr()) { fx(Fx::Po, pos, 2.8); fx(Fx::Pedra, pos, 0.7, 8); }
-				if (dist < 7.5)
-				{
-					Pancada h; h.poder = true; h.dano = (portao >= 2 ? 75.0 : portao >= 1 ? 58.0 : 42.0) * (0.7 + 0.5 * c);
-					h.dir = V(d3.x, 0.18, d3.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 28; h.golpe = true; h.de = this;
-					if (o.receber(h) == Deu::acertou) { jogo.saida.tocar("punho_forte"); jogo.congelar(0.09); tremor(0.65); }
-				}
-				jogo.saida.aviso(lado, portao >= 2 ? "ELEFANTE NOTURNO!" : portao >= 1 ? "PAVÃO DA MANHÃ!" : "FURACÃO DA FOLHA!");
-				muda(Est::livre);
-			}
-			break;
-		}
 		const V de = bocaKi(); const double c = std::fmin(1.0, t / (cfg.esfera ? 1.25 : 0.7)), rapida = cfg.esfera ? R.esferaVel : R.bolaVel; aura = cfg.esfera ? 0.5 + 0.4 * c : 0.5; if ((cfg.fogo || cfg.chamas || cfg.esfera) && c > 0.95) tremor(0.1);
 		if (cfg.esfera) // continua vindo para cima do rival, sem pressa, enquanto a esfera cresce
 		{
@@ -744,23 +720,6 @@ void Lutador::sumirAtras(const char* txt)
 void Lutador::rajada(bool rapida)
 {
 	const Regras& R = jogo.R;
-	if (cfg.portoes)
-	{
-		// Rock Lee / Guy: SEM projétil de ki — golpe de pressão de ar + passo explosivo de Taijutsu!
-		ki = std::fmax(0.0, ki - R.rajadaKi); cdKi = 0.22; maoAlt = !maoAlt; tRajada = 0; grande = false;
-		const char* cr = portao >= 2 ? "#ff2414" : "#38b6ff";
-		vel.soma(d3, 16.0);
-		jogo.saida.tocar("vento"); jogo.saida.tocar("dash");
-		fx(Fx::Onda, meio() + d3 * 1.1, 2.6, 0.22, "#ffffff");
-		fx(Fx::Onda, meio() + d3 * 1.2, 2.0, 0.2, cr);
-		if (dist < 5.5)
-		{
-			Pancada h; h.poder = true; h.dano = portao >= 2 ? 30.0 : portao >= 1 ? 22.0 : 16.0;
-			h.dir = d3; h.tipo = Tipo::leve; h.golpe = true; h.de = this;
-			if (alvo->receber(h) == Deu::acertou) { jogo.saida.tocar("punho"); fx(Fx::Impacto, alvo->meio(), 0.45, 0, cr); }
-		}
-		return;
-	}
 	const double abre = rapida ? 2.2 : 1; ki -= rapida ? R.metralhaKi : R.rajadaKi; cdKi = rapida ? R.metralhaRitmo : 0.17; maoAlt = !maoAlt; tRajada = 0; grande = false;
 	jogo.saida.tocar(cfg.fogo || cfg.chamas ? "fogo" : cfg.olhos ? "olhos_tiro" : rapida ? "blast_rapido" : "blast");
 	const V o = cfg.olhos ? bocaKi() : cfg.fogo ? (corpo->rosto(0) - UP * 0.09 + d3 * 0.26) : cfg.chamas ? meio() + d3 * 0.9 : corpo->mao(maoAlt); a = alvo->meio(); const double tempo = (a - o).tam() / R.rajadaVel;
