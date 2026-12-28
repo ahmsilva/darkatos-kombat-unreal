@@ -79,6 +79,16 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	{
 		const dk::Lutador &v = *P.vencedor, &q = *v.alvo; const dk::V Q = Onde(q), W = Onde(v);
 		if (P.tFase < 2) { const double g = P.tFase * 0.5; qPos.set(Q.x + sin(Yaw + 2 + g) * 6, Q.y + 2.4, Q.z + cos(Yaw + 2 + g) * 6); qOlha.set(Q.x, Q.y + 0.9, Q.z); k = 5; }
+		else if (v.cfg.portoes)
+		{
+			// Finalização AAA do Marcão: aproximação lenta frontal olhando direto para a câmera enquanto fala a frase de vitória
+			const double s = FMath::SmoothStep(0.0, 2.4, P.tFase - 2.0);
+			const double h = v.cfg.altura, g = std::atan2(v.dir.x, v.dir.z) + 0.14 * (1.0 - s * 0.6);
+			const double d = FMath::Lerp(3.0, 1.58, s);
+			qPos.set(W.x + sin(g) * d, W.y + h * FMath::Lerp(0.72, 0.85, s), W.z + cos(g) * d);
+			qOlha.set(W.x, W.y + h * FMath::Lerp(0.76, 0.87, s), W.z);
+			fov = FMath::Lerp(44.0, 31.0, s); k = 4.5;
+		}
 		else { const double g = std::atan2(v.dir.x, v.dir.z) + 0.35; qPos.set(W.x + sin(g) * 3.4, W.y + 1.2, W.z + cos(g) * 3.4); qOlha.set(W.x, W.y + 1.15, W.z); fov = 46; k = 4; }
 	}
 	else

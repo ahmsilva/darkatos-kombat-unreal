@@ -131,74 +131,6 @@ def pele_do_boris():
     E.save_asset('/Game/Materiais/M_Boris')
 
 
-def pele_do_orelha2():
-    """M_Orelha2: textura da Transformacao Bestial do Marcao Orelha + rabo animado em tempo real (rabo_orelha.hlsl WPO)"""
-    fotos = fotos_de('Orelha2')
-    corpo = E.load_asset('/Game/Orelha2/SK_Orelha2')
-    if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
-        erros.append('M_Orelha2: faltam o modelo ou as texturas do Orelha2')
-        return
-    c = '/Game/Materiais/M_Orelha2'
-    if E.does_asset_exist(c):
-        E.delete_asset(c)
-    m = FERR.create_asset('M_Orelha2', '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
-    m.set_editor_property('bUsedWithSkeletalMesh', True)
-    cor = foto(m, fotos['Cor'], -600)
-    nor = foto(m, fotos['Normal'], -300)
-    asp = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 200)
-    asp.set_editor_property('r', 0.94)
-    met = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 320)
-    met.set_editor_property('r', 0.0)
-    MEL.connect_material_property(cor, 'RGB', PROP.MP_BASE_COLOR)
-    MEL.connect_material_property(nor, 'RGB', PROP.MP_NORMAL)
-    MEL.connect_material_property(asp, '', PROP.MP_ROUGHNESS)
-    MEL.connect_material_property(met, '', PROP.MP_METALLIC)
-    wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 700)
-    wpo.set_editor_property('description', 'M_Orelha2 Rabo Animado')
-    wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', 'rabo_orelha.hlsl'), encoding='utf-8') as f:
-        wpo.set_editor_property('code', f.read())
-    ventof = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -900, 920)
-    ventof.set_editor_property('parameter_name', 'VentoF')
-    ventof.set_editor_property('default_value', 0.35)
-    ligas = [
-        ('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 680), ''),
-        ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 800), ''),
-        ('VentoF', ventof, ''),
-    ]
-    ini = []
-    for n, _, _ in ligas:
-        i = unreal.CustomInput()
-        i.set_editor_property('input_name', n)
-        ini.append(i)
-    wpo.set_editor_property('inputs', ini)
-    for n, x, s in ligas:
-        if not MEL.connect_material_expressions(x, s, wpo, n):
-            erros.append(f'M_Orelha2 WPO: não liguei {n}')
-    if not MEL.connect_material_property(wpo, '', PROP.MP_WORLD_POSITION_OFFSET):
-        erros.append('M_Orelha2: rabo WPO não ligou')
-    MEL.recompile_material(m)
-    E.save_asset(c)
-
-
-def prego_3d():
-    """Importa SM_Prego.glb como malha estática /Game/Efeitos/SM_Prego para os poderes do Marcão Orelha"""
-    src = os.path.join(FONTE, 'Efeitos', 'SM_Prego.glb')
-    if not os.path.exists(src):
-        erros.append('SM_Prego.glb não encontrado em Fonte/Efeitos')
-        return
-    if E.does_asset_exist('/Game/Efeitos/SM_Prego'):
-        E.delete_asset('/Game/Efeitos/SM_Prego')
-    if E.does_directory_exist('/Game/Efeitos/Prego_Bruto'):
-        E.delete_directory('/Game/Efeitos/Prego_Bruto')
-    importar([src], '/Game/Efeitos/Prego_Bruto')
-    for c in E.list_assets('/Game/Efeitos/Prego_Bruto', recursive=True):
-        o = E.load_asset(c.split('.')[0])
-        if isinstance(o, unreal.StaticMesh):
-            E.rename_asset(c.split('.')[0], '/Game/Efeitos/SM_Prego')
-            break
-
-
 def pele_do_raff():
     """M_Raff: pele/cabelo realista, lip-sync/expressões e roupa ao vento/Ki (WPO). Quem mexe nos números é DKLutador"""
     fotos = fotos_de('Raff')
@@ -1518,15 +1450,11 @@ if 'materiais' in partes or 'telas' in partes or 'menu' in partes:
     if 'menu' in partes:
         textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     materiais_das_telas()
-for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Mario', 'Lee', 'Lee6', 'Lee8', 'Orelha', 'Orelha2'):
-    if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes) or (quem == 'Orelha2' and 'orelha' in partes):
+for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Mario', 'Lee', 'Lee6', 'Lee8'):
+    if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes):
         lutador(quem)
-    if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes) or (quem == 'Orelha2' and 'orelha' in partes) or 'relevo' in partes:
+    if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes) or 'relevo' in partes:
         relevo(quem)
-if 'orelha' in partes or 'efeitos' in partes:
-    prego_3d()
-if {'orelha', 'orelha2', 'materiais', 'efeitos'} & set(partes):
-    pele_do_orelha2()
 for p in partes:
     if p.startswith('clipe='):
         clipe(*p[6:].split('/'))

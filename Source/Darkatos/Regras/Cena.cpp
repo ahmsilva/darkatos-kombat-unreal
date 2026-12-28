@@ -15,7 +15,7 @@ V soma(V p, const V& d, double k) { return p.soma(d, k); }
 constexpr double SEMPRE = 1e300; // o último trecho das cenas finais fica no ar até o jogador sair da tela de resultado
 const std::vector<double>& duracoes(Cena::Qual q, bool final)
 {
-	static const std::vector<double> D[2][8] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.75, 1.5, 2.3, 4.4, 2.4, 1.1, 4.9 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, 3.4, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE }, { 6.4, SEMPRE }, { 1.5, 3.4, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório e os do eclipse são os mesmos das sequências cena_... de movimentos.json
+	static const std::vector<double> D[2][9] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.75, 1.5, 2.3, 4.4, 2.4, 1.1, 4.9 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, 3.4, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE }, { 6.4, SEMPRE }, { 1.5, 3.4, SEMPRE }, { 3.4, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do eclipse e os do dragão são os mesmos das sequências cena_... de movimentos.json
 	return D[final][q];
 }
 /** quanto da animação gravada passa em cada trecho. Só muda nos trechos em que ela não aparece: eles podem durar mais do que no clipe. Os cinco do Dedos somam 8,1 s, que é a hora em que ele aparece pairando */
@@ -35,6 +35,7 @@ const Lenta LENTAS[] = {
 	{ Cena::eclipse, false, Cena::eSoco, -1, 0.55, 0.55 }, { Cena::eclipse, false, Cena::eGolpe, 0.03, 0.55, 0.35 }, { Cena::eclipse, false, Cena::eGolpe, 2.12, 2.7, 0.45 }, { Cena::eclipse, true, 0, 0.03, 0.6, 0.35 }, { Cena::eclipse, true, 1, 0.9, 1.45, 0.42 }, // o soco que abre, o golpe com a luz do sol, a queda na ilha e o sol acendendo de novo
 	{ Cena::meteoro, false, 0, -1, 0.55, 0.55 }, { Cena::meteoro, false, 1, 0.3, 0.72, 0.45 }, { Cena::meteoro, false, 2, 1.28, 1.55, 0.35 }, { Cena::meteoro, false, 4, 0.9, 1.12, 0.4 }, { Cena::meteoro, false, 4, 3.15, FIM, 0.5 }, { Cena::meteoro, false, 5, 1.5, 2, 0.5 }, { Cena::meteoro, false, 6, 0.98, 1.75, 0.4 }, // ergue, solta, arremessa, acerta, estoura e cai
 	{ Cena::meteoro, true, Cena::fSai, 1.88, 2.3, 0.45 }, { Cena::meteoro, true, Cena::fLua, 3.28, 3.95, 0.4 }, { Cena::meteoro, true, Cena::fChao, 1.48, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fGira, 3.25, 3.7, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 1.38, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 3.58, 4.4, 0.38 }, { Cena::meteoro, true, Cena::fSol, 4.05, 4.5, 0.5 },
+	{ Cena::dragao, false, 1, 0.42, 1.05, 0.45 }, { Cena::dragao, false, 4, 0.95, 1.75, 0.55 }, { Cena::dragao, false, 5, 0.78, FIM, 0.30 }, { Cena::dragao, false, 6, 0.04, 0.85, 0.42 }, // abertura do 8º Portão, rugido do Dragão, impacto do chute final e destruição da arena
 };
 /** segundos de verdade que os primeiros trechos levam, com a câmera lenta */
 double durasDeVerdade(Cena::Qual q, int trechos) { double s = 0; for (int i = 0; i < trechos; i++) for (double t = 0; t < duracoes(q, false)[i]; t += 1 / 60.0) s += 1 / 60.0 / Cena::ritmoDe(q, false, i, t); return s; }
@@ -61,7 +62,7 @@ bool Cena::sorte(double p) { return jogo.ale() < p; }
 
 Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 {
-	qual = a.cfg.cena == "tempestade" ? tempestade : a.cfg.cena == "flash" ? flash : a.cfg.cena == "meteoro" ? meteoro : a.cfg.cena == "purgatorio" ? purgatorio : aco;
+	qual = a.cfg.cena == "tempestade" ? tempestade : a.cfg.cena == "flash" ? flash : a.cfg.cena == "meteoro" ? meteoro : a.cfg.cena == "purgatorio" ? purgatorio : a.cfg.cena == "dragao" ? dragao : aco;
 	// sem transformação, se a tempestade fosse acabar com a luta, sai o Olhar Negro no lugar dela; transformado, o especial é sempre o Tengai Shinsei
 	if (qual == tempestade && a.transformado()) { qual = tengai; temVoz = false; }
 	if (qual == aco && a.soberano()) qual = eclipse;
@@ -73,6 +74,12 @@ Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 	if (qual == eclipse) batidaEm = durasDeVerdade(eclipse, eGolpe) + 0.24;
 	if (qual == purgatorio) { vozEm = durasDeVerdade(purgatorio, 5); batidaEm = durasDeVerdade(purgatorio, 6) + 0.55; }
 	if (qual == tempestade) vozEm = jogo.saida.restaFala(a.lado) + 0.12;
+	if (qual == dragao)
+	{
+		temVoz = false; // falas disparadas nos momentos exatos de iniDragao/passoDragao
+		if (a.portao >= 2) { pulouTrans = true; i = 1; relogio = relogioAntes = 4.0; } // Condição 2: 8º Portão já aberto -> pula transformação e vai direto ao Night Guy!
+		batidaEm = durasDeVerdade(dragao, 6) - (pulouTrans ? durasDeVerdade(dragao, 2) : 0.0);
+	}
 	prox(); cam.posAntes = cam.pos; cam.olhaAntes = cam.olha;
 }
 void Cena::prox()
@@ -99,8 +106,8 @@ void Cena::fim()
 	a.invul = 0.5; a.muda(Est::livre); v.muda(Est::caido); v.comboTomado = 0; a.perseg = 0; jogo.dentro(a.pos); jogo.dentro(v.pos);
 	if (matou && !jogo.treino) { v.vida = 0; jogo.nocaute(&v, &a); }
 }
-void Cena::ini() { if (qual == eclipse) iniEclipse(); else if (final) iniFinal(); else if (qual == tempestade) iniTempestade(); else if (qual == aco) iniAco(); else if (qual == meteoro) iniMeteoro(); else if (qual == tengai) iniTengai(); else if (qual == purgatorio) iniPurgatorio(); else iniFlash(); }
-void Cena::quadro(double k, double dt) { if (qual == eclipse) passoEclipse(k, dt); else if (final) passoFinal(k, dt); else if (qual == tempestade) passoTempestade(k, dt); else if (qual == aco) passoAco(k, dt); else if (qual == meteoro) passoMeteoro(k, dt); else if (qual == tengai) passoTengai(k, dt); else if (qual == purgatorio) passoPurgatorio(k, dt); else passoFlash(k, dt); }
+void Cena::ini() { if (qual == eclipse) iniEclipse(); else if (qual == dragao) iniDragao(); else if (final) iniFinal(); else if (qual == tempestade) iniTempestade(); else if (qual == aco) iniAco(); else if (qual == meteoro) iniMeteoro(); else if (qual == tengai) iniTengai(); else if (qual == purgatorio) iniPurgatorio(); else iniFlash(); }
+void Cena::quadro(double k, double dt) { if (qual == eclipse) passoEclipse(k, dt); else if (qual == dragao) passoDragao(k, dt); else if (final) passoFinal(k, dt); else if (qual == tempestade) passoTempestade(k, dt); else if (qual == aco) passoAco(k, dt); else if (qual == meteoro) passoMeteoro(k, dt); else if (qual == tengai) passoTengai(k, dt); else if (qual == purgatorio) passoPurgatorio(k, dt); else passoFlash(k, dt); }
 
 /* ---------- ferramentas ---------- */
 /** vira para o lado com mais chão pela frente */
@@ -482,7 +489,7 @@ constexpr double GIGANTE = 130, DOESPACO = 8.5, ESFERA = 14;                    
 const V ILHA = [] { V d(-0.30, -0.16, 0.94); return d.normaliza(); }();           // de que lado da Terra, vista do espaço, fica a ilha
 const V ORBITA(1.1, -0.75, 199.5);                                                // onde o rival fica, com a câmera a 205 m do meio da Terra
 }
-bool Cena::vaiAcabar() const { return !(qual == tempestade && !a.transformado()) && jogo.decide(&a) && v.vida - resto() <= 1; }
+bool Cena::vaiAcabar() const { return qual != dragao && !(qual == tempestade && !a.transformado()) && jogo.decide(&a) && v.vida - resto() <= 1; }
 /** corta para o espaço, com o rival em frente à Terra, ou volta para o chão, onde só o Raff aparece */
 void Cena::orbita(bool sim)
 {
@@ -1471,6 +1478,321 @@ void Cena::passoFinal(double k, double dt)
 		const double q = 1 - lim(t / 1.9), s = 1 - q * q * q, treme = t > 2.4 && t < 4.3 ? (std::sin(t * 31) * std::sin(t * 13) > 0.25 ? 0.35 : 0) : 0, ap = lim(suave(lim((t - 2.6) / 2.2)) + treme * lim((t - 2.4) / 0.6)); astro.apaga = ap; astro.desde += dt; if (t > 4.6 && !apagou) { apagou = true; tocar("tremor"); tocar("falhou"); }
 		luzPropria = true; sol = 2.6 - 1.5 * ap; luzCeu = 1.5 - 0.75 * ap; a.pos.y = longe().y + mix(3, -1.32, s) + std::sin(t * 1.4) * 0.03 * s; a.dir.set(0, 0, 1); a.aura = 0; fixa(192); encerramento(5.2); break;
 	}
+	}
+}
+
+/* ---------- Marcão (Might Guy): Oitavo Portão & Dragão Noturno (Sekizō / Night Guy)
+   Condição 1 (portao < 2): Trechos 0-1 abrem o 8º Portão (transformação cinematográfica + close no rosto) e seguem direto para o golpe.
+   Condição 2 (portao >= 2): Pula Trechos 0-1 e inicia direto no Trecho 2 (preparação do Dragão do Oitavo Portão). ---------- */
+void Cena::iniDragao()
+{
+	constexpr const char* CARMESIM = "#ff1e0a";
+	constexpr const char* BRASA = "#ff5a1a";
+	auto prepararArena = [&]
+	{
+		a.pos.y = v.pos.y = 0; jogo.dentro(a.pos, 56); acharEspaco(54);
+		p0 = no(a.pos, 0); ate = no(soma(p0, dir, 17), 0); jogo.dentro(ate, 74);
+		a.pos = p0; v.pos = ate; olhar(a, dir); olhar(v, -dir);
+		limparPerto(p0, 14); limparPerto(ate, 36);
+		brasa.cor = CARMESIM; brasa.onde = p0;
+	};
+	switch (i)
+	{
+	case 0: // Condição 1: concentração inicial antes de abrir o 8º Portão
+		prepararArena(); tick = 0; ang = -1;
+		tocar("carga"); tocar("ar_suga"); tocar("tremor");
+		break;
+	case 1: // Condição 1: abertura explosiva do Oitavo Portão + close-up no rosto
+		foi = false; ang = -1; tick = 0;
+		tocar("tremor");
+		break;
+	case 2: // Preparação do Dragão do Oitavo Portão (ponto de entrada direto na Condição 2!)
+		if (pulouTrans) prepararArena();
+		a.pos = p0; v.pos = ate; olhar(a, dir); olhar(v, -dir);
+		ang = -1; tick = 0;
+		tocar("carga"); tocar("ar_suga"); fala("especial_acerto");
+		break;
+	case 3: // Impulso supersônico rumo ao céu
+		ang = -1; tick = 0;
+		tocar("decola_forte"); tocar("sonico"); tocar("barreira_forte");
+		clarao(0.55); onda(no(p0, 0.4), CARMESIM, 26, 0.65); onda(no(p0, 0.4), "#ffffff", 14, 0.4);
+		pedra(p0, 32, 1.8, 18); poRasteiro(p0, 18, 1.3, "#8a4228"); marcar(p0, 4.5, "#280c08");
+		jogo.tremor = 1.0;
+		break;
+	case 4: // Manifestação gigantesca do Dragão de Energia Vermelha nos céus
+		a1 = a.pos; fera = Fera(); fera.visivel = true; fera.esc = 4.6; fera.nasce = 0; fera.a = 1;
+		fala("especial_grito"); tocar("fera"); tocar("tempestade_rugido"); tocar("fogao");
+		clarao(0.75); onda(a.meio(), CARMESIM, 38, 0.9); jogo.tremor = 1.1;
+		ang = -1; tick = 0; som = false;
+		break;
+	case 5: // Descida supersônica em chute definitivo envolvido pelo dragão
+		de = a.pos; bateu = false; ang = -1; tick = 0;
+		tocar("sonico"); tocar("fera"); tocar("decola_forte");
+		break;
+	case 6: // Destruição ambiental de ~metade da arena + conclusão cinematográfica
+	{
+		const V c = ate; limparPerto(c, 48); quebrarPerto(54); jogo.devastar(c);
+		if (!ruina.viva) abre(c, c, CARMESIM, 56);
+		tocar("astro_racha"); tocar("astro_estouro"); tocar("tremor"); tocar("fogao");
+		pedra(c, 75, 4.2, 28); detritos(c, c, CARMESIM, 2.2, 26); geiser(c, 42, 6.5, CARMESIM);
+		poRasteiro(c, 48, 2.2, "#8a4228"); fumaceira(c, 11, 2.8, "#3a1e18"); marcar(c, 14, "#1e0a06");
+		a.pos = no(soma(c, dir, -15), 0); jogo.dentro(a.pos, 72); olhar(a, dir);
+		v.pos = c; foi = false; ang = -1; tick = 0; tickR = 0;
+		break;
+	}
+	default: break;
+	}
+}
+
+void Cena::passoDragao(double k, double dt)
+{
+	constexpr const char* CARMESIM = "#ff1e0a";
+	constexpr const char* BRASA = "#ff5a1a";
+	switch (i)
+	{
+	case 0: // Concentração para o Oitavo Portão: câmera aproxima devagar, energia vermelha envolve o corpo
+	{
+		a.pos = p0; v.pos = ate; olhar(a, dir); olhar(v, -dir);
+		escurece(0.72 * suave(k)); a.aura = 0.25 + 0.75 * suave(k);
+		brasa.cor = CARMESIM; brasa.onde = p0; brasa.forca = 0.45 * suave(k);
+		tremor(0.08 + 0.32 * k);
+		for (int x = 0; x < 3; x++)
+		{
+			const double g = ale(0, 6.2832), r = ale(1.6, 5.5);
+			const V p(a.pos.x + std::cos(g) * r, ale(0.1, 1.9), a.pos.z + std::sin(g) * r);
+			brilho(p, (a.meio() - p) * 2.1 + V(0, ale(0.8, 2.6), 0), x % 2 ? CARMESIM : BRASA, 0.08, 0.45);
+		}
+		if ((tick -= dt) <= 0) { tick = 0.42; onda(no(a.pos, 0.35), CARMESIM, 3.5 + 5.0 * k, 0.4); po(a.pos, 1.4); }
+		const double d = mix(4.1, 2.05, suave(k));
+		cam.pos = soma(soma(a.pos, dir, d), lado, 0.65 * (1.0 - 0.55 * k));
+		cam.pos.y = mix(1.05, a.cfg.altura * 0.78, suave(k));
+		cam.olha = no(a.pos, a.cfg.altura * mix(0.65, 0.80, suave(k)));
+		cam.fov = mix(50.0, 31.0, suave(k)); cam.k = 12; corta(t < 0.03);
+		break;
+	}
+	case 1: // Abertura do 8º Portão + close-up cinematográfico no rosto
+	{
+		constexpr double ABRE = 0.45, ROSTO = 1.08;
+		a.pos = p0; v.pos = ate; olhar(a, dir); olhar(v, -dir);
+		escurece(0.88); a.aura = 1.0; brasa.forca = 0.75 + 0.25 * lim((t - ABRE) * 3.0);
+		if (t >= ABRE && !foi)
+		{
+			foi = true; a.portao = 2; a.tTrans = 1; // troca ao vivo para SK_Lee8 (8º Portão real!)
+			clarao(0.95); jogo.tremor = 1.2; jogo.congelar(0.08);
+			tocar("barreira_forte"); tocar("fogao"); tocar("explosao"); fala("vinganca");
+			jogo.saida.aviso(a.lado, "8º PORTÃO: PORTÃO DA MORTE!");
+			onda(no(a.pos, 0.5), CARMESIM, 32, 0.85); onda(a.meio(), "#ffffff", 15, 0.45);
+			poRasteiro(a.pos, 22, 1.4, "#8a2818"); pedra(a.pos, 28, 1.6, 15); marcar(a.pos, 4.5, "#2a0e0a");
+		}
+		if (foi)
+		{
+			tremor(0.55 * (1.0 - lim((t - ABRE) / 1.4)) + 0.1);
+			// Vapor carmesim sobe pelas laterais sem tampar o rosto no close-up
+			if (sorte(0.65)) { const double g = ale(0, 6.2832), r = ale(0.9, 2.6); brilho(V(a.pos.x + std::cos(g) * r, ale(0.1, 1.8), a.pos.z + std::sin(g) * r), V(0, ale(3.5, 7.5), 0), sorte(0.6) ? CARMESIM : BRASA, 0.09, 0.55); }
+		}
+		const int nn = t < ROSTO ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn)
+		{
+			const double s = lim(t / ROSTO);
+			cam.pos = soma(soma(a.pos, dir, 3.6 + 1.6 * s), lado, -1.5); cam.pos.y = 0.65 + 0.3 * s;
+			cam.olha = no(a.pos, 1.18); cam.fov = 54; cam.k = 18;
+		}
+		else
+		{
+			// Close-up limpo no rosto real do Marcão com o 8º Portão aberto
+			const double z = lim((t - ROSTO) / (2.1 - ROSTO));
+			const V o = a.corpo->rosto(0); V f = a.corpo->frente(); if (f.tam2() < 0.1) f = dir; f.y = 0; f.normaliza();
+			cam.pos = soma(soma(o, f, 0.78 - 0.16 * z), lado, 0.12); cam.pos.y = o.y - 0.03;
+			cam.olha = o; cam.olha.y -= 0.015; cam.fov = 24; cam.k = 60;
+		}
+		corta(troca); break;
+	}
+	case 2: // Preparação do Night Guy: postura explosiva, energia vermelha concentrando, close-up de determinação
+	{
+		constexpr double CLOSE = 0.88;
+		a.pos = p0; v.pos = ate; olhar(a, dir); olhar(v, -dir);
+		escurece(0.86); a.aura = 1.0; brasa.cor = CARMESIM; brasa.onde = p0; brasa.forca = 0.85;
+		tremor(0.18 + 0.42 * k);
+		for (int x = 0; x < 4; x++)
+		{
+			const double g = ale(0, 6.2832), r = ale(1.4, 6.0);
+			const V p(a.pos.x + std::cos(g) * r, ale(0.1, 2.2), a.pos.z + std::sin(g) * r);
+			brilho(p, (a.meio() - p) * 2.8, x % 2 ? CARMESIM : BRASA, 0.09, 0.35);
+		}
+		if ((tick -= dt) <= 0) { tick = 0.28; onda(no(a.pos, 0.2), CARMESIM, 5.5 + 4.5 * k, 0.35); pedra(a.pos, 6, 1.2, 10); poRasteiro(a.pos, 9, 0.8, "#8a4228"); }
+		const int nn = t < CLOSE ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn)
+		{
+			cam.pos = soma(soma(a.pos, dir, 3.6 - 0.8 * k), lado, 1.65); cam.pos.y = 0.55;
+			cam.olha = no(a.pos, 0.98); cam.fov = 48; cam.k = 16;
+		}
+		else
+		{
+			const double z = lim((t - CLOSE) / (1.65 - CLOSE));
+			const V o = a.corpo->rosto(0); V f = a.corpo->frente(); if (f.tam2() < 0.1) f = dir; f.y = 0; f.normaliza();
+			cam.pos = soma(soma(o, f, 0.92 - 0.22 * z), lado, -0.14); cam.pos.y = o.y - 0.04;
+			cam.olha = o; cam.olha.y -= 0.02; cam.fov = 27; cam.k = 60;
+		}
+		corta(troca); break;
+	}
+	case 3: // Subida supersônica rumo ao céu
+	{
+		constexpr double TROCA = 0.65;
+		const V antes = a.pos;
+		const double h = 48.0 * std::pow(k, 1.35);
+		a.pos = soma(p0, dir, -6.0 * k); a.pos.y = h; olhar(a, dir);
+		escurece(0.90); a.aura = 1.0; brasa.forca = 0.85; tremor(0.45 * (1.0 - k) + 0.15);
+		tocar("voo");
+		relampago(antes + V(0, 0.9, 0), a.pos + V(0, 0.9, 0), CARMESIM, 0.42, 0.38, 0.03);
+		for (int x = 0; x < 4; x++) brilho(a.pos + solto(1.2), V(0, -24, 0), x % 2 ? CARMESIM : BRASA, 0.14, 0.32);
+		const int nn = t < TROCA ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn)
+		{
+			cam.pos = soma(soma(p0, dir, 5.5), lado, 4.8); cam.pos.y = 0.6;
+			cam.olha = no(a.pos, a.pos.y + 1.2); cam.fov = 66 - 10 * (t / TROCA); cam.k = 40;
+		}
+		else
+		{
+			cam.pos = soma(soma(a.pos, dir, 7.5), lado, -4.6); cam.pos.y = a.pos.y - 3.5;
+			cam.olha = a.pos + V(0, 1.0, 0); cam.fov = 58; cam.k = 120;
+		}
+		corta(troca); break;
+	}
+	case 4: // Manifestação gigantesca do Dragão de Energia Vermelha nos céus
+	{
+		constexpr double ANG2 = 1.1;
+		a.pos = a1 + V(0, std::sin(t * 3.5) * 0.35, 0);
+		V rumo = ate - a.pos; rumo.normaliza();
+		olhar(a, dir); escurece(0.96); a.aura = 1.0; brasa.onde = a.pos; brasa.forca = 1.0;
+		fera.visivel = true; fera.t = t; fera.a = 1.0;
+		fera.nasce = lim(0.28 + k * 2.4);
+		fera.esc = mix(4.6, 5.8, suave(k));
+		fera.giro = std::atan2(dir.x, dir.z) + (1.0 - suave(k)) * 0.45;
+		fera.inclina = mix(0.25, 0.92, suave(k));
+		fera.pos = a.pos + dir * 2.5 + V(0, 1.2, 0);
+		fera.voar(t * 2.2, suave(lim(k * 2.8)), 0.3 + 0.45 * k);
+		ardeFera(4, 1.9);
+		if (t >= 1.05 && !som) { som = true; tocar("fera"); tocar("tremor"); onda(a.meio(), CARMESIM, 44, 0.95); }
+		if ((tick -= dt) <= 0) { tick = 0.32; tocar("fogo"); }
+		tremor(0.35 + 0.45 * k);
+		const int nn = t < ANG2 ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn)
+		{
+			const double s = lim(t / ANG2);
+			cam.pos = soma(soma(a.pos, dir, 22.0 + 10.0 * s), lado, 18.0 - 8.0 * s); cam.pos.y = a.pos.y - 6.0;
+			cam.olha = a.pos + V(0, 1.5, 0); cam.fov = 66; cam.k = 30;
+		}
+		else
+		{
+			const double s = lim((t - ANG2) / (2.05 - ANG2));
+			cam.pos = soma(soma(a.pos, dir, -14.0), lado, -11.0 + 4.0 * s); cam.pos.y = a.pos.y + 8.5;
+			cam.olha = a.pos; cam.olha.rumo(ate, 0.35 + 0.45 * s); cam.fov = 62; cam.k = 30;
+		}
+		corta(troca); break;
+	}
+	case 5: // Descida supersônica & Chute Final envolvido pelo Dragão Vermelho
+	{
+		constexpr double BATE = 0.85, CORTE_IMP = 0.72;
+		const double u = std::pow(lim(t / BATE), 1.65);
+		const V alvoKick = soma(ate, dir, -1.1) + V(0, 1.0, 0);
+		a.pos = de; a.pos.rumo(alvoKick, u); olhar(a, dir);
+		V merg = alvoKick - de; if (merg.tam2() > 0.01) merg.normaliza();
+		escurece(0.96); a.aura = 1.0; brasa.forca = 1.0; brasa.onde = ate;
+		fera.visivel = true; fera.t = 2.05 + t; fera.a = 1.0; fera.nasce = 1.0; fera.esc = 6.0;
+		fera.giro = std::atan2(dir.x, dir.z); fera.inclina = 1.15;
+		fera.pos = a.pos + merg * 4.5;
+		fera.voar(t * 3.4, 1.0, 1.0);
+		ardeFera(5, 2.0);
+		if (t < BATE) { tocar("voo"); tremor(0.4 + 0.55 * u); }
+		if (t >= BATE && !bateu)
+		{
+			bateu = true; arremata(); const V c = ate;
+			if (matou && !jogo.treino) v.vida = 0;
+			quadroForte(no(c, 1.2)); clarao(1.5); jogo.congelar(0.18); jogo.tremor = 1.5;
+			tocar("punho_forte"); tocar("tempestade_explosao"); tocar("explosao"); tocar("barreira_forte");
+			jogo.saida.fala(v.lado, "dano_forte");
+			explosao(no(c, 1.5), CARMESIM, 18); explosao(no(c, 2.0), BRASA, 13); explosao(no(c, 1.0), "#ffffff", 8);
+			onda(no(c, 0.8), CARMESIM, 60, 1.1); onda(no(c, 0.8), "#ffffff", 34, 0.7);
+			abre(c, c, CARMESIM, 56);
+			ruina.corte = 10.0; ruina.fundo = 3.0; ruina.piso = 3.5; ruina.racha = 24.0;
+			ruina.arranca = 0.6; ruina.calor = 1.0; ruina.acende = 1.0; ruina.queima = 18.0; ruina.queimado = 1.0;
+		}
+		if (bateu) { tremor(1.3); v.pos = ate; v.pos.y = -ruina.fundo * 0.5; }
+		const int nn = t < CORTE_IMP ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn)
+		{
+			cam.pos = soma(soma(ate, dir, 18.0), lado, -15.0); cam.pos.y = 2.0;
+			cam.olha = a.pos; cam.olha.rumo(no(ate, 2.0), 0.35 + 0.5 * u); cam.fov = 72; cam.k = 40;
+		}
+		else
+		{
+			cam.pos = soma(soma(ate, dir, 8.5), lado, 11.5); cam.pos.y = 2.8;
+			cam.olha = no(ate, 1.4); cam.fov = 54; cam.k = 60;
+		}
+		corta(troca); break;
+	}
+	case 6: // Destruição ambiental massiva (~metade da arena terrestre visível) + conclusão heroica
+	{
+		constexpr double HEROI = 1.95;
+		const V c = ate;
+		const double g = suave(lim(t / 0.75));
+		fera.a = 1.0 - lim(t / 0.45); fera.nasce = 1.0 - lim(t / 0.5);
+		if (t > 0.5) fera.visivel = false;
+
+		// Cratera massiva + rachaduras profundas de 78m + placas arrancadas = ~metade da arena visível!
+		ruina.corte = 10.0 + 24.0 * g;
+		ruina.regiao = 56.0;
+		ruina.fundo = 3.0 + 8.5 * g;
+		ruina.piso = 3.5 + 3.0 * g;
+		ruina.racha = 24.0 + 54.0 * lim(t / 1.1);
+		ruina.arranca = 1.35 * g;
+		ruina.ergue = 2.6 * (1.0 - suave(lim((t - 0.65) / 0.95)));
+		ruina.calor = 1.0; ruina.acende = 1.0;
+		ruina.queima = 18.0 + 24.0 * g; ruina.queimado = 1.0;
+		brasa.onde = c; brasa.forca = 1.0 - 0.35 * lim((t - 1.5) / 1.9);
+		if (!matou) assenta(suave(lim((t - 2.2) / 1.1))); // se o rival sobreviveu, o chão assenta no final; se morreu, fica destruído para a vitória!
+
+		escurece(0.9 - 0.35 * suave(lim((t - 1.2) / 2.0)));
+		a.aura = 0.65; v.pos = c; v.pos.y = std::fmin(0.0, 0.1 - ruina.fundura());
+		tremor(1.1 * (1.0 - lim(t / 1.8)) + 0.1);
+
+		if (t < 1.8 && (tick -= dt) <= 0)
+		{
+			tick = 0.28; const double an = ale(0, 6.2832), d = ale(10, 42);
+			const V p(c.x + std::cos(an) * d, 0, c.z + std::sin(an) * d);
+			explosao(no(p, 0.8), sorte(0.5) ? CARMESIM : BRASA, ale(4.5, 9.0));
+			detritos(p, p, CARMESIM, 1.8, 8);
+			if (vez++ % 2 == 0) tocar("tremor");
+		}
+		if (t < 2.2 && (tickR -= dt) <= 0)
+		{
+			tickR = 0.36; const double an = ale(0, 6.2832), d = ale(8, 34);
+			geiser(V(c.x + std::cos(an) * d, 0, c.z + std::sin(an) * d), ale(12, 26), 2.4, CARMESIM);
+			brasas(c, CARMESIM, 28, 42);
+		}
+		if (sorte(0.55)) poeira(V(c.x + ale(-26, 26), ale(0.5, 4.0), c.z + ale(-26, 26)), V(0, ale(2, 6), 0), "#4a2820", 4.2, 1.5, 1.4, 0.45);
+		if (t >= 2.2 && !foi) { foi = true; tocar("vento"); }
+
+		const int nn = t < HEROI ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn)
+		{
+			// Grande plano panorâmico revelando metade da arena despedaçada em brasa
+			const double s = suave(lim(t / HEROI));
+			cam.pos = soma(soma(c, dir, mix(26.0, 48.0, s)), lado, mix(22.0, 38.0, s));
+			cam.pos.y = mix(7.5, 24.0, s);
+			cam.olha = no(c, mix(4.0, 2.0, s)); cam.fov = 66; cam.k = 14;
+		}
+		else
+		{
+			// Corte heroico para Marcão firme na beira da destruição, pronto para a finalização
+			const double s = lim((t - HEROI) / (3.4 - HEROI));
+			cam.pos = soma(soma(a.pos, dir, 3.8 - 0.7 * s), lado, 1.15);
+			cam.pos.y = 0.95 + 0.2 * s;
+			cam.olha = no(a.pos, 1.25); cam.fov = 46 - 4 * s; cam.k = 10;
+		}
+		corta(troca); break;
+	}
+	default: break;
 	}
 }
 }

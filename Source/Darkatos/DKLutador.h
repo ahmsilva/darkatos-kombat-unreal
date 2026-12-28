@@ -124,8 +124,6 @@ private:
 	UPROPERTY() TObjectPtr<USkeletalMesh> OutroCorpo; // já carregado, para a troca não travar a imagem
 	UPROPERTY() TObjectPtr<USkeletalMesh> CorpoPortao6;
 	UPROPERTY() TObjectPtr<USkeletalMesh> CorpoPortao8;
-	UPROPERTY() TObjectPtr<USkeletalMesh> CorpoFera;
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOrelha2;
 	UPROPERTY() TMap<FString, TObjectPtr<UAnimSequence>> Anims;
 	TSharedPtr<dk::Corpo> Pontos;
 	FString Pasta;
@@ -140,7 +138,7 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
-	bool bForma = false; int32 PortaoVisto = 0; bool bFeraVista = false; float Altivo = 0.f; // bForma: está com o corpo do Soberano; PortaoVisto: 0=Base, 1=6º Portão, 2=8º Portão; bFeraVista: Fera Orelha; Altivo: quanto da pose imponente ele mostra, de 0 a 1
+	bool bForma = false; int32 PortaoVisto = 0; float Altivo = 0.f; // bForma: está com o corpo do Soberano; PortaoVisto: 0=Base, 1=6º Portão, 2=8º Portão; Altivo: quanto da pose imponente ele mostra, de 0 a 1
 	float FogoVisto = 0.f; // quanto faltava das chamas negras no quadro passado
 	float PoderOlho = 0.f, Sangue = 0.f; // dos olhos da transformação: 0 apagado, 1 aceso, mais que isso no clarão; Sangue: quanto já escorreu
 	FVector LugarOlho[2]; // direito e esquerdo, a partir do osso da cabeça, com o modelo em repouso
