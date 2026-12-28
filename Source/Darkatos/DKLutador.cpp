@@ -715,7 +715,13 @@ void ADKLutador::Pose(float DtLuta)
 		// arma devagar, solta de uma vez e demora a sair do impacto
 		const double Q = T < G.bate ? FMath::Pow(FMath::Max(T, 0.0) / FMath::Max(G.bate, 0.001), 1.5) * B : B + FMath::Pow(FMath::Min((T - G.bate) / FMath::Max(G.dur - G.bate, 0.001), 1.0), 1.25) * (Dur - B);
 		const bool bNovo = L->golpeNovo || !GolpeVisto; L->golpeNovo = bPerto; GolpeVisto = &G; // enquanto chega perto ainda não começou
-		const FString Nome = It != Dados->golpes.end() ? DK::Texto(Id) : FString(TEXT("investida")); const FDKSequencia* Sq = A.Golpe(Nome);
+		const FString Nome = It != Dados->golpes.end() ? DK::Texto(Id) : FString(TEXT("investida"));
+		if (const FDKGolpeCaptura* Cap = A.GolpeCap(Nome))
+		{
+			Poe(TEXT("golpe_") + Nome, Cap->Em(static_cast<float>(T), static_cast<float>(G.bate), static_cast<float>(G.dur)), FMath::Clamp(static_cast<float>(G.bate) * 0.18f, 0.014f, 0.028f), bNovo && !(bPerto && TChega > DtLuta * 1.5f)); Mira = 1.f;
+			break;
+		}
+		const FDKSequencia* Sq = A.Golpe(Nome);
 		if (!Sq) { if (bNovo) { AnimsFaltando++; UE_LOG(LogTemp, Error, TEXT("Falta o golpe %s em movimentos.json"), *Nome); } break; }
 		Poe(TEXT("golpe_") + Nome, Sq->Em(Q), FMath::Clamp(static_cast<float>(G.bate) * 0.2f, 0.018f, 0.032f), bNovo && !(bPerto && TChega > DtLuta * 1.5f)); Mira = 1.f;
 		break;
@@ -814,9 +820,9 @@ void ADKLutador::Pose(float DtLuta)
 	}
 	case Est::negras: { const bool bFogo = T > L->jogo.R.negrasPrep; FDKPose P = Seq(bFogo ? TEXT("olhos_fogo") : TEXT("olhos_carga"), bFogo ? T - L->jogo.R.negrasPrep : T); Treme(P, bFogo ? 1.4f : 0.6f); Mira = 0.6f; Poe(bFogo ? TEXT("negras1") : TEXT("negras0"), P, 0.04f); break; }
 	case Est::bola: if (L->cfg.chamas) { FDKPose P = Seq(TEXT("fenix"), T); Treme(P, 0.4f + 0.8f * FMath::Min(1.f, static_cast<float>(T) / 0.7f)); Poe(TEXT("fenix"), P, 0.05f); break; }
-	if (L->cfg.esfera) { FDKPose P = Seq(TEXT("esfera"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 1.25f)); Poe(TEXT("esfera"), Andando(P), 0.05f); break; }
+	if (L->cfg.esfera) { const FDKReacao* Ca = bAr ? A.Reacao(TEXT("Carga_Esfera_Ar")) : nullptr; FDKPose P = Ca ? Ca->Ciclo(static_cast<float>(T)) : Seq(TEXT("esfera"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 1.25f)); Poe(TEXT("esfera"), Andando(P), 0.05f); break; }
 	if (L->cfg.fogo) { FDKPose P = Seq(TEXT("bola_fogo"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 0.7f)); Mira = 0.85f; Poe(TEXT("bola_fogo"), P, 0.05f); break; }
-	{ FDKPose P = Seq(TEXT("bola_marcao"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 0.7f)); Poe(TEXT("bola_marcao"), P, 0.05f); break; }
+	{ const FDKReacao* Ca = bAr ? A.Reacao(TEXT("Carga_Esfera_Ar")) : nullptr; FDKPose P = Ca ? Ca->Ciclo(static_cast<float>(T)) : Seq(TEXT("bola_marcao"), T); Treme(P, 0.4f + 0.7f * FMath::Min(1.f, static_cast<float>(T) / 0.7f)); Poe(TEXT("bola_marcao"), P, 0.05f); break; }
 	case Est::metralha: { FDKPose P = Seq(TEXT("tiro"), 0.03f + TMao); if (!L->maoAlt) P = P.Espelho(); for (int32 l : { 0, PorLado }) if ((l == 0) != L->maoAlt) { P[BracoFrente + l] = 66.f; P[BracoAbre + l] = 26.f; P[Cotovelo + l] = 72.f; P[MaoTorce + l] = -20.f; P[MaoDobra + l] = 55.f; } P[QuadrilGira] *= 0.35f; P[TroncoGira] *= 0.7f; P[CabecaGira] = -(P[QuadrilGira] + P[TroncoGira]); Mira = 1.f; Poe(TEXT("metralha"), P, 0.02f); break; }
 	case Est::trovao:
 		Mira = 0.5f;
@@ -901,6 +907,7 @@ void ADKLutador::Pose(float DtLuta)
 		// inteiro ainda, salta de costas para os pés; machucado, levanta pelo joelho
 		const FDKReacao* R = L->derrotado() || L->vida > L->jogo.R.vida * 0.65 ? nullptr : A.Reacao(TEXT("Levanta")); TErgue = R ? static_cast<float>(T) - 0.3f : 9.f;
 		if (R && TErgue >= 0.f) { bNoChao = !bAr; X.Mostra(TEXT("ergue"), Ergue(*R), 0.05f); break; }
+		if (L->derrotado() && T >= 0.45) if (const FDKReacao* D = A.Reacao(TEXT("Caido_Derrotado"))) { bNoChao = false; X.Mostra(TEXT("caido_ko"), D->Ciclo(static_cast<float>(T) - 0.45f), 0.14f); break; }
 		const bool bFica = L->derrotado() || T < 0.35; FDKPose P = Seq(bFica ? TEXT("caido") : TEXT("levanta"), T); bNoChao = !bAr && !bFica; if (L->derrotado()) P[TroncoFrente] += FMath::Sin(Relogio * 1.6f) * 1.2f; X.Mostra(bFica ? TEXT("caido") : TEXT("levanta"), P, bFica ? 0.03f : 0.04f); break;
 	}
 	case Est::preso: // pendurado ou esfregado; quem o põe na mão do outro, com peso, é Pegar

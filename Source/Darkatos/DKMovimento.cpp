@@ -61,6 +61,38 @@ FDKPose FDKReacao::Em(float T) const
 	const float u = x - i; S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); return S;
 }
 
+FDKPose FDKReacao::Ciclo(float T) const
+{
+	const int32 N = Quadros.Num(); if (N < 2) return N ? Quadros[0] : FDKPose();
+	const float Fim = static_cast<float>(N - 1), x = FMath::Fmod(FMath::Fmod(T * 30.f, Fim) + Fim, Fim);
+	const int32 i = FMath::Clamp(FMath::FloorToInt32(x), 0, N - 2);
+	const float u = x - i; FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); return S;
+}
+
+FDKPose FDKGolpeCaptura::Em(float T, float Bate, float DurGolpe) const
+{
+	const int32 N = Quadros.Num(); if (!N) return FDKPose(); if (N == 1) return Quadros[0];
+	const float B = FMath::Max(Bate, 0.01f), D = FMath::Max(DurGolpe, B + 0.02f);
+	float tCap = 0.f;
+	if (T <= B) tCap = FMath::Pow(FMath::Clamp(T / B, 0.f, 1.f), 1.15f) * Impacto;
+	else tCap = Impacto + FMath::Clamp((T - B) / (D - B), 0.f, 1.f) * FMath::Max(0.01f, Dur - Impacto);
+	const float x = FMath::Clamp(tCap * 30.f, 0.f, static_cast<float>(N - 1));
+	const int32 i = FMath::Min(FMath::FloorToInt32(x), N - 2);
+	const float u = x - i; FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); S.Limita(); return S;
+}
+
+const FDKGolpeCaptura* FDKAcervo::GolpeCap(const FString& Id) const
+{
+	if (const FDKGolpeCaptura* G = GolpesCap.Find(Id)) return G;
+	if (Id.EndsWith(TEXT("_m"))) if (const FDKGolpeCaptura* Base = GolpesCap.Find(Id.LeftChop(2)))
+	{
+		FDKGolpeCaptura Esp; Esp.Impacto = Base->Impacto; Esp.Dur = Base->Dur; Esp.Quadros.Reserve(Base->Quadros.Num());
+		for (const FDKPose& P : Base->Quadros) Esp.Quadros.Add(P.Espelho());
+		return &GolpesCap.Add(Id, MoveTemp(Esp));
+	}
+	return nullptr;
+}
+
 const FDKAcervo& FDKAcervo::Pegar() { static FDKAcervo A; static bool bLido = false; if (!bLido) { bLido = true; A.Ler(); } return A; }
 
 const FDKPose& FDKAcervo::Pose(const FString& Nome) const
@@ -189,6 +221,30 @@ void FDKAcervo::Ler()
 	{
 		TArray<FString>& L = QuaisDores.Add(FString(Par.Key));
 		for (const TSharedPtr<FJsonValue>& N : Par.Value->AsArray()) { if (Reacoes.Contains(N->AsString())) L.Add(N->AsString()); else { Faltando++; UE_LOG(LogTemp, Error, TEXT("Falta a captura %s em reacoes.json"), *N->AsString()); } }
+	}
+	// golpes capturados a 30 fps (opcional: se ausente, cai no movimentos.json)
+	GolpesCap.Reserve(64);
+	if (const TSharedPtr<FJsonObject> Gc = Json(TEXT("capturas_golpes.json"))) if (const TSharedPtr<FJsonObject>* Lista; Gc->TryGetObjectField(TEXT("golpes"), Lista))
+	{
+		for (const auto& Par : (*Lista)->Values)
+		{
+			const TSharedPtr<FJsonObject> O = Par.Value->AsObject(); if (!O) continue;
+			FDKGolpeCaptura G; double D = 0.5, Imp = 0.25, FioV = 0.0, DuasV = 0.0;
+			O->TryGetNumberField(TEXT("dur"), D); O->TryGetNumberField(TEXT("impacto"), Imp);
+			O->TryGetNumberField(TEXT("fio"), FioV); O->TryGetNumberField(TEXT("duas"), DuasV);
+			float Md0 = 0.f, Md1 = 0.f;
+			if (const TArray<TSharedPtr<FJsonValue>>* Md; O->TryGetArrayField(TEXT("md"), Md) && Md->Num() >= 2) { Md0 = (*Md)[0]->AsNumber(); Md1 = (*Md)[1]->AsNumber(); }
+			G.Dur = static_cast<float>(D); G.Impacto = static_cast<float>(Imp);
+			for (const TSharedPtr<FJsonValue>& Q : O->GetArrayField(TEXT("quadros")))
+			{
+				const TArray<TSharedPtr<FJsonValue>>& V = Q->AsArray(); if (V.Num() < 47) { Faltando++; break; } FDKPose P;
+				for (int32 i = 0; i < 13; i++) P[QuadrilX + i] = V[i]->AsNumber();
+				for (int32 l = 0; l < 2; l++) for (int32 i = 0; i < 17; i++) P[LugarInteiro[i] + l * PorLado] = V[13 + l * 17 + i]->AsNumber();
+				P[Fio] = static_cast<float>(FioV); P[Duas] = static_cast<float>(DuasV); P[MaoTorce] = Md0; P[MaoDobra] = Md1;
+				G.Quadros.Add(P);
+			}
+			if (G.Quadros.Num()) GolpesCap.Add(FString(Par.Key), MoveTemp(G));
+		}
 	}
 }
 
@@ -366,7 +422,9 @@ void FDKMovimento::Andar(float Dt)
 
 FDKPose FDKMovimento::Descanso(float K) const
 {
-	const FDKPose& G = Minha(TEXT("guarda")); const FDKPose& R = Minha(TEXT("repouso")); FDKPose P = G; P.Rumo(R, K);
+	FDKPose G = Minha(TEXT("guarda"));
+	if (Quem == TEXT("marcao") || Quem == TEXT("lee")) if (const FDKReacao* Gl = FDKAcervo::Pegar().Reacao(TEXT("Guarda_Luta"))) G = Gl->Ciclo(Tempo);
+	const FDKPose& R = Minha(TEXT("repouso")); FDKPose P = G; P.Rumo(R, K);
 	if (!CruzaBracos()) return P;
 	// o esquerdo entra primeiro, junto ao peito, e o direito fecha por cima: fechando juntos, uma luva atravessa a outra
 	const float Vai[2] = { FMath::SmoothStep(0.3f, 1.f, K), FMath::SmoothStep(0.f, 0.65f, K) }, Volteia = FMath::Square(FMath::Sin(PI * FMath::Clamp(K, 0.f, 1.f)));

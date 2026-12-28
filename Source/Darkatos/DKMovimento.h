@@ -20,6 +20,16 @@ struct FDKReacao
 {
 	TArray<FDKPose> Quadros;
 	FDKPose Em(float T) const;
+	/** repete em ciclo suave (para guardas, cargas aéreas e caído derrotado) */
+	FDKPose Ciclo(float T) const;
+};
+
+/** golpe capturado a 30 quadros por segundo (capturas_golpes.json): remapeia o instante de impacto para o tempo real do golpe */
+struct FDKGolpeCaptura
+{
+	TArray<FDKPose> Quadros;
+	float Impacto = 0.25f, Dur = 0.5f;
+	FDKPose Em(float T, float Bate, float DurGolpe) const;
 };
 
 /** o que está no disco, lido uma vez */
@@ -30,6 +40,8 @@ struct FDKAcervo
 	bool Tem(const FString& Nome) const { return Poses.Contains(Nome); }
 	const FDKSequencia* Seq(const FString& Nome) const { return Seqs.Find(Nome); }
 	const FDKSequencia* Golpe(const FString& Id) const { return Golpes.Find(Id); }
+	/** golpe em captura 30 fps (também resolve sufixo _m espelhado); devolve nullptr se o golpe usa keyframes */
+	const FDKGolpeCaptura* GolpeCap(const FString& Id) const;
 	/** as capturas de reacoes.json, e quais servem para cada dor (dor_rosto, dor_cabeca, dor_corpo, dor_perna, costas) */
 	const FDKReacao* Reacao(const FString& Nome) const { return Reacoes.Find(Nome); }
 	const TArray<FString>* Dores(const FString& Dor) const { return QuaisDores.Find(Dor); }
@@ -40,7 +52,7 @@ struct FDKAcervo
 	int32 Faltando = 0;
 private:
 	struct FPassada { float Avanca = 300.f; TArray<FDKPose> Quadros; };
-	mutable TMap<FString, FDKPose> Poses; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8]; TMap<FString, FDKReacao> Reacoes; TMap<FString, TArray<FString>> QuaisDores;
+	mutable TMap<FString, FDKPose> Poses; mutable TMap<FString, FDKGolpeCaptura> GolpesCap; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8]; TMap<FString, FDKReacao> Reacoes; TMap<FString, TArray<FString>> QuaisDores;
 	void Ler();
 };
 
