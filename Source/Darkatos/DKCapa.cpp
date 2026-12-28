@@ -87,7 +87,7 @@ UDKCapa::~UDKCapa() = default;
 
 void UDKCapa::Vestir(int32 Qual)
 {
-	if (Molda != Qual) { Molda = Qual; ClearAllMeshSections(); } // cada capa tem o seu número de pontos
+	if (Molda != Qual) { Molda = Qual; ClearAllMeshSections(); MatDano.Reset(); } // cada capa tem o seu número de pontos e material
 	if (!Mario()) Manto.Reset(); else if (!Manto) Manto = MakeShared<FDKManto>();
 	Reiniciar();
 }

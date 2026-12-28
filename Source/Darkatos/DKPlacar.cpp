@@ -9,6 +9,7 @@
 #include "DKPonte.h"
 #include "DKTelas.h"
 #include "Regras/Cena.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace
 {
@@ -66,8 +67,41 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Retrato(Q.cfg.sombra.empty() ? DK::Texto(Q.cfg.id) : TEXT("darkatos_") + DK::Texto(Q.cfg.modelo))) P.Foto(F, Xr + 3, 27.5f, 72, 72, FBox2f(FVector2f(0.1f, 0), FVector2f(0.9f, 1)));
 	P.Volta();
 	FDKLetra N = Letra(EDKFonte::Oswald, 20, Branco, 5, bD); N.Espaco = 30; P.Texto((L.op.dois ? FString::Printf(TEXT("J%d "), i + 1) : FString()) + DK::Maiusculas(DK::Texto(Q.cfg.nome)), bD ? Fora - 88 : Fora + 88, 28, N);
-	const bool bBaixa = Q.vida < 300; const FCheio Vida[2] = { { float(Q.vidaFantasma / R.vida), "#ff3b3b", "#ff3b3b" }, { float(Q.vida / R.vida), bBaixa ? "#ffb04a" : "#a7f35a", bBaixa ? "#f0561d" : "#4fc02c" } };
+	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: Verde (1500..1000) -> Amarela (1000..500) -> Vermelha (500..0) -> Preta */
+	const float Pct = FMath::Clamp(float(Q.vida / R.vida), 0.f, 1.f), Ghost = FMath::Clamp(float(Q.vidaFantasma / R.vida), Pct, 1.f);
+	constexpr float T1 = 1.f / 3.f, T2 = 2.f / 3.f;
+	FCheio Vida[3];
+	if (Pct > T2)
+	{
+		Vida[0] = { 1.f, "#fff078", "#f2a80d" };
+		Vida[1] = { FMath::Clamp((Ghost - T2) * 3.f, 0.f, 1.f), "#ff7b66", "#e82c2c" };
+		Vida[2] = { FMath::Clamp((Pct - T2) * 3.f, 0.f, 1.f), "#a7f35a", "#38b824" };
+	}
+	else if (Pct > T1)
+	{
+		Vida[0] = { 1.f, "#ff7359", "#d91c14" };
+		Vida[1] = { FMath::Clamp((Ghost - T1) * 3.f, 0.f, 1.f), "#ff7b66", "#e82c2c" };
+		Vida[2] = { FMath::Clamp((Pct - T1) * 3.f, 0.f, 1.f), "#fff078", "#f2a80d" };
+	}
+	else
+	{
+		Vida[0] = { 1.f, "#09080f", "#09080f" };
+		Vida[1] = { FMath::Clamp(Ghost * 3.f, 0.f, 1.f), "#ffb596", "#ff6640" };
+		Vida[2] = { FMath::Clamp(Pct * 3.f, 0.f, 1.f), "#ff7359", "#d91c14" };
+	}
 	Barra(P, X(88, Col), 42, Col, 25, 3, -24, Tinta, Vida, bD);
+	/* 2 indicadores discretos de vidas extras (Amarela + Verde) estilo Budokai */
+	P.Inclina(-24, 29.5f);
+	for (int32 k = 0; k < 2; k++)
+	{
+		const bool bViva = k == 0 ? Pct > T1 : Pct > T2;
+		const float Xp = X(88 + Col - 34 + k * 18, 13), Yp = 24.f;
+		const FDKCor CorPip = k == 0 ? FDKCor("#ffd83d") : FDKCor("#6ef046");
+		if (bViva) P.Brilho(Xp, Yp, 13, 11, 1, 6, CorPip);
+		P.Ret(Xp, Yp, 13, 11, Tinta);
+		P.Ret(Xp + 2, Yp + 2, 9, 7, bViva ? CorPip : FDKCor("#181626"));
+	}
+	P.Volta();
 	/* ki ou concentração, em cinco partes; cheio, a borda acende */
 	const float Wk = Col * 0.72f, Xk = X(88, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 78.5f); P.Brilho(Xk, 71, Wk, 15, 3, 12, Q.cfg.usaKi ? "#6fd8ff" : "#e4ecff"); P.Volta(); }
 	const FCheio Ki[1] = { { float(Q.ki / R.ki), Q.cfg.usaKi ? "#8fe4ff" : "#ffffff", Q.cfg.usaKi ? "#1fa3f5" : "#93a9cc" } }; Barra(P, Xk, 71, Wk, 15, 3, -24, bCheio ? Branco : Tinta, Ki, bD);
