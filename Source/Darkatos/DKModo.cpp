@@ -217,7 +217,7 @@ void ADKModo::Dividir(bool bSim)
 
 void ADKModo::Tick(float Dt)
 {
-	Super::Tick(Dt); DKJanela::Acertar();
+	Super::Tick(Dt); DKJanela::Acertar(); DKQualidade::Conferir();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController(); UGameViewportClient* V = GetWorld()->GetGameViewport(); if (!Luta || !PC || !Telas) return;
 	const float Real = FApp::GetDeltaTime(); if (Real > 0.f) Quadros += (1.f / Real - Quadros) * 0.05f;
 	if (!bPronto)

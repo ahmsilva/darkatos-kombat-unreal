@@ -69,21 +69,21 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Retrato(Q.cfg.sombra.empty() ? DK::Texto(Q.cfg.id) : TEXT("darkatos_") + DK::Texto(Q.cfg.modelo))) P.Foto(F, Xr, 29, 86, 86, FBox2f(FVector2f(0.1f, 0), FVector2f(0.9f, 1)));
 	P.Ret(Xr, 111, 86, 4, Dele); P.Volta();
 	FDKLetra N = Letra(EDKFonte::Teko, 25, Osso, 4, bD); N.Espaco = 30; DKVisual::Dito(P, (L.op.dois ? FString::Printf(TEXT("J%d "), i + 1) : FString()) + DK::Maiusculas(DK::Texto(Q.cfg.nome)), bD ? Fora - 118 : Fora + 118, 35, N);
-	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: Ouro (1500..1000) -> Cobre (1000..500) -> Carmesim (500..0) -> Preta */
+	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: verde (1500..1000) -> laranja (1000..500) -> vermelho (500..0) -> Preta */
 	const float Pct = FMath::Clamp(float(Q.vida / R.vida), 0.f, 1.f), Ghost = FMath::Clamp(float(Q.vidaFantasma / R.vida), Pct, 1.f);
 	constexpr float T1 = 1.f / 3.f, T2 = 2.f / 3.f;
 	FCheio Vida[3];
 	if (Pct > T2)
 	{
-		Vida[0] = { 1.f, "#f79a4a", "#b9501a" };
+		Vida[0] = { 1.f, "#ffa62e", "#e06a00" };
 		Vida[1] = { FMath::Clamp((Ghost - T2) * 3.f, 0.f, 1.f), "#fffaf0", "#d9c7a8" };
-		Vida[2] = { FMath::Clamp((Pct - T2) * 3.f, 0.f, 1.f), "#ffe3a0", "#dba23c" };
+		Vida[2] = { FMath::Clamp((Pct - T2) * 3.f, 0.f, 1.f), "#7be356", "#1f9430" };
 	}
 	else if (Pct > T1)
 	{
 		Vida[0] = { 1.f, "#ff4a4a", "#a80c1e" };
 		Vida[1] = { FMath::Clamp((Ghost - T1) * 3.f, 0.f, 1.f), "#fffaf0", "#d9c7a8" };
-		Vida[2] = { FMath::Clamp((Pct - T1) * 3.f, 0.f, 1.f), "#f79a4a", "#b9501a" };
+		Vida[2] = { FMath::Clamp((Pct - T1) * 3.f, 0.f, 1.f), "#ffa62e", "#e06a00" };
 	}
 	else
 	{
@@ -92,18 +92,6 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 		Vida[2] = { FMath::Clamp(Pct * 3.f, 0.f, 1.f), "#ff4a4a", "#a80c1e" };
 	}
 	Barra(P, X(104, Col), 51, Col, 30, 3, -24, Tinta, Vida, bD);
-	/* 2 indicadores discretos de vidas extras (Cobre + Ouro) estilo Budokai */
-	P.Inclina(-24, 39.5f);
-	for (int32 k = 0; k < 2; k++)
-	{
-		const bool bViva = k == 0 ? Pct > T1 : Pct > T2;
-		const float Xp = X(104 + Col - 50 + k * 24, 20), Yp = 35.f;
-		const FDKCor CorPip = k == 0 ? FDKCor("#f08a3a") : FDKCor("#ffd98a");
-		if (bViva) P.Brilho(Xp, Yp, 20, 9, 1, 6, CorPip.Com(0.7f));
-		P.Ret(Xp, Yp, 20, 9, Tinta);
-		P.Ret(Xp + 2, Yp + 2, 16, 5, bViva ? CorPip : Vazio);
-	}
-	P.Volta();
 	/* ki ou concentração, em cinco partes; cheio, a borda acende */
 	const float Wk = Col * 0.72f, Xk = X(110, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 93); P.Brilho(Xk, 86, Wk, 14, 3, 12, Osso); P.Volta(); }
 	const FCheio Ki[1] = { { float(Q.ki / R.ki), "#ffffff", Q.cfg.usaKi ? "#a9b0ba" : "#b5a08c" } }; Barra(P, Xk, 86, Wk, 14, 2, -24, bCheio ? Branco : Tinta, Ki, bD);
