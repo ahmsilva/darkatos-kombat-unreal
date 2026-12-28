@@ -157,6 +157,8 @@ private:
 	void Dados(const FLasca& D, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, int32 i);
 	void AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt);
 	void Clareia(float Dt);
+	void PoeiraNoAr(TArray<FDKPeca>& L) const;
+	V3 Deriva = V3::ZeroVector; // quanto o vento já levou a poeira solta no ar
 	void AndaRaiao(FFio& X, float Dt, TArray<FDKFio>& Saem);
 	struct FQueda { V3 P; FLinearColor Cor; float G; }; // onde um raio bateu neste quadro e com que força
 	void Queimar(const FQueda& Q);

@@ -6,6 +6,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "DKEfeitos.h"
 #include "DKEntrada.h"
+#include "DKJanela.h"
 #include "DKLutador.h"
 #include "DKMedir.h"
 #include "DKPalco.h"
@@ -34,6 +35,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "UnrealEngine.h"
 
 namespace
 {
@@ -102,7 +104,7 @@ void ADKModo::StartPlay()
 		EngineUtils::FindOrLoadAssetsByPath(Pasta, Achados, EngineUtils::ATL_Regular);
 		for (UObject* O : Achados) Guardados.Add(O);
 	}
-	DKQualidade::Iniciar();
+	AcertarTela(); DKQualidade::Iniciar();
 	Arena = GetWorld()->SpawnActor<ADKArena>();
 	Som = NewObject<UDKSom>(this); Som->Preparar(this);
 	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>(); Efeitos->Arena = Arena;
@@ -170,9 +172,19 @@ void ADKModo::MudarNivel(const FString& Qual) { if (DK::Dados()->nivel(DK::Simpl
 
 void ADKModo::Preparar(EDepois Entao) { bPronto = false; TempoPreparo = Quieto = 0.f; MaisFaltam = 0; Depois = Entao; if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->bDisableWorldRendering = false; }
 void ADKModo::MudarQualidade(int32 Nivel) { DKQualidade::Usar(Nivel, !FDKAjustes::Teste()); Preparar(EDepois::Continua); }
+/** na tela cheia o jogo desenha sempre no tamanho do monitor. O tamanho guardado pode ser o da janela (TelaCheia), e com ele a imagem abria em 1080p esticada num monitor 2K */
+void ADKModo::AcertarTela()
+{
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); FString Pedido; const TCHAR* Linha = FCommandLine::Get();
+	if (!G || GIsEditor || FDKAjustes::Teste() || GSystemResolution.WindowMode == EWindowMode::Windowed || FParse::Value(Linha, TEXT("ResX="), Pedido) || FParse::Value(Linha, TEXT("Res="), Pedido)) return; // quem pediu um tamanho fica com ele
+	const FIntPoint T = G->GetDesktopResolution(); if (T.X <= 0 || T.Y <= 0) return;
+	const bool bCerto = GSystemResolution.ResX == T.X && GSystemResolution.ResY == T.Y; G->SetFullscreenMode(EWindowMode::WindowedFullscreen); G->SetScreenResolution(T); if (!bCerto) G->ApplyResolutionSettings(false); G->SaveSettings();
+	UE_LOG(LogTemp, Display, TEXT("TELA: %d x %d, o tamanho do monitor"), T.X, T.Y);
+}
+
 void ADKModo::TelaCheia()
 {
-	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); if (!G || FDKAjustes::Teste()) return; const bool bJanela = G->GetFullscreenMode() != EWindowMode::Windowed; const FIntPoint T = G->GetDesktopResolution();
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); if (!G || FDKAjustes::Teste()) return; const bool bJanela = GSystemResolution.WindowMode != EWindowMode::Windowed; /* o modo de verdade: o guardado nao sabe do -windowed nem do Alt+Enter */ const FIntPoint T = G->GetDesktopResolution();
 	G->SetFullscreenMode(bJanela ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen); G->SetScreenResolution(bJanela ? FIntPoint(T.X * 3 / 4, T.Y * 3 / 4) : T); G->ApplyResolutionSettings(false); G->SaveSettings();
 }
 
@@ -205,7 +217,7 @@ void ADKModo::Dividir(bool bSim)
 
 void ADKModo::Tick(float Dt)
 {
-	Super::Tick(Dt);
+	Super::Tick(Dt); DKJanela::Acertar();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController(); UGameViewportClient* V = GetWorld()->GetGameViewport(); if (!Luta || !PC || !Telas) return;
 	const float Real = FApp::GetDeltaTime(); if (Real > 0.f) Quadros += (1.f / Real - Quadros) * 0.05f;
 	if (!bPronto)
@@ -223,6 +235,35 @@ void ADKModo::Tick(float Dt)
 	else { if (bLutando && !bPausado) LerComandos(); Lutar(bPausado || !bPronto ? 0.f : FMath::Min(Dt, 0.1f), Real); if (Luta->fase == dk::Fase::fim && !Telas->bFim) { if (Luta->treino && !FDKAjustes::Teste()) { Comecar(); Luta->provar(dk::Prova::volta, 0); } else Telas->Encerrar(); } } // no Treino, depois do Ultimate a luta recomeça sozinha
 	if (const float V2 = Luta->treino && !Telas->NoMenu() ? static_cast<float>(Luta->op.vel) : 1.f; V2 != UGameplayStatics::GetGlobalTimeDilation(this)) UGameplayStatics::SetGlobalTimeDilation(this, V2); // câmera lenta do Treino
 	Entrada->Fechar();
+}
+
+/** a lente de cinema: o foco segue quem luta e o fundo borra. Na luta quase nada, porque o rival tem de ficar nítido; nos closes e nas cenas, como numa lente de retrato */
+void ADKModo::Focar(FDKCamera& C, UCameraComponent& Olho, float Real, bool bEspaco)
+{
+	const FVector Frente = C.Giro.Vector(); const double Meia = FMath::Tan(FMath::DegreesToRadians(C.Abertura * 0.5)); const dk::Cena* Q = Luta->cena.get(); const bool bPerto = Q || C.Abertura < 34.f;
+	double Alvo = 0, Quer = 0, Outro = 0, Torto = 1e9; // Torto: quem está mais no meio da imagem é o assunto
+	if (!bEspaco && !(Q && Q->espaco != dk::Espaco::nenhum))
+	{
+		ADKLutador* const Corpos[2] = { Jogador, Rival }; double Z[2] = { 0, 0 };
+		for (int32 k = 0; k < 2; k++)
+		{
+			if (Q && !Q->visivel[k]) continue;
+			const FVector D = Corpos[k]->Olho(0) - C.Lugar; const double Fundo = FVector::DotProduct(D, Frente), Fora = (D - Frente * Fundo).Size() / FMath::Max(Fundo, 1.0); if (Fundo < 15.0 || Fora > Meia * 1.6 + (bPerto ? 0.0 : 0.6)) continue;
+			Z[k] = Fundo; if (Fora < Torto) { Torto = Fora; Alvo = Fundo; Outro = Z[1 - k]; } else Outro = Fundo;
+		}
+		if (bPerto) { if (Alvo <= 0 && Q) Alvo = FVector::DotProduct(DK::Lugar(Q->cam.olha) - C.Lugar, Frente); Quer = C.Abertura < 34.f ? 0.0065 : 0.0045; if (Alvo > 0 && Outro > 0) Quer = FMath::Min(Quer, 0.0030 / FMath::Max(FMath::Abs(Outro - Alvo) / Outro, 0.05)); }
+		else if (Alvo > 0)
+		{
+			const double Perto = Outro > 0 ? FMath::Min(Alvo, Outro) : Alvo, Longe = Outro > 0 ? FMath::Max(Alvo, Outro) : Alvo; Alvo = 4.0 / (1.0 / Perto + 3.0 / Longe); // o foco fica mais para o lado de quem está longe, que é menor na tela
+			Quer = FMath::Min(0.0022, 0.0003 / FMath::Max((Longe - Alvo) / Longe, 0.02));
+		}
+	}
+	FPostProcessSettings& S = Olho.PostProcessSettings; const bool bTem = Alvo > 20.0 && Quer > 0.0;
+	if (bTem) { const double K = C.bCortou || C.Foco <= 0 ? 1.0 : 1.0 - FMath::Exp(-FMath::Min(Real, 0.1f) * 9.0); C.Foco = FMath::Exp(FMath::Lerp(FMath::Loge(FMath::Max(C.Foco, Alvo * 0.02)), FMath::Loge(Alvo), K)); C.Borrao = FMath::Lerp(C.Borrao, Quer, C.bCortou ? 1.0 : 1.0 - FMath::Exp(-FMath::Min(Real, 0.1f) * 5.0)); } else C.Foco = C.Borrao = 0;
+	S.bOverride_DepthOfFieldFocalDistance = true; S.DepthOfFieldFocalDistance = static_cast<float>(C.Foco); if (!bTem) return; // zero desliga o foco
+	constexpr double Sensor = 3.6, Aperta = 1.33; const double F = FMath::Min(0.5 * Sensor * Aperta / Meia, C.Foco * 0.6); // sensor de cinema de 36 mm, lente anamórfica: o desfoque sai oval, mais alto que largo. F = distância focal, em cm
+	S.bOverride_DepthOfFieldSensorWidth = S.bOverride_DepthOfFieldSqueezeFactor = S.bOverride_DepthOfFieldFstop = S.bOverride_DepthOfFieldBladeCount = true; S.DepthOfFieldSensorWidth = static_cast<float>(Sensor * 10); S.DepthOfFieldSqueezeFactor = static_cast<float>(Aperta); S.DepthOfFieldBladeCount = 9;
+	S.DepthOfFieldFstop = static_cast<float>(FMath::Clamp(0.5 * F * F / ((C.Foco - F) * Sensor * Aperta * FMath::Max(C.Borrao, 1e-5)), 0.3, 4000.0)); // a abertura que dá esse borrão no fundo, pela conta do motor (DiaphragmDOFUtils.cpp)
 }
 
 /** um quadro da luta; Dt zero só mostra o que está parado */
@@ -252,6 +293,7 @@ void ADKModo::Lutar(float Dt, float Real)
 		FDKCamera& C = *Cams[i]; if (i) C.TTremor = Cams[0]->TTremor - Dt; C.Atualizar(*Luta, i, Dt, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, bDividida); UCameraComponent* Olho = Olhos[i]->GetCameraComponent();
 		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Olho->PostProcessSettings.bOverride_MotionBlurMax = Luta->cena != nullptr || Ascende || bPlaneta; Olho->PostProcessSettings.MotionBlurMax = 0.f; // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
 		APlayerController* PC = UGameplayStatics::GetPlayerController(this, i); if (C.bCortou && PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+		Focar(C, *Olho, Real, bPlaneta || (Ascende && Ascende->naOrbita()));
 		Vistas[i] = { C.Lugar, DK::Lugar(Luta->fase == dk::Fase::ko && Luta->vencedor ? Luta->vencedor->alvo->pos : Luta->l[i]->pos) };
 	}
 	const float DtFx = Antes > 0 ? Dt * 0.3f : DtLuta; const FDKCamera& C0 = *Cams[0]; Visao->Olhar(*Luta, C0.Lugar, C0.Giro.Vector(), C0.Abertura, C0.bCortou);
@@ -273,6 +315,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
 	Pedras->Mostrar(*Luta, DtFx, *Visao); if (!bPronto) Pedras->Aquecer(C0.Lugar, C0.Giro.Vector());
 	if (Arvores) Arvores->Mostrar(*Luta, DtFx, *Visao);
-	Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N), *Visao); Som->Reger(*this); Som->Tick(Real);
+	bool bChuva = Luta->cena && Luta->cena->qual == dk::Cena::tempestade; for (const dk::Lutador* Q : Luta->l) bChuva |= !Q->cfg.transforma.empty() && !Q->cfg.soberano && !Q->cfg.portoes && (Q->estado == dk::Est::transformando || Q->transformado()); // só a tempestade do Boris molha
+	Arena->Molhar(bChuva, FMath::Min(Dt, 0.1f)); Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N), *Visao); Som->Reger(*this); Som->Tick(Real);
 	if (Telas) Telas->Placar.Passo(*this, bPausado ? 0.f : Dt);
 }

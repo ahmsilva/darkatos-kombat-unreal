@@ -24,9 +24,21 @@
 
 namespace
 {
-	constexpr float ForcaSol = 2.6f, ForcaCeu = 1.25f, ForcaRaiosSol = 0.35f;
-	FVector RumoSol() { return FVector(-45, -35, -60); } // para onde vai a luz do sol da arena
+	constexpr float ForcaSol = 4.4f, ForcaCeu = 1.6f, ForcaRaiosSol = 0.30f; // o sol baixo pega o chão de raspão, então é mais forte do que seria a pino. Mudou aqui, mude também os dois números de corSol e corCeu em Ferramentas/materiais/filme.hlsl
+	constexpr float ForcaSolFora = 2.9f, CeuFora = 1.13f, CeuFim = 0.72f; // no espaço e no planeta destruído: a luz de antes do sol baixo
+	constexpr double AlturaSol = 21.0; // graus acima do horizonte. É o único número a mudar: a cor do sol, o azul do céu, o horizonte e o brilho do mar saem dele
+	FVector DoSol() { const FVector2D R = FVector2D(45, 35).GetSafeNormal(); const double A = FMath::DegreesToRadians(AlturaSol); return FVector(R.X * FMath::Cos(A), R.Y * FMath::Cos(A), FMath::Sin(A)); } // de onde ele vem
+	FVector RumoSol(bool bFora) { return bFora ? FVector(-45, -35, -60) : -DoSol(); } // para onde vai a luz
+	/** a cor do sol depois de atravessar o ar, a poeira e o ozônio: a mesma conta de Ferramentas/materiais/ceu.hlsl */
+	FLinearColor CorDoSol()
+	{
+		const double M = FMath::Sin(FMath::DegreesToRadians(AlturaSol)); auto Coluna = [M](double H) { const double C = FMath::Sqrt(UE_DOUBLE_HALF_PI * 6360.0 / H); return H * C / ((C - 1) * M + 1); };
+		const double Ar = Coluna(8.0), Po = Coluna(1.2) * 0.0071, Oz = 15.0 / FMath::Sqrt(M * M + 0.012); FLinearColor C(FMath::Exp(-(Ar * 0.005802 + Po + Oz * 0.00065)), FMath::Exp(-(Ar * 0.013558 + Po + Oz * 0.001881)), FMath::Exp(-(Ar * 0.0331 + Po + Oz * 0.000085)));
+		return FLinearColor(1.f, C.G / C.R, C.B / C.R);
+	}
 	FLinearColor Hex(const char* H) { return DK::Cor(H); }
+	const char* const CorNevoa = "#bcbdb9"; // o ar de longe, na cor do horizonte do céu novo
+	FLinearColor SolNaNevoa() { return Hex("#ffd9a4") * 0.55f; }
 	constexpr float DensNevoa = 0.046f, AlcanceNevoa = 12000.f, Clarao = 0.9f, LimiarClarao = 1.05f; const FVector LugarBruma(0, 0, 1000), TamBruma(280, 280, 32); // de dia; o planeta destruído troca todos em ADKArena::Fim
 	const char* const CorDoChao = "#8a8468"; // a luz que volta do chão
 }
@@ -46,45 +58,44 @@ ADKArena::ADKArena()
 #if WITH_EDITORONLY_DATA
 	ReflexoMar->bShowPreviewPlane = false;
 #endif
-	ReflexoMar->NormalDistortionStrength = 0.08f; ReflexoMar->PrefilterRoughness = 0.015f;
-	ReflexoMar->DistanceFromPlaneFadeoutStart = 2000.f; ReflexoMar->DistanceFromPlaneFadeoutEnd = 60000.f; ReflexoMar->ScreenPercentage = 60;
+	ReflexoMar->NormalDistortionStrength = 0.20f; ReflexoMar->PrefilterRoughness = 0.02f; // o reflexo quebra e estica com as ondas
+	ReflexoMar->DistanceFromPlaneFadeoutStart = 2000.f; ReflexoMar->DistanceFromPlaneFadeoutEnd = 60000.f; ReflexoMar->ScreenPercentage = 70;
 	Capim = CreateDefaultSubobject<UInstancedStaticMeshComponent>("Capim"); Capim->SetupAttachment(RootComponent); Capim->SetCollisionEnabled(ECollisionEnabled::NoCollision); Capim->SetCastShadow(false); Capim->SetReceivesDecals(false); Capim->bAffectDistanceFieldLighting = false; Capim->bAffectDynamicIndirectLighting = false;
 
 	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable);
-	Sol->SetRelativeRotation(RumoSol().Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(Hex("#fff1d0"));
-	Sol->LightSourceAngle = 2.4f; // sombras suaves e naturais que amaciam com a distância
-	Sol->ContactShadowLength = 12.f; Sol->ContactShadowLengthInWS = true; Sol->ContactShadowCastingIntensity = 0.5f; Sol->ContactShadowNonCastingIntensity = 0.35f; // contato fino sob pés e pedras; o segundo número é do capim, que não projeta sombra comum
+	Sol->SetRelativeRotation(RumoSol(false).Rotation()); Sol->SetIntensity(ForcaSol); Sol->SetLightColor(CorDoSol());
+	Sol->LightSourceAngle = 1.8f; // o sol baixo faz sombras compridas: sombras suaves e naturais que amaciam com a distância
+	Sol->ContactShadowLength = 14.f; Sol->ContactShadowLengthInWS = true; Sol->ContactShadowCastingIntensity = 0.5f; Sol->ContactShadowNonCastingIntensity = 0.35f; // contato fino sob pés e pedras; o segundo número é do capim, que não projeta sombra comum
 	Sol->bEnableLightShaftOcclusion = true; Sol->OcclusionMaskDarkness = 0.25f;
-	Sol->bEnableLightShaftBloom = true; Sol->BloomScale = ForcaRaiosSol; Sol->BloomThreshold = 2.2f; Sol->BloomTint = FColor(255, 232, 185);
-	Sol->VolumetricScatteringIntensity = 3.4f; // raios volumétricos e dispersão solar entre pedras e coqueiros
+	Sol->bEnableLightShaftBloom = true; Sol->BloomScale = ForcaRaiosSol; Sol->BloomThreshold = 2.2f; Sol->BloomTint = FColor(255, 224, 170);
+	Sol->VolumetricScatteringIntensity = 2.7f; // raios volumétricos e dispersão solar entre pedras e coqueiros
 	LuzCeu = CreateDefaultSubobject<USkyLightComponent>("LuzCeu"); LuzCeu->SetupAttachment(RootComponent); LuzCeu->SetMobility(EComponentMobility::Movable); LuzCeu->bRealTimeCapture = true; LuzCeu->SetIntensity(ForcaCeu);
 	LuzCeu->bLowerHemisphereIsBlack = true; LuzCeu->LowerHemisphereColor = Hex(CorDoChao);
 	Nevoa = CreateDefaultSubobject<UExponentialHeightFogComponent>("Nevoa"); Nevoa->SetupAttachment(RootComponent);
-	Nevoa->SetFogDensity(DensNevoa); Nevoa->SetFogHeightFalloff(0.001f); Nevoa->SetStartDistance(14000.f); Nevoa->SetFogCutoffDistance(86000.f); Nevoa->SetFogInscatteringColor(Hex("#a9bccf"));
-	Nevoa->DirectionalInscatteringExponent = 6.f; Nevoa->DirectionalInscatteringStartDistance = 2000.f; Nevoa->SetDirectionalInscatteringColor(Hex("#ffe6b3") * 0.45f);
+	Nevoa->SetFogDensity(DensNevoa); Nevoa->SetFogHeightFalloff(0.001f); Nevoa->SetStartDistance(14000.f); Nevoa->SetFogCutoffDistance(86000.f); Nevoa->SetFogInscatteringColor(Hex(CorNevoa));
+	Nevoa->DirectionalInscatteringExponent = 6.f; Nevoa->DirectionalInscatteringStartDistance = 2000.f; Nevoa->SetDirectionalInscatteringColor(SolNaNevoa());
 	// névoa volumétrica com alcance de 120 m e dispersão direcional quente para luz volumétrica
-	Nevoa->SetVolumetricFog(true); Nevoa->SetVolumetricFogDistance(AlcanceNevoa); Nevoa->SetVolumetricFogExtinctionScale(0.1f); Nevoa->SetVolumetricFogScatteringDistribution(0.55f); Nevoa->SetVolumetricFogAlbedo(FColor(222, 230, 240));
+	Nevoa->SetVolumetricFog(true); Nevoa->SetVolumetricFogDistance(AlcanceNevoa); Nevoa->SetVolumetricFogExtinctionScale(0.1f); Nevoa->SetVolumetricFogScatteringDistribution(0.70f); Nevoa->SetVolumetricFogAlbedo(FColor(222, 230, 240));
 	Bruma = Peca(TEXT("Bruma"), false); Bruma->SetReceivesDecals(false); Bruma->bAffectDistanceFieldLighting = false; Bruma->bAffectDynamicIndirectLighting = false;
 	Bruma->SetRelativeLocation(LugarBruma); Bruma->SetRelativeScale3D(TamBruma); // de 6 m abaixo do chão a 26 m de altura
 	LuzBrasa = CreateDefaultSubobject<UPointLightComponent>("LuzBrasa"); LuzBrasa->SetupAttachment(RootComponent); LuzBrasa->SetMobility(EComponentMobility::Movable); LuzBrasa->SetCastShadows(false); LuzBrasa->SetIntensityUnits(ELightUnits::Candelas); LuzBrasa->SetIntensity(0.f);
-	LuzBrasa->SetAttenuationRadius(2800.f); LuzBrasa->SetSourceRadius(80.f); LuzBrasa->SetSpecularScale(0.3f); LuzBrasa->SetVolumetricScatteringIntensity(1.5f); LuzBrasa->SetVisibility(false);
+	LuzBrasa->SetAttenuationRadius(2800.f); LuzBrasa->SetSourceRadius(80.f); LuzBrasa->SetSpecularScale(0.3f); LuzBrasa->SetVolumetricScatteringIntensity(2.6f); LuzBrasa->SetVisibility(false);
 	Imagem = CreateDefaultSubobject<UPostProcessComponent>("Imagem"); Imagem->SetupAttachment(RootComponent); Imagem->bUnbound = true;
 	FPostProcessSettings& S = Imagem->Settings;
 	S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureBias = S.bOverride_AutoExposureApplyPhysicalCameraExposure = true; S.AutoExposureMethod = AEM_Manual; S.AutoExposureBias = 0.f; S.AutoExposureApplyPhysicalCameraExposure = false;
 	S.bOverride_BloomMethod = S.bOverride_BloomIntensity = S.bOverride_BloomThreshold = true; S.BloomMethod = BM_SOG; S.BloomIntensity = Clarao; S.BloomThreshold = LimiarClarao; // só o que passa do branco vira clarão
-	S.bOverride_AmbientOcclusionIntensity = S.bOverride_AmbientOcclusionRadius = true; S.AmbientOcclusionIntensity = 0.55f; S.AmbientOcclusionRadius = 180.f;
+	S.bOverride_AmbientOcclusionIntensity = S.bOverride_AmbientOcclusionRadius = true; S.AmbientOcclusionIntensity = 0.75f; S.AmbientOcclusionRadius = 140.f; // vale na qualidade baixa; nas outras quem escurece os cantos é o Lumen (Config/DefaultScalability.ini)
 	S.bOverride_MotionBlurAmount = S.bOverride_MotionBlurMax = S.bOverride_MotionBlurPerObjectSize = true; S.MotionBlurAmount = 0.42f; S.MotionBlurMax = 4.0f; S.MotionBlurPerObjectSize = 0.25f;
-	S.bOverride_ColorSaturation = S.bOverride_ColorContrast = S.bOverride_ColorGain = true; S.ColorSaturation = FVector4(1.08, 1.07, 1.05, 1.0); S.ColorContrast = FVector4(1.05, 1.05, 1.04, 1.0); S.ColorGain = FVector4(1.02, 1.01, 0.99, 1.0);
-	S.bOverride_FilmSlope = S.bOverride_FilmToe = S.bOverride_FilmShoulder = true; S.FilmSlope = 0.90f; S.FilmToe = 0.54f; S.FilmShoulder = 0.28f;
-	S.bOverride_WhiteTemp = S.bOverride_VignetteIntensity = true; S.WhiteTemp = 6350.f; S.VignetteIntensity = 0.18f;
+	S.bOverride_LensFlareIntensity = S.bOverride_LensFlareTint = S.bOverride_LensFlareThreshold = S.bOverride_LensFlareBokehSize = true; S.LensFlareIntensity = 0.16f; S.LensFlareTint = FLinearColor(1.f, 0.90f, 0.78f); S.LensFlareThreshold = 9.f; S.LensFlareBokehSize = 2.2f; // reflexos dentro da lente, só no sol e nos golpes mais fortes
+	// cor, contraste, vinheta, borda colorida e grão ficam em Ferramentas/materiais/imagem.hlsl, que toma o lugar do tonemapper; o foco é por câmera, em ADKModo::Focar
 }
 
 void ADKArena::BeginPlay()
 {
 	Super::BeginPlay();
 	auto Vestir = [this](UStaticMeshComponent* C, UStaticMesh* M, const TCHAR* Mat) { UMaterialInterface* X = DK::Material(Mat); Faltando += !M + !X; C->SetStaticMesh(M); C->SetMaterial(0, X); };
-	Vestir(Ceu, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")), TEXT("M_Ceu")); MatCeu = Ceu->CreateDynamicMaterialInstance(0);
-	Vestir(Mar, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), TEXT("M_Mar"));
+	Vestir(Ceu, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")), TEXT("M_Ceu")); MatCeu = Ceu->CreateDynamicMaterialInstance(0); if (MatCeu) MatCeu->SetVectorParameterValue("RumoSol", FLinearColor(DoSol()));
+	Vestir(Mar, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), TEXT("M_Mar")); if (UMaterialInstanceDynamic* M = Mar->CreateDynamicMaterialInstance(0)) M->SetVectorParameterValue("RumoSol", FLinearColor(DoSol()));
 	Vestir(Chao, DK::Forma(TEXT("SM_Chao")), TEXT("M_Chao")); MatChao = Chao->CreateDynamicMaterialInstance(0); Vestir(Montanhas, DK::Forma(TEXT("SM_Montanhas")), TEXT("M_Montanhas")); Vestir(Capim, DK::Forma(TEXT("SM_Tufo")), TEXT("M_Capim"));
 	MatCapim = Capim->CreateDynamicMaterialInstance(0);
 	for (UStaticMeshComponent* X : { Ceu.Get(), Mar.Get(), Chao.Get(), Montanhas.Get() }) DeDia.Add(X->GetMaterial(0));
@@ -139,7 +150,7 @@ void ADKArena::Fim(bool bSim)
 	if (MatBruma) MatBruma->SetScalarParameterValue("Fim", bFim ? 1.f : 0.f); Imagem->Settings.BloomIntensity = bFim ? 1.25f : Clarao; Imagem->Settings.BloomThreshold = bFim ? 0.95f : LimiarClarao;
 }
 
-void ADKArena::Reiniciar() { Agora = FEstado(); Acender(true); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
+void ADKArena::Reiniciar() { Molhado = 0.f; if (MatChao) MatChao->SetScalarParameterValue("Molhado", 0.f); Agora = FEstado(); Acender(true); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
 
 void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 {
@@ -185,33 +196,39 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, 
 	}
 }
 
+void ADKArena::Molhar(bool bSim, float Dt)
+{
+	const float Era = Molhado; Molhado = FMath::Clamp(Molhado + Dt * (bSim ? 1.f / 5.f : -1.f / 26.f), 0.f, 1.f); // encharca em cinco segundos e demora a secar
+	if (MatChao && Molhado != Era) MatChao->SetScalarParameterValue("Molhado", FMath::SmoothStep(0.f, 1.f, Molhado));
+}
 void ADKArena::Tempestade(float K) { Agora.Escuro = K; Acender(); }
 
 /** junta tempestade, luz da cena e brasa. Com tudo em zero, cada valor é exatamente o do construtor */
 void ADKArena::Acender(bool bForcar)
 {
 	if (Agora == Aceso && !bForcar) return; Aceso = Agora;
+	const bool bFora = Agora.bFim || Agora.bAstro; const float Forte = bFora || Agora.bOrbita ? ForcaSolFora : ForcaSol, F = bFora ? CeuFora : 1.f;
 	const float K = Agora.Escuro, B = Agora.Brasa; const FLinearColor Quente = FMath::Lerp(FLinearColor::White, Agora.Cor, 0.7f);
-	Sol->SetIntensity(ForcaSol * (Agora.bPropria ? Agora.Sol : 1 - 0.654f * K) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(Hex("#fff1d0"), Hex("#b9a0ff"), K), Quente, 0.5f * B));
-	ClaraoCeu(Agora.bPropria ? Agora.Ceu : 1 - 0.467f * K); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, Quente, 0.75f * B)); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(Hex(CorDoChao), Agora.Cor * 0.6f, 0.6f * B));
+	Sol->SetIntensity(Forte * (Agora.bPropria ? Agora.Sol : 1 - 0.654f * K) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(bFora ? Hex("#fff1d0") : CorDoSol(), Hex("#b9a0ff"), K), Quente, 0.5f * B));
+	ClaraoCeu(F * (Agora.bPropria ? Agora.Ceu : 1 - 0.467f * K)); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, Quente, 0.75f * B)); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(Hex(CorDoChao), Agora.Cor * 0.6f, 0.6f * B));
 	if (Agora.bFim) // o planeta destruído: sem atmosfera, o sol chega duro e quase branco; o céu é frio e a luz quente vem da lava, de baixo
 	{
-		static const FLinearColor Lava = Hex("#ff3a0a"); Sol->SetIntensity(ForcaSol * (Agora.bPropria ? Agora.Sol : 1.25f - 0.4f * K)); Sol->SetLightColor(FLinearColor(1.f, 0.74f, 0.54f));
-		ClaraoCeu(Agora.bPropria ? Agora.Ceu : 0.85f); LuzCeu->SetLightColor(FLinearColor::White); LuzCeu->SetLowerHemisphereColor(FLinearColor(0.52f, 0.145f, 0.045f)); Nevoa->SetFogInscatteringColor(FLinearColor(0.20f, 0.066f, 0.040f)); Nevoa->SetDirectionalInscatteringColor(FLinearColor(0.34f, 0.14f, 0.05f));
+		static const FLinearColor Lava = Hex("#ff3a0a"); Sol->SetIntensity(Forte * (Agora.bPropria ? Agora.Sol : 1.25f - 0.4f * K)); Sol->SetLightColor(FLinearColor(1.f, 0.74f, 0.54f));
+		ClaraoCeu(CeuFim * (Agora.bPropria ? Agora.Ceu : 0.85f)); LuzCeu->SetLightColor(FLinearColor::White); LuzCeu->SetLowerHemisphereColor(FLinearColor(0.52f, 0.145f, 0.045f)); Nevoa->SetFogInscatteringColor(FLinearColor(0.20f, 0.066f, 0.040f)); Nevoa->SetDirectionalInscatteringColor(FLinearColor(0.34f, 0.14f, 0.05f));
 		if (MatBruma) { MatBruma->SetScalarParameterValue("Tempestade", 0.f); MatBruma->SetScalarParameterValue("Fogo", FMath::Max(B, 0.35f)); MatBruma->SetVectorParameterValue("CorFogo", Lava); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
 	}
 	else
 	{
-		Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bNoite ? Hex("#07040f") : FMath::Lerp(Hex("#a9bccf"), Hex("#2a1c46"), K), Agora.Cor * 0.55f, 0.6f * B));
-		const FLinearColor SolNevoa = Agora.bNoite ? FLinearColor::Black : FMath::Lerp(Hex("#ffe6b3") * 0.45f, Hex("#524075") * 0.12f, K); Nevoa->SetDirectionalInscatteringColor(FMath::Lerp(SolNevoa, Agora.Cor * 0.35f, 0.5f * B));
+		Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bNoite ? Hex("#07040f") : FMath::Lerp(Hex(CorNevoa), Hex("#2a1c46"), K), Agora.Cor * 0.55f, 0.6f * B));
+		const FLinearColor SolNevoa = Agora.bNoite ? FLinearColor::Black : FMath::Lerp(SolNaNevoa(), Hex("#524075") * 0.12f, K); Nevoa->SetDirectionalInscatteringColor(FMath::Lerp(SolNevoa, Agora.Cor * 0.35f, 0.5f * B));
 	}
 	if (Agora.bOrbita) // quase só o sol, dourado e forte: um lado do corpo aceso, o outro em sombra funda, e os braços jogam sombra no peito
 	{
 		const float Q = Agora.Carga, Dia = 1.f - FMath::SmoothStep(0.06f, 0.5f, Agora.Altura), Nasce = FMath::SmoothStep(0.42f, 0.7f, Agora.Altura); bSolFora = true; // na subida ainda há céu; a luz dele acaba antes de o sol nascer
-		 Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetIntensity(ForcaSol * ((1.9f + 1.5f * Q) * Nasce + 0.5f * Dia + 0.1f * (1.f - Nasce))); Sol->SetLightColor(FMath::Lerp(FLinearColor(1.f, 0.72f, 0.42f), FLinearColor(0.80f, 0.88f, 1.f), Dia)); Sol->SetBloomScale(0.42f + 0.25f * Q);
+		 Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetIntensity(Forte * ((1.9f + 1.5f * Q) * Nasce + 0.5f * Dia + 0.1f * (1.f - Nasce))); Sol->SetLightColor(FMath::Lerp(FLinearColor(1.f, 0.72f, 0.42f), FLinearColor(0.80f, 0.88f, 1.f), Dia)); Sol->SetBloomScale(0.42f + 0.25f * Q);
 		ClaraoCeu(0.10f + 0.05f * Q + 0.5f * Dia); LuzCeu->SetLightColor(FLinearColor(0.62f, 0.78f, 1.f)); LuzCeu->SetLowerHemisphereColor(FLinearColor(0.10f, 0.16f, 0.26f));
 	}
-	else if (bSolFora) { bSolFora = false; Sol->SetRelativeRotation(RumoSol().Rotation()); Sol->SetBloomScale(ForcaRaiosSol); }
+	else if (bSolFora || bSolAlto != bFora) { bSolFora = false; bSolAlto = bFora; Sol->SetRelativeRotation(RumoSol(bFora).Rotation()); Sol->SetBloomScale(ForcaRaiosSol); } // fora da ilha o sol continua no lugar em que cada cena foi composta
 	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
 	if (MatBruma && !Agora.bFim) { MatBruma->SetScalarParameterValue("Tempestade", K); MatBruma->SetScalarParameterValue("Fogo", B); MatBruma->SetVectorParameterValue("CorFogo", Agora.Cor); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
 	const bool bBrasa = B > 0.f; if (LuzBrasa->IsVisible() != bBrasa) LuzBrasa->SetVisibility(bBrasa);
@@ -226,12 +243,16 @@ void ADKArena::Relampejar(const FVector& Onde, float Forca)
 	Raio = FMath::Min(Forca, 1.4f); LuzCeu->SetIntensity(ForcaCeu * (CeuBase + 1.1f * Raio)); if (MatCeu) { MatCeu->SetScalarParameterValue("Raio", Raio); if (Raio > 0.f) MatCeu->SetVectorParameterValue("OndeRaio", FLinearColor(Onde)); }
 }
 
-void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); ClaraoCeu(X / 1.5f); } else Acender(true); }
+float ADKArena::ArAceso() const { return Nevoa->IsVisible() && Chao->IsVisible() ? FMath::Clamp(Sol->Intensity / (bFim ? ForcaSolFora : ForcaSol), 0.f, 1.2f) : 0.f; }
+FVector ADKArena::RumoDaLuz() const { return Sol->GetForwardVector(); }
+
+void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); Sol->SetIntensity(Sol->Intensity * 2.6f / (Agora.bFim || Agora.bAstro || Agora.bOrbita ? ForcaSolFora : ForcaSol)); ClaraoCeu(X / 1.5f * 1.96f / ForcaCeu); } // 1.96: o céu do sol baixo é mais escuro que o antigo, e o retrato não pode mudar
+	 else Acender(true); }
 
 void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOrbita* O)
 {
 	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bAstro = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (C) O = nullptr; const bool bFora = bAstro || O;
-	Agora.bOrbita = O != nullptr; Agora.Rumo = O ? O->Sol : FVector::ZeroVector; Agora.Carga = O ? O->Carga : 0.f; Agora.Altura = O ? O->Altura : 1.f;
+	Agora.bAstro = bAstro; Agora.bOrbita = O != nullptr; Agora.Rumo = O ? O->Sol : FVector::ZeroVector; Agora.Carga = O ? O->Carga : 0.f; Agora.Altura = O ? O->Altura : 1.f;
 	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
 	if (E != dk::Espaco::nenhum || O) Lava = nullptr; Agora.bFim = Lava != nullptr;
 	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }

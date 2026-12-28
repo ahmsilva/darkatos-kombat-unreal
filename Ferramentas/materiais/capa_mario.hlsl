@@ -7,4 +7,5 @@ Brilho = (cor * float3(1.0, 0.62, 0.35) * tinto * 2.4 * corre + float3(1.0, 0.25
 Relevo = normalize(float3(rel.xy, max(rel.z, 0.2))); Aspereza = clamp(arm.g, 0.55, 0.98); Oclusao = arm.r;
 float grao = K.rn(UV * 46) * 0.6 + K.rn(UV * 121 + 5.3) * 0.4, cobre = K.sv(0, 0.35, Cobre * 1.45 - grao) * step(0.001, Cobre); // cristal por cristal
 Brilho *= 1 - cobre; Aspereza = lerp(Aspereza, lerp(0.62, 0.34, grao), cobre);
+Passa = cor * float3(1.0, 0.86, 0.70) * 0.34 * (1 - cobre);
 return lerp(cor, lerp(float3(0.42, 0.56, 0.66), float3(0.86, 0.92, 0.96), grao), cobre * (0.62 + 0.3 * rasa));

@@ -2,6 +2,7 @@
 #include "DKArena.h"
 #include "DKPacotes.h"
 #include "DKPonte.h"
+#include "DKVento.h"
 #include "DKVisao.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
@@ -61,7 +62,7 @@ ADKEfeitos::ADKEfeitos()
 	for (int32 i = 0; i < 4; i++) // quatro luzes emprestadas a cada quadro para as fontes mais fortes
 	{
 		UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Luz%d"), i));
-		L->SetupAttachment(RootComponent); L->SetCastShadows(false); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f); L->SetVisibility(false); L->SetIndirectLightingIntensity(0.f); L->SetSourceRadius(20.f); L->SetSpecularScale(0.2f);
+		L->SetupAttachment(RootComponent); L->SetCastShadows(false); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f); L->SetVisibility(false); L->SetIndirectLightingIntensity(0.f); L->SetSourceRadius(20.f); L->SetSpecularScale(0.35f); L->SetVolumetricScatteringIntensity(1.8f); // o ar em volta do golpe também acende
 		Lampadas.Add(L);
 	}
 	for (int32 i = 0; i < 3; i++)
@@ -750,13 +751,18 @@ void ADKEfeitos::Atualizar(float Dt)
 		FDKPeca X; X.Tipo = ETipo::Filme; X.P = P.P * 100.f; X.Cor = P.Cor; X.Quente = P.Quente; X.Tam = P.Tam * (1 + (P.Cresce - 1) * E) * 100.f; if (P.Estica > 0) X.Q = P.Vel.GetSafeNormal(1e-6f, V3(1, 0, 0)) * P.Estica;
 		const float N[8] = { P.bFixo ? FMath::Pow(K, 0.95f) : P.Fase + K * 0.5f * P.Max, P.Giro, P.Alfa * Some, static_cast<float>(P.Tipo), P.Brilho, K, P.Vira, FMath::Clamp(P.P.Z * -3.f, 0.f, 1.f) }; FMemory::Memcpy(X.N, N, sizeof(N)); if (const int32 Q = P.Tipo % 10; Q == Fumaca || Q == Terra || Q == Nuvem) X.N[2] *= Sobra(P.P, X.Tam / 100.f); F.Add(X);
 	}
+	TArray<FFagulha> Lascadas; // a fagulha que bate forte no chão se parte em outras menores
 	for (int32 i = Fagulhas.Num() - 1; i >= 0; i--)
 	{
 		FFagulha& P = Fagulhas[i]; P.Vida -= Dt; if (P.Vida <= 0) { Fagulhas.RemoveAtSwap(i); continue; }
-		P.Vel.Z -= P.G * Dt; P.Vel *= FMath::Exp(-0.9f * Dt); P.P += P.Vel * Dt;
-		if (P.G > 0 && P.Vel.Z < 0) if (const float B = Chao(P.P) + 0.03f; P.P.Z < B) { if (P.P.Z < B - 1.2f) { Fagulhas.RemoveAtSwap(i); continue; } P.P.Z = B; P.Vel.Z *= -0.38f; P.Vel.X *= 0.6f; P.Vel.Y *= 0.6f; }
-		const float K = P.Vida / P.Max; FDKPeca X; X.Tipo = ETipo::Fagulha; X.P = P.P * 100.f; X.Q = P.Vel * 100.f; X.Tam = P.Larg * 100.f; X.Cor = FMath::Lerp(P.Cor, P.Quente, K * K); X.N[0] = P.Brilho * FMath::Min(1.f, K * 1.6f); L.Add(X);
+		P.Vel.Z -= P.G * Dt; P.Vel *= FMath::Exp(-(0.55f + 0.05f * P.Vel.Size()) * Dt); // o ar segura mais quem vai mais depressa
+		if (P.Vida < P.Max * 0.6f) { const float S = i * 2.39996f; P.Vel += V3(FMath::Sin(P.P.Y * 2.3f + Relogio * 3.1f + S), FMath::Sin(P.P.X * 2.1f - Relogio * 2.7f + S), 0.5f * FMath::Sin(Relogio * 3.7f + S * 2)) * 3.2f * Dt; } // já fria e leve, a brasa dança no ar quente
+		P.P += P.Vel * Dt;
+		if (P.G > 0 && P.Vel.Z < 0) if (const float B = Chao(P.P) + 0.03f; P.P.Z < B) { if (P.P.Z < B - 1.2f) { Fagulhas.RemoveAtSwap(i); continue; } P.P.Z = B; if (P.Vel.Z < -3.5f && P.Larg > 0.008f && Lascadas.Num() < 60 && Sorte(0.5f)) for (int32 k = 0; k < 2; k++) { FFagulha N = P; N.Vel = V3(P.Vel.X * 0.4f + Ale(-1.6f, 1.6f), P.Vel.Y * 0.4f + Ale(-1.6f, 1.6f), -P.Vel.Z * Ale(0.2f, 0.45f)); N.Larg *= 0.6f; N.Vida *= Ale(0.4f, 0.8f); Lascadas.Add(N); } P.Vel.Z *= -Ale(0.22f, 0.45f); P.Vel.X *= Ale(0.45f, 0.75f); P.Vel.Y *= Ale(0.45f, 0.75f); }
+		const float K = P.Vida / P.Max; FDKPeca X; X.Tipo = ETipo::Fagulha; X.P = P.P * 100.f; X.Q = P.Vel * 100.f; X.Tam = P.Larg * (0.45f + 0.55f * K) * 100.f; X.Cor = FMath::Lerp(P.Cor * V3(1.f, 0.55f + 0.45f * FMath::Min(1.f, K * 2.5f), 0.5f + 0.5f * K), P.Quente, K * K); X.N[0] = P.Brilho * FMath::Min(1.f, K * 1.6f) * (0.25f + 0.75f * K) * 1.3f * (K < 0.5f ? 0.75f + 0.25f * FMath::Sin(Relogio * 31.f + i * 1.7f) : 1.f); L.Add(X); // esfria: do miolo claro ao vermelho escuro, e treme antes de apagar
 	}
+	for (const FFagulha& N : Lascadas) { if (Fagulhas.Num() >= MaxFagulhas) break; Fagulhas.Add(N); }
+	Deriva += DKVento::Vetor() * (0.16f * FMath::Clamp(DKVento::Forca(), 0.3f, 1.8f) * Dt); PoeiraNoAr(L);
 	for (int32 i = Cortes.Num() - 1; i >= 0; i--)
 	{
 		FCorte& C = Cortes[i]; C.T += Dt / C.Dura; if (C.T >= 1) { Cortes.RemoveAt(i); continue; }
@@ -787,6 +793,23 @@ void ADKEfeitos::Atualizar(float Dt)
 	TArray<FDKPeca> S; for (int32 i = L.Num() - 1; i >= 0; i--) if (L[i].Tipo == ETipo::Sombra) { S.Add(L[i]); L.RemoveAtSwap(i); } // a energia preta fica atrás da aura e dos raios
 	Lotes[LSombra]->Mandar(MoveTemp(S)); Lotes[LFilme]->Mandar(MoveTemp(F)); Lotes[LAura]->Mandar(MoveTemp(Auras)); Lotes[LSolar]->Mandar(MoveTemp(Solares)); Lotes[LBola]->Mandar(MoveTemp(Bolas)); Lotes[LRaio]->Mandar(MoveTemp(Raios)); Lotes[LLuz]->Mandar(MoveTemp(L), MoveTemp(R)); Lotes[LTortoRaio]->Mandar(MoveTemp(Tortos)); Lotes[LTortoOnda]->Mandar(MoveTemp(TO)); Lotes[LAr]->Mandar(CopyTemp(Ares)); Lotes[LTortoAr]->Mandar(MoveTemp(Ares)); Ares.Reset();
 	Auras.Reset(); Solares.Reset(); Bolas.Reset(); Raios.Reset(); Tortos.Reset(); bLivra = false;
+}
+
+/** ciscos que flutuam no ar da ilha e brilham contra o sol; no planeta destruído são cinzas em brasa que caem. Não guardam nada: cada um tem o seu lugar numa caixa que se repete em volta da câmera */
+void ADKEfeitos::PoeiraNoAr(TArray<FDKPeca>& L) const
+{
+	const float Aceso = Arena ? Arena->ArAceso() : 0.f; if (Aceso <= 0.02f) return;
+	constexpr int32 N = 130; constexpr float Lado = 11.f, Alta = 5.f; const V3 O = Metros(Olho), Luz(Arena->RumoDaLuz()); const bool bCinza = Arena->NoFim();
+	auto Volta = [](float X, float Tam) { return X - Tam * FMath::FloorToFloat(X / Tam); };
+	for (int32 i = 0; i < N; i++)
+	{
+		const float A = FMath::Frac(i * 0.7548777f), B = FMath::Frac(i * 0.5698403f), C = FMath::Frac(i * 0.3819660f), S = i * 2.39996f, Desce = bCinza ? 0.35f + 0.3f * A : 0.02f;
+		const V3 Quer(A * Lado + Deriva.X * (0.7f + 0.6f * B) + 0.22f * FMath::Sin(Relogio * 0.7f + S), B * Lado + Deriva.Y * (0.7f + 0.6f * C) + 0.22f * FMath::Sin(Relogio * 0.6f + S * 1.3f), C * Alta - Desce * Relogio + 0.12f * FMath::Sin(Relogio * 0.9f + S * 2));
+		V3 P(O.X + Volta(Quer.X - O.X, Lado) - Lado / 2, O.Y + Volta(Quer.Y - O.Y, Lado) - Lado / 2, O.Z + Volta(Quer.Z - O.Z, Alta) - Alta / 2); if (P.Z < 0.05f) continue;
+		const V3 D = P - O; const float Longe = D.Size(); const float Some = FMath::SmoothStep(0.5f, 1.4f, Longe) * (1.f - FMath::SmoothStep(Lado * 0.36f, Lado * 0.5f, Longe)) * (1.f - FMath::SmoothStep(Alta * 0.34f, Alta * 0.5f, FMath::Abs(D.Z))); if (Some <= 0.01f) continue; // nunca cola na lente nem some de repente na borda da caixa
+		const float Contra = FMath::Pow(FMath::Max(0.f, -V3::DotProduct(D / Longe, Luz)), 4.f), Pisca = 0.55f + 0.45f * FMath::Sin(Relogio * (1.1f + A) + S * 3); // vira de lado e de frente para a luz
+		FDKPeca X; X.Tipo = ETipo::Ponto; X.P = P * 100.f; X.Tam = 0.45f + 0.65f * A * B; X.Cor = bCinza ? V3(1.f, 0.24f, 0.04f) : V3(1.f, 0.90f, 0.72f); X.N[0] = Some * Pisca * (bCinza ? 0.5f : Aceso * (0.05f + 0.55f * Contra)); X.N[1] = A; if (X.N[0] > 0.004f) L.Add(X);
+	}
 }
 
 void ADKEfeitos::Limpar()

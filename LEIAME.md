@@ -9,7 +9,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 1. Unreal Engine 5.9, pelo Epic Games Launcher.
 2. No Visual Studio Installer: "Desenvolvimento para desktop com C++" e "Desenvolvimento de jogos com C++".
 3. `powershell -ExecutionPolicy Bypass -File Ferramentas\montar.ps1` compila e importa a arena, os três lutadores, os sons e os materiais.
-4. Para jogar em tela cheia, abra `Jogar.bat` (Alt+F4 fecha). Para editar, abra `Darkatos.uproject` e aperte Play.
+4. Para jogar, abra `Jogar.bat` (Alt+F4 fecha). Por enquanto ele abre em janela, porque em tela cheia a imagem some em PC com AMD e dois monitores; `Jogar.bat -fullscreen` abre em tela cheia, e Alt+Enter troca. Para editar, abra `Darkatos.uproject` e aperte Play.
 
 ## Comandos
 
@@ -84,8 +84,14 @@ O fogo que fica ardendo no chão depois das explosões de fogo e o quadro preto 
 | `Source/Darkatos/DKPedras.cpp` | As pedras que levaram golpe e os pedaços que caem. Quem cava, acha o que perdeu o apoio e parte é `Regras/Rocha.cpp`; o tamanho do rombo de cada poder está em `Partida::ferir` e em quem a chama. A forma de cada pedra vem de `Content/Dados/formas_pedras.json`, feito por `Ferramentas/arena/formas.py` (rode de novo se trocar as pedras). Os pedaços machucam quem está embaixo (`Partida::esmagar`; `cacoDano` e `cacoMax` no `regras.json`). Dá para pousar nelas, inteiras ou quebradas: `Partida::pisoEm`. O material é `materiais/pedra_quebrada.hlsl`, importado com `importar.py pedras` |
 | `Ferramentas/cenas/` | `terra.mjs` parte a Terra em pedaços, `astros.py` faz as fotos da Terra e da lua a partir dos mapas da NASA, `sol.py` faz as do sol com fotos da sonda SDO e `exportar.mjs` tira o dragão do original. O movimento dos pedaços está em `materiais/espaco.hlsl` |
 | `Source/Darkatos/DKPacotes.cpp` | Os efeitos prontos da Fab: fogo que fica no chão e quadro de impacto |
+| `Source/Darkatos/DKJanela.cpp` | Fora da tela cheia, não deixa a janela ficar do tamanho do monitor, com a barra de título fora da tela |
 | `Source/Darkatos/DKLote.cpp` | Desenha centenas de peças de efeito de uma vez, para uma ou mais câmeras |
 | `Ferramentas/materiais/*.hlsl` | As fórmulas de cor e luz do chão, das pedras, do céu e de cada efeito; depois de mexer, rode `importar.py` com `efeitos` (e `novos`, se pôs textura ou modelo novo em `Fonte/Arena`) ou, para o espaço, com `cenas`. `raios` refaz só o que a tempestade do Boris usa: chamas negras, relâmpagos, nuvens e a lua que se parte. `galaxia` refaz só o que o especial do Raff usa: Marte (inteiro, em pedaços, o chão e o céu), os planetas e as órbitas do sistema solar, a esfera gigante (`M_Massa`), a Via Láctea, as estrelas e as cópias em verde da lua que se parte e do sol (`M_…_Raff`). `colossal` refaz só o que o Ultimate do Dedos usa: o corpo do rival se desfazendo. `capa` refaz só o pano do Dedos e do Soberano, com o tecido de `pano.hlsl`. `solar` refaz só a aura do Soberano, e `fim`, o planeta destruído com a fumaça e as gotas de lava |
+| `Ferramentas/materiais/imagem.hlsl` | A lente e o filme da imagem final: curva de contraste, correção de cor, nitidez, vinheta, borda colorida e grão (`importar.py imagem`). Toma o lugar do tonemapper do motor, então os ajustes de cor do post process não têm efeito. O foco da câmera é `ADKModo::Focar` |
+| `Ferramentas/materiais/acabamento.hlsl` | A última camada do corpo de todo lutador: poros, fios do pano, rugosidade, frestas e a pele que espalha a luz (`SSP_Pele`). `importar.py acabamento` refaz todos, as capas e o aço; `Ferramentas/arena/detalhe.py` faz as duas imagens de relevo miúdo |
+| `Ferramentas/arena/desgaste.py`, `materiais/desgaste.hlsl` | O desgaste da luta. A lista `FERIDAS` diz, para cada lutador, onde a roupa rasga, onde a pele corta, em que sentido e com quanta vida perdida; o programa grava `T_Dano_<Quem>`. Mexeu nela, ou trocou o modelo: rode o programa e `importar.py acabamento` |
+| `Ferramentas/materiais/olhos.hlsl` | Os olhos nos closes: brilho molhado, íris para dentro e sombra da pálpebra. O lugar e a cor dos olhos de cada lutador estão em `OLHOS`, em `importar.py` |
+| `Config/DefaultScalability.ini` | O que cada qualidade gráfica muda: oclusão de ambiente, sombras suaves, relevo do chão e a grade da névoa. O tamanho em que o jogo desenha antes do TSR ampliar está em `DKQualidade.cpp` (`Escala`) |
 | `Source/Darkatos/DKTelas.cpp`, `DKTelasDesenho.cpp` | Menus, pausa, resultado e torre: o que cada comando faz e, no segundo, o desenho |
 | `Source/Darkatos/DKPincel.cpp`, `DKBotoes.cpp` | O pincel das telas (formas, letras, símbolos e botões), numa folha de 1080 de altura que acompanha a janela |
 | `Source/Darkatos/DKPalco.cpp` | Os lutadores em 3D do menu e da escolha, e os retratos |
@@ -176,6 +182,8 @@ Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Ce
 `JOGO=<pasta do original> node Ferramentas/arena/exportar.mjs <pasta deste projeto>` tira do jogo do navegador o chão, as montanhas, as 24 pedras, o capim e as texturas, nos mesmos lugares e tamanhos, e grava em `Fonte/Arena`. `Ferramentas/importar.py` leva para o Unreal.
 
 `JOGO=<pasta do original> node Ferramentas/cenas/exportar.mjs <pasta deste projeto>` faz o mesmo com o dragão das cenas (`Content/Dados/fera.bin`). A Terra em pedaços e as pedras dela: `node Ferramentas/cenas/terra.mjs Fonte/Arena`. Depois, `importar.py cenas`. O sol do Marcão usa o mesmo modelo em pedaços; para refazer só ele, `importar.py sol`. Saturno e a Via Láctea do Raff são fotos preparadas por `Ferramentas/cenas/galaxia.py`; para refazer só o que ele usa, `importar.py galaxia`.
+
+**Sol, céu, chão e mar.** A altura do sol é um número só, `AlturaSol`, em `DKArena.cpp`; a cor da luz sai dele. Mudou, mude também `RUMO_SOL` no `importar.py`, que é o valor de fábrica dos materiais. O azul do céu é calculado (`materiais/ceu.hlsl`) e as nuvens vêm do HDR original (`Ferramentas/arena/ceu.py`). O volume do chão vem de `T_Chao_Altura` (`Ferramentas/arena/altura.py`) e é só para os olhos: os lutadores continuam pisando no plano. As poças (`materiais/poca.hlsl`) enchem com `ADKArena::Molhar`, na tempestade do Boris.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`, os das músicas em `Fonte/Musicas/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
 

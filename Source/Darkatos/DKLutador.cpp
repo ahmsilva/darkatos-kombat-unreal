@@ -86,6 +86,7 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	const FReferenceSkeleton& R = Modelo->GetRefSkeleton(); GiroCabeca = FQuat::Identity; for (int32 i = R.FindBoneIndex("Head"); i != INDEX_NONE; i = R.GetParentIndex(i)) GiroCabeca = R.GetRefBonePose()[i].GetRotation() * GiroCabeca;
 	if (const int32 i = R.FindBoneIndex("EspadaMao"); i != INDEX_NONE) CaboReto = R.GetRefBonePose()[i].GetRotation();
 	bOssoOlhos = R.FindBoneIndex("LeftEye") != INDEX_NONE && R.FindBoneIndex("RightEye") != INDEX_NONE; Malha->EmptyOverrideMaterials();
+	if (Nome.StartsWith(TEXT("Lee"))) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); } // a cópia leva o desgaste da luta; // os outros já vêm vestidos do modelo ou ganham a cópia deles em Vestir
 }
 
 UMaterialInterface* ADKLutador::PanoDaCapa() const { return L && !L->cfg.sombra.empty() ? DK::Material(TEXT("M_Capa_Sombra")) : MatCapaMario ? static_cast<UMaterialInterface*>(MatCapaMario) : bForma && MatManto ? static_cast<UMaterialInterface*>(MatManto) : DK::Material(TEXT("M_Capa")); }
@@ -183,7 +184,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 		LugarOlho[0] = FVector(-3.1, 8, 9); LugarOlho[1] = FVector(3.1, 8, 9); if (Nome == TEXT("Boris")) { LugarOlho[0] = FVector(-3.58, 10, 9.35); LugarOlho[1] = FVector(2.7, 10, 9.3); } if (Nome == TEXT("Mario")) { LugarOlho[0] = FVector(-3.99, 11.2, 7.2); LugarOlho[1] = FVector(2.73, 11.2, 7.2); } // medidos no modelo: a câmera chega a um palmo deles
 		MatOlho = nullptr; if (!F->transforma.empty() && !F->soberano) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) MatOlho = Malha->CreateDynamicMaterialInstance(0, M);
 		MatRaff = nullptr; if (Nome == TEXT("Raff")) if (UMaterialInterface* M = DK::Material(TEXT("M_Raff"))) MatRaff = Malha->CreateDynamicMaterialInstance(0, M);
-		MatMarcao = nullptr; if (Nome == TEXT("Marcao")) if (UMaterialInterface* M = DK::Material(TEXT("M_Marcao"))) MatMarcao = Malha->CreateDynamicMaterialInstance(0, M);
+		if (!Nome.StartsWith(TEXT("Lee"))) MatMarcao = nullptr; if (Nome == TEXT("Marcao")) if (UMaterialInterface* M = DK::Material(TEXT("M_Marcao"))) MatMarcao = Malha->CreateDynamicMaterialInstance(0, M);
 		MatMario = nullptr; if (Nome == TEXT("Mario")) if (UMaterialInterface* M = DK::Material(TEXT("M_Mario"))) MatMario = Malha->CreateDynamicMaterialInstance(0, M);
 		MatSoberano = nullptr;
 	}

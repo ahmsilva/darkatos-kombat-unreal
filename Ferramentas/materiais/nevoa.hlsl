@@ -4,6 +4,9 @@ float3 p = WSDemote(Lugar) * 0.01; float2 q = p.xy; float alto = max(p.z, 0);
 float n = RF(q * 0.017 + T * float2(0.006, 0.0035)) * 0.6 + RF(q.yx * 0.043 + alto * float2(0.02, 0.013) - T * float2(0.008, 0.011)) * 0.4;
 float banco = K.sv(0.36, 0.64, n), borda = 1 - K.sv(95, 132, length(q));
 float d = 0.0035 * (0.35 + 1.3 * banco) * exp(-alto / 4) * borda * (1 + 1.2 * Fogo);
+// e a poeira fina que fica no ar da ilha inteira, mais alta: é ela que mostra os feixes de sol entre as pedras e os coqueiros
+float fino = RF(q * 0.041 + alto * float2(0.031, 0.022) + T * float2(0.0045, -0.003)) * 0.6 + RF(float2(q.x - q.y, alto * 1.9) * 0.063 - T * 0.005) * 0.4;
+d += 0.0017 * (0.30 + 1.5 * K.sv(0.32, 0.70, fino)) * exp(-alto / 13) * borda;
 float cinza = 0;
 if (Fim > 0.5) // o planeta destruído: a fumaça ganha volume. Bancos que se arrastam em volta de quem luta, sem tampar o meio, e colunas grossas que sobem do chão, acesas no pé
 {

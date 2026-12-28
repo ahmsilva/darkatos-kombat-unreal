@@ -1,19 +1,40 @@
-// céu HDRI: foto girada para o sol + dispersão Rayleigh/Mie + halo solar HDR para IBL real; Tempestade, Raio e Brasa intactos
-float3 v = normalize(WSDemote(Lugar) - WSDemote(Meio)).xzy; float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
-float u = frac(0.5994 + (atan2(v.z, v.x) - atan2(0.35, 0.45)) / 6.28318), el = asin(clamp(v.y, -0.02, 1)) / 3.14159;
-float3 c = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb;
-c = lerp(c, float3(0.62, 0.72, 0.84), (1 - K.sv(-0.01, 0.12, v.y)) * 0.72);
-// Faixa HDRI + dispersão atmosférica Rayleigh/Mie + halo solar dourado + bordas iluminadas nas nuvens
-float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-c *= 1.0 + 0.55 * K.sv(0.45, 1.0, lum);
-float zen = K.sv(0.0, 0.85, y), horiz = 1.0 - K.sv(-0.02, 0.24, v.y);
-c += float3(0.05, 0.12, 0.28) * zen * 0.22 + float3(0.38, 0.34, 0.28) * horiz * 0.22;
-float3 solDir = normalize(float3(45.0, 60.0, 35.0));
-float mu = saturate(dot(v, solDir));
-float mie = pow(mu, 6.0) * 0.38 + pow(mu, 48.0) * 1.15;
-float disco = pow(mu, 380.0) * 5.5;
-float borda = K.sv(0.35, 0.82, lum) * (1.0 - K.sv(0.88, 1.0, lum) * 0.5) * pow(mu, 3.0);
-c += float3(1.0, 0.84, 0.58) * (mie + borda * 0.48) + float3(1.0, 0.94, 0.80) * disco;
+// céu físico: o azul, o horizonte e a cor do sol saem da altura do sol (RumoSol, de DKArena), pela luz que o ar, a poeira e o ozônio espalham. As nuvens são as do HDRI original (Ferramentas/arena/ceu.py), acesas pelo sol daqui. Tempestade, Raio e Brasa por cima
+struct FDKAr
+{
+	/** quanto ar há do ponto (km de altura) até o espaço, no rumo de seno m; H = em quantos km ele rareia */
+	float coluna(float km, float m, float H) { float x = (6360 + km) / H, c = sqrt(1.5708 * x); return H * exp(-km / H) * c / ((c - 1) * saturate(m) + 1); }
+	float ozonio(float km, float m) { m = saturate(m); return 15 * saturate((40 - km) / 30) / sqrt(m * m + 0.012); }
+	/** o que sobra da luz do sol depois do ar */
+	float3 passa(float km, float m) { return exp(-(coluna(km, m, 8) * float3(0.005802, 0.013558, 0.0331) + coluna(km, m, 1.2) * 0.0071 + ozonio(km, m) * float3(0.00065, 0.001881, 0.000085))); }
+	/** a luz do céu no rumo v (y para cima), com o sol em s; mu = dot(v, s) */
+	float3 ceu(float y, float altura, float mu)
+	{
+		float3 L = 0, some = 0; float b = 6360 * y, fim = sqrt(b * b + 766800.0) - b, antes = 0, g = 0.76;
+		float azul = 0.0596831 * (1 + mu * mu), branco = 0.1193662 * (1 - g * g) * (1 + mu * mu) / ((2 + g * g) * pow(max(1 + g * g - 2 * g * mu, 1e-4), 1.5));
+		for (int i = 0; i < 10; i++)
+		{
+			float ate = fim * pow((i + 1) * 0.1, 2.2), t = (antes + ate) * 0.5, d = ate - antes; antes = ate;
+			float km = sqrt(40449600.0 + t * t + 12720 * t * y) - 6360; float3 ar = exp(-km / 8) * float3(0.005802, 0.013558, 0.0331); float po = exp(-km / 1.2) * 0.0063936;
+			float3 tira = ar + po * 1.11 + saturate(1 - abs(km - 25) / 15) * float3(0.00065, 0.001881, 0.000085);
+			L += exp(-some - tira * d * 0.5) * passa(km, altura) * (ar * azul + po * branco + (ar + po) * 0.045) * d; some += tira * d; // 0.045: a luz que já bateu no ar mais de uma vez
+		}
+		return L;
+	}
+};
+FDKAr Ar;
+float3 v = normalize(WSDemote(Lugar) - WSDemote(Meio)).xzy, solDir = normalize(RumoSol.xzy); float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
+float mu = dot(v, solDir), frente = saturate(mu); float3 corSol = Ar.passa(0, solDir.y); corSol /= max(corSol.r, 1e-3);
+float3 c = Ar.ceu(y, solDir.y, mu) * 13; float baixa = 1 - K.sv(-0.01, 0.17, v.y), lum = dot(c, float3(0.2126, 0.7152, 0.0722));
+c = c * (1 - baixa * 0.55) + lum * (float3(1.03, 1.0, 0.97) + float3(0.10, 0, -0.12) * frente * frente * frente) * baixa * 0.55; // a umidade do mar clareia o horizonte
+lum = dot(c, float3(0.2126, 0.7152, 0.0722)); c /= 1 + 0.42 * lum * sqrt(lum);
+// as nuvens: luz (1 = meio-tom), quanto tampam e o véu fino em volta
+float u = frac(0.5950 + (atan2(v.z, v.x) - atan2(solDir.z, solDir.x)) / 6.28318), el = asin(clamp(v.y, -0.02, 1)) / 3.14159;
+float3 nuvem = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb; float ilum = K.sv(0.62, 1.55, nuvem.r), some = 1 - exp(-y * 13);
+float3 corNuvem = float3(0.80, 0.95, 1.22) * 0.232 * (0.95 + 0.50 * ilum) + corSol * float3(1, 0.97, 0.92) * (1.02 * pow(ilum, 1.2) * (0.62 + 0.38 * frente * frente) + 0.06 + 0.9 * pow(frente, 20.0) * (1 - 0.55 * nuvem.g)); // sombra azulada, topo dourado, e a beira que acende contra o sol
+c += (corSol * 0.10 + 0.05) * nuvem.b * (1 - nuvem.g) * some;
+c = lerp(c, corNuvem, saturate(nuvem.g) * some);
+c += corSol * (pow(frente, 380.0) * 2.6 + pow(frente, 48.0) * 0.22) * (1 - 0.6 * nuvem.g); // o clarão em volta do sol
+if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * smoothstep(0.99980, 0.99992, mu); // o disco do sol; a luz do céu não o conta, porque o sol já é uma luz à parte
 if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o céu manda continua a de dia, só mais fraca, como no original
 {
 	float g = 1.6 / (length(v.xz) / (y + 0.15) + 0.35) + T * 0.35; float2 e = float2(cos(g) * p.x + sin(g) * p.y, -sin(g) * p.x + cos(g) * p.y) * 1.3;

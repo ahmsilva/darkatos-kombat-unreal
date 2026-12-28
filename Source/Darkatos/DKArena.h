@@ -36,6 +36,8 @@ public:
 	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, const FDKVisao& Visao);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
+	/** a tempestade do Boris molha o chão e enche as poças; pedir a cada quadro, falso: vai secando */
+	void Molhar(bool bSim, float Dt);
 	/** o planeta destruído: outro chão, mar de lava, montanhas queimadas, outro céu e pedaços do mundo no ar. Falso: tudo de volta */
 	void Fim(bool bSim);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
@@ -44,6 +46,8 @@ public:
 	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
 	void LuzDoPalco(float X);
+	/** quanto o ar da ilha está à vista e aceso, de 0 a 1: no espaço, zero. E para onde vai a luz do sol, para a poeira solta no ar (ADKEfeitos) */
+	float ArAceso() const; FVector RumoDaLuz() const; bool NoFim() const { return bFim; }
 	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChao;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoFim;
@@ -79,12 +83,13 @@ private:
 	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
 	struct FEstado
 	{
-		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f;
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f;
 		bool operator==(const FEstado&) const = default;
 	};
 	FEstado Agora, Aceso;
 	void Acender(bool bForcar = false);
 	void ClaraoCeu(float X);
-	bool bSolFora = false; // a luz do sol está virada para a cena em órbita
+	bool bSolFora = false, bSolAlto = false; // a luz do sol está virada para a cena em órbita; ou no lugar das cenas de fora da ilha
+	float Molhado = 0.f; // o chão, de 0 (seco) a 1 (encharcado)
 	float CeuBase = 1.f, Raio = 0.f;
 };

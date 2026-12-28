@@ -47,6 +47,7 @@ public:
 	void Parar();
 	void MudarQualidade(int32 Nivel);
 	void TelaCheia();
+	void AcertarTela();
 
 	TSharedPtr<dk::Partida> Luta;
 	TSharedPtr<FDKEntrada> Entrada;
@@ -71,6 +72,7 @@ private:
 	void LerComandos();
 	void Atalhos();
 	void Lutar(float Dt, float Real);
+	void Focar(FDKCamera& C, class UCameraComponent& Olho, float Real, bool bEspaco);
 	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
 	float Breu = 0.f; // quanto a transformação escurece o céu

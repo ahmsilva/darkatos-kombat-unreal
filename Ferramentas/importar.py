@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
@@ -72,6 +72,119 @@ def ligar_rosto_wpo(m, nome_mat):
         erros.append(f'{nome_mat}: WPO facial não ligou')
 
 
+def perfil_da_pele():
+    """SSP_Pele: como a luz anda por dentro da pele. O vermelho vai mais longe, e é ele que aparece na divisa entre a luz e a sombra"""
+    c = '/Game/Materiais/SSP_Pele'
+    p = E.load_asset(c) if E.does_asset_exist(c) else FERR.create_asset('SSP_Pele', '/Game/Materiais', unreal.SubsurfaceProfile, unreal.SubsurfaceProfileFactory())
+    if not p:
+        erros.append('SSP_Pele não foi criado')
+        return None
+    s = p.get_editor_property('settings')
+    for k, v in dict(surface_albedo=unreal.LinearColor(0.88, 0.47, 0.36, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.30, 0.16, 1), mean_free_path_distance=1.35, world_unit_scale=0.1, enable_burley=True, enable_mean_free_path=True, roughness0=0.80, roughness1=1.25, lobe_mix=0.80).items():
+        s.set_editor_property(k, v)
+    p.set_editor_property('settings', s)
+    E.save_asset(c, only_if_is_dirty=False)
+    return p
+
+
+MEDE = {'M_Boris': 279, 'M_Dedos': 263, 'M_Soberano': 263, 'M_Rosto_Soberano': 270, 'M_Raff': 330, 'M_Marcao': 293, 'M_Mario': 278, 'M_Lee': 202, 'M_Lee6': 229, 'M_Lee8': 197}  # quantos cm de corpo a imagem inteira cobre, medido em cada SK_*.glb
+FORTE = {'M_Lee': 1.1, 'M_Lee6': 1.6, 'M_Lee8': 0.7}  # quanto o relevo do modelo é aumentado; o comum é 1,35
+
+
+OLHOS = {  # em cm, no modelo em repouso: centro da íris (x, z) e cantos (x) do olho direito e do esquerdo; pálpebra de cima e de baixo de cada um; raio da íris; 1 = desenhado por olhos.hlsl, 0 = o da imagem, só com o brilho e o fundo; cor da íris
+    'Boris': ((-3.60, 165.36, -4.75, -2.20), (2.63, 165.36, 1.20, 4.05), (165.76, 164.93, 165.68, 164.91), 0.55, 1, (0.017, 0.0095, 0.0062)),
+    'Dedos': ((-3.28, 164.78, -5.00, -1.70), (3.69, 164.78, 1.95, 5.25), (165.17, 164.30, 165.15, 164.24), 0.56, 1, (0.021, 0.011, 0.0065)),
+    'Raff': ((-3.10, 162.73, -4.60, -1.70), (3.40, 162.80, 1.90, 4.80), (162.96, 162.43, 163.02, 162.48), 0.52, 0, (0, 0, 0)),
+    'Marcao': ((-4.07, 162.55, -5.20, -2.65), (2.75, 162.55, 1.20, 4.30), (162.90, 162.02, 162.92, 162.05), 0.56, 1, (0.015, 0.008, 0.005)),
+    'Mario': ((-3.99, 163.89, -5.45, -2.60), (2.73, 163.89, 1.30, 4.14), (164.34, 163.22, 164.34, 163.22), 0.61, 0, (0, 0, 0)),
+    'Lee': ((-3.95, 163.08, -5.70, -2.95), (3.85, 163.08, 2.75, 5.60), (163.46, 162.50, 163.46, 162.52), 0.60, 1, (0.019, 0.0095, 0.0055)),
+    'Lee6': ((-4.65, 159.37, -5.95, -2.75), (3.95, 159.37, 2.70, 5.80), (159.72, 158.95, 159.72, 158.95), 0.55, 0, (0, 0, 0)),
+}
+OLHOS['Rosto_Soberano'] = OLHOS['Dedos']  # a cabeça é a mesma
+BAIXO = {  # o que aparece quando a roupa rasga: o tom da pele, medido na imagem de cada um, e a outra roupa que há por baixo
+    'Boris': ('bb8973', '181a2c'), 'Dedos': ('a86f63', '141416'), 'Soberano': ('a16c63', '141e5a'), 'Rosto_Soberano': ('a16c63', '141e5a'), 'Raff': ('996946', '747276'), 'Marcao': ('926242', '161a3e'),
+    'Mario': ('be826b', '121012'), 'Lee': ('b27048', '164a32'), 'Lee6': ('aa6a44', '14462e'), 'Lee8': ('6b281d', '3c1814')}
+
+
+def acabamento(m, no, fotos, nome):
+    """a última camada do corpo de todo lutador (materiais/acabamento.hlsl): relevo com poros e fios, rugosidade, frestas e a pele que espalha a luz. Junta os olhos dos closes (olhos.hlsl) e o desgaste da luta (desgaste.hlsl)"""
+    quem = nome[2:]
+    dano = 'T_Dano_' + ('Dedos' if quem == 'Rosto_Soberano' else quem)  # a cabeça do Soberano usa a imagem da cabeça do Dedos
+    for a in ('T_Detalhe_Pele_N', 'T_Detalhe_Pano_N', dano):
+        if mais_nova(a):
+            textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    perfil = perfil_da_pele()
+    F = unreal.CustomMaterialOutputType
+    x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 200, 0)
+    x.set_editor_property('description', nome + ' Acabamento')
+    x.set_editor_property('output_type', F.CMOT_FLOAT3)
+    le = {}
+    for a in ('comum', 'olhos', 'desgaste', 'acabamento'):
+        with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', a + '.hlsl'), encoding='utf-8') as f:
+            le[a] = f.read() + '\n'
+    def vetor(tipo, n, v):
+        return f'const {tipo} {n} = {tipo}({", ".join(f"{float(q):.5f}" for q in v)});\n'
+    direito, esquerdo, palpebras, raio, desenha, iris = OLHOS.get(quem, ((0,) * 4, (0,) * 4, (0,) * 4, 0, 0, (0,) * 3))
+    fixos = vetor('float4', 'OlhoD', direito) + vetor('float4', 'OlhoE', esquerdo) + vetor('float4', 'OlhoV', palpebras) + vetor('float2', 'OlhoI', (raio, desenha)) + vetor('float3', 'IrisCor', iris)
+    for n, h in zip(('PeleBase', 'Forro'), BAIXO[quem]):
+        fixos += vetor('float3', n, [((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)])
+    texto = le['comum'] + fixos + le['olhos'] + le['acabamento'].replace('//DESGASTE', le['desgaste'])
+    crua = foto(m, fotos['Cor'], 2400)
+    da_cor = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObject, -200, 1700)
+    da_cor.set_editor_property('texture', fotos['Cor'])
+    da_cor.set_editor_property('sampler_type', crua.get_editor_property('sampler_type'))
+    def imagem(a):
+        t = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObject, -200, 1500)
+        t.set_editor_property('texture', E.load_asset('/Game/Arena/' + a))
+        t.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        return t
+    ligas = [('Cor', no, 'return'), ('Asp', no, 'Aspereza'), ('Nb', foto(m, fotos['Normal'], 1800), 'RGB'), ('Orm', foto(m, fotos['ORM'], 2100), 'RGB'), ('Antes', em_repouso(m), ''),
+             ('UV', MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -200, 1200), ''), ('Fundo', MEL.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -200, 1300), ''),
+             ('tP', imagem('T_Detalhe_Pele_N'), ''), ('tF', imagem('T_Detalhe_Pano_N'), ''), ('tD', imagem(dano), ''), ('tC', da_cor, ''), ('Crua', crua, 'RGB'),
+             ('Dano', parametro(m, 'Dano', 0.0, 2700), ''), ('Queimado', parametro(m, 'Queimado', 0.0, 2800), ''), ('Corte', parametro(m, 'Corte', 0.0, 2900), '')]
+    for n, v in (('Mede', MEDE[nome]), ('Forte', FORTE.get(nome, 1.35)), ('Rubra', nome == 'M_Lee8'), ('Metalico', 0.85 if nome == 'M_Raff' else 0)):  # só o modelo do Raff traz o mapa do que é metal
+        ligas.append((n, constante(m, float(v)), ''))
+    ini, fora = [], []
+    for n, _, _ in ligas:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini.append(i)
+    saidas = [('Relevo', F.CMOT_FLOAT3, PROP.MP_NORMAL), ('Aspereza', F.CMOT_FLOAT1, PROP.MP_ROUGHNESS), ('Oclusao', F.CMOT_FLOAT1, PROP.MP_AMBIENT_OCCLUSION), ('Metal', F.CMOT_FLOAT1, PROP.MP_METALLIC), ('Passa', F.CMOT_FLOAT1, PROP.MP_OPACITY)]
+    for n, q, _ in saidas:
+        o = unreal.CustomOutput()
+        o.set_editor_property('output_name', n)
+        o.set_editor_property('output_type', q)
+        fora.append(o)
+    x.set_editor_property('inputs', ini)
+    x.set_editor_property('additional_outputs', fora)
+    x.set_editor_property('code', texto)
+    m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_SUBSURFACE_PROFILE)
+    m.set_editor_property('subsurface_profile', perfil)
+    m.set_editor_property('normal_curvature_to_roughness', True)  # de longe o relevo miúdo vira aspereza, em vez de cintilar
+    for n, y, s in ligas:
+        if not MEL.connect_material_expressions(y, s, x, n):
+            erros.append(f'{nome}: o acabamento não recebeu {n}')
+    for n, p in [('return', PROP.MP_BASE_COLOR)] + [(n, p) for n, _, p in saidas]:
+        if not MEL.connect_material_property(x, n, p):
+            erros.append(f'{nome}: o acabamento não ligou {n}')
+
+
+def pele_do_lee():
+    """M_Lee, M_Lee6 e M_Lee8: o Marcão do Mal e os portões dele. Quem veste é DKLutador e DKPalco, pelo nome"""
+    for quem in ('Lee', 'Lee6', 'Lee8'):
+        fotos = fotos_de(quem)
+        if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+            erros.append(f'M_{quem}: faltam as texturas')
+            continue
+        m, no = hlsl('M_' + quem, [], [], [('Aspereza', 1, PROP.MP_ROUGHNESS)], extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500)}, depois=f'Aspereza = Orm.g * {0.88 if quem == "Lee8" else 0.92}; return Pele;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+        acabamento(m, no, fotos, 'M_' + quem)
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/M_' + quem)
+
+
+FINO = unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE  # pano, folha e capim: a luz atravessa
+
+
 def pele_do_boris():
     """M_Boris: pele realista, olhos/pálpebras/sangue da transformação, lip-sync/expressões e movimento da roupa ao vento (WPO). Quem veste e mexe nos números é DKLutador"""
     fotos = {}
@@ -82,10 +195,8 @@ def pele_do_boris():
     if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Boris: faltam as texturas do Boris')
         return
-    m, _ = hlsl('M_Boris', ['dano_corpo', 'pele_realista', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
-    orm = foto(m, fotos['ORM'], 2100)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append('M_Boris: o relevo ou a sombra não ligou')
+    m, no = hlsl('M_Boris', ['dano_corpo', 'pele_realista', 'olho_tempestade'], ['T', 'Fundo'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Poder=0.0, FechaD=0.0, FechaE=0.0, Sangue=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    acabamento(m, no, fotos, 'M_Boris')
     # WPO da roupa + facial no Vertex Shader (usa só nós válidos em VS)
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Boris Roupa Vento')
@@ -139,10 +250,8 @@ def pele_do_raff():
         erros.append('M_Raff: faltam o modelo ou as texturas do Raff')
         return
     c = '/Game/Materiais/M_Raff'
-    m, _ = hlsl('M_Raff', ['dano_corpo', 'pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, 0.0, asp); cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
-    orm = foto(m, fotos['ORM'], 2100)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append('M_Raff: o relevo ou a oclusão não ligou')
+    m, no = hlsl('M_Raff', ['dano_corpo', 'pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, 0.0, asp); cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    acabamento(m, no, fotos, 'M_Raff')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Raff Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -200,10 +309,8 @@ def pele_do_mario():
     if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Mario: faltam o modelo ou as texturas do Mario')
         return
-    m, _ = hlsl('M_Mario', ['pele_mario'], ['T', 'Face', 'Olhar'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Olhos=0.0, Chama=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
-    orm = foto(m, fotos['ORM'], 2100)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append('M_Mario: o relevo ou a oclusão não ligou')
+    m, no = hlsl('M_Mario', ['pele_mario'], ['T', 'Face', 'Olhar'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Olhos=0.0, Chama=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+    acabamento(m, no, fotos, 'M_Mario')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Mario Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -247,8 +354,8 @@ def panos_do_mario():
     for a in ('T_Capa_Mario', 'T_Capa_Mario_N', 'T_Capa_Mario_ARM', 'T_Espada_Mario', 'T_Espada_Mario_N', 'T_Espada_Mario_ARM', 'T_Espada_Mario_E'):
         if 'mario' in partes or not E.does_asset_exist('/Game/Arena/' + a):
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
-    hlsl('M_Capa_Mario', ['capa_mario'], ['Face', 'Olhar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL)],
-         [('tCor', 'T_Capa_Mario'), ('tNor', 'T_Capa_Mario_N'), ('tArm', 'T_Capa_Mario_ARM')], dict(Chama=0.0, Cobre=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True)
+    hlsl('M_Capa_Mario', ['capa_mario'], ['Face', 'Olhar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)],
+         [('tCor', 'T_Capa_Mario'), ('tNor', 'T_Capa_Mario_N'), ('tArm', 'T_Capa_Mario_ARM')], dict(Chama=0.0, Cobre=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True, shading_model=FINO)
     m, _ = hlsl('M_Espada_Mario', ['espada_mario'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Metal', 1, PROP.MP_METALLIC), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL)],
                 [('tCor', 'T_Espada_Mario'), ('tNor', 'T_Espada_Mario_N'), ('tArm', 'T_Espada_Mario_ARM'), ('tBrasa', 'T_Espada_Mario_E')], dict(Forca=0.0), dict(Cor=(1.0, 0.16, 0.02, 1.0)), uvs=1, liga=PROP.MP_BASE_COLOR)
     for peca in ('SM_Espada', 'SM_Bainha'):
@@ -269,10 +376,8 @@ def pele_do_marcao():
         erros.append('M_Marcao: faltam o modelo ou as texturas do Marcão')
         return
     c = '/Game/Materiais/M_Marcao'
-    m, _ = hlsl('M_Marcao', ['dano_corpo', 'pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, 0.0, asp); cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
-    orm = foto(m, fotos['ORM'], 2100)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append('M_Marcao: o relevo ou a oclusão não ligou')
+    m, no = hlsl('M_Marcao', ['dano_corpo', 'pele_realista'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float asp = Orm.g; float3 luz = 0; float3 cor = DanoCorpo.Aplicar(Pele, Antes, Dano, Queimado, Corte, 0.0, asp); cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, luz); Brilho = luz; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    acabamento(m, no, fotos, 'M_Marcao')
     ligar_rosto_wpo(m, 'M_Marcao')
     MEL.recompile_material(m)
     E.save_asset(c)
@@ -312,6 +417,8 @@ def lutador(quem):
         E.delete_asset('/Game/Materiais/M_Mario')
     if quem == 'Raff' and E.does_asset_exist('/Game/Materiais/M_Raff'):  # idem, com pele_do_raff
         E.delete_asset('/Game/Materiais/M_Raff')
+    if quem in ('Lee', 'Lee6', 'Lee8') and E.does_asset_exist('/Game/Materiais/M_' + quem):  # idem, com pele_do_lee
+        E.delete_asset('/Game/Materiais/M_' + quem)
     if E.does_directory_exist(pasta):
         E.delete_directory(pasta)
     importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
@@ -441,10 +548,8 @@ def fotos_de(quem):
 
 def pele_com_calor(nome, olhos, fotos):
     """pele/cabelo realista, trajes técnicos, desgaste de batalha, lip-sync/expressões e a visão de calor em volta dos olhos"""
-    m, _ = hlsl(nome, ['dano_corpo', 'pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
-    orm = foto(m, fotos['ORM'], 2100)
-    if not (MEL.connect_material_property(foto(m, fotos['Normal'], 1800), 'RGB', PROP.MP_NORMAL) and MEL.connect_material_property(orm, 'R', PROP.MP_AMBIENT_OCCLUSION)):
-        erros.append(f'{nome}: o relevo ou a oclusão não ligou')
+    m, no = hlsl(nome, ['dano_corpo', 'pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    acabamento(m, no, fotos, nome)
     ligar_rosto_wpo(m, nome)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/' + nome)
@@ -505,8 +610,8 @@ def capa_do_soberano():
     if not E.does_asset_exist('/Game/Arena/T_Geada'):
         textura(os.path.join(FONTE, 'Arena', 'T_Geada.png'))
     tecido()
-    hlsl('M_Capa_Soberano', ['pano', 'capa_soberano'], ['Face', 'Olhar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
-         [('tCor', 'T_Capa_Soberano'), ('tNor', 'T_Capa_Soberano_N'), ('tArm', 'T_Capa_Soberano_ARM'), ('tF', 'T_Geada')] + PANO, dict(Poder=0.0, Cobre=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+    hlsl('M_Capa_Soberano', ['pano', 'capa_soberano'], ['Face', 'Olhar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)],
+         [('tCor', 'T_Capa_Soberano'), ('tNor', 'T_Capa_Soberano_N'), ('tArm', 'T_Capa_Soberano_ARM'), ('tF', 'T_Geada')] + PANO, dict(Poder=0.0, Cobre=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=FINO)
 
 
 def material(nome, montar, dois_lados=False, energia=False):
@@ -568,10 +673,10 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.endswith(('_N', '_ARM', '_E'))))
-    t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_BC7)
+    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Ceu_HDR', 'T_Chao_Altura', 'T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.startswith('T_Dano_') or nome.endswith(('_N', '_ARM', '_E'))))
+    t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_HDR_COMPRESSED if nome == 'T_Ceu_HDR' else unreal.TextureCompressionSettings.TC_BC7)
     astro = nome in ('T_Planeta', 'T_Planeta_Cor', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda', 'T_Saturno', 'T_Saturno_Anel', 'T_Galaxia')  # mapas que dão a volta; com versões menores, para não cintilar de longe
-    inteira = nome == 'T_Ceu'
+    inteira = nome in ('T_Ceu', 'T_Ceu_HDR')
     if filme or inteira:  # quadros vizinhos não podem se misturar
         t.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
     elif astro:  # sem isto fica valendo a escolha do arquivo antigo
@@ -742,8 +847,8 @@ def materiais_da_ruina():
     inteiro = dict(liga=COR, two_sided=True, tangent_space_normal=False, has_pixel_animation=True)
     hlsl('M_Poco', ['ruina', 'poco'], ['Solto'], solido, pedra + terra + lava + [('tL', 'T_Lava')], numeros, cores, uvs=2, **inteiro)
     hlsl('M_Placa_Lado', ['ruina', 'placa', 'placa_lado'], ['Solto', 'Face'], solido, pedra[:1] + terra + [('tTn', 'T_Terra_N')] + lava, numeros, {**cores, 'Giro': (1, 0, 0, 0)}, uvs=4, antes='float3 N = Face;', material_decal_response=unreal.MaterialDecalResponse.MDR_NONE, **inteiro)
-    m, _ = hlsl('M_Racha', ['ruina', 'racha'], ['Lugar'], [('Cobre', 1, PROP.MP_OPACITY), ('Aspereza', 1, PROP.MP_ROUGHNESS)] + brilho, [('tS', 'T_Racha'), ('tSa', 'T_Racha_ARM')],
-                dict(t=0.0, Racha=0.0, Acende=0.0, Queimado=0.0, Eletrico=0.0), cores, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m, _ = hlsl('M_Racha', ['ruina', 'racha'], ['Lugar'], [('Cobre', 1, PROP.MP_OPACITY), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Normal', 3, PROP.MP_NORMAL)] + brilho, [('tS', 'T_Racha'), ('tSa', 'T_Racha_ARM'), ('tSn', 'T_Racha_N')],
+                dict(t=0.0, Racha=0.0, Acende=0.0, Queimado=0.0, Eletrico=0.0), cores, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, tangent_space_normal=False)
     MEL.connect_material_property(constante(m, 0.15), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Racha')
@@ -759,7 +864,7 @@ def placa_de_chao():
     if not m:
         erros.append('M_Placa: não consegui copiar M_Chao')
         return
-    for k, v in dict(blend_mode=unreal.BlendMode.BLEND_OPAQUE, two_sided=True, used_with_nanite=False, has_pixel_animation=True).items():
+    for k, v in dict(blend_mode=unreal.BlendMode.BLEND_OPAQUE, two_sided=True, used_with_nanite=False, has_pixel_animation=True, enable_tessellation=False).items():
         m.set_editor_property(k, v)
     # as fotos ficam onde o chão estava antes de a placa sair do lugar
     fila, vistos = [MEL.get_material_property_input_node(m, p) for p in (PROP.MP_BASE_COLOR, PROP.MP_NORMAL, PROP.MP_ROUGHNESS, PROP.MP_AMBIENT_OCCLUSION)], set()
@@ -824,17 +929,58 @@ def pedra_quebrada():
     E.save_asset('/Game/Materiais/M_Pedra_Quebrada')
 
 
+def material_do_chao():
+    """M_Chao: grama, terra e praia; as pedras e os torrões em volume (chao_alto) e as poças da tempestade (poca). Molhado quem mexe é DKArena"""
+    fotos = [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), ('tR', 'T_Ruido_Chao'), ('tH', 'T_Chao_Altura')]
+    if mais_nova('T_Chao_Altura'):
+        textura(os.path.join(FONTE, 'Arena', 'T_Chao_Altura.png'))
+    m, _ = hlsl('M_Chao', ['buraco', 'poca', 'chao'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], fotos, dict(Molhado=0.0), cores=BURACOS, liga=PROP.MP_BASE_COLOR,
+                blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    # o volume: o Nanite parte o chão em triângulos do tamanho de dois ou três pontos da tela e empurra cada um. Longe, onde 8 cm não aparecem, ele para de partir. A conta precisa de um nó só dela: vinda de uma saída extra, o Unreal a zera
+    x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
+    x.set_editor_property('description', 'M_Chao Relevo')
+    x.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    texto = ''
+    for a in ('comum', 'poca', 'chao_alto'):
+        with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', a + '.hlsl'), encoding='utf-8') as f:
+            texto += f.read() + '\n'
+    ligas = [('Lugar', MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 1200))]
+    ligas[0][1].set_editor_property('world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    for n, arquivo in fotos:
+        if n in ('tG', 'tR', 'tH'):
+            y = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObject, -900, 1300 + 120 * len(ligas))
+            o = E.load_asset('/Game/Arena/' + arquivo)
+            y.set_editor_property('texture', o)
+            y.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_COLOR if o.get_editor_property('srgb') else unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+            ligas.append((n, y))
+    ligas.append(('Molhado', parametro(m, 'Molhado', 0.0, 1800)))
+    ini = []
+    for n, _ in ligas:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini.append(i)
+    x.set_editor_property('inputs', ini)
+    x.set_editor_property('code', texto)
+    for n, y in ligas:
+        if not MEL.connect_material_expressions(y, '', x, n):
+            erros.append(f'M_Chao: o relevo não recebeu {n}')
+    if not MEL.connect_material_property(x, '', PROP.MP_DISPLACEMENT):
+        erros.append('M_Chao: o relevo não ligou')
+    m.set_editor_property('enable_tessellation', True)
+    m.set_editor_property('displacement_scaling', unreal.DisplacementScaling(magnitude=8.0, center=0.5))
+    m.set_editor_property('enable_displacement_fade', True)
+    m.set_editor_property('displacement_fade_range', unreal.DisplacementFadeRange(start_size_pixels=8.0, end_size_pixels=3.0))
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Chao')
+
+
 def materiais_da_arena():
     COR = PROP.MP_BASE_COLOR
     relevo = [('Normal', 3, PROP.MP_NORMAL)]
     gasto = [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION)]
     chapado = dict(tangent_space_normal=False)
     R = ('tR', 'T_Ruido_Chao')
-    fosco = lambda m, v=0.93, brilho=0.25: [MEL.connect_material_property(constante(m, x), '', p) for x, p in ((v, PROP.MP_ROUGHNESS), (brilho, PROP.MP_SPECULAR))]
-    m, _ = hlsl('M_Chao', ['buraco', 'chao'], ['Lugar'], relevo + gasto + [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), R], cores=BURACOS, liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, **chapado)
-    MEL.connect_material_property(constante(m, 0.14), '', PROP.MP_SPECULAR)
-    MEL.recompile_material(m)
-    E.save_asset('/Game/Materiais/M_Chao')
+    material_do_chao()
     mundo = 'float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);'
     for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
         m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=COR, **chapado)
@@ -856,19 +1002,17 @@ def materiais_da_arena():
     material_do_mar()
     material_do_capim()
     materiais_das_arvores()
-    m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
-    fosco(m, 0.97, 0.1)
+    m, _ = hlsl('M_Marca', ['marca'], [], [('Cobre', 1, PROP.MP_OPACITY), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Relevo', 3, PROP.MP_NORMAL)], [('tQ', 'T_Queimado'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), R], dict(Id=0.0), dict(Cor=tinta('6e4a2c')), uvs=1, liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    MEL.connect_material_property(constante(m, 0.1), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Marca')
     material_da_nevoa()
     material_do_ceu()
 
 
 def material_do_capim():
-    m, _ = hlsl('M_Capim', ['ruina', 'capim'], ['Lugar', 'T'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [], cores={**BURACOS, 'Vento': (1.0, 0.35, 0.0, 0.6)}, uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True, used_with_instanced_static_meshes=True, extra={'Cor': por_peca(3), 'Raiz': raiz}, tangent_space_normal=False)
-    for x, p in ((0.93, PROP.MP_ROUGHNESS), (0.25, PROP.MP_SPECULAR)):
-        MEL.connect_material_property(constante(m, x), '', p)
-    cima = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 900)
-    cima.set_editor_property('constant', unreal.LinearColor(0, 0, 1, 1))
-    MEL.connect_material_property(cima, '', PROP.MP_NORMAL)
+    m, _ = hlsl('M_Capim', ['ruina', 'capim'], ['Lugar', 'T', 'Face'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET), ('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)], [], cores={**BURACOS, 'Vento': (1.0, 0.35, 0.0, 0.6)}, uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True, used_with_instanced_static_meshes=True, extra={'Cor': por_peca(3), 'Raiz': raiz}, tangent_space_normal=False, shading_model=FINO)
+    MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Capim')
 
@@ -881,8 +1025,8 @@ def material_da_arvore():
 
 
 def material_do_mar():
-    m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tR', 'T_Ruido_Chao')], liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
-    MEL.connect_material_property(constante(m, 0.85), '', PROP.MP_SPECULAR)
+    m, _ = hlsl('M_Mar', ['mar'], ['Lugar', 'T', 'Fundo', 'Olhar'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tR', 'T_Ruido_Chao'), ('tT', 'T_Terra')], cores=dict(RumoSol=RUMO_SOL), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
+    MEL.connect_material_property(constante(m, 0.40), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Mar')
 
@@ -904,7 +1048,11 @@ def materiais_das_arvores():
         if not os.path.exists(arq):
             erros.append(f'árvores: falta {arq}')
             return
-        importar([arq], '/Game/Arena')
+        if {'arvores', 'arvore', 'arena'} & set(partes) or not E.does_asset_exist('/Game/Arena/' + nome):
+            importar([arq], '/Game/Arena')
+        else:  # a foto é a mesma: só os materiais mudam
+            tex[nome] = E.load_asset('/Game/Arena/' + nome)
+            continue
         t = E.load_asset('/Game/Arena/' + nome)
         if not t:
             erros.append(f'árvores: {nome} não entrou')
@@ -1001,6 +1149,7 @@ def materiais_das_arvores():
 
     # 2) M_Folha: folha de coqueiro masked two-sided com translucidez solar e WPO elástico
     m, c = abrir_mat('M_Folha')
+    m.set_editor_property('shading_model', FINO)
     m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
     m.set_editor_property('two_sided', True)
     cor_f = foto(m, tex['T_Coqueiro_Cor'], 0)
@@ -1009,10 +1158,10 @@ def materiais_das_arvores():
     base_f = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -550, 0)
     MEL.connect_material_expressions(cor_f, 'RGB', base_f, 'A')
     MEL.connect_material_expressions(vc_f, '', base_f, 'B')
-    emiss_f = vezes(m, base_f, constante(m, 0.15), -300, 180)
+    luz_f = vezes(m, base_f, tom(m, (0.95, 1.0, 0.30)), -300, 180)  # contra o sol a folha acende, verde-amarelada
     if not (
         MEL.connect_material_property(base_f, '', PROP.MP_BASE_COLOR)
-        and MEL.connect_material_property(emiss_f, '', PROP.MP_EMISSIVE_COLOR)
+        and MEL.connect_material_property(luz_f, '', PROP.MP_SUBSURFACE_COLOR)
         and MEL.connect_material_property(cor_f, 'A', PROP.MP_OPACITY_MASK)
         and MEL.connect_material_property(norm_f, 'RGB', PROP.MP_NORMAL)
         and MEL.connect_material_property(constante(m, 0.48), '', PROP.MP_ROUGHNESS)
@@ -1024,6 +1173,7 @@ def materiais_das_arvores():
 
     # 3) M_FolhaSolta: masked two-sided para folhas individuais voando no vento
     m, c = abrir_mat('M_FolhaSolta')
+    m.set_editor_property('shading_model', FINO)
     m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
     m.set_editor_property('two_sided', True)
     cor_s = foto(m, tex['T_FolhaSolta_Cor'], 0)
@@ -1033,6 +1183,7 @@ def materiais_das_arvores():
     MEL.connect_material_expressions(vc_s, '', base_s, 'B')
     if not (
         MEL.connect_material_property(base_s, '', PROP.MP_BASE_COLOR)
+        and MEL.connect_material_property(vezes(m, base_s, tom(m, (0.70, 0.62, 0.25)), -300, 180), '', PROP.MP_SUBSURFACE_COLOR)
         and MEL.connect_material_property(cor_s, 'A', PROP.MP_OPACITY_MASK)
         and MEL.connect_material_property(constante(m, 0.55), '', PROP.MP_ROUGHNESS)
     ):
@@ -1041,8 +1192,20 @@ def materiais_das_arvores():
     E.save_asset(c)
 
 
+def tom(m, cor):
+    c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -550, 220)
+    c.set_editor_property('constant', unreal.LinearColor(*cor, 1))
+    return c
+
+
+RUMO_SOL = (0.737, 0.573, 0.358, 0.0)  # de onde vem o sol da arena; quem manda no valor de verdade é DKArena (AlturaSol)
+
+
 def material_do_ceu():
-    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    de, para = os.path.join(FONTE, 'Arena', 'T_Ceu_HDR.exr'), os.path.join(RAIZ, 'Content', 'Arena', 'T_Ceu_HDR.uasset')
+    if not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para):
+        textura(de)
+    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(RumoSol=RUMO_SOL, CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
 def material_da_nevoa():
@@ -1098,12 +1261,18 @@ def material_da_luz():
     hlsl('M_Luz', ['luz'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
+def material_do_filme():
+    """fogo, fumaça, terra e poeira; o que não é fogo pega a luz do sol e do céu da cena"""
+    hlsl('M_Filme', ['filme'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), ('tN', 'T_Ruido')], uvs=8,
+         shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+
+
 def materiais_dos_efeitos(so_raios=False):
     N = ('tN', 'T_Ruido')
     luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
     prof = ['Vc', 'Fundo', 'FundoCena']
-    hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
+    material_do_filme()
     material_da_luz()
     if so_raios:
         return
@@ -1115,9 +1284,14 @@ def materiais_dos_efeitos(so_raios=False):
     for nome, arquivos in (('M_Torto_Raio', ['feixe', 'raio_torto']), ('M_Torto_Onda', ['onda_torta']), ('M_Torto_Ar', ['ar', 'ar_torto'])):  # não aparecem: só entortam a imagem
         m, _ = hlsl(nome, arquivos, prof, [], [N], uvs=8, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT2, liga=PROP.MP_REFRACTION, refraction_method=unreal.RefractionMode.RM_2D_OFFSET, disable_depth_test=True, **luz)
         MEL.connect_material_property(constante(m, 0.0), '', PROP.MP_OPACITY)
-    m, _ = hlsl('M_Imagem', ['imagem'], ['Pixel'], [], [], dict(Forca=1.0), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER,
-                 extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Clarao': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT2)})
+    material_da_imagem()
     materiais_do_gelo()
+
+
+def material_da_imagem():
+    """a lente, o filme e a correção de cor da imagem final. Lente: 0 desliga vinheta, borda colorida e grão; Nitidez: 0 desliga"""
+    hlsl('M_Imagem', ['imagem'], ['Pixel'], [], [], dict(Forca=1.0, Lente=1.0, Exposicao=1.10, Nitidez=0.8), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER,
+                 extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Clarao': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT2)})
 
 
 def repouso(face):
@@ -1285,36 +1459,25 @@ def vezes(m, a, b, x, y):
     return v
 
 
-def cor_parametro(m, padrao):
-    cor = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -700, 0)
-    cor.set_editor_property('parameter_name', 'Cor')
-    cor.set_editor_property('default_value', unreal.LinearColor(*padrao))
-    return cor
-
-
 def rastro(m):
     """fita que a lâmina deixa no ar: a cor e o quanto já sumiu vêm de cada vértice"""
     v = vezes(m, MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -700, 0), parametro(m, 'Forca', 7.0, 200), -400, 0)
     MEL.connect_material_property(v, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
 
-def aco(m):
-    """lâmina do Boris: metal que acende com a cor do ki"""
-    for nome, valor, y in ((unreal.MaterialProperty.MP_METALLIC, 0.95, 500), (unreal.MaterialProperty.MP_ROUGHNESS, 0.2, 600)):
-        c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -400, y)
-        c.set_editor_property('r', valor)
-        MEL.connect_material_property(c, '', nome)
-    a = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 700)
-    a.set_editor_property('constant', unreal.LinearColor(0.74, 0.79, 0.91, 1))
-    MEL.connect_material_property(a, '', unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(vezes(m, cor_parametro(m, (0.2, 0.03, 1, 1)), parametro(m, 'Forca', 0.0, 200), -300, 0), '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+def material_do_aco():
+    """M_Aco: a lâmina do Boris, de aço escovado, que acende com a cor do ki"""
+    m, _ = hlsl('M_Aco', ['aco'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Forca=0.0), dict(Cor=(0.2, 0.03, 1, 1)), uvs=1, liga=PROP.MP_BASE_COLOR)
+    MEL.connect_material_property(constante(m, 0.95), '', PROP.MP_METALLIC)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Aco')
 
 
 def material_da_capa():
     """M_Capa: capa do Dedos com rasgos progressivos na barra inferior (UV.y > 0.55), queimaduras e cortes de espada"""
     tecido()
-    hlsl('M_Capa', ['pano', 'capa'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Relevo', 3, PROP.MP_NORMAL), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR)], PANO,
-         dict(Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+    hlsl('M_Capa', ['pano', 'capa'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Relevo', 3, PROP.MP_NORMAL), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)], PANO,
+         dict(Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=FINO)
 
 
 partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'soberano', 'marcao', 'boris', 'raff', 'mario', 'sons']
@@ -1360,7 +1523,7 @@ if 'cenas' in partes and 'arena' not in partes:
 if 'materiais' in partes:  # depois da arena: usam as texturas dela
     material_da_capa()
     material('M_Rastro', rastro, dois_lados=True, energia=True)
-    material('M_Aco', aco)
+    material_do_aco()
 if 'materiais' in partes or 'efeitos' in partes:
     materiais_da_arena()
     materiais_dos_efeitos()
@@ -1376,7 +1539,7 @@ if 'vfx' in partes:  # só os shaders de raios, fogo, aura, bola e as roupas (Bo
     luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
     prof = ['Vc', 'Fundo', 'FundoCena']
-    hlsl('M_Filme', ['filme'], prof, cobre, [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), N], uvs=8, **luz)
+    material_do_filme()
     material_da_luz()
     hlsl('M_Raio', ['feixe', 'raio'], prof, cobre, [N], uvs=8, disable_depth_test=True, **luz)
     hlsl('M_Aura', ['aura'], prof, cobre, [('tF', 'T_Fx_Chama'), N], uvs=8, **luz)
@@ -1405,10 +1568,7 @@ if 'visual_aaa' in partes:  # coqueiros AAA + overhaul gráfico (céu HDRI, mar 
     material_do_mar()
     R = ('tR', 'T_Ruido_Chao')
     relevo, gasto, chapado = [('Normal', 3, PROP.MP_NORMAL)], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION)], dict(tangent_space_normal=False)
-    m, _ = hlsl('M_Chao', ['buraco', 'chao'], ['Lugar'], relevo + gasto + [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), R], cores=BURACOS, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, **chapado)
-    MEL.connect_material_property(constante(m, 0.14), '', PROP.MP_SPECULAR)
-    MEL.recompile_material(m)
-    E.save_asset('/Game/Materiais/M_Chao')
+    material_do_chao()
     mundo = 'float3 p = WSDemote(Lugar).xzy * 0.01, n = normalize(Face.xzy);'
     for nome, mapa, escala, topo, cor in (('M_Pedra', 'T_Paredao', 0.16, 1.0, 'ffffff'), ('M_Montanhas', 'T_Paredao', 0.022, 1.0, 'ffffff')):
         m, _ = hlsl(nome, ['pedra'], ['Lugar', 'Face'], relevo + gasto, [('tA', mapa), ('tAn', mapa + '_N'), ('tAr', mapa + '_ARM'), ('tG', 'T_Grama'), R], dict(Escala=escala, Topo=topo), dict(Tinta=tinta(cor)), antes=mundo, liga=PROP.MP_BASE_COLOR, **chapado)
@@ -1476,6 +1636,8 @@ if {'mario', 'mario_panos', 'materiais', 'cenas'} & set(partes):
     material_da_fera('M_Fera_Fogo', '#define FOGO')
 if {'marcao', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_marcao()
+if {'lee', 'pele', 'rostos', 'materiais', 'efeitos'} & set(partes):
+    pele_do_lee()
 if 'pedras' in partes:  # só o material da pedra quebrada
     pedra_quebrada()
 if 'sons' in partes:
@@ -1484,6 +1646,24 @@ if 'sons' in partes:
     novos = [s for s in todos if not E.does_asset_exist('/Game/Sons/' + os.path.splitext(os.path.basename(s))[0])]
     if novos:
         importar(novos, '/Game/Sons')
+if 'acabamento' in partes:  # todos os lutadores, com o relevo de perto e a pele que espalha a luz, as capas e o aço
+    pele_do_dedos()
+    pele_do_dedos('Soberano')
+    pele_do_boris()
+    pele_do_raff()
+    pele_do_marcao()
+    pele_do_mario()
+    pele_do_lee()
+    panos_do_mario()
+    material_da_capa()
+    capa_do_soberano()
+    material_do_aco()
+if 'cenario' in partes:  # chão, pedras, mar, céu, névoa, capim, árvores, marcas, rachaduras e a fumaça
+    materiais_da_arena()
+    materiais_da_ruina()
+    material_do_filme()
+if 'imagem' in partes:  # só a lente, o filme e a correção de cor
+    material_da_imagem()
 if 'musicas' in partes:
     # tocadas do disco, aos poucos: são onze minutos de som
     todas = sorted(glob.glob(os.path.join(FONTE, 'Musicas', '*.ogg')))

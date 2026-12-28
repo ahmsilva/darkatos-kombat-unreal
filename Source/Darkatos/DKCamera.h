@@ -11,6 +11,7 @@ struct FDKCamera
 	/** round novo: esquece para onde olhava, senão a câmera começa de lado e gira até o rival */
 	void Zerar(int32 Quem) { bPronta = bClose = false; Falando = -1; Yaw = Quem ? 0.0 : UE_PI; GiroOlho = Alto = GiroPedra = QuerGiro = 0; Livre = 1; }
 	double TTremor = 0;
+	double Foco = 0, Borrao = 0; // o anel de foco desta câmera, em cm, e o quanto o fundo borra (ADKModo::Focar)
 	FVector Lugar = FVector::ZeroVector; FRotator Giro = FRotator::ZeroRotator; float Abertura = 80.f;
 	bool bCortou = false; // a imagem pulou: nada de rastro entre o quadro velho e o novo
 private:

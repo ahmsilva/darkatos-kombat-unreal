@@ -12,6 +12,7 @@ Oclusao = saturate(lerp(saturate(ar.x * 1.65 - 0.56) * (0.86 + 0.22 * fbm), 0.95
 Aspereza = saturate(lerp(ar.y * 1.02 - 0.16 * (1 - K.sv(0.3, 0.46, mancha)) + (fbm - 0.5) * 0.18, 0.92, gr));
 float3 x = K.foto(tAn, tAnSampler, tp.zy).xyz * 2 - 1, y = K.foto(tAn, tAnSampler, tp.xz).xyz * 2 - 1, z = K.foto(tAn, tAnSampler, tp.xy).xyz * 2 - 1;
 float micro = (fbm - 0.5) * 0.22;
+x.xy += (K.foto(tAn, tAnSampler, tp.zy * 5.3 + 0.21).xy * 2 - 1) * 0.55; y.xy += (K.foto(tAn, tAnSampler, tp.xz * 5.3 + 0.21).xy * 2 - 1) * 0.55; z.xy += (K.foto(tAn, tAnSampler, tp.xy * 5.3 + 0.21).xy * 2 - 1) * 0.55; // o grão da rocha, para quando a câmera chega perto
 x = float3(x.xy * 1.48 + micro + n.zy, abs(x.z) * n.x); y = float3(y.xy * 1.48 + micro + n.xz, abs(y.z) * n.y); z = float3(z.xy * 1.48 + micro + n.xy, abs(z.z) * n.z);
 Normal = normalize(x.zyx * w.x + y.xzy * w.y + z.xyz * w.z).xzy;
 #undef TRI

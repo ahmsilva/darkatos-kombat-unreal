@@ -11,5 +11,5 @@ float4 s = tS.Sample(tSSampler, p * 0.23); float2 ar = tSa.Sample(tSaSampler, p 
 float pulso = lerp(0.88 + 0.12 * sin(t * 3.1 + onde * 25), RU.pisca(t, floor(onde * 11) / 11), Eletrico), k = Acende * saturate(f * 1.6 + 0.15);
 float campo = Acende * (exp(-x / max(alcance * 0.3, 0.5)) * (0.1 + 0.32 * onde * onde) + 0.5 * exp(-x / 0.9)) * step(0.02, f + 0.1); // a terra inteira esquenta
 float3 luz = RU.arde(saturate(risco * (0.45 + 0.5 * k)) * saturate(k * 1.5), Cor, Quente) * pulso + Cor * (halo * k * 0.9 * pulso + campo * (1 - 0.6 * Eletrico));
-Cobre = saturate(max(max(risco * 0.95, queima * 0.92), min(0.35, campo * 0.8 + halo * k * 0.3))); Aspereza = lerp(ar.y, 0.55, risco); Brilho = luz / max(Cobre, 0.03);
+Cobre = saturate(max(max(risco * 0.95, queima * 0.92), min(0.35, campo * 0.8 + halo * k * 0.3))); Aspereza = lerp(ar.y, 0.55, risco); float2 re = tSn.Sample(tSnSampler, p * 0.23).xy * 2 - 1; Normal = normalize(float3(re.x, -re.y, 0.75)); Brilho = luz / max(Cobre, 0.03);
 return saturate(cor);

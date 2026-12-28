@@ -32,4 +32,5 @@ Mascara = saturate(max(vivoBorda * (1.0 - corteAbre), travaGola));
 float3 g = tF.Sample(tFSampler, UV * 1.7).rgb, f = tF.Sample(tFSampler, UV * 4.6 + 0.41).rgb; float alto = g.g * 0.62 + f.g * 0.38;
 float cresce = Cobre * 1.7 - g.r * 0.6, gelo = saturate(K.sv(0, 0.12, cresce) * K.sv(0.2, 0.56, alto) * 0.78 + K.sv(0.25, 0.95, cresce) * (0.22 + 0.3 * f.b + 0.38 * beira));
 Aspereza = lerp(Aspereza, lerp(0.62, 0.34, alto), gelo); Espelho = lerp(Espelho, 0.5, gelo); Brilho *= 1 - gelo;
+Passa = cor * float3(1.0, 0.55, 0.45) * 0.42 * (1 - gelo);
 return lerp(cor, lerp(float3(0.42, 0.56, 0.66), float3(0.86, 0.92, 0.96), saturate(alto * 1.15 + 0.25 * f.b)), gelo);

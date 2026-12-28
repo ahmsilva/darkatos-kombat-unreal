@@ -11,5 +11,7 @@ float quedaZ = -min(dot(horiz, horiz) * 0.012, 12.5 * curva) + Vento.z * curva *
 float queima = 0;
 if (Buraco2.y > 0.001) { queima = Buraco2.y * (1 - RU.sv(Buraco2.x - 2.5, Buraco2.x + 0.5, RU.longe(r, Buraco0).z + (RU.h3(float3(floor(r * 7), 1)) - 0.5) * 2)); }
 float vivo = 1 - RU.sv(0.45, 1, queima);
+Normal = normalize(float3(0, 0, 1) + Face * 0.38 + float3(horiz, 0) * 0.012); Oclusao = lerp(0.42, 1, saturate(UV.y * 1.4)); Aspereza = lerp(0.92, 0.66, UV.y); // quase para cima, para o capim casar com o chão, mas cada folha pega a luz de um jeito
+Passa = Cor * float3(0.85, 1.0, 0.35) * 0.55 * UV.y * (1 - RU.sv(0, 0.45, queima)); // contra o sol a folha acende por dentro
 Vai = float3(horiz, quedaZ) * vivo + (WSDemote(Raiz) - WSDemote(Lugar)) * (1 - vivo);
 return lerp(Cor * (0.42 + 0.58 * UV.y), float3(0.02, 0.014, 0.01), RU.sv(0, 0.45, queima));

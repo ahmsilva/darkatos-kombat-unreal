@@ -13,6 +13,13 @@ namespace
 {
 	const TCHAR* Secao = TEXT("Darkatos");
 	int32 Escolhido = 3;
+
+	/** de que tamanho o jogo desenha, em porcentagem da tela. O TSR junta os quadros anteriores e completa o resto: em 2K, 77% são 1972 x 1109 pontos, quase metade do trabalho, e a imagem que chega à tela é 2560 x 1440. Em 1080p não vale a pena: há pontos de menos para ele completar */
+	float Escala(int32 Nivel, int32 Altura)
+	{
+		static const float Em2K[] = { 62.f, 70.f, 77.f, 88.f }, EmHD[] = { 80.f, 100.f, 100.f, 100.f };
+		return (Altura >= 1300 ? Em2K : EmHD)[Nivel];
+	}
 }
 
 const TCHAR* DKQualidade::Nome(int32 Nivel)
@@ -38,7 +45,7 @@ void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings();
 	if (!G) return;
 	G->SetOverallScalabilityLevel(Escolhido);
-	G->SetResolutionScaleValueEx(Escolhido == 0 ? 80.f : 100.f);
+	G->SetResolutionScaleValueEx(Escala(Escolhido, G->GetScreenResolution().Y));
 	G->ApplyNonResolutionSettings();
 	if (!bGuardar) return;
 	GConfig->SetInt(Secao, TEXT("Qualidade"), Escolhido, GGameUserSettingsIni);

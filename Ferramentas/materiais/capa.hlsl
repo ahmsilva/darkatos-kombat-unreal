@@ -46,4 +46,5 @@ Aspereza = lerp(asp, 0.92, desfiado * 0.5);
 // máscara final (gola sempre 100% intacta)
 float travaGola = K.sv(0.26, 0.16, UV.y);
 Mascara = saturate(max(vivoBorda * (1.0 - furo) * (1.0 - corteAbre), travaGola));
+Passa = cor * float3(0.60, 0.62, 0.80) * 0.35 * (1.0 - 0.4 * desfiado);
 return cor;

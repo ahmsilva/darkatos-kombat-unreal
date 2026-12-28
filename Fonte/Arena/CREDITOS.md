@@ -1,6 +1,8 @@
 # Texturas
 
 - `paredao`, `grama`, `terra`, `rocha`, `queimado` e `ceu`: Poly Haven, licença CC0 (domínio público). Originais: cliff_side, rocky_terrain_02, dry_ground_rocks, rock_face_03, burned_ground_01 e kloofendal_48d_partly_cloudy_puresky. https://polyhaven.com
+- `T_Ceu_HDR`: as nuvens do mesmo kloofendal_48d_partly_cloudy_puresky, tiradas do .hdr original de 4K por `Ferramentas/arena/ceu.py`. Poly Haven, licença CC0. https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- `T_Chao_Altura` (`Ferramentas/arena/altura.py`, a partir do relevo de `terra` e `grama`) e `T_Dano_*` (`Ferramentas/arena/desgaste.py`) são nossos.
 - `T_Lua` e `T_Lua_N`: NASA's Scientific Visualization Studio, CGI Moon Kit (sonda LRO: câmera LROC e altímetro a laser LOLA), uso livre. Originais: lroc_color_16bit_srgb_8k.tif (`lua_cor.tif`) e ldem_16_uint.tif (`lua_alt.tif`). https://svs.gsfc.nasa.gov/4720/
 - `T_Planeta`, `T_Planeta_Cor` (a mesma foto com o dobro da definição, sem nuvens) e `T_Planeta_N`: NASA Earth Observatory, Blue Marble Next Generation (Reto Stöckli), uso livre. Originais: world.topo.bathy.200407.3x21600x10800.jpg (`terra_cor.jpg`, https://visibleearth.nasa.gov/images/73909/december-blue-marble-next-generation-w-topography-and-bathymetry, mês de julho) e gebco_08_rev_elev_21600x10800.jpg (`terra_alt.jpg`, https://visibleearth.nasa.gov/images/73934/topography).
 - Nuvens de `T_Planeta`: NASA, Blue Marble 2002, domínio público. São a diferença entre https://commons.wikimedia.org/wiki/File:Land_ocean_ice_cloud_hires.jpg (`com_nuvem.jpg`) e https://commons.wikimedia.org/wiki/File:Nasa_land_ocean_ice_8192.jpg (`sem_nuvem.jpg`).
