@@ -136,6 +136,33 @@
     "nome": "Purgatório Carmesim",
     "cena": "purgatorio"
    }
+  },
+  {
+   "id": "lee",
+   "usaKi": true,
+   "nome": "Marcão do Mal",
+   "estilo": "Oito Portões Internos",
+   "altura": 1.78,
+   "forca": 1.0,
+   "velocidade": 1.12,
+   "energia": 1.0,
+   "golpes": "marcao",
+   "raio": "Tigre Diurno",
+   "cor": "#1e90ff",
+   "corRaio": "#38b6ff",
+   "corUI": "#1e90ff",
+   "espada": false,
+   "capa": false,
+   "poderes": {
+    "duasMaos": true,
+    "agarrao": "Lótus Primária",
+    "transformacao": "Oito Portões",
+    "portoes": true
+   },
+   "especial": {
+    "nome": "Gai Noturno",
+    "cena": "flash"
+   }
   }
  ]
 }

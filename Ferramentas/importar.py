@@ -1450,10 +1450,10 @@ if 'materiais' in partes or 'telas' in partes or 'menu' in partes:
     if 'menu' in partes:
         textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     materiais_das_telas()
-for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Mario'):
-    if quem.lower() in partes:
+for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Mario', 'Lee', 'Lee6', 'Lee8'):
+    if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes):
         lutador(quem)
-    if quem.lower() in partes or 'relevo' in partes:
+    if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes) or 'relevo' in partes:
         relevo(quem)
 for p in partes:
     if p.startswith('clipe='):
