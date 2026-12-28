@@ -112,6 +112,7 @@ public:
 	/** o ar vibra em volta de P, translúcido, até a distância Raio; F de 0 a 1. bDentro: a vibração corre para o meio em vez de sair dele */
 	void Vibra(const V3& P, float Raio, float F, bool bDentro, const FLinearColor& Cor, float Sorteio);
 	/** pedrinhas que tremem no chão, sobem e ficam pairando enquanto alguém pedir. Quem = de que lutador são, 0 ou 1 */
+	/** as pedras em volta de quem pesa no chão sobem e pairam. O campo anda com ele: a que fica para trás cai, e andando depressa não nascem novas */
 	void Levitar(int32 Quem, const V3& Pes, float F, float Dt);
 	void Luz(const V3& P, const FVector3f& Cor, float Forca, float Alcance);
 
@@ -164,7 +165,7 @@ private:
 	TArray<FPonto> Pontos; TArray<FFilme> Filmes; TArray<FFagulha> Fagulhas; TArray<FFio> Fios; TArray<FOnda> Ondas; TArray<FCorte> Cortes; TArray<FLuz> Rapidas, Fixas;
 	TArray<FLasca> Lascas, Blocos, Cacos; int32 VezLasca = 0, VezBloco = 0, VezCaco = 0; bool bHaLascas = false, bHaBlocos = false, bHaCacos = false; FGeada Geadas[4]; TArray<FFonte> Fontes;
 	TArray<FDKPeca> Raios, Tortos, Auras, Solares, Bolas, Agora, Dobras, Ares;
-	float ForcaLevita[2] = {}, SobraLevita[2] = {};
+	float ForcaLevita[2] = {}, SobraLevita[2] = {}; V3 PesLevita[2] = { V3::ZeroVector, V3::ZeroVector }; // PesLevita: onde ele estava no quadro passado
 	float Relogio = 0.f;
 	enum ELote { LSombra, LFilme, LAura, LSolar, LBola, LRaio, LLuz, LTortoRaio, LTortoOnda, LAr, LTortoAr, NLotes };
 	UPROPERTY() TArray<TObjectPtr<UDKLote>> Lotes;

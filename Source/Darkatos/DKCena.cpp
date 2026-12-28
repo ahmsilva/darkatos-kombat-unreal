@@ -110,7 +110,13 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 	bVe[Massa] = C && C->massa.ativo && C->massa.r > 0.01; bVe[Marte] = bPlaneta && !bSaturno && !bRacha; bVe[MartePartido] = bRacha; bVe[CascalhoMarte] = bRacha && (C->planeta.ex > 0 || C->planeta.racha > 0.05); bVe[FogoMarte] = bRacha && C->planeta.ex > 0;
 	bVe[Orbitas] = bFora && C->orbitas.ativo; bVe[CeuMarte] = bMarte; for (int32 i = 0; i < dk::Cena::MUNDOS; i++) bVe[Mundo + i] = bFora && C->mundos[i].ativo; if (ChaoMarte->IsVisible() != bMarte) ChaoMarte->SetVisibility(bMarte);
 	const int32 V = C && C->qual == dk::Cena::meteoro ? SolRaff - Sol : 0; if (V) for (int32 i = Sol; i <= FogoLua; i++) { bVe[i + V] = bVe[i]; bVe[i] = false; } // o Raff usa as cópias dele
-	if (bVe[Orbita] = O && !C; bVe[Orbita]) { SetActorLocation(O->Centro); Numero(Orbita, "t", O->T); Numero(Orbita, "carga", O->Carga); Numero(Orbita, "altura", O->Altura); if (Mats[Orbita]) Mats[Orbita]->SetVectorParameterValue("sol", FLinearColor(O->Sol.X, O->Sol.Z, O->Sol.Y)); } // a bola anda com a câmera: a Terra, o sol e as estrelas são só direções
+	if (O && !C && O->bVolta) // a Volta ao Mundo do Soberano: a Terra inteira, como nas cenas, sem nada quebrado
+	{
+		bVe[Estrelas] = bVe[Terra] = bVe[Halo] = true; SetActorLocation(O->Centro); Numero(Estrelas, "t", O->T); Numero(Estrelas, "brilho", 1); Numero(Estrelas, "puxa", 0); Numero(Terra, "t", O->T);
+		for (const TCHAR* N : { TEXT("fogo"), TEXT("racha"), TEXT("ex"), TEXT("sai") }) Numero(Terra, N, 0); Numero(Terra, "giro", dk::Cena::GIRO_VOLTA); Numero(Halo, "racha", 0); Numero(Halo, "ex", 0);
+		const FVector Para = (O->Olho - O->Centro).GetSafeNormal(1e-6, FVector(0, 1, 0)); Pecas[Halo]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(Para, FVector::UpVector).ToQuat(), O->Centro - Para * 800, FVector(dk::Cena::RT * 3)));
+	}
+	if (bVe[Orbita] = O && !C && !O->bVolta; bVe[Orbita]) { SetActorLocation(O->Centro); Numero(Orbita, "t", O->T); Numero(Orbita, "carga", O->Carga); Numero(Orbita, "altura", O->Altura); if (Mats[Orbita]) Mats[Orbita]->SetVectorParameterValue("sol", FLinearColor(O->Sol.X, O->Sol.Z, O->Sol.Y)); } // a bola anda com a câmera: a Terra, o sol e as estrelas são só direções
 	for (int32 i = 0; i < NPecas; i++) if (Pecas[i]->IsVisible() != bVe[i]) Pecas[i]->SetVisibility(bVe[i]);
 	const bool bFera = C && C->fera.visivel; if (Corpo->IsVisible() != bFera) Corpo->SetVisibility(bFera);
 	if (LuzSol->IsVisible() != bSol) LuzSol->SetVisibility(bSol);

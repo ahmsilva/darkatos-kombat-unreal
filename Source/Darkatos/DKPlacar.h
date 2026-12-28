@@ -17,6 +17,7 @@ public:
 	/** luta nova: some com tudo o que é passageiro */
 	void Zerar();
 	/** a cena da transformação está no ar: o placar sai da frente */
+	/** a imagem é toda de quem se transforma ou dá a Volta ao Mundo: uma tela só, sem barras */
 	static bool Transformando(const dk::Partida& P);
 	/** Dt: tempo de verdade; parado enquanto o jogo está pausado */
 	void Passo(const ADKModo& M, float Dt);

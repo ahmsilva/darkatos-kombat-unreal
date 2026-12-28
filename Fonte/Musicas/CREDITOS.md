@@ -2,6 +2,7 @@
 
 - `marcao.ogg`: tema do Marcão do Mal, enviado pelo Boris (original em `guardados/tema_marcao.mp3`). Autor e licença não registrados: confira antes de publicar o jogo.
 - `especial_dedos.ogg`: música do especial do Dedos. Trecho de "Look to the Stars" (1:40 a 2:50), cortado de um arquivo enviado pelo André.
+- `transformacao_dedos.ogg`: música da transformação do Dedos. Trecho de "Flight" (Hans Zimmer, de Man of Steel), de 1:30 a 2:30, cortado de um arquivo enviado pelo André.
 - `escolha_dedos.ogg`: música da seleção do Dedos. "Superman Main Theme - Epic Version", quase inteira, de um arquivo enviado pelo André.
 - `escolha_boris.ogg`: música da seleção do Boris. "Sasuke's Theme" (Toshio Masuda, de Naruto), a partir de 0:08, de um arquivo enviado pelo André.
 - `entrada_boris.ogg`: música da entrada do Boris. "Girei", o tema do Pain (Naruto Shippuden), quase inteira, de um arquivo enviado pelo André.

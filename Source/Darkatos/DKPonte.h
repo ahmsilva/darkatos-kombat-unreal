@@ -6,8 +6,8 @@
 class UMaterialInterface;
 class UStaticMesh;
 
-/** o espaço da transformação do Soberano, para DKCena e DKArena. Sol: para onde ele fica; T: há quanto tempo a cena está em órbita; Carga: de 0 a 1, quanto o sol se acende */
-struct FDKOrbita { FVector Centro = FVector::ZeroVector, Sol = FVector::ForwardVector; float T = 0.f, Carga = 0.f, Altura = 1.f; };
+/** o espaço da transformação do Soberano, para DKCena e DKArena. Sol: para onde ele fica; T: há quanto tempo a cena está em órbita; Carga: de 0 a 1, quanto o sol se acende. bVolta: não é ela, é a Volta ao Mundo, que mostra a Terra das cenas em volta de Centro, filmada de Olho */
+struct FDKOrbita { FVector Centro = FVector::ZeroVector, Sol = FVector::ForwardVector; float T = 0.f, Carga = 0.f, Altura = 1.f; bool bVolta = false; FVector Olho = FVector::ZeroVector; };
 
 namespace DK
 {

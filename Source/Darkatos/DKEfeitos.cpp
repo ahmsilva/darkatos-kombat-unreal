@@ -600,7 +600,10 @@ void ADKEfeitos::Vibra(const V3& P, float Raio, float F, bool bDentro, const FLi
 
 void ADKEfeitos::Levitar(int32 Quem, const V3& Pes, float F, float Dt)
 {
-	Quem = FMath::Clamp(Quem, 0, 1); ForcaLevita[Quem] = F; int32 Ha = 0; for (FLasca& D : Lascas) if (D.Vida > 0 && D.Paira > 0 && D.Quem == Quem) { D.Paira = 0.12f; D.Vida = FMath::Max(D.Vida, 1.6f); Ha++; }
+	constexpr float ALCANCE = 4.7f, DEPRESSA = 3.f; // metros: pouco mais que o lugar mais longe em que uma pedra nasce; e metros por segundo
+	Quem = FMath::Clamp(Quem, 0, 1); ForcaLevita[Quem] = F; const float Andou = V3::Dist2D(Pes, PesLevita[Quem]); PesLevita[Quem] = Pes;
+	int32 Ha = 0; for (FLasca& D : Lascas) if (D.Vida > 0 && D.Paira > 0 && D.Quem == Quem && V3::Dist2D(D.P, Pes) < ALCANCE) { D.Paira = 0.12f; D.Vida = FMath::Max(D.Vida, 1.6f); Ha++; } // a que ele deixou para trás não é renovada, e cai
+	if (Andou > DEPRESSA * Dt) return;
 	for (int32 n = FMath::Min(Quantas(SobraLevita[Quem], 90 + 170 * F, Dt), 50 + FMath::RoundToInt32(210 * F) - Ha); n > 0; n--)
 	{
 		for (int32 k = 0; k < MaxLascas; k++) { VezLasca = (VezLasca + 1) % MaxLascas; if (Lascas[VezLasca].Vida <= 0) break; } // primeiro as que já sumiram

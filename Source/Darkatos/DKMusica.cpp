@@ -27,6 +27,9 @@ USoundSubmix* UDKSom::Mesa(const TCHAR* Nome, USoundSubmix* Mae, bool bAperto, f
 	A->RegisterSoundSubmix(M, true); return M;
 }
 
+/** a música própria da transformação (transformacao_): quantos dB ela tem a mais que as outras, e quanto sobra dos efeitos durante a cena e da batida no chão em diante. O ganho entra no compressor dela porque o Unreal não deixa o volume de um canal da mesa passar de 1 */
+namespace { constexpr float SobeTrans = 5.f, EfeitosTrans = 0.45f, EfeitosBatida = 0.7f; const TCHAR* const PROPRIA = TEXT("transformacao_"); }
+
 bool UDKSom::TemMusica(const FString& Nome) { return !Nome.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Musicas/") + Nome); }
 
 void UDKSom::Buscar(const FString& Nome, float Segundos)
@@ -43,7 +46,7 @@ bool UDKSom::Musica(const FString& Nome, float Nivel, bool bContinua, bool bDeNo
 		if (!Faixas.Contains(Nome))
 		{
 			USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Musicas/%s.%s"), *Nome, *Nome)); FFaixa& F = Faixas.Add(Nome); F.Dura = W ? W->Duration : 0.f; // GetDuration de um som em laço é infinito
-			if (W) { W->bLooping = !bUmaVez; W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; USoundSubmix* M = MesaMusica ? Mesa(*(TEXT("_") + Nome), MesaMusica, true, -34, 10, 3, 20, 400, 11.68f) : nullptr; if (M) { Mesas.Add(Nome, M); W->SoundSubmixObject = M; } if (UAudioComponent* C = UGameplayStatics::CreateSound2D(Onde, W, 1.f, 1.f, 0.f, nullptr, false, false)) { C->bIsUISound = true; Musicos.Add(Nome, C); } }
+			if (W) { W->bLooping = !bUmaVez; W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; USoundSubmix* M = MesaMusica ? Mesa(*(TEXT("_") + Nome), MesaMusica, true, -34, 10, 3, 20, 400, 11.68f + (Nome.StartsWith(PROPRIA) ? SobeTrans : 0.f)) : nullptr; if (M) { Mesas.Add(Nome, M); W->SoundSubmixObject = M; } if (UAudioComponent* C = UGameplayStatics::CreateSound2D(Onde, W, 1.f, 1.f, 0.f, nullptr, false, false)) { C->bIsUISound = true; Musicos.Add(Nome, C); } }
 		}
 		Ativa = Nome; Faixas[Nome].bUmaVez = bUmaVez; if (!bContinua) bDeNovo = true;
 	}
@@ -56,7 +59,7 @@ void UDKSom::Adiantar(float S) { if (const FFaixa* F = Faixas.Find(Ativa)) if (F
 /** a primeira regra que servir vale */
 void UDKSom::Reger(const ADKModo& M)
 {
-	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f;
+	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f; QuerRecuo = 1.f;
 	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
 	if (C && C->qual == dk::Cena::tengai && C->i == 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio no olhar, e a música entra quando ele sobe
 	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
@@ -70,13 +73,14 @@ void UDKSom::Reger(const ADKModo& M)
 		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && (C->i >= 6 || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
 	}
 	MusicaEsp.Reset();
-	/* a transformação toca a música do Ultimate de quem se transforma: os cortes da cena caem nela, e ela some em três segundos depois */
+	/* a transformação toca a música feita para ela (transformacao_), que entra junto com a cena; sem essa, a do Ultimate de quem se transforma. Some em três segundos depois */
 	const dk::Lutador* Tr = bMenu || C || L.fase != dk::Fase::luta ? nullptr : L.a.estado == dk::Est::transformando ? &L.a : L.b.estado == dk::Est::transformando ? &L.b : nullptr;
-	const TCHAR* const DaTrans = Tr && Tr->cfg.soberano && TemMusica(Dele(TEXT("especial"), *Tr)) ? TEXT("especial") : TEXT("ultimate"); // no Soberano, a virada do especial (10,7 s) cai na hora em que ele bate no chão: soberRaio
-	const double Espera = Tr && DaTrans[0] == TEXT('e') ? FMath::Max(0.0, Tr->transHora() - 10.7) : 0.0; if (Tr && Tr->t < Espera) { MusicaTrans.Reset(); Musica(FString()); return; } // até lá, a raiva e o salto são em silêncio, e a música entra com ele no céu
+	const TCHAR* const DaTrans = Tr && TemMusica(Dele(TEXT("transformacao"), *Tr)) ? TEXT("transformacao") : Tr && Tr->cfg.soberano && TemMusica(Dele(TEXT("especial"), *Tr)) ? TEXT("especial") : TEXT("ultimate"); // no Soberano sem música própria, a virada do especial (10,7 s) cai na hora em que ele bate no chão: soberRaio
+	const double Espera = Tr && DaTrans[0] == TEXT('e') ? FMath::Max(0.0, Tr->transHora() - 10.7) : 0.0; if (Tr && Tr->t < Espera) { MusicaTrans.Reset(); Musica(FString()); return; } // só com a do especial: até lá, a raiva e o salto são em silêncio, e a música entra com ele no céu
 	if (Tr && TemMusica(Dele(DaTrans, *Tr)))
 	{
 		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(DaTrans, *Tr); FimTrans = L.t; Musica(MusicaTrans, Pausa, true, bNova);
+		if (MusicaTrans.StartsWith(PROPRIA) && !M.bPausado) QuerRecuo = Tr->t < Tr->transHora() ? EfeitosTrans : EfeitosBatida;
 		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= Tr->transHora() && F->Onde < Tr->transHora() - Espera - 0.6) Buscar(Ativa, Tr->transHora() - Espera); return; // pulou a cena: a música vai junto
 	}
 	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }

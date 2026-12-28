@@ -59,7 +59,7 @@ struct V
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
 	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
-	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberSoproAlcance) R(soberSoproAngulo) R(soberSoproDescanso) R(soberGelo) R(soberRajada) R(soberCouraca) R(soberEspecial) R(soberChoque)
+	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberPalmaDano) R(soberPalmaDescanso) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) R(soberEspecial) R(soberChoque)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -116,7 +116,7 @@ struct Ficha // um personagem
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
 	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
-	bool soberano = false;            // a transformação troca o corpo e amplia os poderes que ele já tem, em vez de dar outros: a do Dedos
+	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica, a Volta ao Mundo e o Eclipse no lugar do resto: a do Dedos
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
@@ -240,7 +240,7 @@ struct Corpo
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori };
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori, palma, volta };
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
@@ -248,6 +248,8 @@ enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a pe
 struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0, larg = 1; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras; larg: quantas vezes mais grosso que o comum
 struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; double alcance = 15, angulo = 0, gelo = 0; };
 struct TrovaoE { uint64_t obj = 0; int fase = 0; bool choque = false; /* o Chidori travado contra um raio ou outro Chidori */ V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
+
+struct PalmaE { uint64_t obj = 0; V orig, dir; double frente = 0; bool solta = false, pegou = false; int po = 0; }; // a onda da Palma Sônica: sai de orig para dir e frente é até onde ela já chegou, em metros. Depois de solta anda sozinha
 
 class Partida;
 class Lutador;
@@ -260,7 +262,7 @@ public:
 	void reset(const V& p);
 	void atualizar(double dt, const Comandos& it);
 	Deu receber(Pancada h);
-	void muda(Est e) { estado = e; t = 0; }
+	void muda(Est e) { estado = e; t = 0; voo = V(); }
 	void pararRaio() { raio.reset(); laser.reset(); }
 	bool correndoChidori() const { return estado == Est::chidori && golpeT && golpeT->fase == 1; }
 	bool emChoque() const { return (raio && raio->choque) || (estado == Est::chidori && golpeT && golpeT->choque); }
@@ -291,6 +293,9 @@ public:
 	V solDaCena() const { return V(rumoSol.x * 0.982, -0.19, rumoSol.z * 0.982); }
 	/** trocou de lugar de uma vez, sem caminho entre um passo e o outro */
 	bool pulou() const { return (pos - posAntes).tam() >= (estado == Est::transformando && cfg.soberano ? 12.0 : 1.8); }
+	/** na Volta ao Mundo ele some da arena: para as regras continua parado onde estava, sem poder ser tocado, e voo diz quão longe dali a imagem o mostra. noPlaneta: o trecho em que se vê a Terra, com o tempo parado para o rival */
+	bool ausente() const { return estado == Est::volta && golpeT && golpeT->fase >= 1 && golpeT->fase <= 3; }
+	bool noPlaneta() const { return estado == Est::volta && golpeT && golpeT->fase == 2; }
 	int couraca() const;
 	bool podeTransformar() const;
 	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
@@ -303,25 +308,25 @@ public:
 	V paraOLado(const V& vinha) const;
 	/** quem venceu o choque de socos solta o golpe final */
 	void rematar();
-	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; }
+	void guardar() { posAntes = pos; dirAntes = dir; tAntes = t; estadoAntes = estado; vooAntes = voo; }
 
 	const Ficha& cfg; Corpo* corpo; Partida& jogo; int lado; Lutador* alvo = nullptr;
-	V pos, vel, dir{ 0, 0, 1 }, d3, mexe, posAntes, dirAntes;
+	V pos, vel, dir{ 0, 0, 1 }, d3, mexe, posAntes, dirAntes, voo, vooAntes;
 	double vida = 1000, vidaFantasma = 1000, ki = 40, hab = 1, t = 0, tAntes = 0, dist = 0; bool temDist = false;
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
 	double ergueu = 0, tGelo = 0; V decolou, rumoSol{ 0, 0, 1 }; // de que altura e de onde ele saiu na transformação do Soberano, e para onde olhava; e quanto dura o gelo em que está preso
-	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam e golpes seguidos que acertaram
+	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica e a Volta ao Mundo) e golpes seguidos que acertaram
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
-	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false;
+	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false; // toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
 	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
 	bool subiu = false; std::string ultimoCombo; // subiu: já seguiu o rival no ar neste combo; ultimoCombo: repetir o mesmo não rende losango
-	std::shared_ptr<FeixeE> raio, laser; std::shared_ptr<SoproE> sopro; std::shared_ptr<TrovaoE> golpeT;
+	std::shared_ptr<FeixeE> raio, laser; std::shared_ptr<SoproE> sopro; std::shared_ptr<TrovaoE> golpeT; std::shared_ptr<PalmaE> palma;
 	Lutador* agressor = nullptr;
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
@@ -367,6 +372,11 @@ private:
 	void iniciarLaser();
 	void atualizarLaser(double dt, const Comandos& it);
 	void atualizarSopro(double dt);
+	void baterPalma();
+	void atualizarPalma(double dt);
+	void levarPalma(double dt);
+	bool darAVolta();
+	void atualizarVolta(double dt);
 	void congelar(Lutador* de, const V& dir, double dura);
 	void quebrarGelo();
 	bool serAgarrado(Lutador* de);
@@ -411,7 +421,7 @@ private:
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 /** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
-enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans };
+enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans, mundo };
 enum class RivalTreino { parado, defende, raio, luta };
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente

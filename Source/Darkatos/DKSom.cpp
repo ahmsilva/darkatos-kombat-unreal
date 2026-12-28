@@ -85,6 +85,7 @@ void UDKSom::Tick(float Dt)
 	for (auto& P : Tocando) if (P.Value && P.Value->IsPlaying() && P.Value->GetPlayState() != EAudioComponentPlayState::FadingOut && T > FimLaco.FindRef(P.Key)) P.Value->FadeOut(0.15f, 0.f);
 	for (int32 i = Emendas.Num() - 1; i >= 0; i--) if (T >= Emendas[i].Quando) { if (UAudioComponent* C = Boca.FindRef(Emendas[i].Quem)) C->Play(); Emendas.RemoveAt(i); }
 	/* música: sobe e desce pela mesma curva do navegador; a que saiu do ar para, guardando o lugar, depois de sumir */
+	Recuo += (QuerRecuo - Recuo) * (1.f - FMath::Exp(-Dt / 0.15f));
 	const bool bFala = T >= EspacoDe && T < EspacoAte; if (T >= EspacoDe) Espaco += ((bFala ? 0.7f : 1.f) - Espaco) * (1.f - FMath::Exp(-Dt / (bFala ? 0.08f : 0.3f)));
 	for (auto& P : Faixas)
 	{
@@ -93,7 +94,7 @@ void UDKSom::Tick(float Dt)
 		if (P.Key != Ativa && T > F.Calada) { F.bParada = true; if (C) C->Stop(); }
 	}
 	FAudioDevice* A = Onde && Onde->GetWorld() ? Onde->GetWorld()->GetAudioDeviceRaw() : nullptr; if (!A || !MesaGeral) return;
-	A->SetSubmixOutputVolume(MesaGeral, bMudo ? 0.f : MixGeral * Vol[0]); A->SetSubmixOutputVolume(MesaEfeitos, MixEfeitos * Vol[1] * Abafado()); A->SetSubmixOutputVolume(MesaVozes, MixVozes * Vol[2]); A->SetSubmixOutputVolume(MesaMusica, MixMusica * Vol[3] * Espaco);
+	A->SetSubmixOutputVolume(MesaGeral, bMudo ? 0.f : MixGeral * Vol[0]); A->SetSubmixOutputVolume(MesaEfeitos, MixEfeitos * Vol[1] * Abafado() * Recuo); A->SetSubmixOutputVolume(MesaVozes, MixVozes * Vol[2]); A->SetSubmixOutputVolume(MesaMusica, MixMusica * Vol[3] * Espaco);
 	for (const auto& P : Faixas) if (USoundSubmix* M = Mesas.FindRef(P.Key)) A->SetSubmixOutputVolume(M, P.Value.bParada ? 0.f : P.Value.Nivel);
 }
 

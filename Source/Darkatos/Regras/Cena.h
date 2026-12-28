@@ -61,7 +61,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio }; // olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado
+	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, eclipse }; // eclipse: o do Dedos transformado. olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
@@ -106,20 +106,23 @@ public:
 	struct { bool ativo = false; double gira = 0, vel = 0, crava = 0; } marte;
 	double some = 0, piso = 0;                                                                           // some: quanto quem apanha já se desintegrou, de 0 a 1; piso: a altura do chão em que os dois pisam
 	enum FinalRaff { fSai, fLua, fObserva, fMarte, fChao, fGira, fConsome, fSistema, fSol, fGalaxia, fVazio };   // os trechos da Galáxia Apagada, na ordem
+	enum Eclipse { eSoco, eSobe, eSolta, eBebe, eEscuro, eArma, eGolpe };                              // os trechos do Eclipse; o final troca o último, eGolpe, por outros três
 	enum FinalDedos { dRaio, dEntra, dAtravessa, dRacha, dExplode, dPaira };                           // e os do Fim do Mundo. De dEntra em diante é uma tomada só, sem corte: tomadaTerra
 	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : "tempestade"; }
-	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : "Tengai Shinsei"; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == eclipse ? "eclipse" : "tempestade"; }
+	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == eclipse ? "Eclipse" : "Tengai Shinsei"; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
 	static constexpr double RT = 60, RL = 8.5, RS = 55, GALAXIA = 110; // raios da Terra, da lua, do sol e metade da chapa da galáxia
 	static constexpr double RLUA = 45, RMARTE = 70, SOLTA_GIRO = 1.3; // a lua e Marte do Raff, em tamanho de astro perto dele; e a hora em que ele larga o rival depois de girar
 	static V longe() { return { 0, 3000, 0 }; }
+	/** a Volta ao Mundo do Soberano, vista do espaço: por onde ele passa, k de 0 (sai da ilha) a 1 (chega nela), e o quanto a Terra está girada nesse instante */
+	static V voltaNaTerra(double k); static constexpr double GIRO_VOLTA = 0.96;
 private:
 	/* ferramentas dos roteiros, com os nomes do original */
 	double ale(double x, double y);
@@ -190,6 +193,7 @@ private:
 	bool vaiAcabar() const;
 	void iniTengai(); void passoTengai(double k, double dt);
 	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
+	void iniEclipse(); void passoEclipse(double k, double dt); void voltaDoEspaco();
 	/** n línguas de fogo de tam metros em volta de p */
 	void fogo(const V& p, double tam, int n_) { jogo.saida.efeito(Fx::FogoGolpe, p, {}, "#ff9a3c", std::fmin(2.0, tam), n_); }
 	/** o chão em chamas em volta de c, entre dentro e fora metros; quantas fogueiras neste passo */

@@ -52,7 +52,7 @@ void Partida::iniciarProva()
 {
 	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); anunciou = true; fase = Fase::luta; tFase = tProva = 0; a.muda(Est::livre); b.muda(Est::livre);
 	Lutador &x = *l[ladoProva], &o = *x.alvo; a.ki = b.ki = R.ki; a.hab = b.hab = R.habMax;
-	if (prova == Prova::ultimateTrans || prova == Prova::especialTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao) x.tTrans = 1;
+	if (prova == Prova::ultimateTrans || prova == Prova::especialTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao || prova == Prova::mundo) x.tTrans = 1;
 	if (prova == Prova::ultimate || prova == Prova::ultimateTrans) { provaFinal = true; o.vida = o.vidaFantasma = 120; } // tão pouca vida que o especial sempre decide
 	if (prova == Prova::chamas || prova == Prova::puxao) { a.pos.z = 4; b.pos.z = -4; a.guardar(); b.guardar(); }
 }
@@ -73,6 +73,7 @@ void Partida::comandosDoTreino(Comandos* cmd, double dt)
 	case Prova::socos: iniciarTroca(); break;
 	case Prova::chamas: c.raioP = true; break;
 	case Prova::puxao: c.esp2P = true; break;
+	case Prova::mundo: c.ki = c.kiP = true; break; // um toque só
 	default: break;
 	}
 	prova = Prova::nada;
@@ -289,7 +290,7 @@ void Partida::iniciarTroca()
 {
 	troca = {}; troca.ativo = true; projeteis.clear(); troca.centro = (a.pos + b.pos) * 0.5; troca.eixo = b.pos - a.pos; troca.eixo.y = 0;
 	if (troca.eixo.tam() < 0.1) troca.eixo = V(a.dir.x, 0, a.dir.z); if (troca.eixo.tam() < 0.1) troca.eixo = V(0, 0, -1); troca.eixo.normaliza(); dentro(troca.centro, R.raioArena - 2);
-	troca.prox[1] = 0.08; for (Lutador* q : l) { q->pararRaio(); q->comboTomado = 0; q->tCombo = q->brilhoHit = q->passo = q->dragao = 0; }
+	troca.prox[1] = 0.08; for (Lutador* q : l) { q->pararRaio(); q->palma.reset(); q->comboTomado = 0; q->tCombo = q->brilhoHit = q->passo = q->dragao = 0; }
 	porNaTroca(); const V p = troca.centro + V(0, 1.2, 0); saida.tocar("contra"); saida.tocar("punho_forte"); saida.efeito(Fx::Onda, p, {}, "#ffffff", 5, 0.35); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.35, 0);
 	tremor = std::fmax(tremor, 0.7); congelar(0.12); saida.fala(ale() < 0.5 ? 0 : 1, "forte");
 }
@@ -417,6 +418,7 @@ void Partida::simular(double dt)
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
 	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
+	for (Lutador* q : l) if (q->noPlaneta()) { q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // na Volta ao Mundo, enquanto se vê a Terra, o rival espera
 	if (lava.ativo) passoLava(dt);
 	descansoTroca -= dt; if (podeTrocar()) iniciarTroca();
 	if (troca.ativo) { passoTroca(dt, cmd); return; }

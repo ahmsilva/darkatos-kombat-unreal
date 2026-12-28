@@ -72,7 +72,7 @@ private:
 	UPROPERTY() TObjectPtr<USoundSubmix> MesaGeral; UPROPERTY() TObjectPtr<USoundSubmix> MesaEfeitos; UPROPERTY() TObjectPtr<USoundSubmix> MesaVozes; UPROPERTY() TObjectPtr<USoundSubmix> MesaMusica;
 	UPROPERTY() TMap<FString, TObjectPtr<USoundSubmix>> Mesas; // uma por música: cada uma é apertada antes de ter o volume mudado
 	UPROPERTY() TMap<FString, TObjectPtr<UAudioComponent>> Musicos;
-	double FimAbafado = -9.0;
+	double FimAbafado = -9.0; float Recuo = 1.f, QuerRecuo = 1.f; // quanto os efeitos recuam para a música da transformação aparecer
 	TMap<FString, int32> Sons, Ultimo;
 	TMap<FString, float> Lacos;
 	TMap<FString, double> Quando, FimLaco;
