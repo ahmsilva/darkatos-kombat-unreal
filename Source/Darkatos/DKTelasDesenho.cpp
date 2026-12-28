@@ -31,24 +31,35 @@ namespace
 		const FDKLetra L = Letra(EDKFonte::RajdhaniForte, 16, Noite, 0.5f); const FString S = TeclaCombo(C, bNum); const float W = FMath::Max(26.f, FDKPincel::Mede(S, L) + 12);
 		if (P) { P->Redondo(X, Yc - 13, W, 26, FVector4f(4, 4, 4, 4), CorCombo(C).Mistura(Noite, 0.25f)); P->Redondo(X + 1, Yc - 12, W - 2, 24, FVector4f(3, 3, 3, 3), CorCombo(C)); P->Texto(S, X + W / 2, Yc, L); } return W;
 	}
-	struct FTabela { const TCHAR* Titulo; TArray<float> Col; TArray<TArray<FString>> Linhas; };
-	float Tabela(FDKPincel* P, const FTabela& T, float X, float Y, float W, bool bPS)
+	/** uma tecla do teclado, em relevo */
+	float Capa(FDKPincel* P, const FString& S, float X, float Yc)
 	{
-		const float Y0 = Y; if (P) P->Texto(T.Titulo, X, Y + 12.5f, Letra(EDKFonte::RajdhaniForte, 22, Ouro)); Y += 25;
-		for (int32 l = 0; l < T.Linhas.Num(); l++)
-		{
-			const TArray<FString>& Li = T.Linhas[l]; float Alto = l ? 38 : 28, Xc = X; TArray<TArray<FString>> C;
-			for (int32 c = 0; c < Li.Num(); c++) { C.Add(FDKPincel::Quebra(Li[c], W * T.Col[c] - 12, Letra(l && !c ? EDKFonte::Rajdhani : EDKFonte::RajdhaniForte, 16, l ? Osso : Ouro))); Alto = FMath::Max(Alto, C[c].Num() * 20 + 8.f); }
-			for (int32 c = 0; P && c < Li.Num(); c++) { for (int32 k = 0; k < C[c].Num(); k++) { const float Yk = Y + Alto / 2 + (k - (C[c].Num() - 1) * 0.5f) * 20; const FDKLetra L = Letra(l && !c ? EDKFonte::Rajdhani : EDKFonte::RajdhaniForte, 16, l ? Osso : Ouro); if (l && c == Li.Num() - 1 && T.Col.Num() > 2) DKBotoes::Frase(P, C[c][k], Xc + 6, Yk, L, bPS); else P->Texto(C[c][k], Xc + 6, Yk, L); } Xc += W * T.Col[c]; }
-			if (P) P->Ret(X, Y + Alto, W, 1, Fio); Y += Alto + 2;
-		}
-		return Y - Y0;
+		const FDKLetra L = Letra(EDKFonte::RajdhaniForte, 20, Noite, 0.5f); const float W = FMath::Max(36.f, FDKPincel::Mede(S, L) + 20);
+		if (P) { P->Redondo(X, Yc - 18, W, 36, FVector4f(6, 6, 6, 6), Nevoa.Mistura(Noite, 0.35f)); P->Redondo(X, Yc - 18, W, 32, FVector4f(6, 6, 6, 6), Osso); P->Texto(S, X + W / 2, Yc - 2, L); } return W;
 	}
-	/** a cor de um lutador na tela, clara o bastante para ler */
+	/** os botões de um comando: nomes separados por espaço ("_" é um espaço dentro do nome); as palavras de ligação saem como texto */
+	void Botoes(FDKPincel& P, const FString& S, float X, float Yc, bool bPad, bool bPS)
+	{
+		static const TSet<FString> Liga = { TEXT("e"), TEXT("ou"), TEXT("mais"), TEXT("segure"), TEXT("aperte"), TEXT("várias"), TEXT("vezes"), TEXT("o"), TEXT("da"), TEXT("tela") };
+		TArray<FString> T; S.ParseIntoArray(T, TEXT(" ")); const FDKLetra L = Letra(EDKFonte::Rajdhani, 20, Nevoa);
+		for (const FString& Q : T)
+		{
+			if (Liga.Contains(Q)) X += P.Texto(Q == TEXT("mais") ? FString(TEXT("+")) : Q, X, Yc, L) + 8;
+			else if (bPad) { P.Aumenta(1.4f, X, Yc); const float W = DKBotoes::Botao(&P, Q, X, Yc, bPS); P.Volta(); X += W * 1.4f + 8; }
+			else X += Capa(&P, Q.Replace(TEXT("_"), TEXT(" ")), X, Yc) + 8;
+		}
+	}
+	/** título de uma parte da lista, com o fio até a ponta */
+	void Parte(FDKPincel& P, const FString& S, const FString& Nota, float X, float Yc, float W)
+	{
+		const FDKLetra L = Letra(EDKFonte::Teko, 28, Ouro, 0, 0, 30), N = Letra(EDKFonte::Rajdhani, 18, Nevoa); float x = X + Dito(P, DK::Maiusculas(S), X, Yc, L) + 18; if (!Nota.IsEmpty()) x += P.Texto(Nota, x, Yc, N) + 18;
+		const FDKParada G[2] = { { 0, Ouro.Com(0.5f) }, { 1, Ouro.Com(0) } }; P.Degrade(x, Yc - 1, X + W - x, 2, G);
+	}
 	/** foto num quadro inclinado, sem esticar o rosto */
 	void Rosto(FDKPincel& Pi, UMaterialInterface* R, float X, float Y, float W, float H, float Claro = 1.f) { const float U = FMath::Min(0.5f, W / H / 1.25f / 2); if (R) Pi.Foto(R, X, Y, W, H, FBox2f(FVector2f(0.5f - U, 0), FVector2f(0.5f + U, 1)), Claro); }
 }
 
+bool FDKTelas::VendoNumerico() const { return bMenu ? VerPad == 2 : Modo->Luta->op.dois && CombosDe == 1 && bTeclado[0] && bTeclado[1]; }
 bool FDKTelas::VendoPad() const { return VerPad < 0 ? E->bControle : VerPad == 1; }
 bool FDKTelas::MarcaPS() const { const bool bDele = !bMenu && Modo->bPausado && Modo->Luta->op.dois && PadDe[CombosDe] >= 0; return (bDele ? E->Pads[PadDe[CombosDe]] : E->EmUso()).bPlaystation; } // na pausa de dois, a do controle de quem pausou
 
@@ -217,38 +228,76 @@ void FDKTelas::DesenhaTorre(FDKPincel& Pi)
 }
 
 /* ===== janelas: pausa, opções e resultado ===== */
-bool FDKTelas::TresTabelas() const { return !Modo->bPausado || Modo->Luta->op.dois; }
-float FDKTelas::LargJanela(EDKJanela J) const { return J != EDKJanela::Painel ? 720.f : bAbaCombos || bAbaTreino ? 1580.f : TresTabelas() ? 2160.f : 1840.f; }
+float FDKTelas::LargJanela(EDKJanela J) const { return J != EDKJanela::Painel ? 720.f : 1580.f; }
 FDKTelas::FMedida FDKTelas::Medida(EDKJanela J)
 {
 	FMedida M; M.K = 1; const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; M.W = LargJanela(J);
 	if (bFinal) { float B = 0; for (const TCHAR* S : { *BotaoFim, TEXT("Trocar lutadores"), TEXT("Menu principal") }) B += FDKPincel::Mede(DK::Maiusculas(S), Letra(EDKFonte::Teko, 20, Noite)) + 58 + 16; M.W = FMath::Max(B - 16, FDKPincel::Mede(TextoFim, Letra(EDKFonte::Rajdhani, 18, Noite))) + 56; }
 	M.X = Larg / 2 - M.W / 2; M.H = Caixa(nullptr, nullptr, J, 0); M.K = FMath::Min3(1.f, (Larg - 32) / M.W, 1056 / M.H); M.Topo = bFinal ? 1080 - 43.2f - M.H : 540 - M.H / 2; return M;
 }
-float FDKTelas::Combos(FDKPincel* P, float X, float Y)
+float FDKTelas::Combos(FDKPincel* P, float X, float Y, float W, float Y0, float Y1)
 {
-	const bool bLuta = !bMenu, bPad = VendoPad(), bPS = MarcaPS(), bNum = bLuta && Modo->Luta->op.dois && CombosDe == 1 && bTeclado[0] && bTeclado[1]; const dk::Ficha& F = bLuta ? Modo->Luta->l[CombosDe]->cfg : DK::Dados()->fichas[FMath::Min(this->P[0], Elenco() - 1)]; const dk::Estilo& S = DK::Dados()->estilos.at(F.golpes);
-	if (P)
-	{
-		const FDKLetra A = Letra(EDKFonte::Rajdhani, 18, Osso), B = Letra(EDKFonte::RajdhaniForte, 18, Osso), T = Letra(EDKFonte::RajdhaniForte, 22, Ouro); float x = X; x += P->Texto(TEXT("Combos de "), x, Y + 12, A); x += P->Texto(DK::Texto(F.nome), x, Y + 12, B); P->Texto(TEXT(". Aperte cada botão enquanto o golpe anterior acerta."), x, Y + 12, A);
-		auto Lista = [&](const std::vector<dk::Combo>& C, const TCHAR* Tit, float Xl, float Yl, float Wl) { P->Texto(Tit, Xl, Yl + 14, T); Yl += 28; for (const dk::Combo& K : C) { P->Texto(DK::Texto(K.nome), Xl + 4, Yl + 16, B); float Wt = 0; for (char c : K.cmd) Wt += Golpe(nullptr, c, 0, 0, bPad, bPS, bNum, Aj.bClassico) + 3; float xg = Xl + Wl - 4 - Wt; for (char c : K.cmd) xg += Golpe(P, c, xg, Yl + 16, bPad, bPS, bNum, Aj.bClassico) + 3; P->Ret(Xl, Yl + 32, Wl, 1, Fio); Yl += 34; } };
-		const float Yl = Y + 32.3f; Lista(S.combos, TEXT("No chão"), X, Yl, 602.4f); Lista(S.ar, TEXT("No ar"), X + 636.4f, Yl, 547.6f); float Yr = Yl + 221; const float Xr = X + 636.4f; P->Texto(TEXT("Para inventar os seus"), Xr, Yr + 14, T); Yr += 28;
-		const TPair<const char*, const TCHAR*> R[] = { { "sc", TEXT("Soco e chute: misture na ordem que quiser, até 5 golpes") }, { "fu", TEXT("Do 3º golpe em diante, jogam o rival para cima") }, { "tb", TEXT("Do 3º golpe em diante, jogam para baixo") }, { "k", F.usaKi ? TEXT("Fecha com ki (gasta um pouco)") : TEXT("Fecha com o olhar (gasta um pouco da concentração)") }, { "sc", TEXT("Com o rival voando, vai atrás e bate de novo (até 3 vezes)") } };
-		for (const auto& Q : R) { float xg = Xr + 4; for (const char* c = Q.Key; *c; c++) xg += Golpe(P, *c, xg, Yr + 16, bPad, bPS, bNum, Aj.bClassico) + 3; P->Texto(Q.Value, FMath::Max(Xr + 4 + 78, xg) + 9, Yr + 16, Letra(EDKFonte::Rajdhani, 16, Osso)); P->Ret(Xr, Yr + 32, 547.6f, 1, Fio); Yr += 34; }
-	}
-	return 32.3f + 470;
+	const bool bPad = VendoPad(), bPS = MarcaPS(), bNum = VendoNumerico(); const dk::Ficha& F = !bMenu ? Modo->Luta->l[CombosDe]->cfg : DK::Dados()->fichas[FMath::Min(this->P[0], Elenco() - 1)]; const dk::Estilo& S = DK::Dados()->estilos.at(F.golpes);
+	const float Ini = Y, Alto = 50, Col = 350; auto Visto = [&](float H) { return P && Y + H > Y0 && Y < Y1; };
+	auto Titulo = [&](const FString& T, const FString& Nota) { if (Visto(58)) Parte(*P, T, Nota, X, Y + 33, W); Y += 58; };
+	auto Golpes = [&](const std::string& C, float Xg) { for (char c : C) { P->Aumenta(1.35f, Xg, Y + Alto / 2); const float Wg = Golpe(P, c, Xg, Y + Alto / 2, bPad, bPS, bNum, Aj.bClassico); P->Volta(); Xg += Wg * 1.35f + 7; } };
+	int32 n = 0; auto Fundo = [&] { if (n++ % 2 == 0) P->Ret(X, Y, W, Alto, Osso.Com(0.035f)); };
+	auto Lista = [&](const std::vector<dk::Combo>& C) { n = 0; for (const dk::Combo& K : C) { if (Visto(Alto)) { Fundo(); P->Texto(DK::Texto(K.nome), X + 18, Y + Alto / 2, Letra(EDKFonte::RajdhaniForte, 24, Osso)); Golpes(K.cmd, X + Col); P->Texto(FString::Printf(TEXT("%d golpes"), int32(K.cmd.size())), X + W - 18, Y + Alto / 2, Letra(EDKFonte::Rajdhani, 19, Nevoa, 1.f)); } else n++; Y += Alto; } };
+	Titulo(TEXT("No chão"), TEXT("Aperte cada botão quando o golpe anterior acertar")); Lista(S.combos); Titulo(TEXT("No ar"), FString()); Lista(S.ar); Titulo(TEXT("Invente o seu"), TEXT("Até 5 golpes, na ordem que quiser")); n = 0;
+	const TPair<const char*, const TCHAR*> R[] = { { "sc", TEXT("Misture soco e chute") }, { "fu", TEXT("Do 3º golpe em diante, joga o rival para cima") }, { "tb", TEXT("Do 3º golpe em diante, joga para baixo") }, { "k", F.usaKi ? TEXT("Fecha com ki e gasta um pouco") : TEXT("Fecha com o olhar e gasta concentração") }, { "sc", TEXT("Com o rival voando, vai atrás e bate de novo, até 3 vezes") } };
+	for (const auto& Q : R) { if (Visto(Alto)) { Fundo(); Golpes(Q.Key, X + 18); P->Texto(Q.Value, X + Col, Y + Alto / 2, Letra(EDKFonte::Rajdhani, 22, Osso)); } else n++; Y += Alto; }
+	return Y - Ini;
 }
-float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W)
+float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, float Y1)
 {
-	const bool bPS = MarcaPS(), C = Aj.bClassico; const FString Ap = bPS ? TEXT("PlayStation") : TEXT("Xbox"), De = C ? TEXT("LB") : TEXT("RB"), So = C ? TEXT("RB") : TEXT("LB"), Ds = C ? TEXT("RT") : TEXT("LT"), M = C ? TEXT("LT") : TEXT("RT");
-	const FTabela B = { TEXT("Básico"), { 0.42f, 0.2f, 0.38f }, { { TEXT("Ação"), TEXT("Teclado"), Ap }, { TEXT("Mover"), TEXT("W A S D"), TEXT("LS") }, { TEXT("Câmera"), TEXT(""), TEXT("RS") }, { TEXT("Soco e chute. Cada golpe que acerta abre um caminho: veja a aba Combos"), TEXT("J e N"), TEXT("X e B") }, { TEXT("Golpe esmagador (cima = alto, baixo = baixo)"), TEXT("segure J ou N"), TEXT("segure X ou B") },
-		{ TEXT("Rajada. Segurada: laser contínuo dos olhos, que gasta muita concentração (Dedos), várias seguidas (Marcão), bola de fogo gigante (Boris), esfera que cresce na mão, andando (Raff) ou fênix de fogo (Mario)"), TEXT("K"), TEXT("Y") }, { TEXT("Passo. Segurado corre, gastando energia"), TEXT("Shift"), TEXT("A") }, { TEXT("Defesa (cima = alta, baixo = baixa)"), TEXT("L"), De }, { TEXT("Percepção: desvia dos golpes e joga os poderes para o lado, menos o Ultimate. Gasta energia"), TEXT("segure H"), TEXT("segure L3 (aperte o analógico)") }, { TEXT("Subir / descer"), TEXT("Espaço / C"), So + TEXT(" / ") + Ds }, { TEXT("Carregar ki ou concentrar (Dedos): enche a barra de energia"), TEXT("U"), M }, { TEXT("Pausa, com a lista de combos"), TEXT("Esc ou Tab"), TEXT("☰ ou CRUZ") }, { TEXT("Recomeçar o Treino"), TEXT("R"), TEXT("⧉") } } };
-	const FTabela T = { TEXT("Técnicas"), { 0.42f, 0.16f, 0.17f, 0.25f }, { { TEXT("Golpe"), TEXT("Custo"), TEXT("Teclado"), Ap }, { TEXT("Ataque especial, com cena (Fúria de Aço, Final Flash, Tempestade Final, Meteoro Colossal, Purgatório Carmesim). No round que fecha a luta, vira Ultimate"), TEXT("5 barras, 1 por round"), TEXT("P"), M + TEXT(" + B") }, { TEXT("Raio especial"), TEXT("3 barras"), TEXT("I"), M + TEXT(" + Y") }, { TEXT("Habilidade: Sopro Congelante (Dedos), Agarrão (Marcão), Passo do Trovão (Boris), Arrastão (Raff) ou Passo da Brasa (Mario)"), TEXT("1 estoque"), TEXT("O"), M + TEXT(" + X") },
-		{ TEXT("Dragon Dash: voa até o rival"), TEXT("energia"), TEXT("U + Shift"), M + TEXT(" + A") }, { TEXT("Z Burst Dash: surge atrás do rival"), TEXT("1 barra"), TEXT("U + Shift Shift"), M + TEXT(" + A A") }, { TEXT("Investida Desaparecedora"), TEXT("1 estoque e um pouco de ki"), TEXT("J + Shift juntos"), TEXT("X + A juntos") }, { TEXT("Perseguir o rival arremessado"), TEXT("energia"), TEXT("J ou N"), TEXT("X ou B") }, { TEXT("Z Counter: defesa no instante do golpe"), TEXT("energia"), TEXT("L"), De },
-		{ TEXT("Super Contra-ataque: apanhando, na hora do golpe"), TEXT("grátis"), TEXT("W + J"), TEXT("↑ + X") }, { TEXT("Choque de socos: os dois atacam juntos. Aperte o botão que aparecer"), TEXT("grátis"), TEXT("o da tela"), TEXT("o da tela") }, { TEXT("Escapar do agarrão"), TEXT("grátis"), TEXT("J várias vezes"), TEXT("X várias vezes") }, { TEXT("Vingança: apanhando, a qualquer hora"), TEXT("2 estoques"), TEXT("F"), TEXT("R3 (aperte o analógico)") }, { TEXT("Transformação do Boris, sem estar apanhando. O raio vira Chamas Negras e a habilidade vira Puxão"), TEXT("3 estoques"), TEXT("F"), TEXT("R3 (aperte o analógico)") } } };
-	const FTabela J = { TEXT("Jogador 2, com os dois no teclado"), { 0.5f, 0.5f }, { { TEXT("Ação"), TEXT("Teclado numérico") }, { TEXT("Mover"), TEXT("Setas") }, { TEXT("Soco, chute e rajada"), TEXT("1, 2 e 3") }, { TEXT("Passo"), TEXT("0") }, { TEXT("Defesa"), TEXT("4") }, { TEXT("Carregar ki ou concentrar"), TEXT("5") }, { TEXT("Raio especial"), TEXT("6") }, { TEXT("Habilidade"), TEXT("7") }, { TEXT("Percepção"), TEXT("8") }, { TEXT("Ataque especial"), TEXT("9") }, { TEXT("Subir e descer"), TEXT("+ e Enter") }, { TEXT("Vingança"), TEXT("vírgula (Del)") } } };
-	if (!TresTabelas()) { const float V = W - 30; return FMath::Max(Tabela(P, B, X, Y, V * 0.45f, bPS), Tabela(P, T, X + V * 0.45f + 30, Y, V * 0.55f, bPS)); }
-	const float U = (W - 52) / 100; return FMath::Max3(Tabela(P, B, X, Y, 35 * U, bPS), Tabela(P, T, X + 35 * U + 26, Y, 42 * U, bPS), Tabela(P, J, X + 77 * U + 52, Y, 23 * U, bPS));
+	/* uma linha por comando, só com os botões do aparelho de quem abriu; na luta, com os nomes dos golpes do lutador dele */
+	const bool bPad = VendoPad(), bPS = MarcaPS(), bNum = VendoNumerico(), C = Aj.bClassico, bDoisNoTeclado = !bMenu && Modo->Luta->op.dois && bTeclado[0] && bTeclado[1]; const dk::Ficha* F = bMenu ? nullptr : &Modo->Luta->l[CombosDe]->cfg;
+	const FString De = C ? TEXT("LB") : TEXT("RB"), So = C ? TEXT("RB") : TEXT("LB"), Ds = C ? TEXT("RT") : TEXT("LT"), M = FString(C ? TEXT("LT") : TEXT("RT")) + TEXT(" mais ");
+	const FString Hab = !F ? FString() : DK::Texto(!F->sopro.empty() ? F->sopro : !F->agarrao.empty() ? F->agarrao : F->trovao), Raio = F ? DK::Texto(F->raio) : FString(), Esp = F ? DK::Texto(F->especial) : FString();
+	const float Ini = Y, Alto = 62, Col = 350; int32 n = 0; auto Visto = [&](float H) { return P && Y + H > Y0 && Y < Y1; };
+	auto Titulo = [&](const TCHAR* T) { if (Visto(58)) Parte(*P, T, FString(), X, Y + 33, W); Y += 58; n = 0; };
+	auto Um = [&](const FString& Nome, const FString& Nota, const FString& Tecla, const FString& Num, const FString& Pad, const FString& Custo = FString())
+	{
+		const FString& B = bPad ? Pad : bNum ? Num : Tecla; if (B.IsEmpty()) return;
+		if (Visto(Alto))
+		{
+			const float Yc = Y + Alto / 2; if (n % 2 == 0) P->Ret(X, Y, W, Alto, Osso.Com(0.035f)); Botoes(*P, B, X + 18, Yc, bPad, bPS);
+			P->Texto(Nome, X + Col, Nota.IsEmpty() ? Yc : Yc - 12, Letra(EDKFonte::RajdhaniForte, 25, Osso)); if (!Nota.IsEmpty()) P->Texto(Nota, X + Col, Yc + 14, Letra(EDKFonte::Rajdhani, 19, Nevoa)); if (!Custo.IsEmpty()) P->Texto(Custo, X + W - 18, Yc, Letra(EDKFonte::RajdhaniForte, 20, Ouro, 1.f));
+		}
+		n++; Y += Alto;
+	};
+	auto Ou = [](const FString& Nome, const TCHAR* Padrao) { return Nome.IsEmpty() ? FString(Padrao) : Nome; }; auto Tipo = [](const FString& Nome, const TCHAR* Oque) { return Nome.IsEmpty() ? FString() : FString(Oque); }; const FString Energia = TEXT("Energia");
+	Titulo(TEXT("Movimento"));
+	Um(TEXT("Andar"), FString(), TEXT("W A S D"), TEXT("↑ ← ↓ →"), TEXT("LS"));
+	Um(TEXT("Passo rápido"), TEXT("Segure para correr"), bDoisNoTeclado ? TEXT("Shift ou V") : TEXT("Shift"), TEXT("Num_0"), TEXT("A"), Energia);
+	Um(TEXT("Subir e descer"), FString(), TEXT("Espaço e C"), TEXT("Num_+ e Num_Enter"), So + TEXT(" e ") + Ds);
+	Um(TEXT("Câmera"), FString(), FString(), FString(), TEXT("RS"));
+	Titulo(TEXT("Ataque"));
+	Um(TEXT("Soco"), TEXT("Segure para o golpe esmagador"), TEXT("J"), TEXT("Num_1"), TEXT("X"));
+	Um(TEXT("Chute"), TEXT("Segure para o golpe esmagador"), TEXT("N"), TEXT("Num_2"), TEXT("B"));
+	Um(TEXT("Rajada"), TEXT("Segure para a versão forte"), TEXT("K"), TEXT("Num_3"), TEXT("Y"), Energia);
+	Um(TEXT("Perseguir"), TEXT("Depois de arremessar o rival"), TEXT("J ou N"), TEXT("Num_1 ou Num_2"), TEXT("X ou B"), Energia);
+	Titulo(TEXT("Defesa"));
+	Um(TEXT("Defender"), TEXT("No instante do golpe, vira Z Counter"), TEXT("L"), TEXT("Num_4"), De);
+	Um(TEXT("Percepção"), TEXT("Desvia de golpes e poderes, menos do Ultimate"), TEXT("segure H"), TEXT("segure Num_8"), TEXT("segure L3"), Energia);
+	Um(TEXT("Super Contra-ataque"), TEXT("Apanhando, na hora do golpe"), TEXT("W mais J"), TEXT("↑ mais Num_1"), TEXT("↑ mais X"));
+	Um(TEXT("Escapar do agarrão"), FString(), TEXT("J várias vezes"), TEXT("Num_1 várias vezes"), TEXT("X várias vezes"));
+	Um(TEXT("Vingança"), TEXT("Apanhando, a qualquer hora"), TEXT("F"), TEXT("Num_,"), TEXT("aperte R3"), TEXT("2 estoques"));
+	Titulo(TEXT("Poderes"));
+	Um(F && !F->usaKi ? TEXT("Concentrar") : TEXT("Carregar ki"), TEXT("Enche a barra de energia"), TEXT("segure U"), TEXT("segure Num_5"), FString(TEXT("segure ")) + (C ? TEXT("LT") : TEXT("RT")));
+	Um(Ou(Raio, TEXT("Raio especial")), Tipo(Raio, TEXT("Raio especial")), TEXT("I"), TEXT("Num_6"), M + TEXT("Y"), TEXT("3 barras"));
+	Um(Ou(Hab, TEXT("Habilidade")), Tipo(Hab, TEXT("Habilidade")), TEXT("O"), TEXT("Num_7"), M + TEXT("X"), TEXT("1 estoque"));
+	Um(Ou(Esp, TEXT("Ataque especial")), TEXT("Uma vez por round. No golpe que fecha a luta, vira Ultimate"), TEXT("P"), TEXT("Num_9"), M + TEXT("B"), TEXT("5 barras"));
+	if (!F || !F->transforma.empty()) Um(F ? DK::Texto(F->transforma) : FString(TEXT("Transformação")), F ? TEXT("Transformação, sem estar apanhando") : TEXT("Só alguns lutadores, sem estar apanhando"), TEXT("F"), TEXT("Num_,"), TEXT("aperte R3"), TEXT("3 estoques"));
+	Titulo(TEXT("Avançado"));
+	Um(TEXT("Dragon Dash"), TEXT("Voa até o rival"), TEXT("U mais Shift"), TEXT("Num_5 mais Num_0"), M + TEXT("A"), Energia);
+	Um(TEXT("Z Burst Dash"), TEXT("Surge atrás do rival"), TEXT("U mais Shift Shift"), TEXT("Num_5 mais Num_0 Num_0"), M + TEXT("A A"), TEXT("1 barra"));
+	Um(TEXT("Investida Desaparecedora"), TEXT("Os dois botões juntos"), TEXT("J mais Shift"), TEXT("Num_1 mais Num_0"), TEXT("X mais A"), TEXT("1 estoque e ki"));
+	Um(TEXT("Choque de socos"), TEXT("Quando os dois atacam ao mesmo tempo"), TEXT("o da tela"), TEXT("o da tela"), TEXT("o da tela"));
+	Titulo(TEXT("Jogo"));
+	Um(TEXT("Pausar"), FString(), TEXT("Esc ou Tab"), TEXT("Esc ou Tab"), TEXT("☰ ou CRUZ"));
+	if (bMenu || Modo->Luta->treino) Um(TEXT("Recomeçar o Treino"), FString(), TEXT("R"), FString(), TEXT("⧉"));
+	return Y - Ini;
 }
 /** título, conteúdo e botões de uma janela clara; devolve a altura inteira */
 float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
@@ -276,10 +325,9 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 		Tit(TituloPainel, 10); if (P) P->Ret(X, Y, Wi, 1, Fio); Y += 20;
 		const float YAlto = Y, Coluna = 270, Vao = 50; float Yl = Y; auto Escolha = [&](int32 Id, const TCHAR* S, bool bLigado, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.X = X; I.Y = Yl; I.W = Coluna; I.H = 54; I.Estilo = EDKEstilo::Lateral; I.Texto = S; I.bLigado = bLigado; I.Ok = Ok; if (L) L->Add(I); Yl += 60; };
 		Escolha(20, Modo->bPausado ? TEXT("Continuar") : TEXT("Voltar"), false, [this] { Continuar(); }); if (Modo->bPausado && Modo->Luta->treino) Escolha(18, TEXT("Testes"), bAbaTreino, [this] { bAbaTreino = true; bAbaCombos = false; });
-		Escolha(10, TEXT("Combos"), bAbaCombos, [this] { bAbaCombos = true; bAbaTreino = false; }); Escolha(11, TEXT("Comandos"), !bAbaCombos && !bAbaTreino, [this] { bAbaCombos = bAbaTreino = false; });
+		Escolha(10, TEXT("Combos"), bAbaCombos, [this] { bAbaCombos = true; bAbaTreino = false; VoltarAoAlto(); }); Escolha(11, TEXT("Controles"), !bAbaCombos && !bAbaTreino, [this] { bAbaCombos = bAbaTreino = false; VoltarAoAlto(); });
 		if (Modo->bPausado) { Escolha(21, TEXT("Opções"), false, [this] { AbrirOpcoes(); }); Escolha(22, bLutaDaTorre ? TEXT("Voltar à torre") : TEXT("Menu principal"), false, [this] { SairDaLuta(); }); }
 		X += Coluna + Vao; Wi -= Coluna + Vao; const FDKLetra A = Letra(EDKFonte::Rajdhani, 18, Osso);
-		auto Rotulo = [&](const TCHAR* S) { if (P) P->Texto(S, X, Y + 19, A); return X + FDKPincel::Mede(S, A) + 14; }; const TCHAR* Marca2 = MarcaPS() ? TEXT("PlayStation") : TEXT("Xbox");
 		if (bAbaTreino)
 		{
 			using dk::Prova; const dk::Partida& Lu = *Modo->Luta; const dk::Ficha& F = Lu.l[LadoProva]->cfg; const bool bTrans = !F.transforma.empty(); float x2 = 0; const float Col = X + 190;
@@ -295,12 +343,27 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 			Linha(TEXT("Velocidade")); Escolhe(130, Aj.TreinoVel, { TEXT("Normal"), TEXT("Metade"), TEXT("Bem lenta") });
 			Linha(TEXT("Ki")); for (int32 i = 0; i < 2; i++) x2 += Miudo(140 + i, x2, i ? TEXT("Infinito") : TEXT("Gasta"), Aj.bKiInfinito == (i == 1), [this, i] { Aj.bKiInfinito = i == 1; Aj.Guardar(); Modo->Luta->op.kiInfinito = i == 1; }) + 10; Y += 38;
 		}
-		else if (bAbaCombos)
+		else
 		{
-			if (Modo->bPausado && Modo->Luta->op.dois) { float x2 = Rotulo(TEXT("Combos de:")); for (int32 i = 0; i < 2; i++) x2 += Miudo(12 + i, x2, FString::Printf(TEXT("J%d %s"), i + 1, *DK::Texto(Modo->Luta->l[i]->cfg.nome)), CombosDe == i, [this, i] { CombosDe = i; VerPad = PadDe[i] >= 0 ? 1 : 0; }) + 10; Y += 46; }
-			float x2 = Rotulo(TEXT("Mostrar botões de:")); x2 += Miudo(14, x2, TEXT("Teclado"), !VendoPad(), [this] { VerPad = 0; }) + 10; Miudo(15, x2, Marca2, VendoPad(), [this] { VerPad = 1; }); Y += 46; Y += Combos(P, X, Y) - 8;
+			/* de quem e com que botões: já vem do aparelho de quem abriu, e dá para trocar */
+			float x2 = X; const float Vista2 = 660;
+			if (Modo->bPausado && Modo->Luta->op.dois) { for (int32 i = 0; i < 2; i++) x2 += Miudo(12 + i, x2, FString::Printf(TEXT("J%d %s"), i + 1, *DK::Texto(Modo->Luta->l[i]->cfg.nome)), CombosDe == i, [this, i] { CombosDe = i; VerPad = PadDe[i] >= 0 ? 1 : 0; VoltarAoAlto(); }) + 8; x2 += 22; }
+			x2 += Miudo(14, x2, TEXT("Teclado"), !VendoPad() && !(bMenu && VendoNumerico()), [this] { VerPad = 0; }) + 8; if (bMenu) x2 += Miudo(19, x2, TEXT("Teclado do J2"), VendoNumerico(), [this] { VerPad = 2; }) + 8; x2 += Miudo(15, x2, MarcaPS() ? TEXT("PlayStation") : TEXT("Xbox"), VendoPad(), [this] { VerPad = 1; }) + 30;
+			if (VendoPad() && !bAbaCombos) { auto Usa = [this](bool b) { Aj.bClassico = b; Aj.Guardar(); for (dk::Entrada& En : Modo->Luta->entradas) En.classico = b; }; x2 += Miudo(16, x2, TEXT("Gatilhos: padrão"), !Aj.bClassico, [Usa] { Usa(false); }) + 8; Miudo(17, x2, TEXT("Clássico"), Aj.bClassico, [Usa] { Usa(true); }); }
+			Y += 52;
+			const float Wl = Wi - 26, Tudo = bAbaCombos ? Combos(nullptr, X, Y, Wl, 0, 0) : Comandos(nullptr, X, Y, Wl, 0, 0); RoloMax = FMath::Max(0.f, Tudo + 12 - Vista2); FDKItem I; I.Id = LISTA; I.X = X; I.Y = Y; I.W = Wi; I.H = Vista2; I.bForaDoFoco = true; if (L) L->Add(I); // sem Ok: o mouse não a escolhe, só rola
+			if (P)
+			{
+				const bool bNela = Foco(J) == LISTA && J == Janela(); const float R = FMath::Clamp(Rolo, 0.f, RoloMax); P->Ret(X - 1, Y - 1, Wi + 2, Vista2 + 2, bNela ? Brasa.Com(0.8f) : Fio); P->Ret(X, Y, Wi, Vista2, Noite);
+				P->Corta(X, Y, Wi, Vista2); if (bAbaCombos) Combos(P, X + 8, Y - R, Wl - 8, Y, Y + Vista2); else Comandos(P, X + 8, Y - R, Wl - 8, Y, Y + Vista2); P->FimCorte();
+				/* as pontas se apagam enquanto houver mais para ver, e a barra diz onde se está */
+				const FDKParada Al[2] = { { 0, Noite }, { 1, Noite.Com(0) } }, Ba[2] = { { 0, Noite.Com(0) }, { 1, Noite } }; if (R > 1) P->Degrade(X, Y, Wl, 34, Al, false); if (R < RoloMax - 1) P->Degrade(X, Y + Vista2 - 46, Wl, 46, Ba, false);
+				if (RoloMax > 0) { const float Xb = X + Wi - 16, Hb = Vista2 - 20, Ht = FMath::Max(60.f, Hb * Vista2 / (Vista2 + RoloMax)); P->Ret(Xb, Y + 10, 6, Hb, Aco2); P->Ret(Xb, Y + 10 + (Hb - Ht) * R / RoloMax, 6, Ht, bNela ? Brasa : Nevoa); }
+				const float Yd = Y + Vista2 + 24; if (RoloMax > 0) { if (E->bControle) { const float Wb = DKBotoes::Botao(P, TEXT("RS"), X, Yd, E->EmUso().bPlaystation); P->Texto(TEXT("Rolar a lista"), X + Wb + 10, Yd, A); } else P->Texto(bNela ? TEXT("Role com ↑ ↓ ou com a roda do mouse") : TEXT("Role com a roda do mouse, ou → e depois ↑ ↓"), X, Yd, A); }
+				FString S; for (const FDKPad& Q : E->Pads) if (Q.C.ligado) S += (S.IsEmpty() ? TEXT("") : TEXT(", ")) + Q.Nome; P->Texto(S.IsEmpty() ? FString(TEXT("Nenhum controle ligado")) : TEXT("Ligado: ") + S, X + Wi - 20, Yd, Letra(EDKFonte::Rajdhani, 18, Nevoa, 1.f));
+			}
+			Y += Vista2 + 38;
 		}
-		else { float x2 = Rotulo(TEXT("Controle:")); auto Usa = [this](bool b) { Aj.bClassico = b; Aj.Guardar(); for (dk::Entrada& En : Modo->Luta->entradas) En.classico = b; }; x2 += Miudo(16, x2, TEXT("Padrão"), !Aj.bClassico, [Usa] { Usa(false); }) + 10; Miudo(17, x2, TEXT("Clássico"), Aj.bClassico, [Usa] { Usa(true); }); if (P) { FString S; for (const FDKPad& Q : E->Pads) if (Q.C.ligado) S += (S.IsEmpty() ? TEXT("") : TEXT(", ")) + Q.Nome; FDKLetra D = Letra(EDKFonte::RajdhaniForte, 18, Osso); D.Lado = 1; P->Texto(S.IsEmpty() ? TEXT("Nenhum controle ligado") : TEXT("Ligado: ") + S, X + Wi, Y + 19, D); } Y += 46; Y += Comandos(P, X, Y, Wi); }
 		Y = FMath::Max(Y, Yl - 6); if (P) P->Ret(X - Vao / 2, YAlto, 1, Y - YAlto, Fio);
 	}
 	return Y + Py - Topo;
@@ -310,7 +373,7 @@ void FDKTelas::DesenhaJanela(FDKPincel& Pi, EDKJanela J)
 	const FMedida M = Medida(J); const bool bFinal = J == EDKJanela::Fim && Modo->Luta->cena && Modo->Luta->cena->final; const float K = J == Vista ? DKCurva::Sai(FMath::Min(TVista / 0.16f, 1.f)) : 1.f;
 	if (!bFinal) Pi.Ret(0, 0, Pi.Larg, 1080, Noite.Com(0.76f * K));
 	Pi.Aumenta(M.K * (0.95f + 0.05f * K), Pi.Larg / 2, 540, K); Quadro(Pi, M.X, M.Topo, M.W, M.H);
-	TArray<FDKItem> L; Caixa(&Pi, &L, J, M.Topo); for (const FDKItem& I : L) Item(Pi, I, J); Pi.Volta();
+	TArray<FDKItem> L; Caixa(&Pi, &L, J, M.Topo); for (const FDKItem& I : L) if (I.Id != LISTA) Item(Pi, I, J); Pi.Volta(); // a lista já se desenhou em Caixa
 }
 
 void FDKTelas::DesenhaEspera(FDKPincel& Pi)

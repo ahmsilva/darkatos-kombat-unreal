@@ -55,7 +55,7 @@ public:
 	int32 P[2] = { 0, 1 }; FString Controles = TEXT("tt"); bool bControlesNaMao = false;
 	int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
 	bool bAbaTreino = false; int32 LadoProva = 0, UltimaProva = 0; // a aba de testes, só na pausa do Treino
-	bool bAbaCombos = false; int32 CombosDe = 0, VerPad = -1; // VerPad: -1 o aparelho em uso, 0 teclado, 1 controle
+	bool bAbaCombos = false; int32 CombosDe = 0, VerPad = -1; // VerPad: -1 o aparelho em uso, 0 teclado, 1 controle, 2 o teclado numérico do jogador 2 (só no menu)
 	bool MarcaPS() const; // as telas mostram os botões do PlayStation
 	FString TituloPainel, TituloFim, TextoFim, BotaoFim;
 	TArray<FDKItem> Itens(EDKJanela J);
@@ -104,12 +104,16 @@ private:
 
 	/* desenho: as janelas claras medem e desenham pela mesma conta; P nulo só mede */
 	float Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Y);
-	/** na pausa de um jogador só, a tabela do segundo no teclado não aparece */
-	bool TresTabelas() const; float LargJanela(EDKJanela J) const;
+	float LargJanela(EDKJanela J) const;
 	void Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J);
 	void DesenhaMenu(FDKPincel& Pi); void DesenhaTorre(FDKPincel& Pi); void DesenhaEspera(FDKPincel& Pi); void DesenhaJanela(FDKPincel& Pi, EDKJanela J);
-	float Combos(FDKPincel* P, float X, float Y); float Comandos(FDKPincel* P, float X, float Y, float W);
-	bool VendoPad() const; int32 DonoDoTeclado() const;
+	/* as listas de Combos e Comandos: desenham só o que cai entre Y0 e Y1 e devolvem a altura inteira */
+	float Combos(FDKPincel* P, float X, float Y, float W, float Y0, float Y1); float Comandos(FDKPincel* P, float X, float Y, float W, float Y0, float Y1);
+	static constexpr int32 LISTA = 23; // o foco na lista: as setas rolam
+	float Rolo = 0.f, RoloQuer = 0.f, RoloMax = 0.f, Segura = 0.f; // quanto a lista já rolou, até onde vai, o fim dela, e há quanto tempo a direção está presa
+	void Rolar(float Dt); void VoltarAoAlto() { Rolo = RoloQuer = 0.f; }
+	/** o jogador mostrado joga no teclado numérico */
+	bool VendoNumerico() const; bool VendoPad() const; int32 DonoDoTeclado() const;
 	struct FMedida { float X, W, Topo, H, K; }; FMedida Medida(EDKJanela J);
 
 	ADKModo* Modo; TSharedPtr<FDKEntrada> E; bool bPeloMouse = false, bPorPad = false;

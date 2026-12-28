@@ -125,7 +125,7 @@ void FDKTelas::Pausar(bool bSim, int32 Quem, bool bCaiu)
 	if (!bSim) { bPainel = bOpcoes = false; for (int32 i = 0; i < 2; i++) { const int32 Q = PadDe[i] == -2 ? E->PadUsado : PadDe[i]; if (Q >= 0) Modo->Luta->entradas[i].pad = E->Pads[Q].C; Modo->Luta->entradas[i].prender(); } return; }
 	CombosDe = Quem; VerPad = Modo->Luta->op.dois ? (PadDe[Quem] >= 0 ? 1 : 0) : -1; E->SegurarMenu(); AbrirPainel(bCaiu ? TEXT("Controle desconectado") : TEXT("Jogo pausado"), true);
 }
-void FDKTelas::AbrirPainel(const FString& Titulo, bool bCombos) { TituloPainel = Titulo; bAbaTreino = bCombos && Modo->bPausado && Modo->Luta->treino; bAbaCombos = bCombos && !bAbaTreino; bPainel = true; Foco(EDKJanela::Painel) = bAbaTreino ? 80 + (UltimaProva ? UltimaProva : static_cast<int32>(dk::Prova::especial)) : 20; /* quem acabou de testar repete com um aperto */ if (bMenu) { VerPad = -1; CombosDe = 0; } }
+void FDKTelas::AbrirPainel(const FString& Titulo, bool bCombos) { TituloPainel = Titulo; bAbaTreino = bCombos && Modo->bPausado && Modo->Luta->treino; bAbaCombos = bCombos && !bAbaTreino; bPainel = true; VoltarAoAlto(); Foco(EDKJanela::Painel) = bAbaTreino ? 80 + (UltimaProva ? UltimaProva : static_cast<int32>(dk::Prova::especial)) : bMenu ? LISTA : 20; /* quem acabou de testar repete com um aperto */ if (bMenu) { VerPad = -1; CombosDe = 0; } }
 void FDKTelas::FecharPainel() { bPainel = false; }
 void FDKTelas::Continuar() { if (Modo->bPausado) Pausar(false); else FecharPainel(); }
 void FDKTelas::SairDaLuta() { const bool bT = bLutaDaTorre; Modo->bPausado = false; AbrirMenu(-1); if (bT) AbrirTorre(2); }
@@ -289,8 +289,27 @@ void FDKTelas::Acao(EDKAcao A, bool bPad)
 	}
 	if (A == EDKAcao::Ok) { if (Eu) Ativar(Eu->Id); else { AndarFoco(EDKAcao::Baixo); Ativar(Foco(J)); } return; }
 	if (!bAnda) return;
+	/* a lista de combos ou de comandos: entra-se nela pela direita ou descendo dos botões de cima; lá dentro as setas rolam */
+	if (J == EDKJanela::Painel && !bAbaTreino && Eu)
+	{
+		if (Eu->Id == LISTA)
+		{
+			if (A == EDKAcao::Baixo) RoloQuer = FMath::Min(RoloMax, RoloQuer + 124); else if (A == EDKAcao::Cima && RoloQuer > 1) RoloQuer = FMath::Max(0.f, RoloQuer - 124);
+			else if (A == EDKAcao::Cima) { if (const FDKItem* C = L.FindByPredicate([](const FDKItem& I) { return I.Estilo == EDKEstilo::Miudo; })) Focar(J, C->Id, true); } else if (A == EDKAcao::Esq) Focar(J, bAbaCombos ? 10 : 11, true);
+			return;
+		}
+		if ((Eu->Estilo == EDKEstilo::Lateral && A == EDKAcao::Dir) || (Eu->Estilo == EDKEstilo::Miudo && A == EDKAcao::Baixo)) { Focar(J, LISTA, true); return; }
+	}
 	if (Eu && Eu->Lado && (A == EDKAcao::Esq || A == EDKAcao::Dir)) { Eu->Lado(D); if (J == EDKJanela::Torre) Som(TEXT("menu")); return; }
 	AndarFoco(A);
+}
+
+/** a roda do mouse e o analógico direito rolam a lista de onde quer que o foco esteja; com o foco nela, segurar a direção também */
+void FDKTelas::Rolar(float Dt)
+{
+	float V = 0, Preso = 0; for (const FDKPad& Q : E->Pads) if (Q.C.ligado) { if (FMath::Abs(Q.C.eixo[3]) > 0.25) V = float(Q.C.eixo[3]); if (Q.C.b[12] || Q.C.eixo[1] < -0.6) Preso = -1; else if (Q.C.b[13] || Q.C.eixo[1] > 0.6) Preso = 1; }
+	Segura = Preso != 0 && Foco(EDKJanela::Painel) == LISTA ? Segura + Dt : 0.f; if (Segura > 0.35f && V == 0) V = Preso * 0.6f;
+	RoloQuer = FMath::Clamp(RoloQuer + V * 1400 * Dt - E->Roda * 124, 0.f, RoloMax); Rolo = FMath::Clamp(FMath::FInterpTo(Rolo, RoloQuer, Dt, 16.f), 0.f, RoloMax);
 }
 
 void FDKTelas::Passo(float Dt)
@@ -321,7 +340,7 @@ void FDKTelas::Passo(float Dt)
 		else if (C == "KeyQ" && bMenuPuro) Acao(EDKAcao::NivelMenos, false); else if (C == "KeyE" && bMenuPuro) Acao(EDKAcao::NivelMais, false);
 		else if (C == "Home" || C == "End") { for (const FDKItem& I : Itens(Janela())) if (I.Id == Foco(Janela()) && I.Estilo == EDKEstilo::Barra) I.Lado(C == "Home" ? -100 : 100); }
 	}
-	Acao(E->AcaoDoControle(), true); const EDKJanela J = Janela(); if (J == EDKJanela::Nenhuma) return;
+	Acao(E->AcaoDoControle(), true); const EDKJanela J = Janela(); if (J == EDKJanela::Nenhuma) return; if (J == EDKJanela::Painel && !bAbaTreino) Rolar(Dt);
 	/* mouse */
 	if (E->bMouseMexeu || E->bClicou || E->bSoltou || Apertado >= 0)
 	{
