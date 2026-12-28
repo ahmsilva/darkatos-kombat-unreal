@@ -65,7 +65,9 @@
   "sharingan": 1,
   "rinnegan": 1,
   "amaterasu": 1,
-  "puxao_rinnegan": 1
+  "puxao_rinnegan": 1,
+  "estrondo": 1,
+  "pescoco": 1
  },
  "lacos": {
   "voo": 0.16,
@@ -79,6 +81,11 @@
  },
  "falas": {
   "dedos": {
+   "angustia": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
    "provocacao_mario": {
     "chance": 0.35,
     "prio": 1,

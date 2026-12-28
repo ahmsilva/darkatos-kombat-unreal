@@ -61,7 +61,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, eclipse, dragao }; // eclipse: o do Dedos transformado. olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
+	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, pescoco, dragao }; // aco: o do Dedos transformado; pescoco: o dele sem transformação. olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
@@ -106,15 +106,16 @@ public:
 	struct { bool ativo = false; double gira = 0, vel = 0, crava = 0; } marte;
 	double some = 0, piso = 0;                                                                           // some: quanto quem apanha já se desintegrou, de 0 a 1; piso: a altura do chão em que os dois pisam
 	enum FinalRaff { fSai, fLua, fObserva, fMarte, fChao, fGira, fConsome, fSistema, fSol, fGalaxia, fVazio };   // os trechos da Galáxia Apagada, na ordem
-	enum Eclipse { eSoco, eSobe, eSolta, eBebe, eEscuro, eArma, eGolpe };                              // os trechos do Eclipse; o final troca o último, eGolpe, por outros três
+	static constexpr double ESTALA = 0.45; /** quando, em pQuebra, o pescoço quebra e a onda sonora nasce; e há quanto tempo foi, negativo se ainda não */ double doEstalo() const { return qual != pescoco || final || i < pQuebra || i > pEstrondo ? -1 : i == pQuebra ? t - ESTALA : duraQuebra() - ESTALA + t; } static double duraQuebra();
+	enum Mata { pEmpurra, pCarga, pAvanca, pPrende, pQuebra, pEstrondo, pGrito };                       // os trechos do mata-leão; o final troca o último, pGrito, pelo mesmo grito e por ele de joelhos até a tela fechar
 	enum FinalDedos { dRaio, dEntra, dAtravessa, dRacha, dExplode, dPaira };                           // e os do Fim do Mundo. De dEntra em diante é uma tomada só, sem corte: tomadaTerra
 	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == eclipse ? "eclipse" : qual == dragao ? "dragao" : "tempestade"; }
-	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == eclipse ? "Eclipse" : qual == dragao ? "Dragão do Oitavo Portão" : "Tengai Shinsei"; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == pescoco ? "pescoco" : qual == dragao ? "dragao" : "tempestade"; }
+	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == pescoco ? "Sem Escolha" : qual == dragao ? "Dragão do Oitavo Portão" : "Tengai Shinsei"; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
@@ -193,7 +194,7 @@ private:
 	bool vaiAcabar() const;
 	void iniTengai(); void passoTengai(double k, double dt);
 	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
-	void iniEclipse(); void passoEclipse(double k, double dt); void voltaDoEspaco();
+	void iniPescoco(); void passoPescoco(double k, double dt);
 	void iniDragao(); void passoDragao(double k, double dt);
 	bool pulouTrans = false;
 	/** n línguas de fogo de tam metros em volta de p */

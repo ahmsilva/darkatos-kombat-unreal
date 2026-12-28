@@ -21,3 +21,6 @@ Os sons da concentração e do voo sem ki (`campo_*.ogg`, `ar_*.ogg`, `sonico_*.
 - `vento_arvores_laco.ogg`: Wind (OpenGameArt.org, CC0 Public Domain) — https://opengameart.org/content/wind
 
 - `chidori_1.ogg`: trecho de "Chidori Sound", enviado por um usuário ao MyInstants (https://www.myinstants.com/en/instant/chidori-sound-4995/), baixado a pedido do Boris. O som é do anime Naruto e pertence aos donos da obra; não é CC0.
+
+- `pescoco_1.ogg` (o pescoço quebrando, no Ultimate do Dedos): gerado no ElevenLabs em 28/12/2026, a pedido do André. A quebra cai em 0,2 s do arquivo, e `Cena::passoPescoco` conta com isso.
+- `estrondo_1.ogg` (Ultimate do Dedos): montado com gravações desta pasta (`astro_estouro_1`, `tempestade_explosao_1` e `explosao_1`) e um grave gerado na hora. Valem para ele as mesmas origens. O grito `dedos_angustia.wav`, em `Fonte/Vozes`, foi montado com `dedos_especial_grito` e `dedos_dano_forte_1`.

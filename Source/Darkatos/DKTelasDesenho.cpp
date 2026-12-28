@@ -287,7 +287,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(F && !F->usaKi ? TEXT("Concentrar") : TEXT("Carregar ki"), TEXT("Enche a barra de energia"), TEXT("segure U"), TEXT("segure Num_5"), FString(TEXT("segure ")) + (C ? TEXT("LT") : TEXT("RT")));
 	Um(Ou(Raio, TEXT("Raio especial")), Tipo(Raio, TEXT("Raio especial")), TEXT("I"), TEXT("Num_6"), M + TEXT("Y"), TEXT("3 barras"));
 	Um(Ou(Hab, TEXT("Habilidade")), Tipo(Hab, TEXT("Habilidade")), TEXT("O"), TEXT("Num_7"), M + TEXT("X"), TEXT("1 estoque"));
-	Um(Ou(Esp, TEXT("Ataque especial")), TEXT("Uma vez por round. No golpe que fecha a luta, vira Ultimate"), TEXT("P"), TEXT("Num_9"), M + TEXT("B"), TEXT("5 barras"));
+	Um(Ou(Esp, TEXT("Ataque especial")), F && F->soberano ? TEXT("Uma vez por round. Transformado, vira Fúria de Aço") : TEXT("Uma vez por round. No golpe que fecha a luta, vira Ultimate"), TEXT("P"), TEXT("Num_9"), M + TEXT("B"), TEXT("5 barras"));
 	if (!F || !F->transforma.empty()) Um(F ? DK::Texto(F->transforma) : FString(TEXT("Transformação")), F ? TEXT("Transformação, sem estar apanhando") : TEXT("Só alguns lutadores, sem estar apanhando"), TEXT("F"), TEXT("Num_,"), TEXT("aperte R3"), TEXT("3 estoques"));
 	Titulo(TEXT("Avançado"));
 	Um(TEXT("Dragon Dash"), TEXT("Voa até o rival"), TEXT("U mais Shift"), TEXT("Num_5 mais Num_0"), M + TEXT("A"), Energia);

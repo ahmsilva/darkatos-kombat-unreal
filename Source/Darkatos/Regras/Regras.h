@@ -116,7 +116,7 @@ struct Ficha // um personagem
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
 	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
-	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica, a Volta ao Mundo e o Eclipse no lugar do resto: a do Dedos
+	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica, a Volta ao Mundo e a Fúria de Aço no lugar do resto: a do Dedos
 	bool portoes = false;             // Oito Portões Internos (Rock Lee): 1ª transformação = 6º Portão, 2ª = 8º Portão
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha

@@ -16290,6 +16290,676 @@
     10,
     0
    ]
+  },
+  "pescoco_carga": {
+   "de": "concentra_chao",
+   "t": [
+    22,
+    -8,
+    8
+   ],
+   "c": [
+    -40,
+    -4,
+    0
+   ]
+  },
+  "pescoco_avanca": {
+   "de": "cruzeiro_dedos",
+   "q": [
+    0,
+    0,
+    -4,
+    78,
+    0,
+    0
+   ]
+  },
+  "pescoco_mata": {
+   "q": [
+    0,
+    0,
+    -8,
+    3,
+    0,
+    0
+   ],
+   "t": [
+    7,
+    0,
+    6
+   ],
+   "c": [
+    -2,
+    14,
+    16
+   ],
+   "od": [
+    8,
+    20
+   ],
+   "oe": [
+    8,
+    20
+   ],
+   "bd": [
+    72,
+    40,
+    50,
+    105
+   ],
+   "be": [
+    92,
+    34,
+    40,
+    95
+   ],
+   "id": [
+    21,
+    -14,
+    0,
+    20,
+    6
+   ],
+   "ie": [
+    21,
+    12,
+    0,
+    18,
+    0
+   ]
+  },
+  "pescoco_mata2": {
+   "de": "pescoco_mata",
+   "q": [
+    0,
+    -3,
+    -13,
+    -4,
+    0,
+    -3
+   ],
+   "t": [
+    4,
+    6,
+    5
+   ],
+   "c": [
+    2,
+    14,
+    16
+   ]
+  },
+  "pescoco_chega": {
+   "de": "pescoco_mata",
+   "t": [
+    12,
+    0,
+    0
+   ],
+   "c": [
+    -10,
+    0,
+    0
+   ],
+   "bd": [
+    62,
+    62,
+    20,
+    46
+   ],
+   "be": [
+    66,
+    60,
+    20,
+    50
+   ]
+  },
+  "pescoco_quebra": {
+   "de": "pescoco_mata",
+   "q": [
+    0,
+    -6,
+    -13,
+    -5,
+    -8,
+    -2
+   ],
+   "t": [
+    -4,
+    -26,
+    -4
+   ],
+   "c": [
+    -2,
+    22,
+    16
+   ]
+  },
+  "pescoco_solta": {
+   "q": [
+    0,
+    -6,
+    -6,
+    -4,
+    0,
+    0
+   ],
+   "t": [
+    -4,
+    0,
+    0
+   ],
+   "c": [
+    16,
+    0,
+    0
+   ],
+   "bd": [
+    44,
+    44,
+    0,
+    44
+   ],
+   "be": [
+    44,
+    44,
+    0,
+    44
+   ],
+   "id": [
+    20,
+    -18,
+    0,
+    20,
+    6
+   ],
+   "ie": [
+    19,
+    10,
+    0,
+    16,
+    0
+   ]
+  },
+  "pescoco_maos": {
+   "q": [
+    0,
+    0,
+    -8,
+    4,
+    0,
+    0
+   ],
+   "t": [
+    16,
+    0,
+    0
+   ],
+   "c": [
+    30,
+    0,
+    0
+   ],
+   "od": [
+    4,
+    10
+   ],
+   "oe": [
+    4,
+    10
+   ],
+   "bd": [
+    34,
+    6,
+    -34,
+    92
+   ],
+   "be": [
+    34,
+    6,
+    -34,
+    92
+   ],
+   "id": [
+    17,
+    -10,
+    0,
+    18,
+    6
+   ],
+   "ie": [
+    17,
+    8,
+    0,
+    16,
+    0
+   ]
+  },
+  "pescoco_ajoelha": {
+   "q": [
+    0,
+    0,
+    -42,
+    8,
+    0,
+    0
+   ],
+   "t": [
+    22,
+    0,
+    0
+   ],
+   "c": [
+    30,
+    0,
+    0
+   ],
+   "bd": [
+    14,
+    10,
+    0,
+    24
+   ],
+   "be": [
+    14,
+    10,
+    0,
+    24
+   ],
+   "id": [
+    16,
+    -46,
+    0,
+    6,
+    66
+   ],
+   "ie": [
+    16,
+    -44,
+    0,
+    6,
+    66
+   ]
+  },
+  "pescoco_puxa": {
+   "de": "pescoco_ajoelha",
+   "q": [
+    0,
+    -6,
+    -50,
+    20,
+    0,
+    0
+   ],
+   "t": [
+    36,
+    0,
+    0
+   ],
+   "c": [
+    34,
+    0,
+    0
+   ],
+   "od": [
+    8,
+    14
+   ],
+   "oe": [
+    8,
+    14
+   ],
+   "bd": [
+    40,
+    2,
+    40,
+    112
+   ],
+   "be": [
+    40,
+    2,
+    40,
+    112
+   ]
+  },
+  "pescoco_grito": {
+   "de": "pescoco_ajoelha",
+   "q": [
+    0,
+    4,
+    -42,
+    -10,
+    0,
+    0
+   ],
+   "t": [
+    -26,
+    0,
+    0
+   ],
+   "c": [
+    -44,
+    0,
+    0
+   ],
+   "od": [
+    8,
+    -22
+   ],
+   "oe": [
+    8,
+    -22
+   ],
+   "bd": [
+    -22,
+    46,
+    -26,
+    58
+   ],
+   "be": [
+    -22,
+    46,
+    -26,
+    58
+   ]
+  },
+  "pescoco_luto": {
+   "de": "pescoco_ajoelha",
+   "q": [
+    0,
+    -14,
+    -54,
+    18,
+    0,
+    0
+   ],
+   "t": [
+    34,
+    0,
+    0
+   ],
+   "c": [
+    36,
+    0,
+    0
+   ],
+   "od": [
+    -4,
+    10
+   ],
+   "oe": [
+    -4,
+    10
+   ],
+   "bd": [
+    22,
+    8,
+    10,
+    14
+   ],
+   "be": [
+    22,
+    8,
+    10,
+    14
+   ]
+  },
+  "pescoco_preso": {
+   "q": [
+    0,
+    2,
+    -7,
+    -5,
+    0,
+    0
+   ],
+   "t": [
+    -4,
+    0,
+    -3
+   ],
+   "c": [
+    -8,
+    -6,
+    -10
+   ],
+   "od": [
+    6,
+    6
+   ],
+   "oe": [
+    6,
+    6
+   ],
+   "bd": [
+    34,
+    26,
+    12,
+    120
+   ],
+   "be": [
+    34,
+    26,
+    12,
+    120
+   ],
+   "id": [
+    17,
+    16,
+    0,
+    16,
+    0
+   ],
+   "ie": [
+    16,
+    -4,
+    0,
+    14,
+    18
+   ]
+  },
+  "pescoco_preso2": {
+   "de": "pescoco_preso",
+   "q": [
+    3,
+    2,
+    -13,
+    -8,
+    0,
+    3
+   ],
+   "t": [
+    -6,
+    6,
+    -2
+   ],
+   "c": [
+    -12,
+    -10,
+    -12
+   ],
+   "id": [
+    20,
+    22,
+    0,
+    22,
+    0
+   ],
+   "ie": [
+    17,
+    2,
+    0,
+    16,
+    26
+   ]
+  },
+  "pescoco_torce": {
+   "de": "pescoco_preso",
+   "t": [
+    -2,
+    -16,
+    4
+   ],
+   "c": [
+    2,
+    -80,
+    14
+   ],
+   "bd": [
+    30,
+    24,
+    4,
+    70
+   ],
+   "be": [
+    30,
+    24,
+    4,
+    70
+   ]
+  },
+  "pescoco_mole": {
+   "q": [
+    0,
+    2,
+    -14,
+    2,
+    0,
+    -4
+   ],
+   "t": [
+    14,
+    -6,
+    -4
+   ],
+   "c": [
+    34,
+    -60,
+    -24
+   ],
+   "bd": [
+    6,
+    10,
+    0,
+    14
+   ],
+   "be": [
+    8,
+    12,
+    0,
+    12
+   ],
+   "id": [
+    17,
+    10,
+    0,
+    18,
+    0
+   ],
+   "ie": [
+    15,
+    -6,
+    0,
+    14,
+    18
+   ]
+  },
+  "pescoco_cai": {
+   "q": [
+    0,
+    6,
+    -46,
+    -18,
+    0,
+    -8
+   ],
+   "t": [
+    4,
+    -4,
+    -6
+   ],
+   "c": [
+    8,
+    -62,
+    -20
+   ],
+   "bd": [
+    10,
+    26,
+    0,
+    20
+   ],
+   "be": [
+    12,
+    30,
+    0,
+    18
+   ],
+   "id": [
+    18,
+    -26,
+    0,
+    14,
+    56
+   ],
+   "ie": [
+    18,
+    -22,
+    0,
+    12,
+    56
+   ]
+  },
+  "pescoco_morto": {
+   "de": "caido",
+   "c": [
+    6,
+    -64,
+    -14
+   ]
+  },
+  "pescoco_arma": {
+   "de": "pescoco_mata",
+   "q": [
+    0,
+    -2,
+    -11,
+    2,
+    6,
+    0
+   ],
+   "t": [
+    2,
+    12,
+    4
+   ],
+   "c": [
+    -6,
+    8,
+    12
+   ]
+  },
+  "pescoco_vira": {
+   "de": "pescoco_preso",
+   "t": [
+    -6,
+    6,
+    -3
+   ],
+   "c": [
+    -10,
+    26,
+    -6
+   ]
+  },
+  "pescoco_bate": {
+   "de": "caido_bate",
+   "c": [
+    2,
+    -62,
+    -14
+   ]
   }
  },
  "golpes": {
@@ -18919,7 +19589,7 @@
     "repouso_boris"
    ],
    [
-    2.0,
+    2,
     "repouso_boris"
    ],
    [
@@ -19107,7 +19777,7 @@
     "especial_carga"
    ],
    [
-    1.0,
+    1,
     "repouso_boris"
    ],
    [
@@ -19398,218 +20068,306 @@
     "mario_bracos"
    ]
   ],
-  "cena_eclipse": [
+  "cena_pescoco": [
    [
     0,
-    "cena_soco"
+    "direto"
+   ],
+   [
+    0.42,
+    "direto"
+   ],
+   [
+    0.66,
+    "g"
    ],
    [
     0.7,
-    "cena_soco_fim"
+    "g"
    ],
    [
-    0.8,
-    "cruzeiro_dedos"
+    0.94,
+    "concentra_chao"
    ],
    [
-    2.6,
-    "cruzeiro_dedos"
+    2.1,
+    "concentra_chao"
    ],
    [
-    2.98,
-    "pre_direto"
+    2.75,
+    "pescoco_carga"
    ],
    [
-    3.05,
-    "pre_direto"
+    3.08,
+    "pescoco_carga"
    ],
    [
-    3.12,
-    "direto"
+    3.15,
+    "pescoco_avanca"
    ],
    [
-    3.55,
-    "direto"
+    3.43,
+    "pescoco_avanca"
    ],
    [
-    4.1,
-    "paira_dedos"
+    3.45,
+    "pescoco_chega"
    ],
    [
-    4.56,
-    "paira_dedos"
+    3.6,
+    "pescoco_chega"
    ],
    [
-    5.5,
-    "solar_abre"
+    3.82,
+    "pescoco_mata"
    ],
    [
-    8.94,
-    "solar_abre",
-    0,
-    -4
+    4.5,
+    "pescoco_mata"
    ],
    [
-    8.96,
-    "imponente"
+    4.9,
+    "pescoco_mata2"
    ],
    [
-    11.34,
-    "imponente"
+    5.4,
+    "pescoco_mata"
    ],
    [
-    11.36,
-    "pre_direto"
+    5.9,
+    "pescoco_mata2"
    ],
    [
-    12.25,
-    "pre_direto",
-    6,
-    -3
+    6.47,
+    "pescoco_mata2"
    ],
    [
-    12.44,
-    "direto"
+    6.74,
+    "pescoco_arma"
    ],
    [
-    13.7,
-    "direto"
+    6.87,
+    "pescoco_arma"
    ],
    [
-    13.85,
-    "imponente"
+    6.96,
+    "pescoco_quebra"
    ],
    [
-    16.2,
-    "imponente"
+    7.4,
+    "pescoco_quebra"
    ],
    [
-    16.95,
-    "repouso_dedos"
+    7.7,
+    "pescoco_solta"
+   ],
+   [
+    8.3,
+    "pescoco_solta"
+   ],
+   [
+    8.9,
+    "pescoco_maos"
+   ],
+   [
+    9.95,
+    "pescoco_maos"
+   ],
+   [
+    10.37,
+    "pescoco_ajoelha"
+   ],
+   [
+    10.57,
+    "pescoco_ajoelha"
+   ],
+   [
+    11.05,
+    "pescoco_puxa"
+   ],
+   [
+    11.15,
+    "pescoco_puxa"
+   ],
+   [
+    11.27,
+    "pescoco_grito"
+   ],
+   [
+    13.65,
+    "pescoco_grito"
+   ],
+   [
+    14.55,
+    "pescoco_luto"
+   ],
+   [
+    15.15,
+    "pescoco_luto"
    ]
   ],
-  "cena_vitima_eclipse": [
+  "cena_vitima_pescoco": [
    [
     0,
     "dor_corpo"
    ],
    [
-    0.7,
-    "dor_corpo",
-    0,
-    8
-   ],
-   [
-    0.8,
-    "arremesso"
-   ],
-   [
-    2.24,
-    "arremesso",
-    0,
-    8
-   ],
-   [
-    2.95,
-    "arremesso"
-   ],
-   [
-    3.1,
-    "dor_corpo"
-   ],
-   [
-    3.16,
+    0.55,
     "dor_corpo",
     0,
     6
    ],
    [
-    3.4,
-    "arremesso_voa"
-   ],
-   [
-    4.4,
-    "deriva"
-   ],
-   [
-    8.94,
-    "deriva",
-    14,
-    10
-   ],
-   [
-    11.36,
-    "apavora"
-   ],
-   [
-    12.44,
-    "apavora"
-   ],
-   [
-    12.47,
-    "dor_corpo",
-    0,
-    8
-   ],
-   [
-    12.62,
-    "arremesso_voa"
-   ],
-   [
-    14.5,
-    "arremesso_voa"
-   ],
-   [
-    14.56,
-    "caido_bate"
-   ],
-   [
-    14.7,
-    "caido"
-   ]
-  ],
-  "cena_eclipse_final": [
-   [
-    0,
-    "direto"
-   ],
-   [
     1.1,
-    "direto"
+    "dor_cabeca"
    ],
    [
-    1.5,
-    "imponente"
-   ],
-   [
-    4.9,
-    "solar_abre"
-   ],
-   [
-    6.2,
-    "solar_abre"
-   ],
-   [
-    7.4,
-    "imponente"
-   ]
-  ],
-  "cena_vitima_eclipse_final": [
-   [
-    0,
+    1.7,
     "dor_corpo"
    ],
    [
-    0.12,
-    "arremesso"
+    2.5,
+    "levanta_agacha"
    ],
    [
-    0.3,
-    "arremesso_voa"
+    3,
+    "g"
    ],
    [
-    1,
-    "arremesso_voa"
+    3.2,
+    "g"
+   ],
+   [
+    3.44,
+    "dor_cabeca"
+   ],
+   [
+    3.6,
+    "pescoco_preso"
+   ],
+   [
+    3.82,
+    "pescoco_preso"
+   ],
+   [
+    4.2,
+    "pescoco_preso2"
+   ],
+   [
+    4.6,
+    "pescoco_preso"
+   ],
+   [
+    4.95,
+    "pescoco_preso2"
+   ],
+   [
+    5.35,
+    "pescoco_preso"
+   ],
+   [
+    5.8,
+    "pescoco_preso2"
+   ],
+   [
+    6.47,
+    "pescoco_preso2"
+   ],
+   [
+    6.74,
+    "pescoco_vira"
+   ],
+   [
+    6.87,
+    "pescoco_vira"
+   ],
+   [
+    6.96,
+    "pescoco_torce"
+   ],
+   [
+    7.14,
+    "pescoco_torce"
+   ],
+   [
+    7.32,
+    "pescoco_mole"
+   ],
+   [
+    7.5,
+    "pescoco_mole"
+   ],
+   [
+    7.8,
+    "pescoco_cai"
+   ],
+   [
+    7.95,
+    "pescoco_cai"
+   ],
+   [
+    8.25,
+    "pescoco_bate"
+   ],
+   [
+    8.42,
+    "pescoco_morto"
+   ],
+   [
+    15.2,
+    "pescoco_morto"
+   ]
+  ],
+  "cena_pescoco_final": [
+   [
+    0,
+    "pescoco_maos"
+   ],
+   [
+    0.42,
+    "pescoco_ajoelha"
+   ],
+   [
+    0.62,
+    "pescoco_ajoelha"
+   ],
+   [
+    1.1,
+    "pescoco_puxa"
+   ],
+   [
+    1.2,
+    "pescoco_puxa"
+   ],
+   [
+    1.32,
+    "pescoco_grito"
+   ],
+   [
+    3.7,
+    "pescoco_grito"
+   ],
+   [
+    4.6,
+    "pescoco_luto"
+   ],
+   [
+    5.2,
+    "pescoco_luto"
+   ],
+   [
+    5.6,
+    "pescoco_luto"
+   ]
+  ],
+  "cena_vitima_pescoco_final": [
+   [
+    0,
+    "pescoco_morto"
+   ],
+   [
+    5.6,
+    "pescoco_morto"
    ]
   ],
   "cena_purgatorio": [
@@ -19922,7 +20680,7 @@
   ],
   "cena_dragao": [
    [
-    0.0,
+    0,
     "repouso_lee"
    ],
    [
@@ -20000,7 +20758,7 @@
   ],
   "cena_vitima_dragao": [
    [
-    0.0,
+    0,
     "g"
    ],
    [
@@ -20024,7 +20782,7 @@
     "caido_bate"
    ],
    [
-    11.0,
+    11,
     "caido"
    ],
    [
@@ -20034,7 +20792,7 @@
   ],
   "vitoria_marcao": [
    [
-    0.0,
+    0,
     "guarda_lee"
    ],
    [

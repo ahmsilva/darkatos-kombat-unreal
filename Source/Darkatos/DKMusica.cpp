@@ -63,14 +63,16 @@ void UDKSom::Reger(const ADKModo& M)
 	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
 	if (C && C->qual == dk::Cena::tengai && C->i == 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio no olhar, e a música entra quando ele sobe
 	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
+	/* cada especial pode ter a sua: especial_quem_cena vale antes de especial_quem. Essa entra com a cena e segue até o fim dela, sem procurar a virada */
+	const FString DaCena = C ? Dele(TEXT("especial"), C->a) + TEXT("_") + UTF8_TO_TCHAR(C->nomeCena()) : FString(); const bool bDaCena = TemMusica(DaCena); const FString NomeEsp = bDaCena ? DaCena : C ? Dele(TEXT("especial"), C->a) : FString();
 	/* o especial do Dedos: entra com a cena, a virada cai na explosão, e some em dois segundos e meio depois dela */
 	bool bEntra = false; if (C) FimCena = L.t; else CineMusica = nullptr; // a próxima cena pode nascer no mesmo lugar da memória
-	if (C && C != CineMusica && TemMusica(Dele(TEXT("especial"), C->a))) if (const double Espera = C->batidaEm - 10.5; C->real < Espera) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // a câmera lenta esticou a cena: abre em silêncio, e a música entra na hora de a virada cair na explosão
-	if (C && C != CineMusica && TemMusica(Dele(TEXT("especial"), C->a))) { CineMusica = C; bBatida = false; MusicaEsp = Dele(TEXT("especial"), C->a); bEntra = true; }
+	if (C && C != CineMusica && !bDaCena && TemMusica(NomeEsp)) if (const double Espera = C->batidaEm - 10.5; C->real < Espera) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // a câmera lenta esticou a cena: abre em silêncio, e a música entra na hora de a virada cair na explosão
+	if (C && C != CineMusica && TemMusica(NomeEsp)) { CineMusica = C; bBatida = bDaCena; MusicaEsp = NomeEsp; bEntra = true; }
 	if (!MusicaEsp.IsEmpty() && !bMenu)
 	{
 		const float Some = 1.f - static_cast<float>(L.t - FimCena) / 2.5f;
-		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && (C->i >= 6 || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
+		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && ((C->qual == dk::Cena::pescoco ? C->i > dk::Cena::pEstrondo || C->doEstalo() >= 0 : C->i >= 6) || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
 	}
 	MusicaEsp.Reset();
 	/* a transformação toca a música feita para ela (transformacao_), que entra junto com a cena; sem essa, a do Ultimate de quem se transforma. Some em três segundos depois */

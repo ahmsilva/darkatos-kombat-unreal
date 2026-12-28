@@ -13,7 +13,7 @@ class UDKSom;
 class UMaterialInstanceDynamic;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
-namespace dk { class Lutador; struct Corpo; struct Ficha; }
+namespace dk { class Lutador; class Cena; struct Corpo; struct Ficha; }
 
 /** O corpo de um lutador na tela. Não decide nada: lê o que as regras (Regras/Lutador.cpp) calcularam e mostra. */
 UCLASS()
@@ -31,6 +31,7 @@ public:
 	/** depois de os dois se mostrarem: se este está agarrando V, prende o corpo dele na mão, pendurado, com peso, e leva os braços dos dois ao lugar. Dt: tempo do quadro; DtLuta: quanto a luta andou */
 	void Pegar(ADKLutador& V, float Dt, float DtLuta);
 	void Girar(ADKLutador& V, float t);
+	void MataLeao(ADKLutador& V, const dk::Cena& C);
 	/** onde as regras acham mãos, olhos e espada */
 	dk::Corpo* Corpo();
 	FVector Osso(FName Nome) const;
@@ -62,6 +63,8 @@ private:
 	/** o que se vê em volta de quem não tem ki: campo magnético no chão, ar suprimido no voo. F de 0 a 1 */
 	void Campo(const FVector3f& Pes, float F, float DtLuta);
 	void OndaDaPalma(float DtLuta);
+	/** a onda sonora que sai do pescoço quebrado: o ar entorta em cascas que correm para fora. Ha: há quantos segundos foi */
+	void OndaDoEstalo(const FVector3f& Meio, float Ha);
 	void Raio(float DtLuta);
 	void Chidori(float DtLuta); float ForcaChidori = 0.f;
 	/** visão de calor: dois feixes finos que se encontram em Fim, em metros */
@@ -77,7 +80,7 @@ private:
 	void Majestade(const FVector3f& Pes, float DtLuta);
 	/** a transformação do Soberano enquanto o tempo está parado: o ar da raiva, a força do sol entrando nele e o fogo da volta */
 	void Ascensao(const FVector3f& Pes, float DtLuta);
-	/** a aura solar do Soberano: acende na transformação e nunca mais apaga enquanto ele for um */
+	/** a aura solar do Soberano: acende na transformação, some 2 s depois do pouso e só volta em outra transformação */
 	void AuraDoSol(float DtLuta);
 	/** o feixe colossal: sai fino dos dois olhos e vira uma coluna de força, com o ar dobrado, ondas de choque e o chão varrido embaixo */
 	void FeixeSoberano(const FVector3f& Meio, const FVector3f& Fim, float Grosso, float Tempo, float DtLuta);
@@ -133,7 +136,7 @@ private:
 	float BocaAgora = 0.f, RaivaAgora = 0.f, DorAgora = 0.f; // lip-sync sincronizado com a fala + expressões faciais (0..1)
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
-	float SolAgora = 0.f; // quanto a aura solar está acesa
+	float SolAgora = 0.f, TSol = 9.f; // quanto a aura solar está acesa e há quanto tempo ele pousou da transformação
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;

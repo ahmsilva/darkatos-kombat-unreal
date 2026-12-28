@@ -846,7 +846,8 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 	// 1. Atualiza vento global (DKVento) nos materiais de tronco e folhas
 	const FVector3f V = DKVento::Vetor();
 	const float F = DKVento::Forca();
-	const FLinearColor ParamVento(V.X, V.Y, V.Z, F);
+	float Sopro = 0.f; if (const dk::Cena* C = P.cena.get(); C && C->doEstalo() > 0) { const float t = static_cast<float>(C->doEstalo()); Sopro = FMath::SmoothStep(0.05f, 0.25f, t) * FMath::Exp(-t * 0.9f); } // a onda sonora do Dedos verga as árvores da ilha inteira
+	const FLinearColor ParamVento(V.X * (1.f + Sopro), V.Y * (1.f + Sopro), V.Z, FMath::Max(F, 2.2f * Sopro));
 	for (UMaterialInstanceDynamic* M : { MatTroncoFixo.Get(), MatFolhaFixa.Get(), MatTroncoCaido.Get(), MatFolhaCaida.Get() })
 	{
 		if (M) M->SetVectorParameterValue("Vento", ParamVento);
