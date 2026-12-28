@@ -1,6 +1,7 @@
 #include "DKArena.h"
 #include "DKPonte.h"
 #include "DKVento.h"
+#include "DKVisao.h"
 #include "Regras/Cena.h"
 #include "Components/DecalComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -153,33 +154,30 @@ void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 	D->DecalSize = FVector(60.f, Raio * 115.f, Raio * 92.f); D->SetSortOrder(VezMarca); D->SetWorldLocationAndRotation(FVector(Onde.X, Onde.Y, 0), FRotator(-90.f, FMath::FRandRange(0.f, 360.f), 0.f)); D->SetVisibility(true); D->MarkRenderStateDirty();
 }
 
-void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas)
+void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, const FDKVisao& Visao)
 {
 	if (const UWorld* W = GetWorld())
 	{
 		DKVento::Atualizar(W->GetTimeSeconds(), Agora.Escuro);
 		const FVector3f V = DKVento::Vetor(); const float F = DKVento::Forca(); const FLinearColor ParamVento(V.X, V.Y, V.Z, F);
 		if (MatCapim) MatCapim->SetVectorParameterValue("Vento", ParamVento);
+		SomePedaco.SetNumZeroed(Pedacos.Num());
 		if (bFim) for (int32 i = 0; i < Pedacos.Num(); i++) // sem peso: sobem, descem e giram devagar, cada um no seu tempo
 		{
 			const double t = W->GetTimeSeconds(), Alto = LugarPedaco[i].GetLocation().Z; const FQuat Gira(FVector(FMath::Sin(i * 2.4), FMath::Cos(i * 1.7), 0.6).GetSafeNormal(), t * (0.010 + 0.006 * (i % 5)) * (i % 2 ? 1.0 : -1.0));
 			Pedacos[i]->SetRelativeLocationAndRotation(LugarPedaco[i].GetLocation() + FVector(0, 0, Alto * 0.035 * FMath::Sin(t * (0.16 + 0.03 * (i % 7)) + i * 1.9)), Gira * LugarPedaco[i].GetRotation());
+			const bool bVe = !Visao.Some(SomePedaco[i], Visao.Tampa(Pedacos[i]->Bounds.Origin / 100.0, Pedacos[i]->Bounds.SphereRadius / 100.0)); if (Pedacos[i]->IsVisible() != bVe) Pedacos[i]->SetVisibility(bVe);
 		}
 	}
 	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco;
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
-	Trocas.SetNum(Pedras.Num());
+	Trocas.SetNum(Pedras.Num()); SomePedra.SetNumZeroed(Pedras.Num());
 	for (int32 i = 0; i < Pedras.Num(); i++)
 	{
 		UPrimitiveComponent* const T2 = Trocas[i]; const dk::Pedra& Q = P.pedras[i]; bool bVe = Q.viva;
 		if (bVe)
 		{
-			const FVector2D M(Q.x * 100, Q.z * 100); bVe = !(P.cena && P.cena->tampa(Q));
-			if (P.cena) for (const FVista& V : Vistas) // só nas cenas, em que a câmera tem lugar marcado, o que fica na frente dela some; na luta é a câmera que desvia (FDKCamera)
-			{
-				const FVector2D C(V.Camera), D = FVector2D(V.Foco) - C; const double T = FMath::Clamp(FVector2D::DotProduct(M - C, D) / FMath::Max(D.SizeSquared(), 1.0), 0.0, 1.0);
-				if (FVector2D::Distance(C + D * T, M) < Q.r * 115 + 50 && FMath::Lerp(V.Camera.Z, V.Foco.Z, T) < Q.h * 100 + (V.Foco.Z > Q.h * 100 - 60 ? -60 : 80)) bVe = false;
-			}
+			const FVector2D M(Q.x * 100, Q.z * 100); bVe = !Visao.Some(SomePedra[i], Visao.TampaPedra(Q) || (P.cena && P.cena->tampa(Q))); // só nas cenas, em que a câmera tem lugar marcado, o que fica na frente dela some; na luta é a câmera que desvia (FDKCamera)
 			if (const FVector L = Pedras[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) Pedras[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
 		}
 		if (Pedras[i]->IsVisible() != (bVe && !T2)) Pedras[i]->SetVisibility(bVe && !T2);

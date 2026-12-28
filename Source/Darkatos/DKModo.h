@@ -17,6 +17,7 @@ class FDKTelas;
 class SWidget;
 class UDKSom;
 struct FDKCamera;
+struct FDKVisao;
 namespace dk { class Partida; struct Opcoes; struct Saida; }
 
 /** Liga as regras (pasta Regras) à tela: monta a arena, lê os comandos, avança a luta e mostra o resultado. Os menus ficam em DKTelas. */
@@ -50,6 +51,7 @@ public:
 	TSharedPtr<dk::Partida> Luta;
 	TSharedPtr<FDKEntrada> Entrada;
 	TSharedPtr<FDKTelas> Telas;
+	TSharedPtr<FDKVisao> Visao; // nas cenas, o que não pode ficar na frente da câmera
 	TSharedPtr<FDKCamera> Cams[2]; // a segunda só anda com a tela dividida
 	UPROPERTY() TObjectPtr<ADKLutador> Jogador;
 	UPROPERTY() TObjectPtr<ADKLutador> Rival;

@@ -72,7 +72,7 @@ void ADKCena::BeginPlay()
 	}
 	Pontos.SetNumZeroed(N + NTubo); Faces.SetNumZeroed(N + NTubo);
 	Corpo->CreateMeshSection_LinearColor(0, Pontos, Tri, Faces, Uv0, Uv1, Uv2, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-	if (UMaterialInterface* X = DK::Material(TEXT("M_Fera"))) { MatCorpo = UMaterialInstanceDynamic::Create(X, this); Corpo->SetMaterial(0, MatCorpo); } else Faltando++;
+	if (UMaterialInterface* X = DK::Material(TEXT("M_Fera_Fogo"))) { MatCorpo = UMaterialInstanceDynamic::Create(X, this); Corpo->SetMaterial(0, MatCorpo); } else Faltando++;
 }
 
 void ADKCena::Numero(int32 Qual, FName Nome, double V) { if (Mats[Qual]) Mats[Qual]->SetScalarParameterValue(Nome, V); }
@@ -106,7 +106,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 {
 	using dk::Espaco;
 	const Espaco E = C ? C->espaco : Espaco::nenhum; const bool bTerra = E == Espaco::terra, bLua = C && E != Espaco::nenhum && C->astro.lua, bSol = C && E != Espaco::nenhum && C->astro.sol, bParte = bLua && C->astro.racha > 0, bFoi = bParte && C->astro.ex > 0, bFora = C && E != Espaco::nenhum, bPlaneta = bFora && C->planeta.ativo, bSaturno = bPlaneta && C->planeta.anel, bRacha = bPlaneta && !bSaturno && C->planeta.racha > 0, bMarte = bFora && C->marte.ativo;
-	bool bVe[NPecas] = { E != Espaco::nenhum && !bMarte, bTerra, bTerra && (C->terra.ex > 0 || C->terra.racha > 0.05), bTerra && C->terra.ex <= 0.001, bTerra && C->terra.ex > 0, bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua && !bParte, bLua && C->astro.clarao, bSol, bSol, bSol && C->astro.desde > 0 && C->astro.apaga < 0.999, bParte, bParte && (bFoi || C->astro.racha > 0.05), bFoi, bSaturno, bSaturno && C->planeta.quebra < 1.24, bFora && C->galaxia.ativo };
+	bool bVe[NPecas] = { E != Espaco::nenhum && !bMarte, bTerra, bTerra && (C->terra.ex > 0 || C->terra.racha > 0.05), bTerra && C->terra.ex <= 0.001, bTerra && (C->terra.ex > 0 || C->terra.entra + C->terra.sai + C->terra.vaza > 0.001), bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua && !bParte, bLua && C->astro.clarao, bSol, bSol, bSol && C->astro.desde > 0 && C->astro.apaga < 0.999, bParte, bParte && (bFoi || C->astro.racha > 0.05), bFoi, bSaturno, bSaturno && C->planeta.quebra < 1.24, bFora && C->galaxia.ativo };
 	bVe[Massa] = C && C->massa.ativo && C->massa.r > 0.01; bVe[Marte] = bPlaneta && !bSaturno && !bRacha; bVe[MartePartido] = bRacha; bVe[CascalhoMarte] = bRacha && (C->planeta.ex > 0 || C->planeta.racha > 0.05); bVe[FogoMarte] = bRacha && C->planeta.ex > 0;
 	bVe[Orbitas] = bFora && C->orbitas.ativo; bVe[CeuMarte] = bMarte; for (int32 i = 0; i < dk::Cena::MUNDOS; i++) bVe[Mundo + i] = bFora && C->mundos[i].ativo; if (ChaoMarte->IsVisible() != bMarte) ChaoMarte->SetVisibility(bMarte);
 	const int32 V = C && C->qual == dk::Cena::meteoro ? SolRaff - Sol : 0; if (V) for (int32 i = Sol; i <= FogoLua; i++) { bVe[i + V] = bVe[i]; bVe[i] = false; } // o Raff usa as cópias dele
@@ -132,6 +132,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 				Pecas[Halo]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(Para, FVector::UpVector).ToQuat(), Onde - Para * 800, FVector(dk::Cena::RT * 3)));
 			}
 			Numero(FogoTerra, "ex", Ex); Numero(FogoTerra, "raioF", T.raioF); Numero(Anel, "onda", T.onda);
+			Numero(FogoTerra, "entra", T.entra); Numero(FogoTerra, "sai", T.sai); Numero(FogoTerra, "vaza", T.vaza); Numero(Terra, "sai", T.sai); if (Mats[FogoTerra]) Mats[FogoTerra]->SetVectorParameterValue("eixo", FLinearColor(T.eixo.x, T.eixo.y, T.eixo.z)); // o ponto em brasa da entrada, o jorro da saída e a luz das rachaduras
 		}
 		Numero(Lua, "giro", C->astro.giro); if (bLua) { const double R = V ? dk::Cena::RLUA : dk::Cena::RL; Pecas[Lua]->SetRelativeScale3D(FVector(R)); Pecas[ClaraoLua]->SetRelativeScale3D(FVector(R * 4)); Pecas[ClaraoLua]->SetRelativeLocation(DK::Lugar({ 0, 0, -R })); }
 		if (bSol)
@@ -194,7 +195,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 	}
 	if (!Efeitos) return;
 	const FLinearColor Cor = DK::Cor(C->a.cfg.corRaio); float Sorteio = 0.2f;
-	for (const auto* R : { &C->rv, &C->rv2 }) { if (R->ativo) Efeitos->Raio(FVector3f(DK::Dir(R->orig)), FVector3f(DK::Dir(R->dir)), R->comp, R->larg, R->t, Cor, Sorteio); Sorteio += 0.5f; }
+	for (const auto* R : { &C->rv, &C->rv2 }) { if (R->ativo) Efeitos->Raio(FVector3f(DK::Dir(R->orig)), FVector3f(DK::Dir(R->dir)), R->comp, R->larg, R->t, Cor, Sorteio, -1.f, C->final && C->qual == dk::Cena::aco); Sorteio += 0.5f; } // o do Dedos é a mesma coluna cheia que sai dos olhos dele no chão
 	if (C->esfera.ativo) { const dk::Cena::Globo &X = C->esferaAntes.ativo ? C->esferaAntes : C->esfera, &Y = C->esfera; dk::V P = X.p; P.rumo(Y.p, Entre); Efeitos->Esfera(FVector3f(DK::Dir(P)), FMath::Lerp(X.r, Y.r, Entre), Cor); }
 }
 

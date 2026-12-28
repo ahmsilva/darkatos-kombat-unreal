@@ -61,7 +61,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai }; // olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado
+	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio }; // olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
@@ -75,7 +75,7 @@ public:
 	int i = -1; double t = 0, relogio = 0, relogioAntes = 0, dado = 0; /** o que falta para a Ultimate somar ultDano, igual para todos */ double resto() const; void fere(double d); void arremata(); // relogio: segundos desde o começo do especial ou, depois da troca, do final; é o tempo das animações gravadas
 	 bool final = false, matou = false;
 	V dir, lado;
-	struct { V pos, olha, posAntes, olhaAntes; double fov = 50, k = 8; bool corte = true; } cam;
+	struct { V pos, olha, posAntes, olhaAntes; double fov = 50, k = 8; bool corte = true; double rola = 0, rolaAntes = 0; } cam; // rola: a câmera tombada, em graus; o que está à esquerda da tela sobe
 
 	/* só para a imagem */
 	struct Feixe { bool ativo = false; V orig, dir; double comp = 0, larg = 0, t = 0; } rv, rv2, olhos; // olhos: a visão de calor, que vira dois feixes finos
@@ -97,7 +97,7 @@ public:
 	Ruina ruina, ruinaAntes;
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
-	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96; } terra;
+	struct { double t = 0, racha = 0, ex = 0, fogo = 0, raioF = 0, onda = 0, giro = 0.96, entra = 0, sai = 0, vaza = 0; V eixo{ 0, 0, -1 }; } terra; // o raio do Dedos, na direção eixo. entra: o calor do ponto por onde ele entrou; sai: a força do que jorra do outro lado; vaza: a luz que escapa das rachaduras
 	struct { double t = 0, brilho = 1, furo = 0, desde = 0, apaga = 0, giro = 0; V alvo{ 0, 0, 1 }; bool lua = false, clarao = false, sol = false; double racha = 0, ex = 0, fogo = 0, raioF = 0, raios = 0, verde = 0, tam = 1, bico = 0, poco = 0, suga = 0; V paraOnde{ 0, 0, -1 }; } astro; // racha, ex, fogo e raioF: a lua se partindo, como na terra; raios: clarão do último que caiu nela; suga: os pedaços da lua indo para a massa, 1 = todos; verde: a lua e o sol ardem na cor do Raff; tam: o sol encolhendo; bico: quanto ele estica para o lado da massa; poco e paraOnde: as estrelas escorrendo para aquele lado (33 = não sobrou nenhuma)
 	struct Planeta { bool ativo = false, anel = false; Eixos e; double r = 70, luz = 0, giro = 0; V bola{ 0, 0, 1 }; double racha = 0, ex = 0, fogo = 0, raioF = 0, quebra = 0, suga = 0; } planeta, planetaAntes; // Marte ou, com anel, Saturno no sistema solar. e.y: o polo; bola e luz: de que lado a esfera do Raff o ilumina, e quanto; giro: quanto ele rodou; racha a raioF: ele se partindo, como na terra; quebra: o anel se desfazendo; suga: os pedaços indo para a massa, 1 = todos
 	/** o sistema solar visto de longe, com as órbitas: cada planeta é puxado na sua hora. poco e puxa entortam as linhas das órbitas */
@@ -106,14 +106,14 @@ public:
 	struct { bool ativo = false; double gira = 0, vel = 0, crava = 0; } marte;
 	double some = 0, piso = 0;                                                                           // some: quanto quem apanha já se desintegrou, de 0 a 1; piso: a altura do chão em que os dois pisam
 	enum FinalRaff { fSai, fLua, fObserva, fMarte, fChao, fGira, fConsome, fSistema, fSol, fGalaxia, fVazio };   // os trechos da Galáxia Apagada, na ordem
-	enum FinalDedos { dRaio, dOutroLado, dAtravessa, dRacha, dExplode, dPaira };                       // e os do Fim do Mundo
+	enum FinalDedos { dRaio, dEntra, dAtravessa, dRacha, dExplode, dPaira };                           // e os do Fim do Mundo. De dEntra em diante é uma tomada só, sem corte: tomadaTerra
 	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : "tempestade"; }
-	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : "Tengai Shinsei"; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : "tempestade"; }
+	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : "Tengai Shinsei"; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
@@ -189,6 +189,13 @@ private:
 	/** o próximo golpe decide a luta: o último trecho dá lugar à cena final */
 	bool vaiAcabar() const;
 	void iniTengai(); void passoTengai(double k, double dt);
+	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
+	/** n línguas de fogo de tam metros em volta de p */
+	void fogo(const V& p, double tam, int n_) { jogo.saida.efeito(Fx::FogoGolpe, p, {}, "#ff9a3c", std::fmin(2.0, tam), n_); }
+	/** o chão em chamas em volta de c, entre dentro e fora metros; quantas fogueiras neste passo */
+	void incendio(const V& c, double dentro, double fora, int quantas, double tam);
+	/** o fogo que escorre do corpo do dragão */
+	void ardeFera(int quantas, double tam);
 	/** a sombra dos meteoros apaga o dia; s de 0 (tempestade da transformação) a 1 */
 	void escurece(double s) { luzPropria = true; sol = 1.75 - 1.15 * s; luzCeu = 1.15 - 0.5 * s; ceuFecha(0.5 + 0.5 * s, relogio); }
 	V doCentro(double frente, double l, double y) const { V p = p0; p.soma(dir, frente).soma(lado, l); p.y = y; return p; }
@@ -210,6 +217,8 @@ private:
 	void mostrarAstro(Espaco qualE, const V& onde);
 	void passoTerra(double dt, double racha, double ex);
 	void fixa(double z, double x = 0);
+	/** a câmera do Fim do Mundo no espaço, T segundos depois do corte: uma tomada só, da ilha em brasa até a Terra em pedaços */
+	void tomadaTerra(double T);
 	/** o que a massa arrancou cai nela em espiral; e poeira de Marte em volta de p */
 	void espiral(double de_, double ate_, const char* cor2, int quantas); void poMarte(const V& p, double raio, int quantas, double sobe);
 	void encerramento(double t1);

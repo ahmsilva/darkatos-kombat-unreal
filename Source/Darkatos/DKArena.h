@@ -16,6 +16,7 @@ class USkyLightComponent;
 class UStaticMeshComponent;
 namespace dk { class Cena; class Partida; struct V; }
 struct FDKOrbita;
+struct FDKVisao;
 
 /** O cenário: ilha de grama e terra, mar, montanhas, pedras que quebram, céu, luz e a imagem final. Traduzido de src/arena.js. */
 UCLASS()
@@ -32,7 +33,7 @@ public:
 	void Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor);
 	/** some com as pedras quebradas e, só nas cenas, com as que ficam na frente da câmera; o céu acompanha quem luta */
 	struct FVista { FVector Camera, Foco; };
-	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas);
+	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, const FDKVisao& Visao);
 	/** 0 = dia, 1 = tempestade: escurece o céu e as luzes */
 	void Tempestade(float K);
 	/** o planeta destruído: outro chão, mar de lava, montanhas queimadas, outro céu e pedaços do mundo no ar. Falso: tudo de volta */
@@ -69,6 +70,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedacos; // do planeta, boiando no ar
 	TArray<FTransform> LugarPedaco; // de onde cada um balança
 	bool bFim = false;
+	TArray<int32> SomePedra, SomePedaco; // a tomada em que cada um saiu da frente da câmera (FDKVisao::Some)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;

@@ -2,10 +2,11 @@
 // Nunca rasga a gola/ombros (UV.y <= 0.55 preservado para rasgos de barra; gola travada em 100%).
 float d = saturate(Dano), q = saturate(Queimado), c = saturate(Corte);
 
-// trama sutil do pano escuro (mesma tonalidade base do M_Capa original)
-float trama = K.rn(UV * float2(52.0, 76.0)) * 0.6 + K.rn(UV * float2(140.0, 180.0)) * 0.4;
-float3 cor = float3(0.024, 0.026, 0.042) * (0.90 + 0.18 * trama) * (0.86 + 0.14 * (1.0 - UV.y * 0.4));
-float asp = 0.82;
+// o tecido (pano.hlsl). A capa tem 96 x 121 cm; nas imagens o verde do relevo aponta para cima e aqui a altura do pano cresce para baixo
+Tecido.ler(tPn, tPnSampler, tPa, tPaSampler, tPg, tPgSampler, UV * float2(96.0, 121.0));
+float3 cor = Tecido.noite() * (0.86 + 0.14 * (1.0 - UV.y * 0.4));
+float asp = Tecido.asp;
+Relevo = normalize(float3(Tecido.rel.x, -Tecido.rel.y, 1)); Oclusao = Tecido.oc; Espelho = 0.22 * Tecido.oc; // pano quase não espelha: com o brilho comum o céu a deixava azul e lisa
 
 // rasgos irregulares na barra inferior (somente UV.y > 0.55)
 float n1 = K.rn(float2(UV.x * 7.5 + 1.3, 2.7));

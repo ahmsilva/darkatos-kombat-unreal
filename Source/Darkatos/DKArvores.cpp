@@ -4,6 +4,7 @@
 #include "DKPonte.h"
 #include "DKSom.h"
 #include "DKVento.h"
+#include "DKVisao.h"
 #include "Regras/Cena.h"
 #include "Regras/Regras.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -98,6 +99,14 @@ FVector ADKArvores::CentroTronco(const FArvore& A, float Z) const
 	const float T = FMath::Clamp(Z / FMath::Max(A.HTronco, 0.5f), 0.f, 1.15f);
 	const float Curva = FMath::Pow(T, 1.65f);
 	return FVector(A.CurvaX * Curva, A.CurvaY * Curva, Z);
+}
+
+bool ADKArvores::TampaArvore(const FArvore& A, const FDKVisao& Visao) const
+{
+	const float Alto = A.bEmPe ? A.HTronco : A.TocoZ;
+	if (!Visao.bAtiva || Alto <= 0.f) return false;
+	for (float Z = 0.f; Z < Alto; Z += 1.2f) if (Visao.Tampa(A.BaseM + CentroTronco(A, Z), 0.8)) return true;
+	return A.bEmPe && Visao.Tampa(A.BaseM + CentroTronco(A, A.HTronco), 3.6); // a copa
 }
 
 /** Fuste esguio de coqueiro com base levemente alargada e anelamento orgânico */
@@ -828,7 +837,7 @@ void ADKArvores::AtualizarPolen(float Dt, bool bLonge)
 	Efeitos->Brilho(Pos, Vel, PolenSol, FMath::FRandRange(0.032f, 0.058f), FMath::FRandRange(2.8f, 4.4f));
 }
 
-void ADKArvores::Mostrar(dk::Partida& P, float Dt)
+void ADKArvores::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 {
 	if (!bMontadas) return;
 	Relogio += Dt;
@@ -849,11 +858,12 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 		while (Caidas.Num()) LiberarCaida(Caidas.Num() - 1); Folhas.Reset();
 		for (FArvore& A : Arvores) { A.bEmPe = false; A.TocoZ = 0.f; if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx]) CompsArvores[A.CompIdx]->ClearAllMeshSections(); }
 	}
-	for (const FArvore& A : Arvores)
+	for (FArvore& A : Arvores)
 	{
 		if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx])
 		{
-			if (CompsArvores[A.CompIdx]->IsVisible() == bLonge) CompsArvores[A.CompIdx]->SetVisibility(!bLonge);
+			const bool bSome = Visao.Some(A.Some, TampaArvore(A, Visao)) || bLonge; // nas cenas, coqueiro na frente da câmera sai
+			if (CompsArvores[A.CompIdx]->IsVisible() == bSome) CompsArvores[A.CompIdx]->SetVisibility(!bSome);
 		}
 	}
 
@@ -1027,10 +1037,12 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt)
 			if (C.P.Z < -C.Raio * 1.5 - 0.5) { LiberarCaida(i); continue; }
 		}
 		M->SetWorldLocationAndRotation(C.P * 100.0, C.Q);
-		if (M->IsVisible() == bLonge) M->SetVisibility(!bLonge);
+		bool bTampa = Visao.Tampa(C.P, C.Raio * 0.5); if (Visao.bAtiva) for (int32 k = 0; k < C.Apoios.Num() && !bTampa; k++) bTampa = Visao.Tampa(C.P + C.Q.RotateVector(C.Apoios[k]), 0.8); // é comprida: valem também as pontas
+		const bool bSome = Visao.Some(C.Some, bTampa) || bLonge;
+		if (M->IsVisible() == bSome) M->SetVisibility(!bSome);
 	}
 
 	// 4. Folhas individuais voando no vento + pólen dourado atmosférico
-	AtualizarFolhas(Dt, bLonge);
-	AtualizarPolen(Dt, bLonge);
+	AtualizarFolhas(Dt, bLonge || Visao.bForte); // no Ultimate, nem folha passa na frente da câmera
+	AtualizarPolen(Dt, bLonge || Visao.bForte);
 }

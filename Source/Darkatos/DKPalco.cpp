@@ -51,7 +51,7 @@ void ADKBoneco::EnsombrarLutador(const AActor* Quem, USkeletalMeshComponent* M, 
 void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha)
 {
 	UMaterialInterface* M = bLiga ? DK::Material(TEXT("M_Sombra")) : nullptr;
-	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : TEXT("M_Capa")));
+	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : Capa->Mario() ? TEXT("M_Capa_Mario") : TEXT("M_Capa")));
 }
 
 void ADKBoneco::EspadaNaMao(bool bSim)
@@ -68,13 +68,17 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	Malha->EmptyOverrideMaterials(); MatPele = nullptr;
 	if (UMaterialInterface* Mp = DK::Material(*(TEXT("M_") + Nome))) MatPele = Malha->CreateDynamicMaterialInstance(0, Mp);
 	if (MatPele && Nome == TEXT("Boris")) { MatPele->SetScalarParameterValue("Poder", 1.f); MatPele->SetScalarParameterValue("FechaD", 0.f); MatPele->SetScalarParameterValue("FechaE", 0.f); MatPele->SetScalarParameterValue("Sangue", 0.f); }
-	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Reiniciar();
+	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
-	Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada")));
+	Bainha->EmptyOverrideMaterials(); Espada->EmptyOverrideMaterials(); Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada")));
 	MatAco = nullptr;
 	if (F.espada)
 	{
-		if (UMaterialInterface* Ma = DK::Material(TEXT("M_Aco")))
+		if (Nome == TEXT("Mario")) // a espada dele acende no próprio desenho
+		{
+			if (UMaterialInterface* Me = DK::Material(TEXT("M_Espada_Mario"))) { MatAco = UMaterialInstanceDynamic::Create(Me, this); MatAco->SetScalarParameterValue("Forca", 0.75f); for (int32 i = 0; i < Espada->GetNumMaterials(); i++) Espada->SetMaterial(i, MatAco); }
+		}
+		else if (UMaterialInterface* Ma = DK::Material(TEXT("M_Aco")))
 		{
 			MatAco = UMaterialInstanceDynamic::Create(Ma, this);
 			MatAco->SetVectorParameterValue("Cor", DK::CorLuz(F.corRaio));
@@ -82,7 +86,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 			Espada->SetMaterial(FMath::Max(0, Espada->GetMaterialIndex("M_Espada_Aco")), MatAco);
 		}
 	}
-	EspadaNaMao(false);
+	EspadaNaMao(Nome == TEXT("Mario")); // ele nunca a guarda antes de vencer
 	Ensombrar(bSombra, Malha, Capa, Espada, Bainha);
 #if WITH_EDITOR
 	for (const UPrimitiveComponent* P : Pecas()) for (int32 i = 0; i < P->GetNumMaterials(); i++) if (UMaterialInterface* M = P->GetMaterial(i)) M->EnsureIsComplete(); // o retrato é uma foto só: tirada antes de o material compilar, o lutador ficava cinza para sempre
@@ -120,6 +124,12 @@ void ADKBoneco::Mostrar(float Dt)
 		else if (Quem.Contains(TEXT("raff")))
 		{
 			MatPele->SetScalarParameterValue("VentoF", 0.58f + 0.18f * FMath::Sin(TempoVivo * 3.2f));
+		}
+		else if (Quem.Contains(TEXT("mario")))
+		{
+			const float Sopro = 0.5f + 0.5f * FMath::Sin(TempoVivo * 2.3f + FMath::Sin(TempoVivo * 5.1f)); // as chamas da lâmina e os olhos respiram juntos
+			MatPele->SetScalarParameterValue("VentoF", 0.2f); MatPele->SetScalarParameterValue("Olhos", 0.35f + 0.35f * Sopro); MatPele->SetScalarParameterValue("Chama", 0.12f);
+			if (MatAco) MatAco->SetScalarParameterValue("Forca", 0.7f + 0.45f * Sopro);
 		}
 	}
 }

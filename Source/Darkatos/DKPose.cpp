@@ -136,9 +136,29 @@ void FDKEsqueleto::Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo)
 	if (!Lado) { G[EspadaMao] = Q1 * G[EspadaMao]; L[EspadaMao] = L[MaoD]; }
 }
 
+void FDKEsqueleto::Juntar(FCorpo& C, float Peso) const
+{
+	if (Peso <= 0.001f || Indice[EspadaMao] == INDEX_NONE) return;
+	FQuat* G = C.G; FVector* L = C.L; const auto Espelha = [](const FVector& X) { return FVector(-X.X, X.Y, X.Z); }; // a esquerda pega o cabo como a direita, espelhada
+	const FVector Fio0 = Ref[EspadaMao].GetRotation().RotateVector(Ey), Palma = Ref[EspadaMao].GetLocation() - Ref[MaoD].GetLocation(), Fio1 = Espelha(Fio0), PalmaE = Espelha(Palma); // a lâmina corre no +Y do osso
+	const double Alcanca = ((L[AnteE] - L[BracoE]).Size() + (L[MaoE] - L[AnteE]).Size()) * 0.985; FVector Rumo = G[EspadaMao].RotateVector(Fio0);
+	for (int32 k = 0; k < 5; k++)
+	{
+		Rumo = G[EspadaMao].RotateVector(Fio0); const FQuat GE = FQuat::FindBetweenVectors(G[MaoE].RotateVector(Fio1), Rumo) * G[MaoE];
+		FDKAlvo A; A.Peso = Peso; auto Mede = [&]() { A.Punho = L[MaoD] + G[MaoD].RotateVector(Palma) - Rumo * 11.0 - GE.RotateVector(PalmaE); }; Mede();
+		if (const double Falta = (A.Punho - L[BracoE]).Size() - Alcanca; Falta > 0.0)
+		{
+			const FQuat GD = G[MaoD], GEsp = G[EspadaMao]; FDKAlvo B; B.Peso = 1.f; B.Punho = L[MaoD] + (L[BracoE] - A.Punho).GetSafeNormal() * (Falta * Peso);
+			Braco(C, 0, B); G[MaoD] = GD; G[EspadaMao] = GEsp; Mede();
+		}
+		Braco(C, 1, A);
+	}
+	const FVector Era = G[MaoE].RotateVector(Fio1); G[MaoE] = FQuat::FindBetweenVectors(Era, FMath::Lerp(Era, Rumo, static_cast<double>(Peso)).GetSafeNormal(KINDA_SMALL_NUMBER, Rumo)) * G[MaoE];
+}
+
 void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const
 {
-	FCorpo Pronto; Resolver(P, Piso, Pronto); for (int32 l = 0; l < 2; l++) Braco(Pronto, l, Alvos[l]); const FQuat* G = Pronto.G; const FVector* L = Pronto.L;
+	FCorpo Pronto; Resolver(P, Piso, Pronto); for (int32 l = 0; l < 2; l++) Braco(Pronto, l, Alvos[l]); Juntar(Pronto, FMath::Clamp(P[Duas], 0.f, 1.f) * (1.f - FMath::Clamp(Alvos[1].Peso, 0.f, 1.f))); const FQuat* G = Pronto.G; const FVector* L = Pronto.L;
 
 	const FBoneContainer& Ossos = Saida.GetBoneContainer();
 	for (int32 i = 0; i < Quantos; i++)

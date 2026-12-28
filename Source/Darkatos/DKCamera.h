@@ -14,5 +14,5 @@ struct FDKCamera
 	FVector Lugar = FVector::ZeroVector; FRotator Giro = FRotator::ZeroRotator; float Abertura = 80.f;
 	bool bCortou = false; // a imagem pulou: nada de rastro entre o quadro velho e o novo
 private:
-	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58; int32 Falando = -1; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false; int32 Plano = 0, Choque = 0; double GiroPedra = 0, QuerGiro = 0, Livre = 1; // GiroPedra: quanto a câmera deu a volta para uma pedra não tapar o lutador; Livre: até onde ela pode recuar; Choque: de que lado filma a disputa de raios. Plano: qual tomada da transformação está no ar; 0 é nenhuma
+	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58, Rola = 0; int32 Falando = -1; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false; int32 Plano = 0, Choque = 0; double GiroPedra = 0, QuerGiro = 0, Livre = 1; // GiroPedra: quanto a câmera deu a volta para uma pedra não tapar o lutador; Livre: até onde ela pode recuar; Choque: de que lado filma a disputa de raios. Plano: qual tomada da transformação está no ar; 0 é nenhuma
 };

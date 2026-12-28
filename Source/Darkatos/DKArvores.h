@@ -8,6 +8,7 @@ class ADKEfeitos;
 class UDKSom;
 class UMaterialInstanceDynamic;
 class UProceduralMeshComponent;
+struct FDKVisao;
 namespace dk { class Partida; }
 
 /** Coqueiros 3D AAA da arena com tronco anelado PBR, cacho de cocos, 11–14 folhas (fronds) arqueadas em 2 camadas,
@@ -22,7 +23,7 @@ public:
 	/** Posiciona e constrói os 10 coqueiros da arena (4 na zona de combate + 6 no perímetro), evitando sobrepor pedras. */
 	void Montar(const dk::Partida& P);
 	/** Atualiza vento nos materiais, detecta cortes de espada e quebras por poderes, simula peças caídas, folhas e pólen. */
-	void Mostrar(dk::Partida& P, float Dt);
+	void Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao);
 	/** Remove todos os coqueiros, peças caídas e folhas soltas. */
 	void Limpar();
 
@@ -62,6 +63,7 @@ private:
 		TArray<FCoco> Cocos;
 		TArray<FPalma> Palmas;
 		int32 CompIdx = -1;
+		int32 Some = 0;        // a tomada em que saiu da frente da câmera (FDKVisao::Some)
 	};
 
 	struct FCaida
@@ -74,6 +76,7 @@ private:
 		TArray<FVector> Apoios;          // pontos de colisão locais em metros
 		float Raio = 2.0f, Idade = 0.f, Parado = 0.f;
 		bool bBateu = false, bDorme = false, bComCopa = true;
+		int32 Some = 0;
 	};
 
 	struct FFolhaSolta
@@ -89,6 +92,8 @@ private:
 	UProceduralMeshComponent* CriarComp(bool bCaido);
 	FVector CentroTronco(const FArvore& A, float Z) const;
 	float RaioTronco(const FArvore& A, float Z) const;
+	/** o coqueiro, ou o toco dele, está na frente da câmera? */
+	bool TampaArvore(const FArvore& A, const FDKVisao& Visao) const;
 	void ConstruirFatia(
 		UProceduralMeshComponent* C, const FArvore& A,
 		float ZMin, float ZMax, bool bTampaBaixo, bool bTampaCima, bool bComCopa,

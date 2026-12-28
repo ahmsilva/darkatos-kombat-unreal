@@ -1,4 +1,5 @@
 #include "DKCapa.h"
+#include "DKManto.h"
 #include "DKVento.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -78,13 +79,16 @@ namespace
 UDKCapa::UDKCapa(const FObjectInitializer& Init) : Super(Init)
 {
 	SetUsingAbsoluteLocation(true); SetUsingAbsoluteRotation(true); SetUsingAbsoluteScale(true);
-	SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetCollisionEnabled(ECollisionEnabled::NoCollision); SetReceivesDecals(false); // as marcas do chão (cratera, queimado, gelo) são projetadas numa caixa que sobe até a barra: sem isto a terra aparecia pintada no pano
 	PrimaryComponentTick.bCanEverTick = PrimaryComponentTick.bStartWithTickEnabled = true;
 }
 
-void UDKCapa::Vestir(bool bSoberano)
+UDKCapa::~UDKCapa() = default;
+
+void UDKCapa::Vestir(int32 Qual)
 {
-	if (Soberano() != bSoberano) { Molda = bSoberano; ClearAllMeshSections(); } // cada capa tem o seu número de pontos
+	if (Molda != Qual) { Molda = Qual; ClearAllMeshSections(); } // cada capa tem o seu número de pontos
+	if (!Mario()) Manto.Reset(); else if (!Manto) Manto = MakeShared<FDKManto>();
 	Reiniciar();
 }
 double UDKCapa::Comprido() const { return Molde(Molda).Comprimento * Escala * (1.0 + (0.5 - 0.22 * Envolve) * Grandeza); } // em volta do corpo ela só encosta no chão; ao vento, pode ser mais comprida
@@ -116,7 +120,7 @@ void UDKCapa::DefinirDano(float Dano, float Queimado, float Corte)
 }
 void UDKCapa::Reiniciar()
 {
-	bPronta = false; EnergiaAlvo = EnergiaKi = CampoAlvo = Campo = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector;
+	bPronta = false; EnergiaAlvo = EnergiaKi = CampoAlvo = Campo = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector; if (Manto) Manto->Reiniciar();
 	DefinirDano(0.f, 0.f, 0.f);
 }
 void UDKCapa::TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao)
@@ -184,6 +188,7 @@ void UDKCapa::Nascer()
 
 void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 {
+	if (Mario()) { if (Manto) { Manto->EnergiaAlvo = EnergiaAlvo; Manto->CampoAlvo = CampoAlvo; Manto->SopraAlvo = SopraAlvo; Manto->Atualizar(Corpo, Dt, *this); } return; }
 	if (!Corpo || !Corpo->GetSkeletalMeshAsset() || !Molde(Molda).bValido) return;
 	const FVector Era = Tronco; const FQuat GiroEra = Giro; const int32 Col = Molde(Molda).Col, Lin = Molde(Molda).Lin;
 	Swap(Antes, Agora); Medir(Corpo); Tronco = Agora.Peito; Giro = Corpo->GetSocketQuaternion("Spine1");

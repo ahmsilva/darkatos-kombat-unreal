@@ -9,11 +9,11 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	const dk::Lutador &a = *P.l[Quem], &b = *P.l[1 - Quem]; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[Quem];
 	if (bCena && !P.cena) { bCena = false; Soltar(); }
 	const dk::Lutador* Tr = P.cena || P.fase != dk::Fase::luta ? nullptr : a.estado == dk::Est::transformando && a.corpo ? &a : b.estado == dk::Est::transformando && b.corpo ? &b : nullptr; if (!Tr && Plano) { Plano = 0; Soltar(); }
-	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta, bNele = false; dk::V Alvo; // Alvo: quem a câmera não pode perder atrás de uma pedra
+	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta, bNele = false; double qRola = 0; dk::V Alvo; // Alvo: quem a câmera não pode perder atrás de uma pedra
 	if (P.cena && !P.cena->final && P.cena->relogio <= 0.0 && bPronta) { qPos = Pos; qOlha = Olha; fov = Fov; Alvo.set(A.x, A.y + 1.45, A.z); bNele = true; } // o golpe que abre a cena para a imagem antes de ela dizer onde filma: até lá, a câmera espera
 	else if (P.cena) // a cena diz onde a câmera fica
 	{
-		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
+		auto& C = P.cena->cam; qPos = C.posAntes; qPos.rumo(C.pos, P.entre); qOlha = C.olhaAntes; qOlha.rumo(C.olha, P.entre); qRola = C.rolaAntes + (C.rola - C.rolaAntes) * P.entre; fov = C.fov; k = C.k; corte = corte || C.corte; C.corte = false; bCena = true;
 	}
 	else if (Tr && Tr->cfg.soberano) // o Soberano: a raiva no rosto, o salto visto do chão, a silhueta de braços abertos contra o sol, a luz varrendo o peito, os olhos, a capa enorme de costas, o mergulho e o meteoro chegando na ilha
 	{
@@ -122,7 +122,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	if (!((qPos - qOlha).tam2() < 1e12)) { qPos = Pos; qOlha = Olha; } // conta que deu errado (NaN): fica onde está. Se entrasse em Pos, a tela ficaria preta para sempre
 	const bool bPedras = P.cena ? !P.cena->final && P.cena->relogio <= 0.0 : !(Tr && Tr->cfg.soberano), bSolta = !P.choque.ativo || !bNele; if (!bNele) Alvo = qOlha; // nas cenas é a pedra que sai da frente (ADKArena::Atualizar), e a transformação do Soberano escolhe os lugares dela
 	if (bPedras && !corte && (Pos - qPos).tam() > 6 && P.livreAte(qPos, Pos, 0.2) < 1) corte = true; // muito longe, com pedra no caminho: pula em vez de atravessar
-	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); bPronta = true;
+	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); Rola = P.cena ? Rola + (qRola - Rola) * (corte ? 1 : 1 - exp(-Dt * k)) : 0; bPronta = true;
 	if (!P.pedraEm(Pos, 0.2)) Pos.y = FMath::Max(0.3, Pos.y);
 	dk::V C = Pos;
 	if (bPedras && bSolta) { const double Ate = P.livreAte(Alvo, Pos, 0.3); Livre = corte ? Ate : FMath::Min(Ate, Livre + (Ate - Livre) * (1 - exp(-Dt * 4.0))); C = Alvo + (Pos - Alvo) * Livre; } else Livre = 1; // chega para a frente da pedra na hora e recua devagar
@@ -130,6 +130,6 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;
 	if (P.gelo > 0.1 && !P.cena) fov -= 7; // nos golpes fortes a câmera entra no impacto
 	Fov += (fov - Fov) * (corte ? 1 : 1 - exp(-Dt * 7.0));
-	Lugar = DK::Lugar(C); Giro = (DK::Lugar(Olha) - Lugar).Rotation();
+	Lugar = DK::Lugar(C); Giro = (DK::Lugar(Olha) - Lugar).Rotation(); Giro.Roll = -Rola;
 	Abertura = FMath::RadiansToDegrees(2.0 * std::atan(std::tan(FMath::DegreesToRadians(Fov) / 2) * Proporcao)); // lá a abertura é medida na vertical
 }

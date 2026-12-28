@@ -10,3 +10,4 @@
 *.bat text eol=crlf
 *.sh text eol=lf
 *.bin binary
+Fonte/Arena/T_*.jpg filter=lfs diff=lfs merge=lfs -text

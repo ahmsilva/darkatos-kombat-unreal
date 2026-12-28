@@ -13,7 +13,7 @@ namespace dkp
 	enum : int32
 	{
 		QuadrilX, QuadrilY, QuadrilZ, QuadrilFrente, QuadrilGira, QuadrilLado, QuadrilTorce, // lugar (direita, frente, cima) e giro do corpo inteiro; Torce roda no próprio eixo: deitado no ar, é a inclinação da curva
-		TroncoFrente, TroncoGira, TroncoLado, CabecaFrente, CabecaGira, CabecaLado, Fio, // Fio: inclinação da espada na mão
+		TroncoFrente, TroncoGira, TroncoLado, CabecaFrente, CabecaGira, CabecaLado, Fio, Duas, // Fio: inclinação da espada na mão; Duas: quanto a esquerda segura o cabo junto com a direita, de 0 a 1
 		// de cada lado, primeiro a direita
 		OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, MaoTorce, MaoDobra, // Torce positivo é para dentro
 		CoxaFrente, CoxaAbre, CoxaTorce, Joelho, Pe, // Torce positivo é para fora; Pe positivo estica a ponta
@@ -52,6 +52,8 @@ public:
 	void Resolver(const FDKPose& P, float Piso, FCorpo& C, bool bSemChao = false) const;
 	/** dobra um braço (0 direito, 1 esquerdo) até o punho chegar ao alvo; o cotovelo continua do lado em que a pose o deixou */
 	static void Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo);
+	/** leva a mão esquerda ao cabo da espada, embaixo da direita; se ele estiver longe demais, a direita cede um pouco sem mudar o rumo da lâmina */
+	void Juntar(FCorpo& C, float Peso) const;
 	/** Alvos: um para cada punho, primeiro o direito */
 	void Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const;
 private:

@@ -79,6 +79,21 @@
  },
  "falas": {
   "dedos": {
+   "provocacao_mario": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_mario": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_mario": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
    "provocacao_raff": {
     "chance": 0.35,
     "prio": 1,
@@ -216,6 +231,21 @@
    }
   },
   "marcao": {
+   "provocacao_mario": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_mario": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_mario": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
    "provocacao_raff": {
     "chance": 0.35,
     "prio": 1,
@@ -368,6 +398,21 @@
    }
   },
   "boris": {
+   "provocacao_mario": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_mario": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_mario": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
    "provocacao_raff": {
     "chance": 0.35,
     "prio": 1,
@@ -515,6 +560,183 @@
    }
   },
   "raff": {
+   "provocacao_mario": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_mario": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_mario": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_raff": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_raff": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_raff": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_dedos": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_dedos": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_dedos": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_marcao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_marcao": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_marcao": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao_boris": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vitoria_boris": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "entrada_boris": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "derrota": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vitoria": {
+    "chance": 1,
+    "prio": 6,
+    "espera": 0
+   },
+   "vida_baixa": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "provocacao": {
+    "chance": 0.35,
+    "prio": 1,
+    "espera": 12
+   },
+   "vinganca": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "contra": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "dano_forte": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 1.2
+   },
+   "dano": {
+    "chance": 0.4,
+    "prio": 0,
+    "espera": 0.9
+   },
+   "especial_grito": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_acerto": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "especial_inicio": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "habilidade_acerto": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "habilidade": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_fogo": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "raio_carga": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "rajadas": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 4
+   },
+   "ki": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 6
+   },
+   "forte": {
+    "chance": 0.7,
+    "prio": 1,
+    "espera": 1
+   },
+   "ataque": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 0.7
+   },
+   "entrada": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   }
+  },
+  "mario": {
    "provocacao_raff": {
     "chance": 0.35,
     "prio": 1,
@@ -697,6 +919,11 @@
     "prio": 7,
     "espera": 0
    },
+   "ult_mario": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
    "ult_dedos": {
     "chance": 1,
     "prio": 7,
@@ -718,6 +945,11 @@
     "espera": 0
    },
    "vence_raff": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "vence_mario": {
     "chance": 1,
     "prio": 5,
     "espera": 0
@@ -788,6 +1020,11 @@
     "espera": 0
    },
    "raff": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "mario": {
     "chance": 1,
     "prio": 5,
     "espera": 0

@@ -95,6 +95,7 @@ void FDKAcervo::Ler()
 		FDKPose P; FString De; if ((*O)->TryGetStringField(TEXT("de"), De)) P = Montar(De);
 		const TArray<TSharedPtr<FJsonValue>>* L; double F;
 		if ((*O)->TryGetNumberField(TEXT("fio"), F)) P[Fio] = F;
+		if ((*O)->TryGetNumberField(TEXT("duas"), F)) P[Duas] = F;
 		if ((*O)->TryGetArrayField(TEXT("q"), L)) for (int32 i = 0; i < L->Num() && i < 7; i++) P[QuadrilX + i] = (*L)[i]->AsNumber();
 		for (const FCampo& C : Campos)
 		{
@@ -399,6 +400,12 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 	if (Quem == TEXT("boris")) { const FDKPose& G = Minha(TEXT("guarda")); for (int32 i = E(OmbroSobe); i <= E(MaoDobra); i++) C[i] += (G[i] - C[i]) * 0.8f; } // corre com a mão na bainha
 	else if (Quem == TEXT("marcao") && RumoChao.Y > 0.3f) for (int32 l = 0; l < 2; l++) { C[BracoFrente + l * PorLado] -= 14.f * Corre; C[BracoAbre + l * PorLado] += 6.f * Corre; }
 	else if (Quem == TEXT("raff")) for (int32 l = 0; l < 2; l++) { C[BracoAbre + l * PorLado] += 15.f; C[Cotovelo + l * PorLado] -= 12.f * (1.f - Corre); } // grande demais para encostar os braços no corpo
+	if (Quem == TEXT("mario")) // de espada na mão: no passo de luta as duas seguram o cabo; correndo, ela vai solta para trás e só a esquerda balança
+	{
+		const FDKPose &G = Minha(TEXT("guarda")), &B = Minha(TEXT("corre")); const float Solta = FMath::SmoothStep(0.35f, 0.9f, Trota) * FMath::Max(0.f, static_cast<float>(RumoChao.Y)); FDKPose Q = G; Q.Rumo(B, Solta);
+		for (int32 i = E(OmbroSobe); i <= E(MaoDobra); i++) Q[i] = FMath::Lerp(G[i], FMath::Lerp(B[i], C[i], 0.75f), Solta);
+		C[Fio] = Q[Fio]; C[Duas] = Q[Duas]; for (int32 l = 0; l < 2; l++) for (int32 i = OmbroSobe; i <= MaoDobra; i++) { const int32 k = i + l * PorLado; C[k] += (Q[k] - C[k]) * (l ? 1.f : FMath::Lerp(1.f, 0.85f, Solta)); }
+	}
 	P.Rumo(C, Anda); return P;
 }
 

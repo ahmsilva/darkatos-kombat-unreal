@@ -12,7 +12,9 @@ float beira = pow(1 - saturate(dot(n, v)), 2.2), cobre = saturate(cristal * K.sv
 float3 cel = r * 150, id = floor(cel); float faz = saturate(1.6 - length(fwidth(cel))), sorte = K.hh(id.xy + id.z * 7.3), acende = pow(saturate(sin(sorte * 97 + dot(v, float3(13, 17, 11)) * (1 + sorte))), 24) * step(0.9, sorte) * faz; // grãos que piscam conforme o olhar
 float3 cor = lerp(float3(0.42, 0.56, 0.66), float3(0.86, 0.92, 0.96), saturate(alto * 1.15 + 0.25 * f.b)); float fosco = lerp(0.62, 0.34, alto);
 #ifdef PANO
-Aspereza = lerp(0.82, fosco, cobre); Brilho = float3(0.85, 0.95, 1) * acende * cobre * 1.4; cor = lerp(float3(0.024, 0.026, 0.042), cor, cobre);
+Tecido.ler(tPn, tPnSampler, tPa, tPaSampler, tPg, tPgSampler, UV * float2(96.0, 121.0)); // embaixo do gelo, o mesmo pano de capa.hlsl
+Relevo = normalize(float3(float2(Tecido.rel.x, -Tecido.rel.y) * (1 - 0.6 * cobre), 1)); Oclusao = lerp(Tecido.oc, 1, cobre); Espelho = lerp(0.22 * Tecido.oc, 0.5, cobre);
+Aspereza = lerp(Tecido.asp, fosco, cobre); Brilho = float3(0.85, 0.95, 1) * acende * cobre * 1.4; cor = lerp(Tecido.noite() * (0.86 + 0.14 * (1.0 - UV.y * 0.4)), cor, cobre);
 #else
 float2 sobe = float2(dot(TRI(q + ddx(q)) - g, float3(0, 1, 0)), dot(TRI(q + ddy(q)) - g, float3(0, 1, 0))); // o relevo do cristal, tirado da altura dele
 float3 P = WSDemote(Lugar) * 0.01, sx = ddx(P), sy = ddy(P), ax = cross(sy, n), ay = cross(n, sx); float d = dot(sx, ax);

@@ -39,7 +39,7 @@ USoundBase* UDKSom::Abrir(const FString& Nome)
 	if (const TObjectPtr<USoundBase>* A = Abertos.Find(Nome)) return *A;
 	const FString Pacote = TEXT("/Game/Sons/") + Nome;
 	USoundBase* S = FPackageName::DoesPackageExist(Pacote) ? LoadObject<USoundBase>(nullptr, *(Pacote + TEXT(".") + Nome)) : nullptr;
-	if (USoundWave* W = Cast<USoundWave>(S)) { const bool bFala = Nome.StartsWith(TEXT("narrador_")) || Nome.StartsWith(TEXT("dedos_")) || Nome.StartsWith(TEXT("marcao_")) || Nome.StartsWith(TEXT("boris_")) || Nome.StartsWith(TEXT("raff_")); W->SoundSubmixObject = (bFala ? MesaVozes : MesaEfeitos).Get(); }
+	if (USoundWave* W = Cast<USoundWave>(S)) { const bool bFala = Nome.StartsWith(TEXT("narrador_")) || Nome.StartsWith(TEXT("dedos_")) || Nome.StartsWith(TEXT("marcao_")) || Nome.StartsWith(TEXT("boris_")) || Nome.StartsWith(TEXT("raff_")) || Nome.StartsWith(TEXT("mario_")); W->SoundSubmixObject = (bFala ? MesaVozes : MesaEfeitos).Get(); }
 	Abertos.Add(Nome, S);
 	return S;
 }

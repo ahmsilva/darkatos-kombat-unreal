@@ -9,6 +9,7 @@ def ac(i,t,c):
 p=ac(0,'<f4',3).reshape(-1,3); co=np.empty_like(p); co[:,0]=p[:,0]*1.8; co[:,1]=-p[:,2]*1.8; co[:,2]=p[:,1]*1.8; del p
 _,pri,inv=np.unique(co.view([('',co.dtype)]*3).ravel(),return_index=True,return_inverse=True); inv=inv.ravel().astype(np.int32); co=co[pri]
 ix=ac(4,'<u4',1).astype(np.int32).reshape(-1,3); t=inv[ix]; ok=(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2]); t=t[ok]; uv=ac(3,'<f4',2).reshape(-1,2)[ix[ok].ravel()]; uv[:,1]=1-uv[:,1]; del ix,inv,_
+if os.path.exists(S+'/fica.npy'): k=np.load(S+'/fica.npy'); assert len(k)==len(t); t=t[k]; uv=uv.reshape(-1,3,2)[k].reshape(-1,2) # peça separada do modelo (mario/1_separa.py): o raio só enxerga o que é dela
 m=bpy.data.meshes.new('cheia'); m.vertices.add(len(co)); m.vertices.foreach_set('co',co.ravel()); m.loops.add(t.size); m.loops.foreach_set('vertex_index',t.ravel()); m.polygons.add(len(t)); m.polygons.foreach_set('loop_start',np.arange(0,t.size,3,dtype=np.int32)); m.uv_layers.new(name='UV').data.foreach_set('uv',uv.ravel()); m.polygons.foreach_set('use_smooth',np.ones(len(t),bool)); del t,uv,co
 m.update(calc_edges=True); H=bpy.data.objects.new('cheia',m); SC.collection.objects.link(H); log('cheia pronta')
 def imagem(a,cor): i=bpy.data.images.load(S+'/tex/'+a); i.colorspace_settings.name='sRGB' if cor else 'Non-Color'; return i

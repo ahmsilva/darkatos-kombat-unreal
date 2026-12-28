@@ -4,6 +4,7 @@
 #include "DKEfeitos.h"
 #include "DKPonte.h"
 #include "DKSom.h"
+#include "DKVisao.h"
 #include "Regras/Cena.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -89,7 +90,7 @@ void ADKPedras::Acertar(FCaco& C, dk::Partida& P)
 	}
 }
 
-void ADKPedras::Mostrar(dk::Partida& P, float Dt)
+void ADKPedras::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 {
 	if (bAquecendo) { bAquecendo = false; Pecas[0]->SetVisibility(false); }
 	const int32 N = static_cast<int32>(P.pedras.size()); if (Vistas.Num() != N) Vistas.SetNum(N); if (Inteiras.Num() < N) Inteiras.SetNum(N); if (Arena && Arena->Trocas.Num() < N) Arena->Trocas.SetNum(N);
@@ -120,7 +121,7 @@ void ADKPedras::Mostrar(dk::Partida& P, float Dt)
 		if (!C.bDorme) { const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 90.f), 0, 6); for (int32 k = 0; k < Passos && !C.bDorme; k++) Cair(C, Dt / Passos); Acertar(C, P); }
 		else if ((C.Parado += Dt) > 9.f) { C.P.Z -= Dt * (0.25 + C.Raio * 0.35); if (C.P.Z < -C.Raio * 1.6 - 0.3) { Largar(i); continue; } } // a terra engole
 		M->SetWorldLocationAndRotation(C.P * 100.0, C.Q); if (UMaterialInstanceDynamic* X = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) X->SetScalarParameterValue("Esfria", C.Quente);
-		if (M->IsVisible() == bLonge) M->SetVisibility(!bLonge);
+		const bool bSome = Visao.Some(C.Some, Visao.Tampa(C.P, C.Raio * 1.15)) || bLonge; if (M->IsVisible() == bSome) M->SetVisibility(!bSome);
 	}
 }
 

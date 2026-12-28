@@ -112,6 +112,30 @@
     "nome": "Meteoro Colossal",
     "cena": "meteoro"
    }
+  },
+  {
+   "id": "mario",
+   "usaKi": true,
+   "nome": "Mario Boros",
+   "estilo": "Espadachim das chamas",
+   "altura": 1.8,
+   "forca": 1.08,
+   "velocidade": 1.04,
+   "energia": 1,
+   "golpes": "mario",
+   "raio": "Dragão Carmesim",
+   "cor": "#ff8a1e",
+   "corRaio": "#ff5a10",
+   "espada": true,
+   "capa": true,
+   "poderes": {
+    "chamas": true,
+    "trovao": "Passo da Brasa"
+   },
+   "especial": {
+    "nome": "Purgatório Carmesim",
+    "cena": "purgatorio"
+   }
   }
  ]
 }

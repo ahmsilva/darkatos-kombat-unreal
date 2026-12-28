@@ -108,6 +108,7 @@ struct Ficha // um personagem
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false, chidori = false;
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
 	bool peito = false;               // o raio sai do peito, com os braços abertos
+	bool chamas = false;              // luta com a espada em brasa, sempre na mão: o ki sai da lâmina como arcos de fogo, a habilidade é uma arrancada em chamas e, com pouca vida, o coração dele incendeia
 	bool furia = false;               // com pouca vida ele perde o controle e bate mais forte até o fim do round
 	bool arrasta = false;             // o agarrão mergulha e esfrega o rival no chão
 	bool pesado = false;              // cai com estrondo de qualquer altura

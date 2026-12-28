@@ -1,6 +1,6 @@
 """Faz as texturas da Terra e da lua das cenas finais a partir dos mapas públicos da NASA. Os endereços estão em Fonte/Arena/CREDITOS.md.
 Uso: uv run --no-project --with numpy --with pillow --with tifffile --with imagecodecs python astros.py <pasta baixada> <Fonte/Arena>
-T_Planeta: cor, com as nuvens na transparência | T_Planeta_N: relevo (vermelho = leste, verde = norte), azul = mar
+T_Planeta: cor, com as nuvens na transparência | T_Planeta_Cor: a mesma cor com o dobro da definição, sem as nuvens | T_Planeta_N: relevo (vermelho = leste, verde = norte), azul = mar
 T_Lua: cor | T_Lua_N: relevo do mesmo jeito, azul = altura, para as crateras fazerem sombra"""
 import sys
 import numpy as np
@@ -42,6 +42,13 @@ def grava(nome, *camadas):
     print(nome, a.shape, a.reshape(-1, a.shape[2]).mean(0).round(1))
 
 
+def alisa(a):
+    """borrão pequeno, dando a volta no mapa"""
+    for eixo in (0, 1):
+        a = sum(np.roll(a, k, eixo) * p for k, p in ((-2, 1), (-1, 4), (0, 6), (1, 4), (2, 1))) / 16
+    return a
+
+
 def lua():
     cor = tifffile.imread(DE + 'lua_cor.tif').astype(np.float32) / 65535
     grava('T_Lua', cor)
@@ -54,9 +61,20 @@ def terra():
     com, sem = foto('com_nuvem.jpg', 8192), foto('sem_nuvem.jpg', 8192)
     nuvem = ((com - sem) / np.maximum(1 - sem, 0.12)).min(2)  # nuvem é branco por cima: sobra em todas as cores
     grava('T_Planeta', foto('terra_cor.jpg', 8192), np.clip((nuvem - 0.05) / 0.85, 0, 1))
-    c = foto('terra_cor.jpg', 4096)
+    detalhe()
+
+
+def detalhe():
+    """o que se vê de perto: a cor em 16 mil pontos (sem passar por números com vírgula, que não cabem na memória) e o relevo em 8 mil"""
+    x = Image.open(DE + 'terra_cor.jpg').convert('RGB').resize((16384, 8192), Image.LANCZOS)
+    x.save(PARA + 'T_Planeta_Cor.jpg', quality=96, subsampling=0)
+    c = np.asarray(x.resize((8192, 4096), Image.BOX), np.float32) / 255
     mar = np.clip((c[..., 2] - np.maximum(c[..., 0], c[..., 1]) * 1.06) / 0.06, 0, 1)
-    grava('T_Planeta_N', *relevo(foto('terra_alt.jpg', 4096, 'L') * 8.8 / 6371, 28), mar)
+    del x, c
+    alt = foto('terra_alt.jpg', 8192, 'L') * 8.8  # em km. O original só tem 256 alturas: onde a diferença é menor que um degrau, vale a lisa, senão a planície vira escada
+    lisa = alisa(alisa(alt))
+    alt = lisa + (alt - lisa) * np.clip((np.abs(alt - lisa) - 0.025) / 0.05, 0, 1)
+    grava('T_Planeta_N', *relevo(alt / 6371, 24), mar)
 
 
-{'lua': lua, 'terra': terra}[sys.argv[3]]() if len(sys.argv) > 3 else (lua(), terra())
+{'lua': lua, 'terra': terra, 'detalhe': detalhe}[sys.argv[3]]() if len(sys.argv) > 3 else (lua(), terra())

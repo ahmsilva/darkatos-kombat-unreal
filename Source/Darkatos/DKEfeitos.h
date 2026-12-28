@@ -127,6 +127,8 @@ public:
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
 	void Livrar(const V3& De, const V3& Ate) { bLivra = true; LivraDe = De; LivraAte = Ate; }
+	/** a regra das cenas, só nos quadros em que uma lasca no ar tamparia o lutador; nula: aparecem todas. DKModo avisa antes de Atualizar */
+	const struct FDKVisao* Visao = nullptr;
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
 private:

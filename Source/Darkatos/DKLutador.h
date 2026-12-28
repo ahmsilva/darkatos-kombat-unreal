@@ -69,6 +69,9 @@ private:
 	void CalorDosOlhos(float DtLuta);
 	/** transformação: os olhos se fecham, sangram e abrem mudados, e a tempestade gira em volta do corpo; depois, o vapor do cansaço */
 	void Tempestade(const FVector3f& Pes, float DtLuta);
+	/** as chamas do Mario: a espada em brasa, os olhos acesos, a barra da capa ardendo e o fogo que sobe em volta quando ele junta ki ou luta no limite */
+	void Chamas(const FVector3f& Pes, float DtLuta);
+	float Chama = 0.f, TFuria = 9.f; bool bFuriaVista = false; // Chama: de 0 (aço frio) a 2 (o Ultimate); TFuria: há quanto tempo o coração incendiou
 	/** a transformação do Dedos: o calor junta nos olhos, as pedras sobem, e depois o ar pesa em volta dele o tempo todo */
 	void Majestade(const FVector3f& Pes, float DtLuta);
 	/** a transformação do Soberano enquanto o tempo está parado: o ar da raiva, a força do sol entrando nele e o fogo da volta */
@@ -107,6 +110,9 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatRaff; // roupa do Raff (M_Raff)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMario; // pele e uniforme do Mario (M_Mario)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaMario; // a capa dele (M_Capa_Mario)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatEspada; // a espada dele, com o fogo pintado na lâmina (M_Espada_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMarcao; // pele/rosto do Marcão (M_Marcao)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatSoberano; // corpo do Soberano (M_Soberano) quando bForma está ativa
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;

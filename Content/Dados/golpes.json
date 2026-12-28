@@ -674,6 +674,122 @@
    "lado": 1,
    "varre": false,
    "membro": "footR"
+  },
+  "brasa": {
+   "bate": 0.14,
+   "dur": 0.38,
+   "dano": 22,
+   "esp": true,
+   "efeito": "chama",
+   "risco": -0.8,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "labareda": {
+   "bate": 0.13,
+   "dur": 0.36,
+   "dano": 21,
+   "esp": true,
+   "efeito": "chama",
+   "risco": 0.95,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "fogueira": {
+   "bate": 0.14,
+   "dur": 0.38,
+   "dano": 22,
+   "esp": true,
+   "efeito": "chama",
+   "risco": 0.1,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "faisca": {
+   "bate": 0.13,
+   "dur": 0.36,
+   "dano": 21,
+   "esp": true,
+   "efeito": "chama",
+   "risco": -0.15,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "ferrao": {
+   "bate": 0.14,
+   "dur": 0.4,
+   "dano": 24,
+   "esp": true,
+   "efeito": "chama",
+   "fio": 86,
+   "alcance": 0.42,
+   "risco": 0,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "solNasce": {
+   "bate": 0.22,
+   "dur": 0.67,
+   "dano": 46,
+   "esp": true,
+   "efeito": "chama",
+   "lanca": 30,
+   "altura": 1,
+   "risco": 1.3,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "solPoente": {
+   "bate": 0.23,
+   "dur": 0.67,
+   "dano": 48,
+   "esp": true,
+   "efeito": "chama",
+   "lanca": 30,
+   "altura": -1,
+   "risco": -1.4,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "anelFogo": {
+   "bate": 0.21,
+   "dur": 0.69,
+   "dano": 46,
+   "esp": true,
+   "efeito": "chama",
+   "lanca": 32,
+   "risco": 0,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "tigreFogo": {
+   "bate": 0.23,
+   "dur": 0.69,
+   "dano": 48,
+   "esp": true,
+   "efeito": "chama",
+   "lanca": 35,
+   "risco": 0.05,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
   }
  },
  "estilos": {
@@ -1180,6 +1296,132 @@
    "persegue": ["marreta", "porCima", "ganchao"],
    "persegueC": ["pisao", "solaco", "joelhaco"],
    "some": "palmada"
+  },
+  "mario": {
+   "combos": [
+    {
+     "nome": "Cinco Chamas",
+     "cmd": "sssss",
+     "golpes": ["brasa", "labareda", "fogueira", "faisca", "tigreFogo"]
+    },
+    {
+     "nome": "Sol Nascente",
+     "cmd": "ssf",
+     "golpes": ["brasa", "labareda", "solNasce"]
+    },
+    {
+     "nome": "Sol Poente",
+     "cmd": "ssst",
+     "golpes": ["brasa", "labareda", "fogueira", "solPoente"]
+    },
+    {
+     "nome": "Ferrão em Brasa",
+     "cmd": "fsss",
+     "golpes": ["ferrao", "fogueira", "faisca", "anelFogo"]
+    },
+    {
+     "nome": "Corte da Fornalha",
+     "cmd": "tss",
+     "golpes": ["fogueira", "faisca", "tigreFogo"]
+    },
+    {
+     "nome": "Vendaval de Fagulhas",
+     "cmd": "cccc",
+     "golpes": ["frontal", "lateral_m", "calcanhar", "vendaval"]
+    },
+    {
+     "nome": "Pé na Fogueira",
+     "cmd": "ccu",
+     "golpes": ["frontal", "lateral_m", "foguete"]
+    },
+    {
+     "nome": "Machado de Brasa",
+     "cmd": "cccb",
+     "golpes": ["frontal", "lateral_m", "calcanhar", "guilhotina"]
+    },
+    {
+     "nome": "Dança das Chamas",
+     "cmd": "cscs",
+     "golpes": ["frontal", "fogueira", "lateral_m", "anelFogo"]
+    },
+    {
+     "nome": "Corta e Gira",
+     "cmd": "sscs",
+     "golpes": ["brasa", "labareda", "lateral_m", "anelFogo"]
+    },
+    {
+     "nome": "Meia-Lua de Fogo",
+     "cmd": "ucs",
+     "golpes": ["ladino", "frontal_m", "solNasce"]
+    },
+    {
+     "nome": "Rugido do Tigre",
+     "cmd": "sck",
+     "golpes": ["brasa", "frontal_m", "tigreFogo"]
+    },
+    {
+     "nome": "Rastro de Brasa",
+     "cmd": "ccsh",
+     "golpes": ["frontal", "lateral_m", "fogueira"]
+    }
+   ],
+   "ar": [
+    {
+     "nome": "Chuva de Brasas",
+     "cmd": "ssst",
+     "golpes": ["fogueira", "faisca", "brasa", "solPoente"]
+    },
+    {
+     "nome": "Roda de Fogo",
+     "cmd": "csc",
+     "golpes": ["calcanhar", "fogueira", "vendaval"]
+    },
+    {
+     "nome": "Sol a Pino",
+     "cmd": "ssf",
+     "golpes": ["fogueira", "faisca", "solNasce"]
+    },
+    {
+     "nome": "Cometa",
+     "cmd": "ccb",
+     "golpes": ["calcanhar", "lateral_m", "guilhotina"]
+    }
+   ],
+   "solto": {
+    "s": ["brasa", "labareda", "faisca"],
+    "c": ["lateral", "frontal_m", "chute_m"]
+   },
+   "fecha": {
+    "s": "tigreFogo",
+    "c": "vendaval"
+   },
+   "fim": {
+    "f": "solNasce",
+    "t": "solPoente",
+    "u": "foguete",
+    "b": "guilhotina",
+    "k": "tigreFogo"
+   },
+   "nomes": {
+    "f": "Sol Nascente",
+    "t": "Sol Poente",
+    "u": "Pé na Fogueira",
+    "b": "Machado de Brasa",
+    "k": "Rugido do Tigre"
+   },
+   "forte": {
+    "0": "tigreFogo",
+    "1": "solNasce",
+    "-1": "solPoente"
+   },
+   "forteC": {
+    "0": "vendaval",
+    "1": "foguete",
+    "-1": "guilhotina"
+   },
+   "persegue": ["solPoente", "anelFogo", "solNasce"],
+   "persegueC": ["guilhotina", "vendaval", "foguete"],
+   "some": "tigreFogo"
   }
  }
 }

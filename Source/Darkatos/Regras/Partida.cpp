@@ -86,7 +86,7 @@ void Partida::pularConversa() { saida.calar(); tFase = introFim - anuncio; vez =
 
 std::string quemComeca(const std::string& a, const std::string& b)
 {
-	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" }, { "boris raff", "boris" }, { "dedos raff", "dedos" }, { "marcao raff", "marcao" } }; // o Raff nunca puxa conversa
+	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" }, { "boris raff", "boris" }, { "dedos raff", "dedos" }, { "marcao raff", "marcao" }, { "dedos mario", "dedos" }, { "marcao mario", "marcao" }, { "boris mario", "mario" }, { "mario raff", "mario" } }; // o Raff nunca puxa conversa
 	const auto p = PUXA.find(a < b ? a + " " + b : b + " " + a); return p == PUXA.end() ? a : p->second;
 }
 std::string maiusculas(std::string s)
@@ -102,17 +102,27 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival)
 		{ "dedos", "boris", "entrada_boris", "Cuidado, Boris. Essa espada vai ficar cega." },
 		{ "dedos", "dedos", "entrada_dedos", "Bela roupa. Agora devolve." },
 		{ "dedos", "raff", "entrada_raff", "Calma, Raff. Ninguém precisa se machucar hoje." },
+		{ "dedos", "mario", "entrada_mario", "Guarda essa espada, Mario. Eu não queimo." },
 		{ "marcao", "dedos", "entrada", "Hoje eu arranco essa capa e faço de pano de chão." },
 		{ "marcao", "boris", "entrada_boris", "Trouxe a espadinha, Boris? Pra lutar ou fazer churrasco?" },
 		{ "marcao", "marcao", "entrada_marcao", "Marcão só tem um. Some daqui, imitação barata!" },
 		{ "marcao", "raff", "entrada_raff", "Tamanho não é documento, Raff. Ajoelha!" },
+		{ "marcao", "mario", "entrada_mario", "Belo topete, Mario. Vou apagar com um sopro!" },
 		{ "raff", "dedos", "entrada_dedos", "Esse sorriso calmo... EU VOU ARRANCAR!" },
 		{ "raff", "marcao", "entrada_marcao", "CALA A BOCA, MARCÃO!" },
 		{ "raff", "boris", "entrada_boris", "Pode vir com a espada. EU QUEBRO ELA E VOCÊ!" },
+		{ "raff", "mario", "entrada_mario", "Foguinho? EU APAGO NO SOCO!" },
 		{ "raff", "raff", "entrada_raff", "SÓ VAI SOBRAR UM!" },
 		{ "raff", "darkatos", "entrada", "Sombra? EU TE RASGO NO MEIO!" },
 		{ "boris", "dedos", "entrada_dedos", "Dizem que você é de aço. Vim testar." },
 		{ "boris", "marcao", "entrada_marcao", "Eu vim cortar essa sua risada." },
+		{ "mario", "dedos", "entrada_dedos", "Que olhar firme! Mostre toda a sua força, Dedos!" },
+		{ "mario", "marcao", "entrada_marcao", "Ria enquanto pode, Marcão. O meu fogo não ri!" },
+		{ "mario", "boris", "entrada_boris", "Uma espada digna, Boris! Que as nossas lâminas conversem!" },
+		{ "mario", "raff", "entrada_raff", "Quanta raiva, Raff! Venha, eu aguento o calor!" },
+		{ "mario", "mario", "entrada_mario", "Magnífico! Dois corações, uma só chama!" },
+		{ "mario", "darkatos", "entrada", "Toda sombra some quando a chama acende!" },
+		{ "boris", "mario", "entrada_mario", "Fogo faz barulho. O raio chega antes." },
 		{ "boris", "", "entrada", "Não pisca. Vai acabar rápido." } }; // rival vazio: serve para qualquer um
 	for (const auto& f : L) if (quem.id == f.quem && (!*f.rival || rival.id == f.rival)) return { f.evento, f.texto };
 	return quem.frase.empty() ? Conversa() : Conversa{ "entrada", quem.frase };
@@ -124,7 +134,7 @@ Ficha chefao(const Ficha& p)
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
-	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
+	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo || de->cfg.chamas; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
 }
 Pedra* Partida::pedraEm(const V& p, double folga)
 {

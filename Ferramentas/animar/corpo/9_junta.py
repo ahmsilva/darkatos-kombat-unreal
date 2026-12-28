@@ -66,6 +66,7 @@ qm=lambda a,b:np.stack([a[...,3]*b[...,0]+a[...,0]*b[...,3]+a[...,1]*b[...,2]-a[
 ar=lambda q:np.array([q.x,q.y,q.z,q.w]); rot=lambda q,v:np.array([list(q@V(x)) for x in v])
 def maos_do_clipe(nome):
     if nome=='Repouso' and QUEM=='Marcao': return 'punho','relaxa' # braços cruzados: a esquerda fica escondida embaixo do braço
+    if nome=='Repouso' and QUEM=='Mario': return 'relaxa','espada' # descansa com a espada na mão
     if nome=='Repouso' or nome=='Vitoria': return 'relaxa','relaxa'
     if nome=='Guarda': return 'pronta','pronta'
     if nome=='Trovao_Prepara': return 'bainha','espada'
