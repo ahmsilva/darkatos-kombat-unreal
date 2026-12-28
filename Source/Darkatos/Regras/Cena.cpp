@@ -977,7 +977,8 @@ void Cena::iniEclipse()
 	else switch (i)
 	{
 	case eSoco: a.pos.y = v.pos.y = 0; acharEspaco(30); bate(v.meio(), 1.4, 0.14); dano(35); onda(v.meio(), "#ffffff", 5, 0.5); clarao(0.4); break;
-	case eSobe: p0 = no(a.pos, 0); ang = -1; limparPerto(p0, 7); for (const char* s : { "decola_forte", "sonico", "barreira_forte" }) tocar(s); dano(25); onda(no(p0, 0.6), "#ffffff", 13, 0.5); po(p0, 5); pedra(p0, 28, 1.4, 15); poRasteiro(p0, 14, 1.2); marcar(p0, 3.6); clarao(0.3); jogo.tremor = 1; break;
+	case eSobe: p0 = no(a.pos, 0); ang = -1; limparPerto(p0, 7); for (const char* s : { "decola_forte", "sonico", "barreira_forte" }) tocar(s);
+		dano(25); onda(no(p0, 0.6), "#ffffff", 13, 0.5); po(p0, 5); pedra(p0, 28, 1.4, 15); poRasteiro(p0, 14, 1.2); marcar(p0, 3.6); clarao(0.3); jogo.tremor = 1; break;
 	case eSolta: aoEspaco(Espaco::sol); visivel[0] = visivel[1] = true; a.dir.set(1, 0, 0); v.dir.set(-1, 0, 0); foi = false; tocar("esp_vento"); tocar("vento"); break;
 	case eBebe: tick = 0; vez = 0; som = apagou = false; v.dir.set(-0.4, 0, -1); v.dir.normaliza(); a.dir.set(0, 0, -1); for (const char* s : { "ar_suga", "campo_mao", "carga" }) tocar(s); break;
 	case eEscuro: astro.sol = false; visivel[v.lado] = false; ang = -1; a.dir.set(0, 0, 1); jogo.tremor = 0; break;
