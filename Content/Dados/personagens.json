@@ -32,27 +32,29 @@
   },
   {
    "id": "marcao",
+   "modelo": "lee",
    "usaKi": true,
    "nome": "Marcão do Mal",
-   "estilo": "Guerreiro impiedoso",
-   "altura": 1.7,
+   "estilo": "Oito Portões Internos (Taijutsu)",
+   "altura": 1.78,
    "forca": 1.0,
-   "velocidade": 1,
+   "velocidade": 1.12,
    "energia": 1.0,
    "golpes": "marcao",
-   "raio": "Galick Gun",
-   "cor": "#08070c",
-   "corRaio": "#08070c",
-   "corUI": "#ff2a2a",
+   "raio": "Furacão da Folha",
+   "cor": "#1e90ff",
+   "corRaio": "#38b6ff",
+   "corUI": "#1e90ff",
    "espada": false,
    "capa": false,
-   "postura": "Idle_FoldArms_Loop",
    "poderes": {
-    "duasMaos": true,
-    "agarrao": "Agarrão"
+    "duasMaos": false,
+    "agarrao": "Lótus Primária",
+    "transformacao": "Oito Portões",
+    "portoes": true
    },
    "especial": {
-    "nome": "Final Flash",
+    "nome": "Gai Noturno",
     "cena": "flash"
    }
   },
@@ -135,33 +137,6 @@
    "especial": {
     "nome": "Purgatório Carmesim",
     "cena": "purgatorio"
-   }
-  },
-  {
-   "id": "lee",
-   "usaKi": true,
-   "nome": "Marcão do Mal",
-   "estilo": "Oito Portões Internos",
-   "altura": 1.78,
-   "forca": 1.0,
-   "velocidade": 1.12,
-   "energia": 1.0,
-   "golpes": "marcao",
-   "raio": "Tigre Diurno",
-   "cor": "#1e90ff",
-   "corRaio": "#38b6ff",
-   "corUI": "#1e90ff",
-   "espada": false,
-   "capa": false,
-   "poderes": {
-    "duasMaos": true,
-    "agarrao": "Lótus Primária",
-    "transformacao": "Oito Portões",
-    "portoes": true
-   },
-   "especial": {
-    "nome": "Gai Noturno",
-    "cena": "flash"
    }
   }
  ]
