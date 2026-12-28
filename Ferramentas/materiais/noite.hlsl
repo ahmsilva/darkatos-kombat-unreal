@@ -1,85 +1,74 @@
-// fundo vulcânico vivo do menu principal: nuvens em movimento, raios caindo no céu, lava pulsando/correndo, fumaça do vulcão e brasa subindo.
-#define mix lerp
-#define fract frac
+// fundo do menu principal: fumaça escura atrás do lutador em close, brasa vindo de baixo e relâmpago dentro das nuvens.
+// Frente = 0: o fundo. Frente = 1: o que passa na frente do lutador (fumaça baixa e fagulhas), com transparência. Meio: onde ele está na tela, de 0 a 1
 #define passa(a,b,x) smoothstep(0.,1.,saturate(((x)-(a))/((b)-(a))))
 struct Noite {
-  float h2(float2 p){return fract(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
-  float n2(float2 p){float2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+float2(1,0)),f.x),mix(h2(i+float2(0,1)),h2(i+float2(1,1)),f.x),f.y);}
-  float fb(float2 p){float v=0.,a=.52;for(int k=0;k<4;k++){v+=a*n2(p);p=p*2.07+float2(13.1,7.7);a*=.5;}return v;}
+  float h2(float2 p){return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453);}
+  float n2(float2 p){float2 i=floor(p),f=frac(p);f=f*f*(3.-2.*f);return lerp(lerp(h2(i),h2(i+float2(1,0)),f.x),lerp(h2(i+float2(0,1)),h2(i+float2(1,1)),f.x),f.y);}
+  float fb(float2 p){float v=0.,a=.5;for(int k=0;k<5;k++){v+=a*n2(p);p=float2(p.x*1.62-p.y*1.22,p.x*1.22+p.y*1.62)+float2(13.1,7.7);a*=.5;}return v;}
 } N;
 
-float2 uv = U0;
-float t = Tempo, raio = Raio;
-float3 cor = Cor.rgb;
+float2 uv = U0.xy;
+float t = Tempo;
+float2 p = float2((uv.x - Meio) * Asp, uv.y);
+float3 brasa = float3(1.0, 0.52, 0.18);
 
-// 1. Distorção sutil de calor sobre a lava no terço inferior
-float zonaLava = passa(0.42, 0.72, uv.y);
-float calor = (N.n2(float2(uv.x * 18.0, uv.y * 14.0 - t * 1.15)) - 0.5) * 0.0022 * zonaLava;
-float2 uvAmostra = saturate(uv + float2(calor, calor * 0.6));
-float3 base = Texture2DSample(tF, tFSampler, uvAmostra).rgb;
+// a fumaça se dobra sobre ela mesma e sobe devagar
+float2 dobra = float2(N.fb(p * 1.25 + float2(t * 0.018, t * 0.030)), N.fb(p * 1.25 + float2(5.2 - t * 0.014, 1.3 + t * 0.036)));
+float f = N.fb(p * float2(1.5, 1.9) + dobra * 1.9 + float2(0.0, t * 0.045));
+float fumo = passa(0.34, 0.74, f);
 
-// 2. Nuvens de tempestade se movendo no céu superior
-float ceu = passa(0.54, 0.08, uv.y);
-float nuv1 = N.fb(float2(uv.x * 3.6 + t * 0.022, uv.y * 5.2 - t * 0.008));
-float nuv2 = N.fb(float2(uv.x * 7.2 - t * 0.015, uv.y * 9.0 + t * 0.012));
-float nuv = passa(0.38, 0.78, nuv1 * 0.65 + nuv2 * 0.35) * ceu;
-base = mix(base, base * (0.76 + 0.42 * nuv) + float3(0.035, 0.028, 0.075) * nuv, 0.62 * ceu);
-
-// 3. Fumaça viva subindo da cratera do vulcão (cratera ~ (0.675, 0.35))
-float2 pVulc = uv - float2(0.675, 0.345);
-float sobe = saturate(-pVulc.y / 0.30);
-float funil = exp(-pow((pVulc.x - 0.015 * sin(t * 0.8 + sobe * 4.0) - sobe * 0.02) / (0.028 + 0.075 * sobe), 2.0));
-float fum = N.fb(float2(pVulc.x * 16.0 - t * 0.08, pVulc.y * 14.0 + t * 0.42));
-float masFum = funil * passa(0.0, 0.14, sobe) * passa(1.0, 0.18, sobe) * passa(0.35, 0.78, fum);
-base = mix(base, float3(0.045, 0.035, 0.042) + float3(0.18, 0.045, 0.012) * (1.0 - sobe), masFum * 0.58);
-
-// 4. Raios caindo periodicamente em 3 pontos diferentes do céu (puramente visual)
-float3 luzRaio = 0.0;
-for (int i = 0; i < 3; i++) {
-  float fi = (float)i;
-  float periodo = 3.8 + fi * 1.65;
-  float fase = frac((t + fi * 1.37) / periodo);
-  float pulso = (exp(-fase * 34.0) + 0.75 * exp(-abs(fase - 0.055) * 65.0)) * step(fase, 0.14);
-  if (pulso > 0.01) {
-    float xBase = i == 0 ? 0.81 : (i == 1 ? 0.54 : 0.28);
-    float zig = (N.n2(float2(uv.y * 16.0 + fi * 7.0, floor(t / periodo) * 3.1)) - 0.5) * 0.055
-              + (N.n2(float2(uv.y * 42.0, fi * 11.0 + floor(t / periodo))) - 0.5) * 0.018;
-    float dX = abs(uv.x - (xBase + zig * passa(0.02, 0.42, uv.y)));
-    float alc = passa(0.0, 0.05, uv.y) * passa(0.46, 0.24, uv.y);
-    float fio = exp(-dX * 320.0) * 1.8 + exp(-dX * 65.0) * 0.45;
-    float haloNuv = exp(-length((uv - float2(xBase, 0.18)) * float2(2.6, 4.2)) * 2.4) * (0.45 + 0.55 * nuv1);
-    luzRaio += (float3(0.88, 0.72, 1.0) * fio * alc + float3(0.32, 0.18, 0.62) * haloNuv) * pulso;
+if (Frente > 0.5)
+{
+  // fagulhas em três distâncias: as de perto são maiores, mais rápidas e fora de foco
+  float luz = 0.0, miolo = 0.0;
+  for (int j = 0; j < 3; j++)
+  {
+    float fj = (float)j;
+    float2 g = float2(p.x * (13.0 - fj * 4.0) + sin(t * 0.5 + uv.y * 4.0 + fj * 2.0) * 0.35 - t * 0.10, uv.y * (9.0 - fj * 2.6) + t * (0.42 + fj * 0.16));
+    float2 id = floor(g), q = frac(g) - 0.5;
+    float sorte = N.h2(id + fj * 31.7);
+    q -= (float2(N.h2(id + 5.1), N.h2(id + 17.3)) - 0.5) * 0.7;
+    q.x += q.y * 0.35; q.y *= 0.62;
+    float d2 = dot(q, q), acesa = step(0.80 + fj * 0.05, sorte) * (0.55 + 0.45 * sin(t * (2.0 + sorte * 3.0) + sorte * 40.0));
+    luz += exp(-d2 * (620.0 - fj * 190.0)) * acesa * (0.95 - fj * 0.22);
+    miolo += exp(-d2 * 2600.0) * acesa;
   }
+  luz *= passa(0.10, 0.75, uv.y);
+  float baixa = passa(0.60, 1.02, uv.y + (f - 0.5) * 0.42);
+  float3 cf = lerp(float3(0.042, 0.028, 0.028), brasa * 0.55, 0.75 * fumo * passa(0.70, 1.0, uv.y) * exp(-p.x * p.x * 0.9));
+  float af = baixa * 0.86, al = saturate(luz);
+  float3 cl = lerp(brasa, float3(1.0, 0.82, 0.52), saturate(miolo));
+  Alfa = al + af * (1.0 - al);
+  float3 frente = (cl * al + cf * af * (1.0 - al)) / max(Alfa, 0.001);
+  return pow(max(frente, 0.0), 2.2);
 }
-base += luzRaio + (cor * 0.18 + float3(0.14, 0.10, 0.24)) * raio * (0.4 + nuv1);
 
-// 5. Lava pulsando e escorrendo nas rachaduras do chão e no rio de magma
-float quente = saturate((base.r - max(base.g * 0.78, base.b * 1.45)) * 3.6) * passa(0.28, 0.48, uv.y);
-float fluxo = 0.72 + 0.45 * N.fb(float2(uv.x * 11.0, uv.y * 12.0 - t * 0.55)) + 0.16 * sin(t * 2.6 + uv.x * 12.0);
-base += float3(1.0, 0.28, 0.03) * quente * (fluxo - 0.55) * 0.65;
+// luz do lutador atrás dele e brasa vinda do chão, só onde há fumaça para pegar a luz
+float2 pc = (p - float2(0.06, 0.36)) * float2(0.92, 1.10);
+float halo = exp(-dot(pc, pc) * 3.4);
+float chao = passa(0.30, 1.02, uv.y) * exp(-p.x * p.x * 0.85);
+float3 cor = Cor.rgb;
+float3 base = float3(0.034, 0.022, 0.024) * (0.7 + 0.6 * fumo);
+base += cor * halo * (0.10 + 0.95 * fumo * (0.35 + 0.65 * fumo));
+base += brasa * chao * (0.12 + 0.95 * fumo * fumo);
 
-// 6. Brilho esmeralda suave respirando no pedestal flutuante do Raff
-float2 pPed = (uv - float2(0.43, 0.50)) * float2(1.4, 2.6);
-float auraVerde = exp(-dot(pPed, pPed) * 4.2) * (0.72 + 0.28 * sin(t * 2.1 + N.n2(uv * 8.0 - float2(0.0, t * 0.6)) * 3.0));
-base += float3(0.04, 0.24, 0.08) * auraVerde * 0.45;
-
-// 7. Faíscas / brasas subindo devagar no ar
-float3 brasa = 0.0;
-for (int j = 0; j < 2; j++) {
-  float fj = (float)j;
-  float2 g = float2(uv.x * (22.0 + fj * 14.0) + sin(t * 0.7 + uv.y * 6.0 + fj) * 0.35, uv.y * (14.0 + fj * 9.0) + t * (0.65 + fj * 0.35));
-  float2 id = floor(g), f = fract(g) - 0.5;
-  float rnd = N.h2(id + fj * 31.7);
-  float2 off = (float2(N.h2(id + 5.1), N.h2(id + 17.3)) - 0.5) * 0.65;
-  float d = length(f - off);
-  float ponto = exp(-d * d * 190.0) * step(0.84, rnd) * (0.5 + 0.5 * sin(t * 6.0 + rnd * 40.0));
-  brasa += float3(1.0, 0.42, 0.10) * ponto * passa(0.18, 0.72, uv.y);
+// relâmpago dentro das nuvens: clareia a fumaça por trás, sem traço na tela
+float clarao = Raio;
+for (int i = 0; i < 2; i++)
+{
+  float fi = (float)i, periodo = 6.5 + fi * 3.7, vez = floor((t + fi * 2.9) / periodo), fase = frac((t + fi * 2.9) / periodo);
+  float pulso = exp(-fase * 26.0) + 0.7 * exp(-abs(fase - 0.05) * 70.0) * step(0.03, fase);
+  float2 onde = float2(-0.55 + 1.2 * N.h2(float2(vez, fi + 2.0)), 0.10 + 0.22 * N.h2(float2(vez, fi + 6.0)));
+  float2 dl = (p - onde) * float2(1.5, 2.1);
+  base += (cor * 0.75 + float3(0.24, 0.12, 0.08)) * pulso * exp(-dot(dl, dl) * 2.2) * (0.10 + 1.05 * fumo);
 }
-base += brasa * 0.75;
+base += cor * clarao * (0.08 + 0.55 * fumo) * halo;
 
-// Leitura limpa dos botões à esquerda + vinheta suave
-base *= 1.0 - 0.38 * passa(0.38, 0.0, uv.x);
-base *= 1.0 - 0.22 * pow(abs(uv.x - 0.5) * 2.0, 3.0);
+// a esquerda fica limpa para os botões; os cantos fecham
+base *= 1.0 - 0.55 * passa(0.42, 0.0, uv.x);
+base *= 1.0 - 0.45 * passa(0.55, 1.25, length((uv - 0.5) * float2(1.5, 1.35)));
+base += (N.h2(uv * 971.0 + frac(t)) - 0.5) * 0.010; // grão fino, contra faixas no escuro
 
 Alfa = 1.0;
-return max(base, 0.0);
+// de volta para luz linear, como o Unreal espera
+return pow(max(base, 0.0), 2.2);

@@ -171,17 +171,19 @@ void FDKTelas::MenuInicial(TArray<FDKItem>& L)
 	static const TCHAR* N[] = { TEXT("Lutar"), TEXT("2 Jogadores"), TEXT("Torre"), TEXT("Treino"), TEXT("Controles"), TEXT("Opções"), TEXT("Sair do jogo") };
 	for (int32 i = 0; i < 7; i++)
 	{
-		FDKItem I; I.Id = i; I.X = 56.f; I.Y = 338.f + 82.f * i; I.W = 458.f; I.H = 68.f; I.Estilo = EDKEstilo::Lista; I.Texto = N[i];
+		FDKItem I; I.Id = i; I.X = 60.f; I.Y = 338.f + 76.f * i; I.W = 480.f; I.H = 70.f; I.Estilo = EDKEstilo::Lista; I.Texto = N[i];
 		I.Ok = [this, i] { switch (i) { case 0: AbrirModo(false, false, false); break; case 1: AbrirModo(true, false, false); break; case 2: if (Subida.ativa()) AbrirTorre(2); else AbrirModo(false, true, false); break; case 3: AbrirModo(false, false, true); break; case 4: AbrirPainel(TEXT("Controles"), false); break; case 5: AbrirOpcoes(); break; default: UKismetSystemLibrary::QuitGame(Modo, nullptr, EQuitPreference::Quit, false); } };
 		L.Add(I);
 	}
 }
 void FDKTelas::Grade(TArray<FDKItem>& L)
 {
-	for (int32 i = 0; i < 12; i++)
+	/* uma fileira só, com o sorteio no fim; se o elenco crescer, as placas estreitam */
+	const int32 N = Elenco() + 1; const float Vao = 16, W = FMath::Min(182.f, (Larg - 150 + Vao) / N - Vao);
+	for (int32 i = 0; i < N; i++)
 	{
-		FDKItem I; I.Id = 100 + i; I.X = Larg / 2 - 229 + 154 * (i % 3); I.Y = 168.8f + 154 * (i / 3); I.W = I.H = 150; I.Estilo = EDKEstilo::Celula; I.bForaDoFoco = i > Elenco();
-		if (i <= Elenco()) I.Ok = [this, i] { Cur = i; Confirmar(); };
+		FDKItem I; I.Id = 100 + i; I.X = Larg / 2 - (N * (W + Vao) - Vao) / 2 + i * (W + Vao); I.Y = 788; I.W = W; I.H = 206; I.Estilo = EDKEstilo::Celula;
+		I.Ok = [this, i] { Cur = i; Confirmar(); };
 		L.Add(I);
 	}
 }
@@ -202,7 +204,7 @@ void FDKTelas::OpcoesDaLuta(TArray<FDKItem>& L)
 }
 void FDKTelas::Rodape(TArray<FDKItem>& L)
 {
-	const bool bPad = E->bControle, bPS = MarcaPS(); FDKLetra T; T.Fonte = EDKFonte::BarlowForte; T.Tam = 18;
+	const bool bPad = E->bControle, bPS = MarcaPS(); FDKLetra T; T.Fonte = EDKFonte::RajdhaniForte; T.Tam = 18;
 	auto Poe = [&](int32 Id, const FString& S, float X, bool bDireita, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.W = FDKPincel::Mede(S, T) + 30; I.X = bDireita ? X - I.W : X; I.Y = 1029.5f; I.H = 40; I.Estilo = EDKEstilo::Rodape; I.Texto = S; I.Ok = Ok; I.bForaDoFoco = true; L.Add(I); return I.W; };
 	if (!bDois && !bEscolhaTorre && !Treino()) { const float W = Poe(300, bPad ? bPS ? TEXT("◂ L1") : TEXT("◂ LB") : TEXT("◂ Q"), 22, false, [this] { MudarNivel(-1); }); Poe(301, bPad ? bPS ? TEXT("R1 ▸") : TEXT("RB ▸") : TEXT("E ▸"), 22 + W + 8 + 78 + 8, false, [this] { MudarNivel(1); }); L[L.Num() - 1].bGira = L[L.Num() - 2].bGira = true; }
 	Poe(302, bPad ? bPS ? TEXT("△ Controles") : TEXT("Y Controles") : TEXT("Controles"), Larg - 22, true, [this] { AbrirPainel(TEXT("Controles"), false); });
@@ -216,11 +218,11 @@ void FDKTelas::ItensTorre(TArray<FDKItem>& L)
 		auto Gira = [&](int32 Id, float X, const TCHAR* S, TFunction<void(int32)> Lado) { FDKItem I; I.Id = Id; I.X = X; I.Y = 766.6f; I.W = 240; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = Virgulas(S); I.bGira = true; I.Lado = Lado; I.Ok = [Lado] { Lado(1); }; L.Add(I); };
 		Gira(63, Cx - 247, DKOpcao::Mostra(DKOpcao::Rounds, Aj.Rounds), [this](int32 d) { Aj.Rounds = DKOpcao::Vizinho(DKOpcao::Rounds, Aj.Rounds, d); Aj.Guardar(); });
 		Gira(64, Cx + 7, DKOpcao::Mostra(DKOpcao::Tempo, Aj.Tempo), [this](int32 d) { Aj.Tempo = DKOpcao::Vizinho(DKOpcao::Tempo, Aj.Tempo, d); Aj.Guardar(); });
-		FDKLetra T; T.Fonte = EDKFonte::Oswald; T.Tam = 19; FDKItem I; I.Id = 65; I.W = FDKPincel::Mede(TEXT("Voltar"), T) + 36; I.X = Cx - I.W / 2; I.Y = 828.6f; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = TEXT("Voltar"); I.Ok = [this] { VoltarDaTorre(); }; L.Add(I);
+		FDKLetra T; T.Fonte = EDKFonte::Teko; T.Tam = 19; FDKItem I; I.Id = 65; I.W = FDKPincel::Mede(TEXT("Voltar"), T) + 36; I.X = Cx - I.W / 2; I.Y = 828.6f; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = TEXT("Voltar"); I.Ok = [this] { VoltarDaTorre(); }; L.Add(I);
 		return;
 	}
 	/* os botões da subida: em fileira, quebrando a linha; o alto delas é decidido no desenho */
-	TArray<FDKItem> B; auto Poe = [&](int32 Id, const TCHAR* S, bool bPrincipal, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.Estilo = bPrincipal ? EDKEstilo::TorrePrincipal : EDKEstilo::Torre; I.Texto = S; I.Ok = Ok; FDKLetra T; T.Fonte = bPrincipal ? EDKFonte::Metal : EDKFonte::Oswald; T.Tam = bPrincipal ? 34 : 19; I.W = FDKPincel::Mede(S, T) + (bPrincipal ? 68 : 36); I.H = bPrincipal ? 60 : 46; B.Add(I); };
+	TArray<FDKItem> B; auto Poe = [&](int32 Id, const TCHAR* S, bool bPrincipal, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.Estilo = bPrincipal ? EDKEstilo::TorrePrincipal : EDKEstilo::Torre; I.Texto = S; I.Ok = Ok; FDKLetra T; T.Fonte = EDKFonte::Teko; T.Tam = bPrincipal ? 28 : 19; I.W = FDKPincel::Mede(bPrincipal ? DK::Maiusculas(S) : FString(S), T) + (bPrincipal ? 68 : 36); I.H = bPrincipal ? 60 : 46; B.Add(I); };
 	const bool bGanhou = Subida.venceu();
 	if (bGanhou) Poe(70, TEXT("Subir outra torre"), true, [this] { Subida = dk::Subida(); AbrirTorre(1); }); else { Poe(70, Subida.noChefe() ? TEXT("Enfrentar o chefão") : TEXT("Lutar"), true, [this] { LutarNaTorre(); }); Poe(71, TEXT("Trocar de lutador ou torre"), false, [this] { AbrirModo(false, true, false); TelaTorre = 0; }); }
 	Poe(72, TEXT("Menu principal"), false, [this] { if (Subida.venceu()) Subida = dk::Subida(); TelaTorre = 0; IrEtapa(-1); });
@@ -273,7 +275,7 @@ void FDKTelas::Acao(EDKAcao A, bool bPad)
 		if (Etapa < 2)
 		{
 			if (!bAnda) { Confirmar(); return; }
-			const int32 N = Elenco() + 1, Li = (N + 2) / 3; int32 X = Cur % 3, Y = Cur / 3; do { if (A == EDKAcao::Esq || A == EDKAcao::Dir) X = (X + D + 3) % 3; else Y = (Y + (A == EDKAcao::Cima ? -1 : 1) + Li) % Li; } while (Y * 3 + X >= N); Apontar(Y * 3 + X); return;
+			if (A == EDKAcao::Esq || A == EDKAcao::Dir) Ordem(D); return; // a fileira dá a volta
 		}
 		if (A == EDKAcao::Menu) { Ativar(210); return; }
 		if (A == EDKAcao::Cima || A == EDKAcao::Baixo) Ordem(A == EDKAcao::Cima ? -1 : 1); else if (bAnda) { if (Eu && Eu->Lado) { Eu->Lado(D); Som(TEXT("menu")); } } else if (Eu) Ativar(Eu->Id); else Ativar(210);

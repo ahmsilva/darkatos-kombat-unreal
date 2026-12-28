@@ -21,11 +21,11 @@ struct FDKCor
 	FLinearColor Linear() const;
 };
 struct FDKParada { float Onde; FDKCor Cor; };
-enum class EDKFonte : uint8 { Metal, Oswald, Barlow, BarlowForte };
+enum class EDKFonte : uint8 { Metal, Teko, Rajdhani, RajdhaniForte };
 /** letra: tamanho e contorno em pontos da folha, espaço em milésimos do tamanho */
 struct FDKLetra
 {
-	EDKFonte Fonte = EDKFonte::Barlow; float Tam = 18; FDKCor Cor = FDKCor("#ffffff"); float Contorno = 0; FDKCor CorContorno = FDKCor("#17142b"); float Espaco = 0;
+	EDKFonte Fonte = EDKFonte::Rajdhani; float Tam = 18; FDKCor Cor = FDKCor("#ffffff"); float Contorno = 0; FDKCor CorContorno = FDKCor("#0a0607"); float Espaco = 0;
 	float Lado = 0;  // 0 começa em x, 0,5 centro, 1 termina em x
 	float SombraY = 0; FDKCor CorSombra = FDKCor("#000000"); float Halo = 0; FDKCor CorHalo = FDKCor("#000000"); // Halo: mancha atrás das letras
 };
