@@ -4,7 +4,7 @@ namespace { const TCHAR* Nomes[] = { TEXT("CRUZ"), TEXT("LB"), TEXT("RB"), TEXT(
 
 float DKBotoes::Botao(FDKPincel* P, const FString& Q, float X, float Yc, bool bPS)
 {
-	FDKLetra L; L.Fonte = EDKFonte::BarlowForte; L.Tam = 17; L.Lado = 0.5f; FDKCor Fundo("#2b2b33"); FString T = Q; float W = 26, H = 26; int32 Tipo = 0; // 0 redondo, 1 ombro, 2 gatilho, 3 alavanca, 4 cruz
+	FDKLetra L; L.Fonte = EDKFonte::RajdhaniForte; L.Tam = 17; L.Lado = 0.5f; FDKCor Fundo("#2b2b33"); FString T = Q; float W = 26, H = 26; int32 Tipo = 0; // 0 redondo, 1 ombro, 2 gatilho, 3 alavanca, 4 cruz
 	if (Q == TEXT("A")) { if (bPS) { T = TEXT("✕"); L.Cor = "#8fb4ff"; } else Fundo = "#107c10"; }
 	else if (Q == TEXT("B")) { if (bPS) { T = TEXT("○"); L.Cor = "#ff7b7b"; } else Fundo = "#d13438"; }
 	else if (Q == TEXT("X")) { if (bPS) { T = TEXT("□"); L.Cor = "#f59ad6"; } else Fundo = "#0f6cbd"; }

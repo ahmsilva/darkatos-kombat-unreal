@@ -80,16 +80,18 @@ public:
 	/* o que as telas desenham, em pontos da folha de 1080 */
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fotos[2];
 	float XFoto[2] = { 0, 0 }, LFoto[2] = { 1, 1 };
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Noite;
-	int32 Dupla[2] = { 2, 3 }; float Relogio = 0.f; int32 Tirou = 0;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Noite; // o fundo do menu principal
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Frente; // a fumaça baixa e as fagulhas, na frente do lutador
+	int32 Heroi = -1; /* quem aparece no menu principal: todos se revezam */ float AlfaHeroi = 0.f; float Relogio = 0.f; int32 Tirou = 0;
 private:
-	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; };
+	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra, CorSol = FLinearColor::White; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; };
 	void Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T);
 	void Preparar(int32 i, float Larg, float Escala);
 	void PoseDeMenu(ADKBoneco* B);
 	/** os bonecos só se mexem quando alguém os fotografa: na luta eles continuariam calculando a pose a cada quadro, sem aparecer */
 	void Acordar(bool bSim);
 	void VestirDupla();
+	void Adiantar(int32 i);
 	UTextureRenderTarget2D* Tela(int32 L, int32 A);
 	UPROPERTY() TObjectPtr<ADKBoneco> Bonecos[2];
 	UPROPERTY() TObjectPtr<USceneCaptureComponent2D> Camera;
@@ -101,5 +103,7 @@ private:
 	TArray<FString> Fila; int32 Espera = 0, Calmos = 0; double Desde = 0, Agitado = 0;
 	FString Mostrando[2]; float Entrada[2] = { 0, 0 }, Troca[2] = { 0, 0 };
 	float TempoDupla = 0.f, Raio = 0.f; bool bAceso = false, bVitrine = false;
-	FLinearColor CorNoite = FLinearColor::Black;
+	TSharedPtr<struct FStreamableHandle> Proximo; float Espera0 = 0.f;
+	inline static const FLinearColor CorNoite = FLinearColor(0.62f, 0.07f, 0.10f); // a fumaça carmesim do menu, em cor de tela
+	FVector CabecaMenu = FVector::ZeroVector;
 };
