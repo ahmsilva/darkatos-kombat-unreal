@@ -1,5 +1,5 @@
 """Fonte/Arena/T_Dano_<Quem>.png: onde a roupa de cada lutador rasga, por onde o sangue corre e onde a sujeira pega.
-Uso: python Ferramentas/arena/desgaste.py [Boris Dedos Soberano Raff Marcao Mario Lee Lee6 Lee8]   (precisa de numpy, scipy e pillow)
+Uso: python Ferramentas/arena/desgaste.py [Boris Dedos Soberano Raff Marcao Mario Lee]   (precisa de numpy, scipy e pillow). A do Lee serve também ao Lee6 e ao Lee8, que têm a mesma malha: as feridas ficam no lugar quando ele abre um portão
 
 Nada aqui é mancha sorteada: cada rasgo e cada corte tem lugar, rumo e hora escolhidos em FERIDAS, no corpo daquele modelo, e a conta é feita em 3D sobre a malha. Por isso a emenda da imagem não aparece, o pano abre no sentido do puxão e o sangue desce.
 Quem desenha é Ferramentas/materiais/desgaste.hlsl:
@@ -66,15 +66,6 @@ FERIDAS = {
         R(7, 124, 't', 40, 11, 2.0, .44, fundo=1), R(-9, 112, 't', -30, 7, 1.6, .68, fundo=1), R(-11, 64, 't', -16, 7, 1.7, .60)],
         cortes=[C(5.6, 166.2, 'f', 66, .9, .34, 2.4, .10), C(-5.6, 159.6, 'f', -24, 1.4, .24, 1.4, .07), C(2.2, 155.2, 'f', 80, .3, .44, 2.8, .10), C(-.9, 158.0, 'f', 90, .22, .60, 1.9, .10)],
         olhos=[(-4.3, 163.1), (4.4, 163.1)], baixo='pano'),
-    'Lee6': dict(rasgos=[
-        R(22, 131, 'f', -46, 6, 1.7, .30, True), R(-23, 128, 'f', 46, 6, 1.6, .48, True), R(0, 124, 'f', -30, 7, 1.7, .42, True), R(10, 72, 'f', -22, 8, 2.0, .40, True), R(-11, 56, 'f', 20, 8, 2.0, .28, True), R(12, 50, 'f', 60, 6, 1.5, .62), R(-15, 122, 'f', 64, 7, 1.5, .52, fundo=1),
-        R(7, 122, 't', 40, 11, 2.1, .38, fundo=1), R(-9, 112, 't', -30, 8, 1.7, .60, fundo=1), R(-11, 64, 't', -16, 7, 1.8, .52)],
-        cortes=[C(6.0, 162.0, 'f', 66, .9, .28, 2.2, .10), C(-5.8, 156.0, 'f', -24, 1.4, .20, 1.6, .07), C(-1.0, 154.4, 'f', 90, .22, .50, 1.9, .10), C(1.6, 163.6, 'f', -16, 1.1, .60, 1.8, .09)],
-        olhos=[(-4.6, 159.4), (3.9, 159.4)], baixo='pano'),
-    'Lee8': dict(rasgos=[  # já chega rasgado: os buracos do modelo ganham companhia
-        R(-12, 74, 'f', -26, 7, 1.7, .40), R(11, 60, 'f', 22, 6, 1.6, .58), R(8, 68, 't', 18, 8, 1.8, .46), R(-10, 56, 't', -20, 7, 1.6, .66), R(6, 124, 't', 44, 8, 1.6, .54)],
-        cortes=[C(-19, 134, 'f', 56, 4.0, .34, 5), C(20, 131, 'f', -50, 4.0, .50, 5), C(2, 124, 'f', -30, 5.0, .42, 5), C(-25, 121, 'f', 46, 3.2, .66, 4)],
-        olhos=[(-3.9, 153.0), (4.4, 153.0)], baixo='pele'),
 }
 # onde o corpo encosta no chão quando cai, se apoia ou se defende: x (os dois lados), z, lado, raio x, raio z, força
 APOIOS = [(11, 50, 'f', 9, 9, 1.0), (12, 33, 'f', 8, 12, .55), (29, 119, 't', 8, 9, .9), (19, 139, 'ft', 9, 8, .6), (9, 128, 't', 13, 13, .7), (9, 90, 't', 12, 10, .65), (36, 107, 'ft', 9, 10, .5), (12, 12, 'ft', 14, 16, .8), (10, 104, 'f', 12, 8, .25)]
@@ -94,7 +85,8 @@ def ler_glb(arquivo):
         cru = np.lib.stride_tricks.as_strided(np.frombuffer(d, np.uint8, offset=o), (a['count'], k * t.itemsize), (passo, 1))
         return np.frombuffer(cru.tobytes(), t).reshape(a['count'], k)
     p = j['meshes'][0]['primitives'][0]
-    v = j['bufferViews'][j['images'][0]['bufferView']]
+    cor = j['textures'][j['materials'][p['material']]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']  # a ordem das imagens muda de um modelo para outro
+    v = j['bufferViews'][j['images'][cor]['bufferView']]
     foto = Image.open(io.BytesIO(d[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB')
     P, N = le(p['attributes']['POSITION']), le(p['attributes']['NORMAL'])
     return P[:, [0, 2, 1]] * 100, N[:, [0, 2, 1]], le(p['attributes']['TEXCOORD_0']), le(p['indices']).reshape(-1, 3).astype(np.int64), foto  # x esquerda, y frente, z cima, como Antes nos materiais
@@ -162,8 +154,6 @@ def tipos(cor, pos, quem):
     viva = (maior - menor) / np.maximum(maior, 1e-3)
     z = pos[:, 2]
     pele = (r > g) & (g > b * 0.98) & (r / np.maximum(g, 1e-3) > 1.10) & (viva > 0.16) & (viva < 0.72) & (r > 0.28)
-    if quem == 'Lee8':
-        pele = (r > 0.22) & (r / np.maximum(g, 1e-3) > 1.7)
     ouro = (r > g) & (g > b * 1.5) & (viva > 0.5) & (r / np.maximum(g, 1e-3) < 1.7)
     return pele, ouro
 

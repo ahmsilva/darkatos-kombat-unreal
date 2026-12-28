@@ -122,7 +122,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 	if (LuzSol->IsVisible() != bSol) LuzSol->SetVisibility(bSol);
 	Meteoros(C, Entre); Destrocos(C, Entre);
 	if (!C) return;
-	if (bFera) Dragao(dk::Fera::entre(C->feraAntes, C->fera, Entre), DK::Cor(C->a.cfg.corRaio));
+	if (bFera) Dragao(dk::Fera::entre(C->feraAntes, C->fera, Entre), C->qual == dk::Cena::dragao ? DK::Cor("#ff1e0a") : DK::Cor(C->a.cfg.corRaio));
 	if (E != Espaco::nenhum)
 	{
 		SetActorLocation(DK::Lugar(C->centro)); const double Falta = (1 - Entre) / 60; // o espaço anda liso entre dois passos

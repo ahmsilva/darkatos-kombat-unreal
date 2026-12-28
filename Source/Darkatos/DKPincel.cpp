@@ -36,12 +36,13 @@ namespace
 		return P.Last().Cor;
 	}
 	TUniquePtr<FDKTintas> GTintas;
-	const TCHAR* Arquivos[4] = { TEXT("MetalMania-Regular.ttf"), TEXT("Oswald-Bold.ttf"), TEXT("BarlowCondensed-SemiBold.ttf"), TEXT("BarlowCondensed-Bold.ttf") };
-	const float Altura[4] = { 0.942f + 0.296f, 1.193f + 0.289f, 1.2f, 1.2f };
+	const TCHAR* Arquivos[4] = { TEXT("MetalMania-Regular.ttf"), TEXT("Teko-Bold.ttf"), TEXT("Rajdhani-SemiBold.ttf"), TEXT("Rajdhani-Bold.ttf") };
+	/* cada letra tem o seu tamanho dentro do quadro: Escala iguala todas, Altura é a linha dela e Desce leva o meio das maiúsculas para o meio da linha */
+	const float Escala[4] = { 1.f, 1.24f, 0.9f, 0.9f }, Altura[4] = { 0.942f + 0.296f, 1.24f * (0.958f + 0.475f), 0.9f * (0.93f + 0.346f), 0.9f * (0.93f + 0.346f) }, Desce[4] = { 0.f, 1.24f * 0.08f, 0.9f * 0.029f, 0.9f * 0.029f };
 	/* as letras são pedidas no dobro do tamanho e desenhadas pela metade: assim o contorno pode ter meio ponto */
 	FSlateFontInfo Letra(const FDKLetra& L, float Contorno, const FLinearColor& Cor)
 	{
-		const FDKTintas& T = FDKTintas::Pega(); const int32 i = int32(L.Fonte); const float Pt = L.Tam * 1.5f;
+		const FDKTintas& T = FDKTintas::Pega(); const int32 i = int32(L.Fonte); const float Pt = L.Tam * 1.5f * Escala[i];
 		FSlateFontInfo F = T.Fontes[i] ? FSlateFontInfo(T.Fontes[i], Pt) : FCoreStyle::GetDefaultFontStyle("Bold", Pt);
 		F.LetterSpacing = FMath::RoundToInt(L.Espaco); F.OutlineSettings = FFontOutlineSettings(FMath::RoundToInt(Contorno), Cor); return F;
 	}
@@ -65,6 +66,8 @@ FDKTintas::FDKTintas()
 	{
 		const FString A = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fontes") / Arquivos[i]);
 		if (IFileManager::Get().FileExists(*A)) Fontes[i] = MakeShared<FCompositeFont>(FName(Arquivos[i]), A, EFontHinting::None, EFontLoadingPolicy::LazyLoad); else bFontes = false;
+		const FString R = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fontes/BarlowCondensed-Bold.ttf")); // o que faltar nela (o º, por exemplo) sai nesta
+		if (Fontes[i] && IFileManager::Get().FileExists(*R)) { const TSharedRef<FCompositeFont> C = MakeShared<FCompositeFont>(*Fontes[i]); C->FallbackTypeface.Typeface.AppendFont(TEXT("Reserva"), R, EFontHinting::None, EFontLoadingPolicy::LazyLoad); Fontes[i] = C; }
 	}
 	UE_LOG(LogTemp, Display, TEXT("Darkatos: letras das telas: %s"), bFontes ? TEXT("as quatro abertas") : TEXT("faltou alguma, usando a do Unreal"));
 	Tinta = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Tinta.M_Tinta"))); Riscos = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Riscos.M_Riscos")));
@@ -259,10 +262,12 @@ float FDKPincel::Mede(const FString& S, const FDKLetra& L)
 }
 void FDKPincel::Escreve(const FString& S, float X, float Yc, const FDKLetra& T)
 {
-	Despeja(); const FPonto& P = Pilha.Last(); const float H = Altura[int32(T.Fonte)] * T.Tam; const FVector2f Folha(Larg * 2, Alt * 2);
+	Despeja(); const FPonto& P = Pilha.Last(); const float H = (Altura[int32(T.Fonte)] - 2 * Desce[int32(T.Fonte)]) * T.Tam; const FVector2f Folha(Larg * 2, Alt * 2);
 	const FGeometry F = G.MakeChild(Folha, FSlateLayoutTransform(E * 0.5f), FSlateRenderTransform(P.T.GetMatrix(), P.T.GetTranslation() * 2.0), FVector2f::ZeroVector);
-	auto Passa = [&](float Dy, float Contorno, const FDKCor& Borda, const FDKCor& Dentro) { FSlateDrawElement::MakeText(L, Camada++, F.ToPaintGeometry(Folha, FSlateLayoutTransform(FVector2f(X * 2, (Yc - H / 2 + Dy) * 2))), S, Letra(T, Contorno, Borda.Com(P.Alfa).Linear()), ESlateDrawEffect::None, Dentro.Com(P.Alfa).Linear()); };
-	if (T.Halo > 0.f) for (float K : { 0.95f, 0.45f }) Passa(0, T.Contorno + T.Halo * K, T.CorHalo.Com(0.28f), T.CorHalo.Com(0.28f));
+	// o Unreal empurra a letra para a direita e para baixo na grossura do contorno: a mancha volta esse tanto, para ficar centrada
+	auto Passa = [&](float Dy, float Contorno, const FDKCor& Borda, const FDKCor& Dentro) { FSlateDrawElement::MakeText(L, Camada++, F.ToPaintGeometry(Folha, FSlateLayoutTransform(FVector2f(X * 2 - (Contorno - T.Contorno), (Yc - H / 2 + Dy) * 2 - (Contorno - T.Contorno)))), S, Letra(T, Contorno, Borda.Com(P.Alfa).Linear()), ESlateDrawEffect::None, Dentro.Com(P.Alfa).Linear()); };
+	if (T.Halo > 12.f) for (float K : { 1.f, 0.72f, 0.46f, 0.22f }) Passa(0, T.Contorno + T.Halo * K, T.CorHalo.Com(0.13f), T.CorHalo.Com(0.13f)); // mancha grande: mais voltas, cada uma mais fraca, para a beira sair macia
+	else if (T.Halo > 0.f) for (float K : { 0.95f, 0.45f }) Passa(0, T.Contorno + T.Halo * K, T.CorHalo.Com(0.28f), T.CorHalo.Com(0.28f));
 	if (T.SombraY != 0.f) Passa(T.SombraY, T.Contorno, T.CorSombra, T.CorSombra);
 	Passa(0, T.Contorno, T.CorContorno, T.Cor);
 }

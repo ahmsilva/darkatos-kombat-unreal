@@ -87,8 +87,8 @@ def perfil_da_pele():
     return p
 
 
-MEDE = {'M_Boris': 279, 'M_Dedos': 263, 'M_Soberano': 263, 'M_Rosto_Soberano': 270, 'M_Raff': 330, 'M_Marcao': 293, 'M_Mario': 278, 'M_Lee': 202, 'M_Lee6': 229, 'M_Lee8': 197}  # quantos cm de corpo a imagem inteira cobre, medido em cada SK_*.glb
-FORTE = {'M_Lee': 1.1, 'M_Lee6': 1.6, 'M_Lee8': 0.7}  # quanto o relevo do modelo é aumentado; o comum é 1,35
+MEDE = {'M_Boris': 279, 'M_Dedos': 263, 'M_Soberano': 263, 'M_Rosto_Soberano': 270, 'M_Raff': 330, 'M_Marcao': 293, 'M_Mario': 278, 'M_Lee': 202, 'M_Lee6': 202, 'M_Lee8': 202}  # quantos cm de corpo a imagem inteira cobre, medido em cada SK_*.glb
+FORTE = {'M_Lee': 1.1, 'M_Lee6': 1.1, 'M_Lee8': 1.1}  # quanto o relevo do modelo é aumentado; o comum é 1,35
 
 
 OLHOS = {  # em cm, no modelo em repouso: centro da íris (x, z) e cantos (x) do olho direito e do esquerdo; pálpebra de cima e de baixo de cada um; raio da íris; 1 = desenhado por olhos.hlsl, 0 = o da imagem, só com o brilho e o fundo; cor da íris
@@ -98,18 +98,18 @@ OLHOS = {  # em cm, no modelo em repouso: centro da íris (x, z) e cantos (x) do
     'Marcao': ((-4.07, 162.55, -5.20, -2.65), (2.75, 162.55, 1.20, 4.30), (162.90, 162.02, 162.92, 162.05), 0.56, 1, (0.015, 0.008, 0.005)),
     'Mario': ((-3.99, 163.89, -5.45, -2.60), (2.73, 163.89, 1.30, 4.14), (164.34, 163.22, 164.34, 163.22), 0.61, 0, (0, 0, 0)),
     'Lee': ((-3.95, 163.08, -5.70, -2.95), (3.85, 163.08, 2.75, 5.60), (163.46, 162.50, 163.46, 162.52), 0.60, 1, (0.019, 0.0095, 0.0055)),
-    'Lee6': ((-4.65, 159.37, -5.95, -2.75), (3.95, 159.37, 2.70, 5.80), (159.72, 158.95, 159.72, 158.95), 0.55, 0, (0, 0, 0)),
 }
 OLHOS['Rosto_Soberano'] = OLHOS['Dedos']  # a cabeça é a mesma
+OLHOS['Lee6'] = OLHOS['Lee8'] = OLHOS['Lee']  # os portões têm a mesma malha, só mudam as cores
 BAIXO = {  # o que aparece quando a roupa rasga: o tom da pele, medido na imagem de cada um, e a outra roupa que há por baixo
     'Boris': ('bb8973', '181a2c'), 'Dedos': ('a86f63', '141416'), 'Soberano': ('a16c63', '141e5a'), 'Rosto_Soberano': ('a16c63', '141e5a'), 'Raff': ('996946', '747276'), 'Marcao': ('926242', '161a3e'),
-    'Mario': ('be826b', '121012'), 'Lee': ('b27048', '164a32'), 'Lee6': ('aa6a44', '14462e'), 'Lee8': ('6b281d', '3c1814')}
+    'Mario': ('be826b', '121012'), 'Lee': ('b27048', '164a32'), 'Lee6': ('cd633c', '134631'), 'Lee8': ('e62e16', '0f2417')}
 
 
 def acabamento(m, no, fotos, nome):
     """a última camada do corpo de todo lutador (materiais/acabamento.hlsl): relevo com poros e fios, rugosidade, frestas e a pele que espalha a luz. Junta os olhos dos closes (olhos.hlsl) e o desgaste da luta (desgaste.hlsl)"""
     quem = nome[2:]
-    dano = 'T_Dano_' + ('Dedos' if quem == 'Rosto_Soberano' else quem)  # a cabeça do Soberano usa a imagem da cabeça do Dedos
+    dano = 'T_Dano_' + {'Rosto_Soberano': 'Dedos', 'Lee6': 'Lee', 'Lee8': 'Lee'}.get(quem, quem)  # a cabeça do Soberano é a do Dedos, e os portões têm a malha do Lee
     for a in ('T_Detalhe_Pele_N', 'T_Detalhe_Pano_N', dano):
         if mais_nova(a):
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
@@ -1437,7 +1437,7 @@ def materiais_das_telas():
         textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     hlsl('M_Tinta', ['tinta'], [], cobre, uvs=2, **tela)
     hlsl('M_Riscos', ['riscos'], [], cobre, uvs=2, **tela)
-    hlsl('M_Noite', ['noite'], [], cobre, [('tF', 'T_Menu_Fundo')], dict(Tempo=0.0, Asp=1.78, Raio=0.0), dict(Pe=(0.47, 0.13, 1, 1), Cor=(0.1, 0.1, 0.8, 1)), uvs=2, **tela)
+    hlsl('M_Noite', ['noite'], [], cobre, [], dict(Tempo=0.0, Asp=1.78, Raio=0.0, Meio=0.71, Frente=0.0), dict(Cor=(0.1, 0.1, 0.8, 1)), uvs=2, **tela)
     hlsl('M_Palco', ['palco'], [], cobre, [], dict(Cinza=0.0), uvs=2, extra={'Foto': foto}, **tela)
     # o chefão da torre: por cima do corpo de qualquer lutador, e um pano só dele
     fogo = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
@@ -1636,7 +1636,7 @@ if {'mario', 'mario_panos', 'materiais', 'cenas'} & set(partes):
     material_da_fera('M_Fera_Fogo', '#define FOGO')
 if {'marcao', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_marcao()
-if {'lee', 'pele', 'rostos', 'materiais', 'efeitos'} & set(partes):
+if {'lee', 'pele_lee', 'pele', 'rostos', 'materiais', 'efeitos'} & set(partes):  # pele_lee: só as peles dele, sem reimportar o modelo
     pele_do_lee()
 if 'pedras' in partes:  # só o material da pedra quebrada
     pedra_quebrada()

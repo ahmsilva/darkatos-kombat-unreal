@@ -3,7 +3,7 @@
 // Cor e Asp vêm da conta de cada lutador; Nb = o relevo do modelo; Antes = o ponto no modelo em repouso, em cm; Mede = quantos cm de corpo a imagem inteira cobre; tP e tF vêm de Ferramentas/arena/detalhe.py.
 float rg = Cor.r / (Cor.g + 0.001), gb = Cor.g / (Cor.b + 0.001);
 float pele = K.sv(0.05, 0.14, Cor.r) * K.sv(1.18, 1.38, rg) * (1 - K.sv(2.5, 3.6, rg)) * K.sv(1.08, 1.30, gb) * (1 - K.sv(2.6, 3.8, gb)); // pela cor: nem cabelo, nem pano, nem metal passam
-pele = lerp(pele, K.sv(0.06, 0.20, Cor.r) * K.sv(1.6, 2.4, rg) * K.sv(168, 162, Antes.z), Rubra); // a pele em brasa do oitavo portão
+pele = lerp(pele, K.sv(0.06, 0.20, Cor.r) * K.sv(1.6, 2.4, rg) * K.sv(171, 167, Antes.z), Rubra); // a pele em brasa do oitavo portão
 pele *= 1 - molhado;
 float cabeca = K.sv(144, 147, Antes.z), pano = (1 - pele) * (1 - cabeca) * lerp(0.45, 1, K.sv(8, 16, Antes.z)), perto = 1 - K.sv(350, 1100, Fundo); // cabelo e barba não têm fio de pano; bota tem menos
 float3 p = tP.Sample(tPSampler, UV * Mede / 3.0).rgb, f = tF.Sample(tFSampler, UV * Mede / 2.4).rgb;

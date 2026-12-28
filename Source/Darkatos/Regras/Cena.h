@@ -61,7 +61,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, eclipse }; // eclipse: o do Dedos transformado. olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado
+	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, eclipse, dragao }; // eclipse: o do Dedos transformado. olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
@@ -113,8 +113,8 @@ public:
 	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == eclipse ? "eclipse" : "tempestade"; }
-	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == eclipse ? "Eclipse" : "Tengai Shinsei"; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == eclipse ? "eclipse" : qual == dragao ? "dragao" : "tempestade"; }
+	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == eclipse ? "Eclipse" : qual == dragao ? "Dragão do Oitavo Portão" : "Tengai Shinsei"; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
@@ -194,6 +194,8 @@ private:
 	void iniTengai(); void passoTengai(double k, double dt);
 	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
 	void iniEclipse(); void passoEclipse(double k, double dt); void voltaDoEspaco();
+	void iniDragao(); void passoDragao(double k, double dt);
+	bool pulouTrans = false;
 	/** n línguas de fogo de tam metros em volta de p */
 	void fogo(const V& p, double tam, int n_) { jogo.saida.efeito(Fx::FogoGolpe, p, {}, "#ff9a3c", std::fmin(2.0, tam), n_); }
 	/** o chão em chamas em volta de c, entre dentro e fora metros; quantas fogueiras neste passo */
