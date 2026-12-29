@@ -12,7 +12,7 @@
 #include "Sound/SoundWave.h"
 
 /* volumes da mesa de som do original (MIX, em src/som.js); o que o navegador soma sozinho em cada compressor está em Mesa() */
-namespace { constexpr float MixGeral = 0.6f, MixEfeitos = 0.62f, MixVozes = 1.1f, MixMusica = 2.3f, GanhoVoz = 1.9f, GanhoUltimate = 3.f; }
+namespace { constexpr float MixGeral = 0.6f, MixEfeitos = 0.62f, MixVozes = 1.1f, MixMusica = 2.3f, GanhoVoz = 1.9f, GanhoUltimate = 3.f, EfeitosNaFala = 0.6f; }
 
 void UDKSom::Preparar(UObject* Mundo)
 {
@@ -28,6 +28,7 @@ void UDKSom::Preparar(UObject* Mundo)
 		{
 			const TSharedPtr<FJsonObject> O = P.Value->AsObject(); FRegra R;
 			R.Chance = O->GetNumberField(TEXT("chance")); R.Prio = O->GetIntegerField(TEXT("prio")); R.Espera = O->GetNumberField(TEXT("espera"));
+				O->TryGetStringField(TEXT("de"), R.De); const TArray<TSharedPtr<FJsonValue>>* Q2 = nullptr; if (O->TryGetArrayField(TEXT("quais"), Q2)) for (const auto& N : *Q2) R.Quais.Add(static_cast<int32>(N->AsNumber()));
 			Falas.FindOrAdd(FString(Q.Key)).Add(FString(P.Key), R);
 		}
 }
@@ -50,6 +51,13 @@ TArray<USoundBase*> UDKSom::Versoes(const FString& Nome)
 	if (USoundBase* S = Abrir(Nome)) L.Add(S);
 	const bool bVoz = Falas.Contains(Nome.Left(Nome.Find(TEXT("_")))); // na voz pode faltar uma do meio: cada um grava as que quiser
 	for (int32 i = 1; i < 9; i++) { if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i))) L.Add(S); else if (!bVoz) break; }
+	return L;
+}
+
+TArray<USoundBase*> UDKSom::Gravacoes(const FString& Quem, const FString& Evento, const FRegra& R)
+{
+	if (TArray<USoundBase*> Dele = Versoes(Quem + TEXT("_") + Evento); R.De.IsEmpty() || Dele.Num()) return Dele; // a gravação feita para o momento vale mais que a emprestada
+	TArray<USoundBase*> L; for (const int32 i : R.Quais) if (USoundBase* S = Abrir(i ? FString::Printf(TEXT("%s_%s_%d"), *Quem, *R.De, i) : Quem + TEXT("_") + R.De)) L.Add(S); // 0: a que não tem número
 	return L;
 }
 
@@ -94,8 +102,9 @@ void UDKSom::Tick(float Dt)
 		if (F.bUmaVez && F.Onde >= F.Dura) { F.bAcabou = F.bParada = true; F.Nivel = 0.f; } else if (!F.bUmaVez && F.Dura > 0.f) F.Onde = FMath::Fmod(F.Onde, F.Dura);
 		if (P.Key != Ativa && T > F.Calada) { F.bParada = true; if (C) C->Stop(); }
 	}
+	const bool bFrente = T >= FrenteDe && T < FrenteAte; Frente += ((bFrente ? EfeitosNaFala : 1.f) - Frente) * (1.f - FMath::Exp(-Dt / (bFrente ? 0.06f : 0.3f)));
 	FAudioDevice* A = Onde && Onde->GetWorld() ? Onde->GetWorld()->GetAudioDeviceRaw() : nullptr; if (!A || !MesaGeral) return;
-	A->SetSubmixOutputVolume(MesaGeral, bMudo ? 0.f : MixGeral * Vol[0]); A->SetSubmixOutputVolume(MesaEfeitos, MixEfeitos * Vol[1] * Abafado() * Recuo); A->SetSubmixOutputVolume(MesaVozes, MixVozes * Vol[2]); A->SetSubmixOutputVolume(MesaMusica, MixMusica * Vol[3] * Espaco);
+	A->SetSubmixOutputVolume(MesaGeral, bMudo ? 0.f : MixGeral * Vol[0]); A->SetSubmixOutputVolume(MesaEfeitos, MixEfeitos * Vol[1] * Abafado() * Recuo * Frente); A->SetSubmixOutputVolume(MesaVozes, MixVozes * Vol[2]); A->SetSubmixOutputVolume(MesaMusica, MixMusica * Vol[3] * Espaco);
 	for (const auto& P : Faixas) if (USoundSubmix* M = Mesas.FindRef(P.Key)) A->SetSubmixOutputVolume(M, P.Value.bParada ? 0.f : P.Value.Nivel);
 }
 
@@ -109,7 +118,7 @@ void UDKSom::CalarVozes()
 {
 	for (auto& P : Boca) if (P.Value) P.Value->Stop();
 	for (auto& P : Vozes) P.Value.Fim = -1.0;
-	Emendas.Reset(); AbrirEspaco(0.f, 0.f);
+	Emendas.Reset(); AbrirEspaco(0.f, 0.f); FrenteDe = FrenteAte = -9.0;
 }
 
 float UDKSom::DuracaoFala(const FString& Quem, const FString& Rival, const FString& Evento)
@@ -145,7 +154,7 @@ float UDKSom::NivelFala(const FString& Quem) const
 
 bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R, bool bExata)
 {
-	TArray<USoundBase*> L; if (USoundBase* S = bExata ? Abrir(Quem + TEXT("_") + Evento) : nullptr) L.Add(S); else L = Versoes(Quem + TEXT("_") + Evento); // exata: só a gravação que casa com a legenda
+	TArray<USoundBase*> L; if (USoundBase* S = bExata ? Abrir(Quem + TEXT("_") + Evento) : nullptr) L.Add(S); else L = Gravacoes(Quem, Evento, R); // exata: só a gravação que casa com a legenda
 	if (!L.Num() || bMudo) return false;
 	FVoz& V = Vozes.FindOrAdd(Quem); const double T = Agora(); const bool bFalando = T < V.Fim;
 	if (bFalando && R.Prio <= V.Prio && !(R.Prio == V.Prio && R.Prio >= 3)) return false;
@@ -158,9 +167,11 @@ bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R, 
 	TObjectPtr<UAudioComponent>& C = Boca.FindOrAdd(Quem);
 	if (Emenda <= 0.0 && C) C->Stop(); Emendas.RemoveAll([&Quem](const FEspera& X) { return X.Quem == Quem; });
 	C = UGameplayStatics::CreateSound2D(Onde, L[Vez], Evento == TEXT("ultimate") ? GanhoUltimate : GanhoVoz, 1.f, 0.f, nullptr, false, false);
+	if (C) { C->bOverridePriority = true; C->Priority = 10.f; } // com muitos sons ao mesmo tempo, quem fica de fora é um efeito, nunca a fala
 	if (Emenda > 0.0 && C) Emendas.Add({ Quem, T + Emenda });
 	else if (C) C->Play();
 	AbrirEspaco(L[Vez]->GetDuration(), Emenda); V.Evento = Evento; V.Prio = R.Prio; V.Inicio = T + Emenda; V.Fim = V.Inicio + L[Vez]->GetDuration();
+	if (R.Prio >= 3 && Quem != TEXT("narrador")) { FrenteDe = V.Inicio; FrenteAte = V.Fim; }
 	return true;
 }
 
@@ -175,6 +186,7 @@ bool UDKSom::Falar(const FString& Quem, const FString& Rival, const FString& Eve
 	const FString Dele = Evento + TEXT("_") + Rival;
 	if (const FRegra* R = F->Find(Dele)) if (!(Evento == TEXT("provocacao") && FMath::FRand() < 0.4f) && Versoes(Quem + TEXT("_") + Dele).Num()) return Dizer(Quem, Dele, *R);
 	const FRegra* R = F->Find(Evento);
+	if (R && !R->De.IsEmpty() && !Gravacoes(Quem, Evento, *R).Num()) return Falar(Quem, Rival, R->De);
 	return R && Dizer(Quem, Evento, *R);
 }
 

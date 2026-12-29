@@ -28,6 +28,8 @@ public:
 	/** Dt: tempo do quadro; DtLuta: quanto a luta andou (zero na pausa do impacto); Entre: quanto falta para o próximo passo das regras */
 	void Mostrar(float Dt, float DtLuta, float Entre);
 	void Reiniciar();
+	/** atualiza materiais que mudam com a qualidade gráfica (ex.: cabelo leve em PCs fracos) */
+	void AtualizarQualidade();
 	/** depois de os dois se mostrarem: se este está agarrando V, prende o corpo dele na mão, pendurado, com peso, e leva os braços dos dois ao lugar. Dt: tempo do quadro; DtLuta: quanto a luta andou */
 	void Pegar(ADKLutador& V, float Dt, float DtLuta);
 	void Girar(ADKLutador& V, float t);
@@ -144,7 +146,7 @@ private:
 	float DanoVisual = 0.f, QueimadoVisual = 0.f, CorteVisual = 0.f; // quanto a capa já se gastou na luta (0..1)
 	float BocaAgora = 0.f, RaivaAgora = 0.f, DorAgora = 0.f; // lip-sync sincronizado com a fala + expressões faciais (0..1)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGlobo; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBoca; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCabelo; // o globo do olho e a boca por dentro, no rosto novo
-	bool bRosto = false, bRostoARKit = false; float Rosto8[8] = {}, TPisca = 9.f, EsperaPisca = 2.f, TMira = 0.f, TRosto = 0.f; FVector2f Mira = FVector2f::ZeroVector, MiraSolta = FVector2f::ZeroVector; // Rosto8: quanto há agora de cada forma, na ordem de FORMAS
+	bool bRosto = false, bRostoARKit = false, bRostoAtivo = false, bPiscaPar = false; float Rosto8[8] = {}, RostoEnviado[8] = {}, FechaDAgora = 0.f, FechaEAgora = 0.f, FechaDEnviado = 0.f, FechaEEnviado = 0.f, TPisca = 9.f, EsperaPisca = 2.f, TMira = 0.f, TRosto = 0.f; FVector2f Mira = FVector2f::ZeroVector, MiraSolta = FVector2f::ZeroVector; // Rosto8: quanto há agora de cada forma, na ordem de FORMAS; bPiscaPar: tem PiscaD/PiscaE independentes (Boris)
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float SolAgora = 0.f, TSol = 9.f; // quanto a aura solar está acesa e há quanto tempo ele pousou da transformação

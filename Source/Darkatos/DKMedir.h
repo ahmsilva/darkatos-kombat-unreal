@@ -6,7 +6,7 @@
 
 class ADKModo;
 
-/** Mede o jogo em cada qualidade gráfica, sem limite de quadros. Ligado com -DKMedir; resultado em resultado.txt, ao lado do jogo */
+/** Mede o jogo em cada qualidade gráfica, sem limite de quadros. Ligado com -DKMedir (e -DKEstrago, para explodir carros e prédios sem parar na Praça Sete); resultado em resultado.txt, ao lado do jogo */
 UCLASS()
 class ADKMedir : public AActor
 {

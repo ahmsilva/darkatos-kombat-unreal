@@ -3,15 +3,19 @@
 #include "DKCapa.h"
 #include "DKEfeitos.h"
 #include "DKPonte.h"
+#include "DKQualidade.h"
 #include "DKRastro.h"
 #include "DKSom.h"
 #include "DKVento.h"
 #include "Regras/Cena.h"
 #include "Animation/AnimSequence.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -96,12 +100,10 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	const FReferenceSkeleton& R = Modelo->GetRefSkeleton(); GiroCabeca = FQuat::Identity; for (int32 i = R.FindBoneIndex("Head"); i != INDEX_NONE; i = R.GetParentIndex(i)) GiroCabeca = R.GetRefBonePose()[i].GetRotation() * GiroCabeca;
 	if (const int32 i = R.FindBoneIndex("EspadaMao"); i != INDEX_NONE) CaboReto = R.GetRefBonePose()[i].GetRotation();
 	bOssoOlhos = R.FindBoneIndex("LeftEye") != INDEX_NONE && R.FindBoneIndex("RightEye") != INDEX_NONE;
-	bOssoOlhosFAC = R.FindBoneIndex("FAC_Eye_L") != INDEX_NONE && R.FindBoneIndex("FAC_Eye_R") != INDEX_NONE;
-	Malha->EmptyOverrideMaterials();
-	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr;
-	bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr;
-	Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8);
-	auto Peca = [&](const TCHAR* N) -> UMaterialInstanceDynamic* { const int32 i = bRosto ? Malha->GetMaterialIndex(N) : INDEX_NONE; return i == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(i); }; MatGlobo = Peca(TEXT("M_Olho")); MatBoca = Peca(TEXT("M_Boca")); MatCabelo = Peca(TEXT("M_Cabelo")); if (!MatCabelo) MatCabelo = Peca(TEXT("M_Cabelo_Soberano"));
+	bOssoOlhosFAC = R.FindBoneIndex("FAC_Eye_L") != INDEX_NONE && R.FindBoneIndex("FAC_Eye_R") != INDEX_NONE; Malha->EmptyOverrideMaterials();
+	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr; bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr; bRostoAtivo = false; bPiscaPar = Modelo->FindMorphTarget(TEXT("PiscaD")) != nullptr; Malha->SetForcedLOD(0); Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = 0.f;
+	auto Peca = [&](const TCHAR* N) -> UMaterialInstanceDynamic* { const int32 i = bRosto ? Malha->GetMaterialIndex(N) : INDEX_NONE; return i == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(i); }; MatGlobo = Peca(TEXT("M_Olho")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Boris")); MatBoca = Peca(TEXT("M_Boca")); MatCabelo = nullptr;
+	AtualizarQualidade();
 	Malha->EmptyMaterialSlotsOverlayMaterial(); if (Malha->GetOverlayMaterial()) Cobrir(Malha->GetOverlayMaterial());
 	if (Pasta == TEXT("/Game/Marcao_V2"))
 	{
@@ -114,21 +116,58 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	else if (Nome.StartsWith(TEXT("Lee"))) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); } // a cópia leva o desgaste da luta; // os outros já vêm vestidos do modelo ou ganham a cópia deles em Vestir
 }
 
+void ADKLutador::AtualizarQualidade()
+{
+	if (!bRosto || !Malha || Vestia.Num() > 0) return;
+	const int32 iD = Malha->GetMaterialIndex("M_Cabelo"), iS = Malha->GetMaterialIndex("M_Cabelo_Soberano"), iB = Malha->GetMaterialIndex("M_Cabelo_Boris");
+	const int32 i = iS != INDEX_NONE ? iS : iB != INDEX_NONE ? iB : iD; if (i == INDEX_NONE) return;
+	const TCHAR* BaseNome = iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris") : TEXT("M_Cabelo");
+	const TCHAR* Nome = DKQualidade::CabeloLeve()
+		? (iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano_Leve") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris_Leve") : TEXT("M_Cabelo_Leve"))
+		: BaseNome;
+	UMaterialInterface* Base = DK::Material(Nome); if (!Base) Base = DK::Material(BaseNome);
+	if (!Base) return;
+	MatCabelo = Malha->CreateDynamicMaterialInstance(i, Base);
+	if (MatCabelo) { MatCabelo->SetScalarParameterValue("Cobre", Gelado); MatCabelo->SetScalarParameterValue("Sombra", L && !L->cfg.sombra.empty() ? 1.f : 0.f); }
+}
+
 UMaterialInterface* ADKLutador::PanoDaCapa() const { return L && !L->cfg.sombra.empty() ? DK::Material(TEXT("M_Capa_Sombra")) : MatCapaMario ? static_cast<UMaterialInterface*>(MatCapaMario) : bForma && MatManto ? static_cast<UMaterialInterface*>(MatManto) : DK::Material(TEXT("M_Capa")); }
 
 void ADKLutador::Cobrir(UMaterialInterface* M)
 {
 	Malha->SetOverlayMaterial(M); if (!MatCabelo) return;
-	const int32 i = FMath::Max(Malha->GetMaterialIndex("M_Cabelo"), Malha->GetMaterialIndex("M_Cabelo_Soberano")); if (i != INDEX_NONE) Malha->SetOverlayMaterial(M ? DK::Material(TEXT("M_Nada")) : nullptr, true, i);
+	const int32 i = FMath::Max3(Malha->GetMaterialIndex("M_Cabelo"), Malha->GetMaterialIndex("M_Cabelo_Soberano"), Malha->GetMaterialIndex("M_Cabelo_Boris")); if (i != INDEX_NONE) Malha->SetOverlayMaterial(M ? DK::Material(TEXT("M_Nada")) : nullptr, true, i);
 	MatCabelo->SetScalarParameterValue("Sombra", L && !L->cfg.sombra.empty() ? 1.f : 0.f);
 }
 
-/** a cara que ele faz. Boca, Raiva e Dor já dizem o que está acontecendo; aqui isso vira músculo: cada forma vem de Ferramentas/animar/corpo/dedos/13_rosto.py */
+/** a cara que ele faz. Boca, Raiva e Dor já dizem o que está acontecendo; aqui isso vira músculo: cada forma vem de Ferramentas/animar/corpo/dedos/13_rosto.py e boris/13_rosto.py */
 void ADKLutador::Expressao(float Dt, float Fala)
 {
 	if (!L || Dt <= 0.f) return; // com a imagem parada no impacto, a cara também para
 	enum { Abre, Dentes, Franze, Ergue, Pisca, Aperta, Sorri, Bico }; static const FName FORMAS[8] = { "Abre", "Dentes", "Franze", "Ergue", "Pisca", "Aperta", "Sorri", "Bico" };
-	const dk::Cena* C = L->jogo.cena.get(); const bool bGelo = L->estado == dk::Est::congelado, bVence = L->estado == dk::Est::vitoria; if (bGelo && Gelado > 0.6f) return; // congelado, fica com a cara de quando o gelo fechou
+	const dk::Cena* C = L->jogo.cena.get();
+	const int32 AlvoLod = (C != nullptr || L->jogo.fase != dk::Fase::luta) ? 1 : 0; // em cenas/intro/vitória garante LOD0 no close mesmo com LODBias=1; em combate volta ao automático
+	if (Malha->GetForcedLOD() != AlvoLod) Malha->SetForcedLOD(AlvoLod);
+	bool bPerto = AlvoLod != 0 || Calor > 0.01f || FechaDAgora > 0.01f || FechaEAgora > 0.01f;
+	if (!bPerto) // longe da câmera, desliga os 8 morph targets para zerar o custo de GPU fora de close-ups
+	{
+		const float Lim = DKQualidade::AlcanceRosto() + (bRostoAtivo ? 150.f : 0.f);
+		const double Lim2 = static_cast<double>(Lim) * Lim;
+		const FVector Cabe = Malha->GetSocketLocation("Head");
+		if (const UWorld* W = GetWorld())
+		{
+			for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+				if (const APlayerController* PC = It->Get(); PC && PC->PlayerCameraManager)
+					if (FVector::DistSquared(Cabe, PC->PlayerCameraManager->GetCameraLocation()) <= Lim2) { bPerto = true; break; }
+		}
+	}
+	if (!bPerto)
+	{
+		if (bRostoAtivo) { Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDEnviado = FechaEEnviado = 0.f; bRostoAtivo = false; if (MatBoca) MatBoca->SetScalarParameterValue("Abre", 0.f); if (MatPele) MatPele->SetScalarParameterValue("Pena", 0.f); if (MatOlho) MatOlho->SetScalarParameterValue("Pena", 0.f); }
+		return;
+	}
+	bRostoAtivo = true;
+	const bool bGelo = L->estado == dk::Est::congelado, bVence = L->estado == dk::Est::vitoria; if (bGelo && Gelado > 0.6f) return; // congelado, fica com a cara de quando o gelo fechou
 	const bool bPesa = C && C->qual == dk::Cena::pescoco && &C->a == L && L->estado == dk::Est::cine && (C->final || C->i >= dk::Cena::pEstrondo); // depois de matar: pena, não raiva
 	const bool bMorto = L->derrotado() && (L->estado == dk::Est::caido || !Morte.IsEmpty());
 	TRosto += Dt; const float Bo = BocaAgora, Ra = RaivaAgora * (1.f - 0.75f * DorAgora), Do = DorAgora, Grita = FMath::Max(0.f, Bo - Fala), Vivo = 0.5f + 0.5f * FMath::Sin(TRosto * 1.7f); float Q[8] = {};
@@ -166,11 +205,21 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	TPisca += Dt; EsperaPisca -= Dt; if (EsperaPisca <= 0.f && !bMorto && Queima < 0.3f && L->estado != dk::Est::ataque) { TPisca = 0.f; EsperaPisca = Ale(0.f, 1.f) < 0.15f ? 0.28f : Ale(1.8f, 5.2f); }
 	const float Bate = TPisca < 0.06f ? TPisca / 0.06f : FMath::Clamp(1.f - (TPisca - 0.08f) / 0.11f, 0.f, 1.f);
 	static const float PRESSA[8] = { 24.f, 15.f, 12.f, 8.f, 20.f, 12.f, 5.f, 16.f }; const float Lento = bMorto ? 0.18f : 1.f;
+	const bool bFechaSep = bPiscaPar && (FechaDAgora > 0.004f || FechaEAgora > 0.004f);
+	float PiscaPar = 0.f;
 	for (int32 i = 0; i < 8; i++)
 	{
 		Rosto8[i] += (FMath::Clamp(Q[i], 0.f, 1.f) - Rosto8[i]) * DK::Amort(PRESSA[i] * Lento, Dt); float V = Rosto8[i];
-		if (i == Pisca) V = FMath::Max(V, bMorto ? 0.f : Bate); if (i == Aperta) V *= 1.f - FMath::Max(Rosto8[Pisca], Bate); // as duas juntas passariam da pálpebra de baixo
-		if (bRosto) Malha->SetMorphTarget(FORMAS[i], V < 0.004f ? 0.f : V);
+		if (i == Pisca) { V = FMath::Max(V, bMorto ? 0.f : Bate); PiscaPar = V; if (bFechaSep) V = 0.f; }
+		if (i == Aperta) V *= 1.f - (bFechaSep ? FMath::Max(FechaDAgora, FechaEAgora) : FMath::Max(Rosto8[Pisca], Bate)); // as duas juntas passariam da pálpebra de baixo
+		const float Envia = V < 0.004f ? 0.f : V;
+		if (bRosto && (FMath::Abs(Envia - RostoEnviado[i]) > 0.001f || (Envia == 0.f && RostoEnviado[i] != 0.f))) { RostoEnviado[i] = Envia; Malha->SetMorphTarget(FORMAS[i], Envia); }
+	}
+	if (bPiscaPar)
+	{
+		const float FD = bFechaSep ? FMath::Max(FechaDAgora, PiscaPar) : 0.f, FE = bFechaSep ? FMath::Max(FechaEAgora, PiscaPar) : 0.f;
+		if (FMath::Abs(FD - FechaDEnviado) > 0.001f || (FD == 0.f && FechaDEnviado != 0.f)) { FechaDEnviado = FD; Malha->SetMorphTarget("PiscaD", FD); }
+		if (FMath::Abs(FE - FechaEEnviado) > 0.001f || (FE == 0.f && FechaEEnviado != 0.f)) { FechaEEnviado = FE; Malha->SetMorphTarget("PiscaE", FE); }
 	}
 	// os olhos procuram o rival, com os saltinhos que todo olho dá
 	TMira -= Dt; if (TMira <= 0.f) { TMira = Ale(0.5f, 1.9f); MiraSolta = FVector2f(Ale(-0.13f, 0.13f), Ale(-0.06f, 0.06f)); }
@@ -208,9 +257,10 @@ void ADKLutador::Expressao(float Dt, float Fala)
 		SetM("eyeLookUpLeft", FMath::Max(0.f, Gy) * 0.55f); SetM("eyeLookUpRight", FMath::Max(0.f, Gy) * 0.55f);
 		SetM("eyeLookDownLeft", FMath::Max(0.f, -Gy) * 0.55f); SetM("eyeLookDownRight", FMath::Max(0.f, -Gy) * 0.55f);
 	}
-	if (MatGlobo) { MatGlobo->SetVectorParameterValue("Mira", FLinearColor(Mira.X, Mira.Y, 0.f, 0.f)); MatGlobo->SetScalarParameterValue("Pupila", bMorto ? 1.45f : 1.f - 0.18f * Ra + 0.12f * Do); MatGlobo->SetScalarParameterValue("Sangue", FMath::Clamp(DanoVisual * 0.75f + 0.15f * Do, 0.f, 1.f)); }
+	if (MatGlobo) { MatGlobo->SetVectorParameterValue("Mira", FLinearColor(Mira.X, Mira.Y, 0.f, 0.f)); MatGlobo->SetScalarParameterValue("Pupila", bMorto ? 1.45f : 1.f - 0.18f * Ra + 0.12f * Do); MatGlobo->SetScalarParameterValue("Sangue", FMath::Clamp(FMath::Max(Sangue, DanoVisual * 0.75f + 0.15f * Do), 0.f, 1.f)); }
 	if (MatBoca) MatBoca->SetScalarParameterValue("Abre", FMath::Max(Rosto8[Abre], 0.55f * Rosto8[Dentes]));
 	if (MatPele) MatPele->SetScalarParameterValue("Pena", Rosto8[Ergue]);
+	if (MatOlho) MatOlho->SetScalarParameterValue("Pena", Rosto8[Ergue]);
 }
 
 void ADKLutador::Trocar(bool bSoberano)
@@ -297,7 +347,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	{
 		MatPele = F->olhos ? Malha->CreateDynamicMaterialInstance(FMath::Max(0, Malha->GetMaterialIndex(*(TEXT("M_") + Nome)))) : nullptr;
 		LugarOlho[0] = FVector(-3.1, 8, 9); LugarOlho[1] = FVector(3.1, 8, 9); if (Nome == TEXT("Boris")) { LugarOlho[0] = FVector(-3.58, 10, 9.35); LugarOlho[1] = FVector(2.7, 10, 9.3); } if (Nome == TEXT("Mario")) { LugarOlho[0] = FVector(-3.99, 11.2, 7.2); LugarOlho[1] = FVector(2.73, 11.2, 7.2); } // medidos no modelo: a câmera chega a um palmo deles
-		MatOlho = nullptr; if (!F->transforma.empty() && !F->soberano) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) MatOlho = Malha->CreateDynamicMaterialInstance(0, M);
+		MatOlho = nullptr; if (!F->transforma.empty() && !F->soberano) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) MatOlho = Malha->CreateDynamicMaterialInstance(FMath::Max(0, Malha->GetMaterialIndex(*(TEXT("M_") + Nome))), M);
 		MatRaff = nullptr; if (Nome == TEXT("Raff")) if (UMaterialInterface* M = DK::Material(TEXT("M_Raff"))) MatRaff = Malha->CreateDynamicMaterialInstance(0, M);
 		if (!Nome.StartsWith(TEXT("Lee"))) MatMarcao = nullptr; if (Nome == TEXT("Marcao")) if (UMaterialInterface* M = DK::Material(TEXT("M_Marcao"))) MatMarcao = Malha->CreateDynamicMaterialInstance(0, M);
 		MatMario = nullptr; if (Nome == TEXT("Mario")) if (UMaterialInterface* M = DK::Material(TEXT("M_Mario"))) MatMario = Malha->CreateDynamicMaterialInstance(0, M);
@@ -320,7 +370,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 	Reiniciar();
 }
 
-void ADKLutador::Reiniciar() { Desfazer(0.f); Morte.Reset(); Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = TErgue = TFreia = 9.f; VelPico = 0.f; PoderOlho = Sangue = FogoVisto = Altivo = SolAgora = 0.f; TSol = 9.f; PortaoVisto = 0; PortaoSuave = 0.f; for (UMaterialInstanceDynamic* M : MatsMarcaoV2) if (M) M->SetScalarParameterValue("GateLevel", 0.f); if (bRosto || bRostoARKit) { Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); } Trocar(L && L->soberano()); DanoVisual = QueimadoVisual = CorteVisual = 0.f; BocaAgora = RaivaAgora = DorAgora = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; auto ZerarRostoEDano = [](UMaterialInstanceDynamic* M) { if (!M) return; for (const TCHAR* N : { TEXT("Boca"), TEXT("Raiva"), TEXT("Dor"), TEXT("Dano"), TEXT("Queimado"), TEXT("Corte") }) M->SetScalarParameterValue(N, 0.f); }; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); } if (MatMario) { MatMario->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatMario->SetScalarParameterValue("VentoF", 0.f); MatMario->SetScalarParameterValue("Olhos", 0.f); MatMario->SetScalarParameterValue("Chama", 0.f); } if (MatCapaMario) { MatCapaMario->SetScalarParameterValue("Chama", 0.f); MatCapaMario->SetScalarParameterValue("Cobre", 0.f); } if (MatEspada) MatEspada->SetScalarParameterValue("Forca", 0.f); Chama = 0.f; TFuria = 9.f; bFuriaVista = false; Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatOlho.Get(), MatRaff.Get(), MatMario.Get(), MatMarcao.Get(), MatSoberano.Get(), MatManto.Get() }) ZerarRostoEDano(M); Puxa = V3::ZeroVector; Inclina = AuraAgora = SolAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = ReacaoDanoVista = L->nReacao; GuardaVista = L->nGuarda; VidaVista = L->vida; } }
+void ADKLutador::Reiniciar() { Desfazer(0.f); Morte.Reset(); Desvio = FVector::ZeroVector; Prende = PrendeMao = NoPiso = 0.f; bPego = bLevou = bAgarrava = false; TSolta = TErgue = TFreia = 9.f; VelPico = 0.f; PoderOlho = Sangue = FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = FogoVisto = Altivo = SolAgora = 0.f; TSol = 9.f; PortaoVisto = 0; PortaoSuave = 0.f; for (UMaterialInstanceDynamic* M : MatsMarcaoV2) if (M) M->SetScalarParameterValue("GateLevel", 0.f); if (bRosto || bRostoARKit) { Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); } Trocar(L && L->soberano()); DanoVisual = QueimadoVisual = CorteVisual = 0.f; BocaAgora = RaivaAgora = DorAgora = 0.f; VentoAgora = DKVento::Vetor(); VentoForca = 0.25f; auto ZerarRostoEDano = [](UMaterialInstanceDynamic* M) { if (!M) return; for (const TCHAR* N : { TEXT("Boca"), TEXT("Raiva"), TEXT("Dor"), TEXT("Dano"), TEXT("Queimado"), TEXT("Corte") }) M->SetScalarParameterValue(N, 0.f); }; if (MatOlho) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatOlho->SetScalarParameterValue(N, 0.f); MatOlho->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatOlho->SetScalarParameterValue("VentoF", VentoForca); } if (MatGlobo) { for (const TCHAR* N : { TEXT("Poder"), TEXT("FechaD"), TEXT("FechaE"), TEXT("Sangue") }) MatGlobo->SetScalarParameterValue(N, 0.f); } if (MatRaff) { MatRaff->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatRaff->SetScalarParameterValue("VentoF", 0.f); } if (MatMario) { MatMario->SetVectorParameterValue("Vento", FLinearColor(VentoAgora.X, VentoAgora.Y, VentoAgora.Z, DKVento::Forca())); MatMario->SetScalarParameterValue("VentoF", 0.f); MatMario->SetScalarParameterValue("Olhos", 0.f); MatMario->SetScalarParameterValue("Chama", 0.f); } if (MatCapaMario) { MatCapaMario->SetScalarParameterValue("Chama", 0.f); MatCapaMario->SetScalarParameterValue("Cobre", 0.f); } if (MatEspada) MatEspada->SetScalarParameterValue("Forca", 0.f); Chama = 0.f; TFuria = 9.f; bFuriaVista = false; Gelado = 0.f; Gelar(0.f); Calor = 0.f; if (MatPele) MatPele->SetScalarParameterValue("Calor", 0.f); for (UMaterialInstanceDynamic* M : { MatPele.Get(), MatOlho.Get(), MatRaff.Get(), MatMario.Get(), MatMarcao.Get(), MatSoberano.Get(), MatManto.Get() }) ZerarRostoEDano(M); Puxa = V3::ZeroVector; Inclina = AuraAgora = SolAgora = TParado = TFora = Carga = Tremeu = 0.f; TPouso = 9.f; Rastro->Limpar(); Capa->Reiniciar(); Queda = Voou = YAntes = 0.0; GolpeVisto = nullptr; Descansa = AltGuarda = 0.f; TDor = TGuarda = TMao = 9.f; Mov.Reiniciar(); Dedos[0] = Dedos[1] = FDKMaoViva(); Aperto[0] = Aperto[1] = 0.f; if (L) { ReacaoVista = ReacaoDanoVista = L->nReacao; GuardaVista = L->nGuarda; VidaVista = L->vida; } }
 
 /* ---------- quadro a quadro ---------- */
 void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
@@ -1694,11 +1744,28 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 {
 	using dk::Est; ADKEfeitos& Fx = *Efeitos; const dk::Regras& R = L->jogo.R; const bool bLigando = L->estado == Est::transformando, bTem = L->transformado(); const dk::Cena* C = L->jogo.cena.get();
 	const float t = static_cast<float>(T), Raio0 = static_cast<float>(R.transRaio), Direito = static_cast<float>(R.transOlhoD), Esquerdo = static_cast<float>(R.transOlhoE); const bool bCena = bLigando && t < Raio0;
+	auto EnviarOlho = [&](float FD, float FE)
+	{
+		FechaDAgora = FD; FechaEAgora = FE;
+		for (UMaterialInstanceDynamic* M : { MatOlho.Get(), MatGlobo.Get() })
+		{
+			if (!M) continue;
+			M->SetScalarParameterValue("FechaD", FD); M->SetScalarParameterValue("FechaE", FE);
+			M->SetScalarParameterValue("Poder", PoderOlho);
+			M->SetScalarParameterValue("Sangue", M == MatGlobo.Get() ? FMath::Clamp(FMath::Max(Sangue, DanoVisual * 0.75f + 0.15f * DorAgora), 0.f, 1.f) : Sangue);
+		}
+		if (bPiscaPar && (FD > 0.004f || FE > 0.004f))
+		{
+			if (RostoEnviado[4] != 0.f) { RostoEnviado[4] = 0.f; Malha->SetMorphTarget("Pisca", 0.f); }
+			if (FMath::Abs(FD - FechaDEnviado) > 0.001f) { FechaDEnviado = FD; Malha->SetMorphTarget("PiscaD", FD); }
+			if (FMath::Abs(FE - FechaEEnviado) > 0.001f) { FechaEEnviado = FE; Malha->SetMorphTarget("PiscaE", FE); }
+		}
+	};
 	if (C && C->qual == dk::Cena::olhar_ && &C->a == L) // o Ultimate sem transformação: fecha os olhos, abre os dois juntos e eles ficam acesos até o fim
 	{
 		const float h = static_cast<float>(C->mostrador(Entre)), Abriu = 1.3f, Fecha = FMath::SmoothStep(0.5f, 0.85f, h) * (1.f - FMath::SmoothStep(Abriu, Abriu + 0.26f, h));
 		PoderOlho = h < 0.85f ? 0.f : 1.f + (h < Abriu ? 0.f : 0.9f * FMath::Exp(-(h - Abriu) * 2.5f)) + (C->i == 2 ? 0.6f : 0.f); Sangue = FMath::Clamp((h - 1.5f) / 2.2f, 0.f, 1.f);
-		if (MatOlho) { MatOlho->SetScalarParameterValue("FechaD", Fecha); MatOlho->SetScalarParameterValue("FechaE", Fecha); MatOlho->SetScalarParameterValue("Poder", PoderOlho); MatOlho->SetScalarParameterValue("Sangue", Sangue); }
+		EnviarOlho(Fecha, Fecha);
 		if (C->i == 0) for (int32 i = Vezes(1.4f, DtLuta); i > 0; i--) // o anel de fogo negro da transformação
 		{
 			const float A = Ale(0, UE_TWO_PI), Rd = 0.7f + FMath::Min(2.4f, h * 5.f) * Ale(0.7f, 1.f); Fx.Negra(Pes + V3(FMath::Cos(A) * Rd, FMath::Sin(A) * Rd, 0.02f), V3(FMath::Cos(A) * 0.6f, FMath::Sin(A) * 0.6f, Ale(1.f, 2.4f)), Ale(0.7f, 1.3f), Ale(0.4f, 0.7f), 1.2f);
@@ -1708,23 +1775,22 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 	if (C && C->qual == dk::Cena::tengai && &C->a == L && !C->final && C->i == 6) // fecha os olhos, abre os dois juntos e o fogo negro sai deles
 	{
 		const float h = static_cast<float>(C->t), Abriu = 0.7f, Fecha = FMath::SmoothStep(0.1f, 0.42f, h) * (1.f - FMath::SmoothStep(Abriu, Abriu + 0.2f, h)); PoderOlho = h < Abriu ? 1.f : 1.6f + 0.9f * FMath::Exp(-(h - Abriu) * 2.5f); Sangue = 1.f;
-		if (MatOlho) { MatOlho->SetScalarParameterValue("FechaD", Fecha); MatOlho->SetScalarParameterValue("FechaE", Fecha); MatOlho->SetScalarParameterValue("Poder", PoderOlho); MatOlho->SetScalarParameterValue("Sangue", Sangue); } return;
+		EnviarOlho(Fecha, Fecha); return;
 	}
 	if (bCena) // de olhos fechados eles já mudaram; cada um abre na sua vez, com um clarão
 	{
 		auto Abre = [&](float Quando) { const float K = FMath::Clamp((t - Quando) / 0.34f, 0.f, 1.f); return 1.f - (K < 0.45f ? 0.35f * FMath::SmoothStep(0.f, 0.45f, K) : FMath::Lerp(0.35f, 1.f, FMath::SmoothStep(0.45f, 1.f, K))); }; // uma fresta e então de uma vez
 		auto Pisca = [&](float Quando) { return t < Quando ? 0.f : FMath::Exp(-(t - Quando) * 3.5f); };
 		const float Fecha = FMath::SmoothStep(0.05f, 0.4f, t); PoderOlho = t < 0.45f ? 0.f : 1.f + 0.9f * FMath::Max(Pisca(Direito), Pisca(Esquerdo)) + 0.5f * FMath::SmoothStep(static_cast<float>(R.transDois), Raio0, t);
-		Sangue = FMath::Clamp((t - 0.9f) / 3.6f, 0.f, 1.f); if (MatOlho) { MatOlho->SetScalarParameterValue("FechaD", FMath::Min(Fecha, Abre(Direito))); MatOlho->SetScalarParameterValue("FechaE", FMath::Min(Fecha, Abre(Esquerdo))); }
+		Sangue = FMath::Clamp((t - 0.9f) / 3.6f, 0.f, 1.f); EnviarOlho(FMath::Min(Fecha, Abre(Direito)), FMath::Min(Fecha, Abre(Esquerdo)));
 	}
 	else
 	{
 		const float Quer = bTem ? (bLigando || L->estado == Est::negras ? 1.7f : L->estado == Est::puxar ? 1.4f : 1.f) : 0.f;
 		PoderOlho += (Quer - PoderOlho) * DK::Amort(Quer > PoderOlho ? 12.f : 3.f, DtLuta); if (Quer <= 0.f && PoderOlho < 0.01f) PoderOlho = 0.f;
 		Sangue = bTem ? 1.f : FMath::Max(0.f, Sangue - DtLuta * 0.7f); const float Fecha = bTem || PoderOlho <= 0.f ? 0.f : FMath::Sin(FMath::Min(PoderOlho, 1.f) * UE_PI); // acabou: fecha os olhos e abre os de sempre
-		if (MatOlho) for (const TCHAR* N : { TEXT("FechaD"), TEXT("FechaE") }) MatOlho->SetScalarParameterValue(N, Fecha);
+		EnviarOlho(Fecha, Fecha);
 	}
-	if (MatOlho) { MatOlho->SetScalarParameterValue("Poder", PoderOlho); MatOlho->SetScalarParameterValue("Sangue", Sangue); }
 	if (bCena) return; // de perto, só o rosto
 	if (L->estado == Est::cine || C) return; // nas cenas só os olhos continuam acesos
 	static const FLinearColor Lilas = DK::Cor("#c9b3ff"), Raio = DK::Cor("#8f5cff"), Rubro = DK::Cor("#ff2338"); const float Alt = L->cfg.altura; const V3 Meio = Pes + V3(0, 0, Alt * 0.55f);

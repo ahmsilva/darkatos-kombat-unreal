@@ -4,7 +4,7 @@
 
 namespace dk
 {
-const Carro::Tipo Carro::TIPOS[4] = { { { 1.975, 0.74, 0.85 }, 1 }, { { 2.225, 0.725, 0.87 }, 1 }, { { 2.15, 0.83, 0.90 }, 0.85 }, { { 5.6, 1.55, 1.25 }, 0.4 } }; // as medidas de Ferramentas/arena/carro.mjs
+const Carro::Tipo Carro::TIPOS[6] = { { { 1.88, 0.725, 0.81 }, 1 }, { { 2.125, 0.76, 0.865 }, 1 }, { { 2.155, 0.84, 0.91 }, 0.85 }, { { 5.95, 1.475, 1.25 }, 0.4 }, { { 1.82, 0.705, 0.80 }, 1 }, { { 2.14, 0.955, 0.875 }, 0.8 } }; // as medidas de Ferramentas/arena/carros_reais.py
 namespace
 {
 constexpr double LONGE = 235, LINHA = 50.5, SEGUE = 11, FREIA = 12, PESO = 20; // LINHA: a linha de parada, contada do Pirulito
@@ -25,7 +25,7 @@ double daCaixa(const Carro& c, const V& p, V* fora = nullptr)
 
 void Partida::porCarro(Carro& c, double s)
 {
-	const int via = c.via, pista = c.pista; c = Carro(); c.via = via; c.pista = pista; const double k = ale(); c.tipo = k < 0.42 ? 0 : k < 0.72 ? 1 : k < 0.92 ? 2 : 3; if (c.tipo == 3) c.pista = 1; c.cor = static_cast<int>(ale() * 1000); c.s = s; c.v = SEGUE * (0.85 + 0.3 * ale());
+	const int via = c.via, pista = c.pista; c = Carro(); c.via = via; c.pista = pista; const double k = ale(); c.tipo = k < 0.25 ? 4 : k < 0.47 ? 0 : k < 0.69 ? 1 : k < 0.84 ? 2 : k < 0.92 ? 5 : 3; if (c.tipo == 3) c.pista = 1; c.cor = static_cast<int>(ale() * 1000); c.s = s; c.v = SEGUE * (0.85 + 0.3 * ale());
 	const V d = eixoDa(via), lado(-d.z, 0, d.x); deitar(c, d); c.pos = V(D.pedrasPraca[0].x, c.meia().y, D.pedrasPraca[0].z) + d * s + lado * daPista(via, c.pista, s); c.vel = d * c.v;
 }
 void Partida::porCarros()
@@ -40,8 +40,8 @@ void Partida::amassar(Carro& c, const V& onde, double f)
 {
 	V l = voltaV(c.q, onde - c.pos); const V m = c.meia(); l.x = std::fmax(-m.x, std::fmin(m.x, l.x)); l.y = std::fmax(-m.y, std::fmin(m.y, l.y)); l.z = std::fmax(-m.z, std::fmin(m.z, l.z));
 	Carro::Mossa* a = &c.mossa[0]; for (Carro::Mossa& q : c.mossa) { if (q.f > 0 && (q.p - l).tam() < 0.8) { a = &q; break; } if (q.f < a->f) a = &q; } if (a->f <= 0 || (a->p - l).tam() > 0.8) *a = { l, std::fmax(a->f * 0.5, 0.0) }; a->f = std::fmin(1.0, a->f + f); const double era = c.vidro; c.vidro = std::fmin(1.0, c.vidro + f * 0.45); if (era < 0.95 && c.vidro > 0.3) saida.efeito(Fx::Faiscas, c.pos + V(0, m.y * 0.6, 0), {}, "#dfeaf0", 1, 6 + 16 * f); // os cacos de vidro
-	if (a->f < 0.5) return; const double x = l.x / m.x; const bool bus = c.tipo == 3, esq = l.z < 0; unsigned p = 0;
-	if (std::fabs(x) > 0.93 && l.y < 0.1 * m.y) p = x > 0 ? Carro::FRENTE : Carro::TRASEIRA; else if (l.y < -0.45 * m.y && std::fabs(std::fabs(x) - 0.61) < 0.16) p = Carro::RODA << ((x > 0 ? 0u : 2u) + (esq ? 1u : 0u)); else if (!bus) p = x > 0.5 ? Carro::CAPO : x < -0.72 ? Carro::TAMPA : x > -0.12 && x < 0.42 ? Carro::PORTA << (esq ? 1u : 0u) : x > -0.55 && x <= -0.12 ? Carro::PORTA << (2u + (esq ? 1u : 0u)) : 0u;
+	if (a->f < 0.5) return; const double x = l.x / m.x; const bool bus = c.tipo == 3, reta = c.tipo == 5, esq = l.z < 0; unsigned p = 0; // reta: a frente da Kombi não tem capô
+	if (std::fabs(x) > 0.93 && l.y < 0.1 * m.y) p = x > 0 ? Carro::FRENTE : Carro::TRASEIRA; else if (l.y < -0.45 * m.y && std::fabs(std::fabs(x) - 0.61) < 0.16) p = Carro::RODA << ((x > 0 ? 0u : 2u) + (esq ? 1u : 0u)); else if (!bus) p = x > (reta ? 0.72 : 0.5) ? (reta ? 0u : Carro::CAPO) : x < -0.72 ? (reta ? 0u : Carro::TAMPA) : x > -0.12 && x < 0.42 ? Carro::PORTA << (esq ? 1u : 0u) : x > -0.55 && x <= -0.12 ? Carro::PORTA << (2u + (esq ? 1u : 0u)) : 0u;
 	if (p && !(c.falta & p)) { c.falta |= p; a->f *= 0.8; saida.efeito(Fx::Faiscas, onde, {}, "#ffb45a", 1, 12); }
 }
 void Partida::jogarCarro(Carro& c, const V& empurra, const V& onde, Lutador* de, double estrago)
@@ -57,8 +57,13 @@ void Partida::soprarCarros(const V& onde, double raio, double forca, Lutador* de
 }
 void Partida::explodirCarro(Carro& c)
 {
-	c.queimado = 1; c.dano = 9; c.vidro = 1; c.falta |= Carro::CAPO | Carro::TAMPA | Carro::FRENTE | (Carro::PORTA << static_cast<int>(ale() * 3.99)) | (Carro::RODA << static_cast<int>(ale() * 3.99)); if (c.tipo == 3) c.falta &= ~(Carro::CAPO | Carro::TAMPA | Carro::PORTA * 15u); amassar(c, c.pos + V(0, c.meia().y, 0), 0.4); c.vel.y += 6 * Carro::TIPOS[c.tipo].leve; c.gira += V(ale() - 0.5, 0, ale() - 0.5) * 5; c.dorme = false; c.tFumo = 0;
-	const V p = c.pos; saida.efeito(Fx::Explosao, p, {}, "#ff7a1a", c.tipo == 3 ? 2.4 : 1.5, 0); saida.efeito(Fx::Onda, p, {}, "#ffc23d", 4, 0.35); saida.efeito(Fx::Marca, V(p.x, 0, p.z), {}, "#1a1410", 3, 0); saida.tocar("explosao"); saida.tocar("fogao"); tremor = std::fmax(tremor, 0.6);
+	c.queimado = 1; c.dano = 9; c.vidro = 1; c.falta |= Carro::CAPO | Carro::TAMPA | Carro::FRENTE | (Carro::PORTA << static_cast<int>(ale() * 3.99)) | (Carro::RODA << static_cast<int>(ale() * 3.99)); if (c.tipo == 3) c.falta &= ~(Carro::CAPO | Carro::TAMPA | Carro::PORTA * 15u); if (c.tipo == 5) c.falta &= ~(Carro::CAPO | Carro::TAMPA); amassar(c, c.pos + V(0, c.meia().y, 0), 0.4); c.vel.y += 8 * Carro::TIPOS[c.tipo].leve; c.gira += V(ale() - 0.5, 0, ale() - 0.5) * 5; c.dorme = false; c.tFumo = c.tChama = c.tSolto = 0;
+	const V p = c.pos; saida.efeito(Fx::ExplodeCarro, p, {}, "#ff7a1a", c.tipo == 3 ? 1.6 : 1, 0); saida.efeito(Fx::Marca, V(p.x, 0, p.z), {}, "#1a1410", 3, 0); saida.tocar("explosao"); saida.tocar("fogao"); tremor = std::fmax(tremor, 0.75);
+	if (const double d = D.muro.em(p.x, p.z); d < 5) { const V n = D.muro.sai(p.x, p.z); const V m = V(p.x, 1.6, p.z) - n * d; saida.efeito(Fx::Fachada, m, m + n, {}, 2.4 - d * 0.3, 1); } // o prédio ao lado sente
+	for (Carro& o : carros) if (&o != &c && o.queimado <= 0) // e os carros vizinhos são empurrados e podem pegar fogo também: um depois do outro
+	{
+		V d = o.pos - p; const double l = d.tam(), longe = 7.5 + c.meia().x * 0.5; if (l > longe) continue; d.y = 0; d.normaliza(); const double k = 1 - 0.7 * l / longe; jogarCarro(o, d * (15 * k) + V(0, 8 * k, 0), o.pos - d * o.meia().z, c.de, 0.5 + 0.9 * k);
+	}
 	if (fase != Fase::luta || cena) return;
 	for (Lutador* q : l) // quem está colado leva um pouco; nunca nocauteia
 	{
@@ -74,11 +79,12 @@ void Partida::cairCarro(Carro& c, double dt)
 	if (c.queimado <= 0 && c.dano > 2.1 && c.fogo <= 0) c.fogo = c.dano > 3.4 ? 0.02 : 1.2 + ale() * 1.6; // pegou fogo: logo o tanque estoura; destruído de uma vez, na hora
 	if (c.fogo > 0) { if ((c.tFumo -= dt) <= 0) { c.tFumo = 0.18; saida.efeito(Fx::Brasas, motor, {}, "#ff7a1a", 0.6, 5); saida.efeito(Fx::Fumaceira, motor, {}, "#ff6a1a", 0.5, 1.1); } if ((c.fogo -= dt) <= 0) { c.fogo = 0; explodirCarro(c); return; } }
 	if (c.queimado > 0 && (c.tFumo -= dt) <= 0) { c.tFumo = 1.1; saida.efeito(Fx::Fumaceira, c.pos + V(0, 0.5, 0), {}, "#ff5a1a", 0.9, 2.6); if (c.tSolto < 9) saida.efeito(Fx::Brasas, c.pos, {}, "#ff7a1a", 1.2, 8); }
+	if (c.queimado > 0 && c.tSolto < 11 && (c.tChama -= dt) <= 0) { c.tChama = 0.13; saida.efeito(Fx::FogoGolpe, c.pos + giraV(c.q, V((ale() - 0.5) * c.meia().x * 1.3, c.meia().y * 0.4, (ale() - 0.5) * c.meia().z)), {}, "#ff7a1a", 0.55, c.tSolto < 7 ? 3 : 1); } // a carcaça continua ardendo
 	if (c.dorme) { if ((c.parado += dt) > 16) { c.pos.y -= dt * 0.6; if (c.parado > 21) porCarro(c, -LONGE - 20 * ale()); } return; } // depois de um tempo o asfalto engole, e outro entra pela avenida
 	const V m = c.meia(); const double inercia = 1 / ((m.x * m.x + m.y * m.y + m.z * m.z) * 0.45); c.vel.y -= PESO * dt; c.pos.soma(c.vel, dt);
 	const V w = c.gira * (dt / 2); const double* q = c.q; const double n[4] = { q[0] + w.x * q[3] + w.y * q[2] - w.z * q[1], q[1] + w.y * q[3] + w.z * q[0] - w.x * q[2], q[2] + w.z * q[3] + w.x * q[1] - w.y * q[0], q[3] - w.x * q[0] - w.y * q[1] - w.z * q[2] }, l4 = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] + n[3] * n[3]); for (int i = 0; i < 4; i++) c.q[i] = n[i] / l4;
 	double fundo = 0, batida = 0; int toques = 0; V onde;
-	const bool bus = c.tipo == 3; for (int i = 0; i < 12; i++) // o contorno do carro: o fundo, a linha da cintura e o teto, que é mais curto e mais estreito
+	const bool bus = c.tipo == 3 || c.tipo == 5; for (int i = 0; i < 12; i++) // o contorno do carro: o fundo, a linha da cintura e o teto, que é mais curto e mais estreito
 	{
 		const V r = giraV(c.q, V((i & 1 ? 1 : -1) * m.x * (i < 8 ? 1 : bus ? 0.98 : i & 1 ? 0.16 : 0.62), i < 4 ? -m.y : i < 8 ? m.y * 0.2 : m.y, (i & 2 ? 1 : -1) * m.z * (i < 8 ? 1 : bus ? 0.95 : 0.76))); const double y = c.pos.y + r.y; if (y >= 0) continue; toques++; if (-y > fundo) { fundo = -y; onde = c.pos + r; }
 		const V vp = c.vel + c.gira.cruz(r); if (vp.y >= 0) continue; batida = std::fmax(batida, -vp.y); const V rn = r.cruz(V(0, 1, 0)); const double j = -(1 + (vp.y < -3 ? 0.18 : 0)) * vp.y / (1 + rn.tam2() * inercia);
@@ -93,7 +99,7 @@ void Partida::cairCarro(Carro& c, double dt)
 	else if (toques && t - c.tSom > 0.09 && hipo(c.vel.x, c.vel.z) > 5) { c.tSom = t; saida.efeito(Fx::Faiscas, onde, {}, "#ffb45a", 0.7, 7); } // a lataria raspa no asfalto
 	if (const double d = D.muro.em(c.pos.x, c.pos.z); d < m.z + 0.3) // bateu num prédio
 	{
-		const V n = D.muro.sai(c.pos.x, c.pos.z); c.pos.soma(n, std::fmin(0.4, m.z + 0.3 - d)); if (const double contra = -c.vel.ponto(n); contra > 0) { c.vel.soma(n, contra * 1.25); c.gira *= 0.7; if (contra > 6 && t - c.tPedra > 0.3) { c.tPedra = t; const V p = c.pos - n * m.z; c.dano += contra * 0.04; amassar(c, p, contra * 0.045); saida.tocar("explosao"); saida.efeito(Fx::Faiscas, p, {}, "#ffb45a", 1, 14); saida.efeito(Fx::Pedra, p, {}, "#b8b1a0", 0.7, 8); } }
+		const V n = D.muro.sai(c.pos.x, c.pos.z); c.pos.soma(n, std::fmin(0.4, m.z + 0.3 - d)); if (const double contra = -c.vel.ponto(n); contra > 0) { c.vel.soma(n, contra * 1.25); c.gira *= 0.7; if (contra > 6 && t - c.tPedra > 0.3) { c.tPedra = t; const V p = c.pos - n * m.z; c.dano += contra * 0.04; amassar(c, p, contra * 0.045); saida.tocar("explosao"); saida.efeito(Fx::Faiscas, p, {}, "#ffb45a", 1, 14); saida.efeito(Fx::Fachada, p, p + n, {}, std::fmin(2.6, 0.5 + contra * 0.09), c.queimado > 0 ? 0.6 : 0); } }
 	}
 	if (const double vel = c.vel.tam(); vel > 6) for (Carro& o : carros) if (&o != &c && o.descanso <= 0 && (o.pos - c.pos).tam2() < 60 && daCaixa(o, c.pos) < m.z + 0.2) // um carro leva o outro
 	{

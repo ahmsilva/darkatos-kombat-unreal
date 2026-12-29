@@ -14,6 +14,10 @@ namespace DKQualidade
 	bool Leve();
 	/** o mar espelha a cena? Custa desenhá-la duas vezes */
 	bool Espelha();
+	/** cabelo do Dedos/Soberano em shader leve (DefaultLit sem dither temporal) na qualidade baixa ou em placa integrada */
+	bool CabeloLeve();
+	/** até que distância da câmera (em cm) as expressões faciais em morph target ficam ligadas fora de cenas */
+	float AlcanceRosto();
 	/** a janela mudou de tamanho: acerta de que tamanho o jogo desenha */
 	void Conferir();
 }

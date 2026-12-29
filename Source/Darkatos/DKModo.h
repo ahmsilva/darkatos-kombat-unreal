@@ -12,6 +12,7 @@ class ADKLutador;
 class ADKPalco;
 class ADKRuina;
 class ADKPedras;
+class ADKDestrocos;
 class FDKEntrada;
 class FDKTelas;
 class SWidget;
@@ -59,6 +60,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKCena> Cena;
+	UPROPERTY() TObjectPtr<ADKDestrocos> Destrocos; // rombos nos prédios, crateras e entulho da Praça Sete
 	UPROPERTY() TObjectPtr<ADKPedras> Pedras; // as que levaram golpe e os pedaços
 	UPROPERTY() TObjectPtr<ADKArvores> Arvores; // árvores AAA com corte na espada, quebra em poderes e folhas ao vento
 	UPROPERTY() TObjectPtr<ADKRuina> Ruina; // o chão que os especiais abrem

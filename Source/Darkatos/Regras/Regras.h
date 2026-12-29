@@ -222,7 +222,9 @@ enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura
 	/* quem não usa ki mexe com o ar */
 	Suga,        // o ar em volta é puxado para dentro; tamanho = de que distância
 	Quadro,      // a tela vira tinta preta e branca por um instante, saindo de `onde`: só para os momentos de grande força; tamanho = 1 nos que decidem a luta, 0 nos golpes
-	Barreira     // quebra da barreira do som: disco de vapor atravessado no caminho; `ate` = um ponto adiante, tamanho = raio
+	Barreira,    // quebra da barreira do som: disco de vapor atravessado no caminho; `ate` = um ponto adiante, tamanho = raio
+	Fachada,     // um prédio da Praça Sete levou pancada: abre um rombo e chovem pedaços; `onde` = na parede, `ate` = um ponto para fora dela, tamanho = raio do rombo, outro = quanto ficou em brasa, de 0 a 1
+	ExplodeCarro // o tanque de um carro estoura; tamanho = 1 num carro, 1,6 no ônibus
 };
 struct Saida
 {
@@ -483,9 +485,9 @@ class Cena; // Cena.h
 /** um carro da Praça Sete (Carros.cpp). Andando, segue a avenida; solto, é um corpo que voa, bate e capota. q: o giro (x, y, z, w); via: 0 e 1 vão, 2 e 3 voltam; s: metros andados, contados do Pirulito */
 struct Carro
 {
-	struct Tipo { V meia; double leve; }; static const Tipo TIPOS[4]; // meia: metade do comprimento, da altura e da largura; leve: quanto o golpe empurra
+	struct Tipo { V meia; double leve; }; static const Tipo TIPOS[6]; // 0 Punto, 1 Logan, 2 Duster, 3 ônibus, 4 Uno, 5 Kombi. meia: metade do comprimento, da altura e da largura; leve: quanto o golpe empurra
 	const V& meia() const { return TIPOS[tipo].meia; }
-	int tipo = 0, cor = 0, via = 0, pista = 0; V pos, vel, gira; double q[4] = { 0, 0, 0, 1 }, s = 0, v = 0, dano = 0, queimado = 0, parado = 0, presa = 0, descanso = 0, tSolto = 0, tFumo = 0, tSom = -9, tPedra = -9, tDe = -9, vidro = 0, fogo = 0, roda = 0; bool solto = false, dorme = false, freia = false; class Lutador* de = nullptr; // de: quem o jogou. vidro: 0 inteiro, 1 sem nenhum; fogo: segundos até o tanque estourar; roda: o quanto as rodas já giraram
+	int tipo = 0, cor = 0, via = 0, pista = 0; V pos, vel, gira; double q[4] = { 0, 0, 0, 1 }, s = 0, v = 0, dano = 0, queimado = 0, parado = 0, presa = 0, descanso = 0, tSolto = 0, tFumo = 0, tSom = -9, tPedra = -9, tDe = -9, vidro = 0, fogo = 0, roda = 0, tChama = 0; bool solto = false, dorme = false, freia = false; class Lutador* de = nullptr; // de: quem o jogou. vidro: 0 inteiro, 1 sem nenhum; fogo: segundos até o tanque estourar; roda: o quanto as rodas já giraram
 	struct Mossa { V p; double f = 0; } mossa[4]; // onde a lataria afundou, contado do meio do carro, e quanto, de 0 a 1
 	enum Peca : unsigned { CAPO = 1, TAMPA = 2, PORTA = 4 /* as quatro: 4, 8, 16, 32 */, FRENTE = 64, TRASEIRA = 128, RODA = 256 /* as quatro: 256 a 2048 */ }; unsigned falta = 0; // o que já se soltou
 };

@@ -3,6 +3,29 @@
 float liga = saturate(Poder), frente = step(6.0, Antes.y), fino = max(Fundo * 0.0008, 0.004); // de longe os traços engrossam, para não piscar
 float pulsa = 1 + 0.12 * sin(T * 9) + 0.06 * sin(T * 23), clarao = 2.2 * saturate(Poder - 1);
 float3 cor = Pele, luz = 0; Aspereza = Orm.g;
+#ifdef ROSTO_NOVO
+// no rosto novo, o globo do olho (olho_boris.hlsl) e as pálpebras/cílios (boris/13_rosto.py) são peças 3D; aqui ficam só o brilho que vaza para a pele em volta e as lágrimas de sangue
+for (int o = 0; o < 2; o++) // 0: direito; 1: esquerdo
+{
+	bool roxo = o == 1; float2 p = Antes.xz - (roxo ? float2(2.65, 165.36) : float2(-3.58, 165.36)); p.y -= (roxo ? 0.05 : -0.05) * p.x;
+	float meia = 1.50, fecha = saturate(roxo ? FechaE : FechaD), vao = 1 - pow(saturate(abs(p.x) / meia), 2.0), cima = 0.49 * vao, baixo = -0.34 * vao;
+	float borda = min(cima - p.y, p.y - baixo), cabe = step(abs(p.x), meia) * frente;
+	// a pele em volta pega a luz do olho aceso (some quando a pálpebra 3D fecha)
+	float volta = exp(-max(0, -borda) * 3.0 - max(0, abs(p.x) - 1.35) * 2.8) * frente * K.sv(0.0, 0.5, liga) * (1 - fecha);
+	luz += Pele * (roxo ? float3(0.55, 0.22, 1.1) : float3(0.9, 0.06, 0.05)) * volta * (roxo ? 0.65 : 0.45) * (1 + 0.35 * clarao) * pulsa;
+	// o sangue nasce na pálpebra de baixo e escorre: dois fios no olho vermelho, um mais fino no roxo
+	for (int j = 0; j < (roxo ? 1 : 2); j++)
+	{
+		float x0 = roxo ? -0.25 : j ? -0.70 : 0.12, anda = saturate((Sangue - (roxo ? 0.35 : j ? 0.25 : 0)) / 0.65), L = (roxo ? 2.6 : j ? 1.9 : 4.4) * anda, d = -0.34 * (1 - x0 * x0 / (meia * meia)) - p.y;
+		float x = p.x - x0 - (0.09 * sin(d * 1.7 + j * 2 + o) + 0.035 * sin(d * 5.3)) * saturate(d), ponta = (d - L + 0.10) / 0.13, gota = exp(-ponta * ponta);
+		float larga = (roxo ? 0.055 : j ? 0.05 : 0.085) * (1 + 0.25 * sin(d * 3.7 + j)) * (1 - 0.35 * saturate(d / 4.4)) + 0.045 * gota + 0.10 * exp(-max(d, 0) * 6);
+		float fiozinho = (1 - smoothstep(larga - 0.02, larga + 0.012, abs(x))) * step(-0.05, d) * (1 - smoothstep(L - 0.03, L + 0.03, d + 5 * x * x)) * step(0.02, anda) * frente;
+		cor = lerp(cor, float3(0.150, 0.003, 0.004) * (0.35 + 0.85 * saturate(1 - abs(x) / larga)), fiozinho * 0.96); luz *= 1 - fiozinho; Aspereza = lerp(Aspereza, 0.12, fiozinho);
+	}
+	float rente = (1 - smoothstep(0.02, 0.08, abs(p.y - baixo))) * cabe * saturate(Sangue * 4) * K.sv(0.0, 0.25, vao) * (roxo ? 0.55 : 0.9); // e se junta na beirada da pálpebra
+	cor = lerp(cor, float3(0.120, 0.003, 0.004), rente); Aspereza = lerp(Aspereza, 0.15, rente);
+}
+#else
 for (int o = 0; o < 2; o++) // 0: direito; 1: esquerdo
 {
 	bool roxo = o == 1; float2 p = Antes.xz - (roxo ? float2(2.70, 165.30) : float2(-3.86, 165.35)); p.y -= (roxo ? 0.07 : -0.07) * p.x; // o canto de fora é um pouco mais alto
@@ -61,6 +84,7 @@ for (int o = 0; o < 2; o++) // 0: direito; 1: esquerdo
 	float rente = (1 - smoothstep(0.02, 0.07, abs(p.y - baixo))) * cabe * saturate(Sangue * 4) * K.sv(0.0, 0.25, vao) * (roxo ? 0.55 : 0.9); // e se junta na beirada
 	cor = lerp(cor, float3(0.120, 0.003, 0.004), rente); Aspereza = lerp(Aspereza, 0.15, rente);
 }
+#endif
 cor = DanoCorpo.Aplicar(cor, Antes, Dano, Queimado, Corte, 0.0, Aspereza);
 cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, Aspereza, luz);
 Brilho = luz;

@@ -41,8 +41,8 @@ def parte(corta): # corta(a,b) -> (quais arestas partem, onde); a mesma aresta d
     I=np.concatenate([I[~toca],np.array(novos,int).reshape(-1,3)]); return s.sum()
 def fina(a,b):
     c=(a+b)/2; L=np.linalg.norm(a-b,axis=1); lim=np.full(len(c),9.); f=c[:,1]<-.045
-    for o,ir in zip(OLHO,IRIS): r=np.hypot((c[:,0]-ir[0])/.026,(c[:,2]-1.649)/.017); lim=np.where(f&(r<1),np.minimum(lim,.0010+.0013*r),lim)
-    r=np.hypot(c[:,0]/.040,(c[:,2]-1.577)/.020); lim=np.where(f&(r<1),np.minimum(lim,.0010+.0014*r),lim); r=np.hypot(c[:,0]/.062,(c[:,2]-1.61)/.085); lim=np.where(f&(r<1),np.minimum(lim,.0042),lim); return L>lim,np.full(len(c),.5)
+    for o,ir in zip(OLHO,IRIS): r=np.hypot((c[:,0]-ir[0])/.025,(c[:,2]-1.649)/.016); lim=np.where(f&(r<1),np.minimum(lim,.0013+.0017*r),lim)
+    r=np.hypot(c[:,0]/.038,(c[:,2]-1.577)/.019); lim=np.where(f&(r<1),np.minimum(lim,.0013+.0018*r),lim); r=np.hypot(c[:,0]/.060,(c[:,2]-1.61)/.082); lim=np.where(f&(r<1),np.minimum(lim,.0054),lim); return L>lim,np.full(len(c),.5)
 for _ in range(4): print('LOG arestas partidas',parte(fina))
 frente=lambda p:p[:,1]<-.062
 def zero(campo,onde):
@@ -113,49 +113,49 @@ def beira(sel): # os pontos de uma borda, um por x, em ordem
 usa=np.zeros(len(ONDE),bool); usa[np.unique(I)]=True
 # pálpebras com espessura, cílios e globo
 for e,o in enumerate(OLHO):
-    xs=np.linspace(o[0]+.0002,o[1]-.0002,49)
+    xs=np.linspace(o[0]+.0002,o[1]-.0002,33)
     for borda,sinal in((alto,1),(baixo,-1)):
         b_=beira(usa&(abs(ONDE[:,2]-borda(ONDE[:,0],o))<2e-4)&(ONDE[:,0]>o[0])&(ONDE[:,0]<o[1])&(ONDE[:,1]<-.055)); z=borda(xs,o); yb=np.interp(xs,ONDE[b_,0],ONDE[b_,1]); yg=globo(xs,z,e)
-        L=[np.stack([xs,yb*(1-k)+(yg+.0012)*k-.00025*np.sin(np.pi*k),z+sinal*(-.0001+.0009*k*k)],1) for k in(0,.25,.5,.75,1)]; pos=np.concatenate(L); cp=perto(np.stack([xs,z+sinal*.0016],1),pele0); n0=junta(pos,grade(5,49,sinal<0),np.tile(cp,5),np.tile(plano(xs,z+sinal*.0004),(5,1)),0)
-        borda0=np.tile(L[0],(5,1)); EXTRA.append((n0,move(borda0,np.ones(len(pos)),palp=np.full(len(pos),float(sinal)))))
-        # cílios
-        nc=105 if sinal>0 else 60; x=np.sort(rng.uniform(o[0]+.0012,o[1]-.0014,nc)); r0=np.stack([x,np.interp(x,xs,yb)+.0003,borda(x,o)],1); fora=(x-(o[0]+o[1])/2)/(o[1]-o[0])*2; comp=(.0062 if sinal>0 else .0036)*rng.uniform(.7,1.1,nc)*(.65+.35*np.sqrt(np.clip(1-fora**2,0,1))+.12*fora*np.sign(o[0]))
-        rumo=un(np.stack([fora*.55+rng.normal(0,.12,nc),-np.ones(nc),sinal*np.full(nc,.10 if sinal>0 else .35)],1)); sobe=np.array([0,0,1.])*sinal; k=np.array([0,.35,.7,1.]); eixo=r0[:,None]+rumo[:,None]*(comp[:,None]*k)[...,None]+sobe*((comp[:,None]*.55*k**2.2)[...,None]); lg=np.array([1,.8,.5,.06])*.00011
-        lat=un(np.cross(rumo,sobe)); v=np.concatenate([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],1).reshape(-1,3); f=np.concatenate([np.array([[a,a+1,a+5],[a,a+5,a+4]]) for a in range(3)]); tri=(f[None]+np.arange(nc)[:,None,None]*8).reshape(-1,3)
-        m=move(np.repeat(r0,8,0),np.ones(nc*8),palp=np.full(nc*8,float(sinal))); des={kk:m[kk].copy() for kk in EXPR}
-        rel=v-np.repeat(r0,8,0)
+        L=[np.stack([xs,yb*(1-k)+(yg+.0012)*k-.00025*np.sin(np.pi*k),z+sinal*(-.0001+.0009*k*k)],1) for k in(0,.33,.67,1)]; pos=np.concatenate(L); cp=perto(np.stack([xs,z+sinal*.0016],1),pele0); n0=junta(pos,grade(4,33,sinal<0),np.tile(cp,4),np.tile(plano(xs,z+sinal*.0004),(4,1)),0)
+        borda0=np.tile(L[0],(4,1)); EXTRA.append((n0,move(borda0,np.ones(len(pos)),palp=np.full(len(pos),float(sinal)))))
+        # cílios (2 segmentos por fio: mesma curva em close-up, menos vértices sob morph)
+        nc=72 if sinal>0 else 40; x=np.sort(rng.uniform(o[0]+.0012,o[1]-.0014,nc)); r0=np.stack([x,np.interp(x,xs,yb)+.0003,borda(x,o)],1); fora=(x-(o[0]+o[1])/2)/(o[1]-o[0])*2; comp=(.0062 if sinal>0 else .0036)*rng.uniform(.7,1.1,nc)*(.65+.35*np.sqrt(np.clip(1-fora**2,0,1))+.12*fora*np.sign(o[0]))
+        rumo=un(np.stack([fora*.55+rng.normal(0,.12,nc),-np.ones(nc),sinal*np.full(nc,.10 if sinal>0 else .35)],1)); sobe=np.array([0,0,1.])*sinal; k=np.array([0.,.5,1.]); eixo=r0[:,None]+rumo[:,None]*(comp[:,None]*k)[...,None]+sobe*((comp[:,None]*.55*k**2.2)[...,None]); lg=np.array([1.,.7,.08])*.00014
+        lat=un(np.cross(rumo,sobe)); v=np.concatenate([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],1).reshape(-1,3); f=np.concatenate([np.array([[a,a+1,a+4],[a,a+4,a+3]]) for a in range(2)]); tri=(f[None]+np.arange(nc)[:,None,None]*6).reshape(-1,3)
+        m=move(np.repeat(r0,6,0),np.ones(nc*6),palp=np.full(nc*6,float(sinal))); des={kk:m[kk].copy() for kk in EXPR}
+        rel=v-np.repeat(r0,6,0)
         for nome,ang in(('Pisca',52 if sinal>0 else 4),('Aperta',12 if sinal>0 else -6)): a=np.radians(ang); des[nome]+=np.stack([rel[:,0]*0,rel[:,1]*np.cos(a)-rel[:,2]*np.sin(a)-rel[:,1],rel[:,1]*np.sin(a)+rel[:,2]*np.cos(a)-rel[:,2]],1)
-        poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(nc),8),np.tile(k,2*nc)],1),des,np.zeros((nc*8,2)),np.repeat(un(np.array([[0,-1,.35]])),nc*8,0))
-    gx,gz=np.meshgrid(np.linspace(o[0]-.004,o[1]+.004,41),np.linspace(o[2]-o[4]-.005,o[2]+o[3]+.004,25)); x,z=gx.ravel(),gz.ravel(); y=globo(x,z,e); nn=un(np.stack([GLOBO[e][1]+52*(x-IRIS[e][0]),-np.ones(len(x)),68*(z-IRIS[e][1])],1)); xx=np.clip(x,o[0],o[1])
-    poe('M_Olho',np.stack([x,y,z],1),grade(25,41),np.stack([(x-IRIS[e][0])/.0058,(z-IRIS[e][1])/.0058],1),nada(len(x)),np.stack([(alto(xx,o)-z)*100,(z-baixo(xx,o))*100],1),nn)
+        poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(nc),6),np.tile(k,2*nc)],1),des,np.zeros((nc*6,2)),np.repeat(un(np.array([[0,-1,.35]])),nc*6,0))
+    gx,gz=np.meshgrid(np.linspace(o[0]-.004,o[1]+.004,19),np.linspace(o[2]-o[4]-.005,o[2]+o[3]+.004,13)); x,z=gx.ravel(),gz.ravel(); y=globo(x,z,e); nn=un(np.stack([GLOBO[e][1]+52*(x-IRIS[e][0]),-np.ones(len(x)),68*(z-IRIS[e][1])],1)); xx=np.clip(x,o[0],o[1])
+    poe('M_Olho',np.stack([x,y,z],1),grade(13,19),np.stack([(x-IRIS[e][0])/.0058,(z-IRIS[e][1])/.0058],1),nada(len(x)),np.stack([(alto(xx,o)-z)*100,(z-baixo(xx,o))*100],1),nn)
 # o lábio dobra para dentro e a boca tem fundo
-xs=np.linspace(-LARGO-.0002,LARGO+.0002,57); fim={}
+xs=np.linspace(-LARGO-.0002,LARGO+.0002,37); fim={}
 for lado in(1,-1):
     b_=beira(usa&(abs(ONDE[:,2]-vinco(ONDE[:,0]))<1.6e-4)&(abs(ONDE[:,0])<LARGO)&(LADO[:len(ONDE)]==lado)&(ONDE[:,1]<-.06)); yb=np.interp(xs,ONDE[b_,0],ONDE[b_,1]); z=vinco(xs); cheio=np.sqrt(np.clip(1-(xs/LARGO)**2,0,1))
-    L=[np.stack([xs*(1-.02*k),yb+dy*(.35+.65*cheio),z+lado*dz*cheio],1) for k,(dy,dz) in enumerate(((0,0),(.0012,.0001),(.0030,.0009),(.0048,.0026),(.0058,.0060),(.0062,.0095)))]; pos=np.concatenate(L); cp=perto(np.stack([xs*.93,z+lado*.0032*cheio],1),pele0[LADO[pele0]==lado]); n0=junta(pos,grade(6,57,lado<0),np.tile(cp,6),np.concatenate([plano(xs*.985,z+lado*(.0013+.0018*k/5)*cheio) for k in range(6)]),lado)
-    EXTRA.append((n0,move(np.tile(L[0],(6,1)),np.full(len(pos),lado)))); fim[lado]=(L[-1],np.tile(L[0],(1,1)))
-    forro=pos+np.array([0,.0004,lado*.0003]); poe('M_Boca',forro,grade(6,57,lado<0),np.stack([np.zeros(len(forro)),np.full(len(forro),.12)],1),move(np.tile(L[0],(6,1)),np.full(len(pos),lado))) # a pele só se desenha de um lado: sem este forro via-se o cenário pelo canto da boca
+    L=[np.stack([xs*(1-.02*k),yb+dy*(.35+.65*cheio),z+lado*dz*cheio],1) for k,(dy,dz) in enumerate(((0,0),(.0020,.0005),(.0046,.0024),(.0062,.0095)))]; pos=np.concatenate(L); cp=perto(np.stack([xs*.93,z+lado*.0032*cheio],1),pele0[LADO[pele0]==lado]); n0=junta(pos,grade(4,37,lado<0),np.tile(cp,4),np.concatenate([plano(xs*.985,z+lado*(.0013+.0018*k/3)*cheio) for k in range(4)]),lado)
+    EXTRA.append((n0,move(np.tile(L[0],(4,1)),np.full(len(pos),lado)))); fim[lado]=(L[-1],np.tile(L[0],(1,1)))
+    forro=pos+np.array([0,.0004,lado*.0003]); poe('M_Boca',forro,grade(4,37,lado<0),np.stack([np.zeros(len(forro)),np.full(len(forro),.12)],1),move(np.tile(L[0],(4,1)),np.full(len(pos),lado))) # a pele só se desenha de um lado: sem este forro via-se o cenário pelo canto da boca
 fundo=[]; jj=[]
-for lado,ks in((1,(0,1,2,3)),(-1,(3,2,1,0))):
+for lado,ks in((1,(0,1,2)),(-1,(2,1,0))):
     a=fim[lado][0]
-    for k in ks: s=(0,.25,.7,1)[k]; fundo.append(np.stack([a[:,0]*(1+.10*np.sin(np.pi*s)),a[:,1]*(1-s)+(-.050)*s,a[:,2]*(1-s)+(1.5745+(.0025+lado*.004)*cheio)*s+lado*.007*cheio*np.sin(np.pi*s)],1)); jj.append(.42+.58*cheio if lado<0 else .42*(1-cheio))
+    for k in ks: s=(0,.45,1)[k]; fundo.append(np.stack([a[:,0]*(1+.10*np.sin(np.pi*s)),a[:,1]*(1-s)+(-.050)*s,a[:,2]*(1-s)+(1.5745+(.0025+lado*.004)*cheio)*s+lado*.007*cheio*np.sin(np.pi*s)],1)); jj.append(.42+.58*cheio if lado<0 else .42*(1-cheio))
 pos=np.concatenate(fundo); m=move(pos,np.ones(len(pos)),J_=np.concatenate(jj)); 
-for lado,k in((1,0),(-1,7)): mm=move(fim[lado][1],np.full(57,lado)); [m[q].__setitem__(slice(k*57,k*57+57),mm[q]) for q in EXPR]
-poe('M_Boca',pos,grade(8,57,True),np.stack([np.zeros(len(pos)),np.clip((pos[:,1]+.100)/.05,0,1)],1),m)
+for lado,k in((1,0),(-1,5)): mm=move(fim[lado][1],np.full(37,lado)); [m[q].__setitem__(slice(k*37,k*37+37),mm[q]) for q in EXPR]
+poe('M_Boca',pos,grade(6,37,True),np.stack([np.zeros(len(pos)),np.clip((pos[:,1]+.100)/.05,0,1)],1),m)
 arcada=lambda x,y0:np.stack([x,y0+36*x**2],1); LARG=[.0086,.0068,.0076,.0070,.0068,.0098]
 def dentes(cima):
     lado,y0=(1,-.0985) if cima else(-1,-.0968); zb=1.5757 if cima else 1.5752; t=np.linspace(0,.031,900); c=arcada(t,y0); S=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))]; f=1 if cima else .78; jw=0. if cima else 1.
     for sg in(1,-1):
         s0=0
         for k,l in enumerate(LARG):
-            l*=f; alt=(.0098,.0086,.0102,.0080,.0074,.0066)[k]*(1 if cima else .85); u,v=np.meshgrid(np.linspace(-1,1,9),np.linspace(0,1,8)); u,v=u.ravel(),v.ravel(); estreito=(.985-.10*v) if k!=2 else(.985-.10*v-.16*(1-v)**4); s=s0+l/2+u*l/2*estreito; x=np.interp(s,S,t); q=arcada(x,y0); tg=un(np.stack([np.ones(len(x)),72*x],1)); nx=np.stack([tg[:,1],-tg[:,0]],1)
+            l*=f; alt=(.0098,.0086,.0102,.0080,.0074,.0066)[k]*(1 if cima else .85); u,v=np.meshgrid(np.linspace(-1,1,5),np.linspace(0,1,4)); u,v=u.ravel(),v.ravel(); estreito=(.985-.10*v) if k!=2 else(.985-.10*v-.16*(1-v)**4); s=s0+l/2+u*l/2*estreito; x=np.interp(s,S,t); q=arcada(x,y0); tg=un(np.stack([np.ones(len(x)),72*x],1)); nx=np.stack([tg[:,1],-tg[:,0]],1)
             bojo=.0012*(1-abs(u)**3.2)*(1-.75*(1-v)**6)-.0018*(1-v)**9-.0006*abs(u)**8; q=q+nx*(bojo+rng.normal(0,.00005))[:,None]; pta=(.0007*abs(u)**4+(.0006 if k==1 else -.0007*(1-abs(u)) if k==2 else 0))*(1-v)**2; pos=np.stack([q[:,0]*sg,q[:,1],zb+lado*(pta+alt*v)],1); s0+=l
-            poe('M_Boca',pos,grade(8,9,(sg>0)==cima),np.stack([np.ones(72),np.clip((pos[:,1]+.099)/.05,0,1)],1),move(pos,np.ones(72),J_=np.full(72,jw)),np.stack([v,np.full(72,rng.random())],1))
-    x=np.linspace(-.029,.029,61); v=np.linspace(0,1,7); X,V=np.meshgrid(x,v); X,V=X.ravel(),V.ravel(); q=arcada(X,y0); q[:,1]-=.0010*np.sin(np.pi*np.clip(V*1.1+.12,0,1)); den=abs(np.sin(np.cumsum(np.ones(61))*.62)); alt=.0078 if cima else .0064; pos=np.stack([q[:,0],q[:,1],zb+lado*(alt+.0010*np.tile(den,7)*(1-V)+.010*V)],1)
-    poe('M_Boca',pos,grade(7,61,not cima),np.stack([np.full(len(X),2.),np.clip((pos[:,1]+.099)/.05,0,1)],1),move(pos,np.ones(len(X)),J_=np.full(len(X),jw)))
+            poe('M_Boca',pos,grade(4,5,(sg>0)==cima),np.stack([np.ones(20),np.clip((pos[:,1]+.099)/.05,0,1)],1),move(pos,np.ones(20),J_=np.full(20,jw)),np.stack([v,np.full(20,rng.random())],1))
+    x=np.linspace(-.029,.029,31); v=np.linspace(0,1,4); X,V=np.meshgrid(x,v); X,V=X.ravel(),V.ravel(); q=arcada(X,y0); q[:,1]-=.0010*np.sin(np.pi*np.clip(V*1.1+.12,0,1)); den=abs(np.sin(np.cumsum(np.ones(31))*.62)); alt=.0078 if cima else .0064; pos=np.stack([q[:,0],q[:,1],zb+lado*(alt+.0010*np.tile(den,4)*(1-V)+.010*V)],1)
+    poe('M_Boca',pos,grade(4,31,not cima),np.stack([np.full(len(X),2.),np.clip((pos[:,1]+.099)/.05,0,1)],1),move(pos,np.ones(len(X)),J_=np.full(len(X),jw)))
 dentes(True); dentes(False)
-a,h=np.meshgrid(np.linspace(0,2*np.pi,29),np.linspace(0,np.pi/2,10)); a,h=a.ravel(),h.ravel(); pos=np.stack([.0165*np.cos(a)*np.sin(h),-.071+.0225*np.sin(a)*np.sin(h),1.5650+.0065*np.cos(h)-.0016*np.exp(-(np.cos(a)*np.sin(h)/.16)**2)*np.cos(h)],1)
-poe('M_Boca',pos,grade(10,29),np.stack([np.full(len(a),3.),np.clip((pos[:,1]+.099)/.05,0,1)],1),move(pos,np.ones(len(a)),J_=np.ones(len(a))))
+a,h=np.meshgrid(np.linspace(0,2*np.pi,17),np.linspace(0,np.pi/2,6)); a,h=a.ravel(),h.ravel(); pos=np.stack([.0165*np.cos(a)*np.sin(h),-.071+.0225*np.sin(a)*np.sin(h),1.5650+.0065*np.cos(h)-.0016*np.exp(-(np.cos(a)*np.sin(h)/.16)**2)*np.cos(h)],1)
+poe('M_Boca',pos,grade(6,17),np.stack([np.full(len(a),3.),np.clip((pos[:,1]+.099)/.05,0,1)],1),move(pos,np.ones(len(a)),J_=np.ones(len(a))))
 # ---- bigode e sobrancelha: os fios nascem onde a foto do modelo é escura
 import zlib
 def png(q):
@@ -193,21 +193,23 @@ R=F.shape[0]; luz=lambda uv:(lambda q:(F[np.clip(q[:,1],0,R-1),np.clip(q[:,0],0,
 P=D['POSITION'][:base]; T0=I[(I<base).all(1)]; c=P[T0].mean(1); fn=np.cross(P[T0[:,1]]-P[T0[:,0]],P[T0[:,2]]-P[T0[:,0]]); area=np.linalg.norm(fn,axis=1)/2; fn=un(fn)
 def fios(onde,densidade,escuro,comp,rumo,tipo,grosso,ergue):
     z=onde(c)&(c[:,1]<-.05)&(fn[:,1]<-.12); t=np.where(z)[0]; n=int(area[t].sum()*1e6*densidade); q=rng.choice(t,n,p=area[t]/area[t].sum()); u=rng.random((n,2)); u=np.where((u.sum(1)>1)[:,None],1-u,u); bw=np.c_[1-u.sum(1),u]; p=np.einsum('ni,nij->nj',bw,P[T0[q]]); uv=np.einsum('ni,nij->nj',bw,D['TEXCOORD_0'][T0[q]]); ok=onde(p)&(rng.random(n)<1-ss(escuro*.82,escuro*1.12,luz(uv))); p,no_=p[ok],fn[q[ok]]; n=len(p)
-    r=rumo(p)+rng.normal(0,.16,(n,3)); r=un(r-no_*(r*no_).sum(1)[:,None]); L=comp(p)*rng.uniform(.65,1.12,n); k=np.array([0,.3,.65,1.]); cai=np.array([0,0,-1.])*(tipo>0)
-    eixo=p[:,None]+r[:,None]*(L[:,None]*k)[...,None]+no_[:,None]*((L[:,None]*ergue*np.sin(k*2.2))[...,None]+.00015)+cai*((L[:,None]*.16*k**2)[...,None]); lat=un(np.cross(r,no_)); lg=np.array([1,.95,.65,.05])*grosso
-    v=np.stack([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],2).reshape(-1,3); f=np.array([[0,1,3],[0,3,2],[2,3,5],[2,5,4],[4,5,7],[4,7,6]]); tri=(f[None]+np.arange(n)[:,None,None]*8).reshape(-1,3); raiz=np.repeat(p,8,0)
-    poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(n),8),np.tile(np.repeat(k,2),n)],1),move(raiz,np.where(raiz[:,2]>=vinco(raiz[:,0]),1,-1)),np.stack([np.full(n*8,float(tipo)),np.zeros(n*8)],1),un(np.repeat(no_,8,0)+np.tile(np.array([-.45,.45]*4),n)[:,None]*np.repeat(lat,8,0))); print('LOG fios',n)
+    r=rumo(p)+rng.normal(0,.16,(n,3)); r=un(r-no_*(r*no_).sum(1)[:,None]); L=comp(p)*rng.uniform(.65,1.12,n); k=np.array([0.,.5,1.]); cai=np.array([0,0,-1.])*(tipo>0)
+    eixo=p[:,None]+r[:,None]*(L[:,None]*k)[...,None]+no_[:,None]*((L[:,None]*ergue*np.sin(k*2.2))[...,None]+.00015)+cai*((L[:,None]*.16*k**2)[...,None]); lat=un(np.cross(r,no_)); lg=np.array([1.,.80,.06])*grosso
+    v=np.stack([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],2).reshape(-1,3); f=np.array([[0,1,3],[0,3,2],[2,3,5],[2,5,4]]); tri=(f[None]+np.arange(n)[:,None,None]*6).reshape(-1,3); raiz=np.repeat(p,6,0)
+    poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(n),6),np.tile(np.repeat(k,2),n)],1),move(raiz,np.where(raiz[:,2]>=vinco(raiz[:,0]),1,-1)),np.stack([np.full(n*6,float(tipo)),np.zeros(n*6)],1),un(np.repeat(no_,6,0)+np.tile(np.array([-.45,.45]*3),n)[:,None]*np.repeat(lat,6,0))); print('LOG fios',n)
 big=lambda p:(abs(p[:,0])<.047)&(p[:,2]>vinco(p[:,0])+.0035-.012*ss(.026,.036,abs(p[:,0])))&(p[:,2]<1.6005-.18*abs(p[:,0]))
-fios(big,3.4,.40,lambda p:.0052+.0045*ss(.004,.030,abs(p[:,0])),lambda p:np.stack([np.sign(p[:,0])*(.25+1.0*ss(.002,.026,abs(p[:,0]))),p[:,0]*0,-1.0+.35*ss(.01,.03,abs(p[:,0]))],1),1,.000085,.16)
+fios(big,1.85,.40,lambda p:.0052+.0045*ss(.004,.030,abs(p[:,0])),lambda p:np.stack([np.sign(p[:,0])*(.25+1.0*ss(.002,.026,abs(p[:,0]))),p[:,0]*0,-1.0+.35*ss(.01,.03,abs(p[:,0]))],1),1,.00012,.16)
 sob=lambda p:(abs(p[:,0])>.007)&(abs(p[:,0])<.062)&(p[:,2]>1.6555)&(p[:,2]<1.677)
-fios(sob,2.2,.34,lambda p:.0056+.0016*ss(.012,.030,abs(p[:,0])),lambda p:np.stack([np.sign(p[:,0])*(.25+.9*ss(.010,.026,abs(p[:,0]))),p[:,0]*0,.95-1.25*ss(.012,.050,abs(p[:,0]))],1),0,.000075,.10)
+fios(sob,1.25,.34,lambda p:.0056+.0016*ss(.012,.030,abs(p[:,0])),lambda p:np.stack([np.sign(p[:,0])*(.25+.9*ss(.010,.026,abs(p[:,0]))),p[:,0]*0,.95-1.25*ss(.012,.050,abs(p[:,0]))],1),0,.000105,.10)
 # ---- o cabelo: o esculpido vira o fundo, alisado, e por cima vão as mechas (cabelo.py)
 import os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import cabelo
 Tc=I[(I<base).all(1)]; fundo,CAB,MEXEU,FITAS=cabelo.faz(D['POSITION'][:base],Tc,luz(D['TEXCOORD_0'][:base]),np.random.default_rng(21)); D['POSITION'][:base]=fundo
 # ---- formas da pele e as normais
+limpa_m=lambda a:np.where(np.linalg.norm(a,axis=1,keepdims=True)<5e-5,0.,a) # corta caudas gaussianas abaixo de 0,05 mm: invisíveis e pesavam 2/3 dos deltas de morph
 P=D['POSITION']; LADO=np.r_[LADO[:base],np.zeros(len(P)-base)]; des=move(P[:base],LADO[:base]); des={k:np.concatenate([v,np.zeros((len(P)-base,3))]) for k,v in des.items()}
 for n0,m in EXTRA:
     for k in EXPR: des[k][n0:n0+len(m[k])]=m[k]
+for k in EXPR: des[k]=limpa_m(des[k])
 _,sol=np.unique(np.c_[np.round(P*2e5),LADO*(abs(P[:,2]-vinco(P[:,0]))<3e-4)*(abs(P[:,0])<LARGO+.001)*(P[:,1]<-.06),np.arange(len(P))>=base],axis=0,return_inverse=True); sol=sol.ravel()
 # o Unreal junta num ponto só o que está no mesmo lugar, e aí o lábio de cima leva o de baixo: quem anda diferente começa 0,04 mm para o lado em que vai
 _,mesmo=np.unique(np.round(P*2e5),axis=0,return_inverse=True); mesmo=mesmo.ravel(); anda=np.concatenate([des[k] for k in EXPR],1); media=np.zeros((mesmo.max()+1,anda.shape[1])); np.add.at(media,mesmo,anda); media/=np.bincount(mesmo)[:,None]; solta=np.linalg.norm(anda-media[mesmo],axis=1)>2e-5
@@ -219,7 +221,7 @@ def normais(p,tri,g):
 n0=normais(P,I,sol); zona=np.zeros(len(P)); 
 for o,ir in zip(OLHO,IRIS): zona=np.maximum(zona,(P[:,1]<-.05)*(1-ss(.75,1.05,np.hypot((P[:,0]-ir[0])/.021,(P[:,2]-1.649)/.013))))
 zona[base:]=1; zona[:base][MEXEU]=1; D['NORMAL']=un(D['NORMAL']*(1-zona)[:,None]+n0*zona[:,None]) # onde a pálpebra mudou, a normal antiga não vale
-dn={k:normais(P+des[k],I,sol)-n0 for k in EXPR}
+dn={k:np.where(np.linalg.norm(des[k],axis=1,keepdims=True)>0,normais(P+des[k],I,sol)-n0,0.) for k in EXPR}
 fc=un(np.stack([n0[:,0],n0[:,1],n0[:,2]*.6],1)); D['TEXCOORD_2'][:,1]=ss(.22,.55,-fc[:,1])*(P[:,1]<-.02)*ss(1.522,1.536,P[:,2]); D['TEXCOORD_2'][base:,1]=1; D['TEXCOORD_2'][:base,1][CAB]=-1 # -1: o fundo do cabelo; quanto o desenho do rosto, visto de frente, vale em cada ponto
 # ---- grava
 vistas=[]; dados=[]; tam=0; ACC=[]
@@ -231,18 +233,20 @@ def grava(x,tipo,comp=5126,alvo=34962,mm=False):
 def velho(i): x=ler(i); a=G['accessors'][i]; v=G['bufferViews'][a['bufferView']]; r=grava(x if x.shape[1]>1 else x[:,:1],a['type'],a['componentType'],v.get('target')); ACC[r].update({k:a[k] for k in('min','max') if k in a}); return r
 def prim(p,n,u0,u1,u2,u3,w,tri,m,mn,mat):
     p=p+[0,DY,0]; j=np.argsort(-w,1)[:,:4]; q=np.take_along_axis(w,j,1); q=q/q.sum(1)[:,None]; j=np.where(q>0,j,0)
-    return {'attributes':{'POSITION':grava(volta(p),'VEC3',mm=True),'NORMAL':grava(volta(n),'VEC3'),'TEXCOORD_0':grava(u0,'VEC2'),'TEXCOORD_1':grava(u1,'VEC2'),'TEXCOORD_2':grava(u2,'VEC2'),'TEXCOORD_3':grava(u3,'VEC2'),'JOINTS_0':grava(j,'VEC4',5123),'WEIGHTS_0':grava(q,'VEC4')},'mode':4,'material':mat,'indices':grava(tri.reshape(-1,1),'SCALAR',5125,34963),'targets':[{'POSITION':grava(volta(m[k]),'VEC3',mm=True),'NORMAL':grava(volta(mn[k]),'VEC3')} for k in EXPR]}
+    z0=None
+    if m is None: z0=grava(np.zeros((len(p),3)),'VEC3',mm=True)
+    return {'attributes':{'POSITION':grava(volta(p),'VEC3',mm=True),'NORMAL':grava(volta(n),'VEC3'),'TEXCOORD_0':grava(u0,'VEC2'),'TEXCOORD_1':grava(u1,'VEC2'),'TEXCOORD_2':grava(u2,'VEC2'),'TEXCOORD_3':grava(u3,'VEC2'),'JOINTS_0':grava(j,'VEC4',5123),'WEIGHTS_0':grava(q,'VEC4')},'mode':4,'material':mat,'indices':grava(tri.reshape(-1,1),'SCALAR',5125,34963),'targets':[{'POSITION':z0,'NORMAL':z0} for _ in EXPR] if m is None else [{'POSITION':grava(volta(m[k]),'VEC3',mm=True),'NORMAL':grava(volta(mn[k]),'VEC3')} for k in EXPR]}
 us=np.unique(I); mapa=np.full(len(P),-1); mapa[us]=np.arange(len(us)); nova=[]
 for k,p in enumerate(prims):
     if k!=qual: # o corpo do Soberano: todas as peças precisam ter as mesmas formas, aqui paradas
         q={'attributes':{a:velho(i) for a,i in p['attributes'].items()},'mode':4,'material':p['material'],'indices':velho(p['indices'])}; z=np.zeros((G['accessors'][p['attributes']['POSITION']]['count'],3)); q['attributes']['TEXCOORD_3']=grava(z[:,:2],'VEC2'); i=grava(z,'VEC3',mm=True); q['targets']=[{'POSITION':i,'NORMAL':i} for _ in EXPR]; nova.append(q); continue
     nova.append(prim(P[us]+AFASTA[us],D['NORMAL'][us],D['TEXCOORD_0'][us],D['TEXCOORD_1'][us],D['TEXCOORD_2'][us],D['PLANO'][us],D['w'][us],mapa[I],{k_:v[us] for k_,v in des.items()},{k_:v[us] for k_,v in dn.items()},p['material']))
 for mat in('M_Olho','M_Boca','M_Pelo'):
-    d=PECAS[mat]; p=np.concatenate(d['p']); tri=np.concatenate(d['i']); m={k:np.concatenate(v) for k,v in d['m'].items()}; gg=np.arange(len(p)); a=normais(p,tri,gg); n=np.concatenate(d['n']); dada=~np.isnan(n[:,0]); n=np.where(dada[:,None],n,a); w=np.zeros((len(p),NJ)); w[:,CABECA]=1; mn={k:(normais(p+m[k],tri,gg)-a)*(~dada)[:,None] for k in EXPR}
-    G['materials'].append({'name':mat+('_Soberano' if qual and mat=='M_Pelo' else ''),'doubleSided':True,'pbrMetallicRoughness':{'baseColorFactor':[.5,.4,.35,1],'metallicFactor':0,'roughnessFactor':.5}}); nova.append(prim(p,n,np.concatenate(d['u']),np.concatenate(d['v']),np.zeros((len(p),2)),np.zeros((len(p),2)),w,tri,m,mn,len(G['materials'])-1)); print('LOG',mat,len(p),'pontos',len(tri),'triângulos')
+    d=PECAS[mat]; p=np.concatenate(d['p']); tri=np.concatenate(d['i']); m={k:limpa_m(np.concatenate(v)) for k,v in d['m'].items()}; gg=np.arange(len(p)); a=normais(p,tri,gg); n=np.concatenate(d['n']); dada=~np.isnan(n[:,0]); n=np.where(dada[:,None],n,a); w=np.zeros((len(p),NJ)); w[:,CABECA]=1; mn={k:np.where(np.linalg.norm(m[k],axis=1,keepdims=True)>0,(normais(p+m[k],tri,gg)-a)*(~dada)[:,None],0.) for k in EXPR}
+    G['materials'].append({'name':mat+('_Soberano' if qual and mat=='M_Pelo' else ''),'doubleSided':True,'pbrMetallicRoughness':{'baseColorFactor':[.5,.4,.35,1],'metallicFactor':0,'roughnessFactor':.5}}); nova.append(prim(p,n,np.concatenate(d['u']),np.concatenate(d['v']),np.zeros((len(p),2)),np.zeros((len(p),2)),w,tri,None if mat=='M_Olho' else m,None if mat=='M_Olho' else mn,len(G['materials'])-1)); print('LOG',mat,len(p),'pontos',len(tri),'triângulos')
 # o cabelo não mexe com as expressões: todas as formas dele apontam para o mesmo zero
 q=FITAS; m=len(q['p']); w=np.zeros((m,NJ)); w[:,CABECA]=1; G['materials'].append({'name':'M_Cabelo'+('_Soberano' if qual else ''),'doubleSided':True,'pbrMetallicRoughness':{'baseColorFactor':[.05,.03,.02,1],'metallicFactor':0,'roughnessFactor':.5}})
-cab=prim(q['p'],q['n'],q['u'],q['v'],np.zeros((m,2)),np.zeros((m,2)),w,q['i'],{k:np.zeros((1,3)) for k in EXPR},{k:np.zeros((1,3)) for k in EXPR},len(G['materials'])-1); z=grava(np.zeros((m,3)),'VEC3',mm=True); cab['targets']=[{'POSITION':z,'NORMAL':z} for _ in EXPR]; nova.append(cab); print('LOG cabelo',m,'pontos',len(q['i']),'triângulos')
+cab=prim(q['p'],q['n'],q['u'],q['v'],np.zeros((m,2)),np.zeros((m,2)),w,q['i'],None,None,len(G['materials'])-1); nova.append(cab); print('LOG cabelo',m,'pontos',len(q['i']),'triângulos')
 G['meshes'][0]['primitives']=nova; G['meshes'][0]['extras']={'targetNames':EXPR}; G['meshes'][0]['weights']=[0]*len(EXPR)
 for s in G['skins']:
     if 'inverseBindMatrices' in s: s['inverseBindMatrices']=velho(s['inverseBindMatrices'])
