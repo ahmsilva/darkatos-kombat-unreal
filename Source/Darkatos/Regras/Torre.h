@@ -20,6 +20,7 @@ struct Subida
 	int total() const { return static_cast<int>(t().andares.size()); }
 	bool venceu() const { return andar >= total(); }
 	bool noChefe() const { return andar == total() - 1; }
+	bool sombra() const { return eu == "raff"; } // quem está no topo: o Raff ou, se é ele quem sobe, a sombra dele
 	void comeca(const std::vector<std::string>& ids, const std::string& quem, const std::string& qual, const std::function<double()>& ale);
 	/** ganhou: sobe um andar; perdeu: conta a queda e fica onde está */
 	void resultado(bool ganhou) { if (ganhou) andar++; else quedas++; }

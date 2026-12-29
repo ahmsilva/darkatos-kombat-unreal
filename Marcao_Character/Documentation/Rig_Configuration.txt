@@ -1,0 +1,61 @@
+===============================================================================
+PROJETO MARCAO - CONFIGURACAO DO RIG CORPORAL PROFISSIONAL (ETAPA 03)
+ARQUIVO: Marcao_Character/Documentation/Rig_Configuration.txt
+===============================================================================
+
+1. VISAO GERAL DA ARQUITETURA (DUAL-LAYER PRODUCTION RIG)
+- Armature: ARM_Marcao_Rig (filho de CHARACTER_MARCAO em (0, 0, 0), escala 1,0)
+- Total de ossos: 169
+  * Layer 1 (DEF - Deformacao / Exportacao UE5 & RGB MoCap): 57 ossos (use_deform = True)
+  * Layer 2 (CTRL - Controles de Animacao com Custom Shapes): 68 ossos (use_deform = False)
+  * Layer 2 (MCH - Mecanismos internos IK/FK/Reverse-Foot/Curl): 44 ossos (use_deform = False)
+- Padrao de nomenclatura DEF: 100% compativel com o esqueleto Mixamo/UE5 ja usado
+  no projeto (SK_Boris.glb / SK_Lee.glb) + Root Bone em (0, 0, 0) para Root Motion
+  na Unreal Engine 5 e retargeting limpo no RGB MoCap.
+
+2. HIERARQUIA COMPLETA DOS 57 OSSOS DE DEFORMACAO (06_DEF_Skeleton)
+- Root (0.000, 0.000, 0.000)
+  └── Hips (0.000, 0.004, 0.945)
+      ├── Spine -> Spine1 -> Spine2 (Peitoral) -> Neck -> Head
+      │   ├── LeftShoulder (Clavicula E) -> LeftArm (+LeftArmTwist) -> LeftForeArm (+LeftForeArmTwist) -> LeftHand
+      │   │   ├── LeftHandThumb1 -> LeftHandThumb2 -> LeftHandThumb3
+      │   │   ├── LeftHandIndex1 -> LeftHandIndex2 -> LeftHandIndex3
+      │   │   ├── LeftHandMiddle1 -> LeftHandMiddle2 -> LeftHandMiddle3
+      │   │   ├── LeftHandRing1 -> LeftHandRing2 -> LeftHandRing3
+      │   │   └── LeftHandPinky1 -> LeftHandPinky2 -> LeftHandPinky3
+      │   └── RightShoulder (Clavicula D) -> RightArm (+RightArmTwist) -> RightForeArm (+RightForeArmTwist) -> RightHand
+      │       └── RightHandThumb/Index/Middle/Ring/Pinky 1..3 (espelho 0.000 mm)
+      ├── LeftUpLeg -> LeftLeg -> LeftFoot -> LeftToeBase
+      └── RightUpLeg -> RightLeg -> RightFoot -> RightToeBase
+
+3. BONE COLLECTIONS (BLENDER 5.3)
+- 01_CTRL_Main    (Amarelo): CTRL_Root, CTRL_COG, CTRL_Pelvis, CTRL_Spine_01/02, CTRL_Chest, CTRL_Neck, CTRL_Head
+- 02_CTRL_IK      (Azul/Vermelho): CTRL_Arm_IK_L/R, CTRL_Elbow_Pole_L/R, CTRL_Foot_IK_L/R, CTRL_Knee_Pole_L/R, CTRL_Foot_Roll_L/R, CTRL_Toe_IK_L/R
+- 03_CTRL_FK      (Verde/Laranja): CTRL_Clavicle_L/R, CTRL_UpperArm/LowerArm/Hand_FK_L/R, CTRL_Thigh/Calf/Foot/Toe_FK_L/R
+- 04_CTRL_Fingers (Magenta/Roxo): CTRL_Hand_Settings_L/R + 30 controles individuais CTRL_<Finger>_01..03_L/R
+- 05_MCH_Rig      (Oculta): cadeias IK, pivos Reverse Foot (Heel/Toe) e mecanismos de flexao/spread dos dedos
+- 06_DEF_Skeleton (Oculta): os 57 ossos limpos de deformacao e exportacao
+
+4. CONTROLES E PROPRIEDADES CUSTOMIZADAS PARA ANIMADORES
+- Em CTRL_Root:
+  * IK_FK_Arm_L / IK_FK_Arm_R: 0.0 = IK (padrao) | 1.0 = FK (transicao continua por driver)
+  * IK_FK_Leg_L / IK_FK_Leg_R: 0.0 = IK (padrao) | 1.0 = FK (transicao continua por driver)
+- Em CTRL_Hand_Settings_L e CTRL_Hand_Settings_R:
+  * Curl_All (-0.3..1.0): flexao palmar completa dos 5 dedos (punho fechado em 1.0)
+  * Spread_All (-0.3..1.0): abertura/fechamento lateral dos dedos
+  * Curl_Thumb, Curl_Index, Curl_Middle, Curl_Ring, Curl_Pinky: controle independente por dedo
+  * Alem disso, cada uma das 30 falanges possui CTRL individual livre para ajuste fino manual!
+- Twist Bones automaticos: Left/RightArmTwist (45% rotacao Y local) e Left/RightForeArmTwist (50% rotacao Y local).
+
+5. RESULTADO DOS TESTES DE VALIDACAO DA ETAPA 03
+- Ossos com comprimento zero: 0
+- Constraints invalidas: 0
+- Erro maximo de simetria L/R em todos os 57 ossos pareados: 0,000 mm
+- Desvio em repouso com IK ativo: Cotovelos 0,59 mm (Pole 90 deg), Joelhos 0,30 mm (Pole 90 deg)
+- Encaixe dos 30 ossos de dedos dentro das falanges de Hands_Mesh: max 7,77..10,57 mm (centro exato dos dedos)
+- Poses testadas e aprovadas visualmente: Overlay Frente/Lado, Close-up Ossos dos Dedos,
+  Pose IK (agachamento + guarda + torcao de coluna/cabeca), Switch FK (braco + perna),
+  Punho Fechado (flexao palmar dos 5 dedos), Apontar Indicador e Polegar Estendido Independente.
+
+STATUS FINAL DA ETAPA 03: ETAPA CONCLUIDA E VALIDADA.
+===============================================================================

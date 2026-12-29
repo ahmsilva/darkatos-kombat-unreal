@@ -1,0 +1,52 @@
+{
+  "Head_Mesh": {
+    "verts": 4393,
+    "polys": 4364,
+    "materials": [
+      "M_Marcao_Cabeca_Studio",
+      "M_Marcao_Cavidade_Oral"
+    ]
+  },
+  "Eyes_Mesh": {
+    "verts": 1064,
+    "polys": 1020,
+    "materials": [
+      "M_Marcao_Olho_Studio"
+    ]
+  },
+  "Eyelashes_Mesh": {
+    "verts": 250,
+    "polys": 184,
+    "materials": [
+      "M_Marcao_Cilios_Studio"
+    ]
+  },
+  "Eyebrows_Mesh": {
+    "verts": 124,
+    "polys": 96,
+    "materials": [
+      "M_Marcao_Sobrancelha_Studio"
+    ]
+  },
+  "Upper_Teeth": {
+    "verts": 1071,
+    "polys": 952,
+    "materials": [
+      "M_Marcao_Dentes_Studio"
+    ]
+  },
+  "Lower_Teeth": {
+    "verts": 2797,
+    "polys": 2608,
+    "materials": [
+      "M_Marcao_Dentes_Studio"
+    ]
+  },
+  "Tongue_Mesh": {
+    "verts": 226,
+    "polys": 224,
+    "materials": [
+      "M_Marcao_Lingua_Studio"
+    ]
+  }
+}

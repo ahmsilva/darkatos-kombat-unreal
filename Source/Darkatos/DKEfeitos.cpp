@@ -619,7 +619,8 @@ void ADKEfeitos::Luz(const V3& P, const V3& Cor, float Forca, float Alcance) { F
 void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 {
 	const float Passos = Dt * 60.f;
-	if (P.choque.ativo && Passos > 0 && P.choque.t > 0) Brilho(Metros(DK::Lugar(P.choque.p)), V3::ZeroVector, FLinearColor::White, P.a.raio && P.b.raio ? 5.f : 2.6f, 0.08f); // com a mão no meio brilha menos, senão tampa o Boris
+	const bool bNegro = (P.a.raio && P.a.raio->negro) || (P.b.raio && P.b.raio->negro); // no fogo negro não há clarão: ele o apagaria
+	if (P.choque.ativo && Passos > 0 && P.choque.t > 0 && !bNegro) Brilho(Metros(DK::Lugar(P.choque.p)), V3::ZeroVector, FLinearColor::White, P.a.raio && P.b.raio ? 5.f : 2.6f, 0.08f); // com a mão no meio brilha menos, senão tampa o Boris
 	for (const dk::Projetil& T : P.projeteis)
 	{
 		dk::V Lugar = T.antes; Lugar.rumo(T.pos, P.entre); const V3 Onde = Metros(DK::Lugar(Lugar)), Vel(DK::Dir(T.vel)); const FLinearColor Cor = T.fogo ? CorFogo() : DK::Cor(T.de->cfg.corRaio); const float Bo = T.bola, Sorteio = FMath::Frac(T.obj * 0.618034);

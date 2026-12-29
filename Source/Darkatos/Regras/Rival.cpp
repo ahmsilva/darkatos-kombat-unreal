@@ -5,12 +5,19 @@ namespace dk
 {
 double Rival::ale(double a, double b) { return a + jogo.aleIA() * (b - a); }
 
+bool Rival::querMudar(const Lutador& eu)
+{
+	if (n.mole || eu.cfg.transforma.empty() || eu.derrotado() || eu.alvo->derrotado() || (eu.transformado() && (!eu.cfg.portoes || eu.portao >= 2))) return false; // no Fácil ele não usa isso
+	if (muda < 0) muda = ale(0.3, 0.85);
+	const double vida = eu.vida / eu.cfg.vida; if (eu.portao == 1) return vida < 0.3;
+	return vida < muda || eu.alvo->transformado(); // responde à transformação do outro
+}
 Comandos Rival::pensar(double dt, Lutador& eu)
 {
 	Comandos it; if (n.parado) return it;
 	const Regras& R = jogo.R; auto sorte = [this] { return jogo.aleIA(); };
 	Lutador& o = *eu.alvo; const double d = eu.temDist ? eu.dist : 20;
-	t -= dt; apertar -= dt; guarda -= dt;
+	t -= dt; apertar -= dt; guarda -= dt; const bool quer = querMudar(eu); junta = quer && !eu.transformado();
 	// reação a ameaças: decide uma única vez por golpe do rival
 	uint64_t am = 0; double amAltura = 0; bool eRaio = false, eSopro = false, eCfg = false, eTrovao = false, eGolpe = false, eVolta = false;
 	if (o.estado == Est::ataque && d < 7) { am = o.golpe->obj; amAltura = o.golpe->altura; eGolpe = true; }
@@ -41,7 +48,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 		else if (usaPercep && !desvio && o.estado == Est::ataque) it.percep = true;
 		else { it.defesa = true; it.z = zGuarda; }
 	}
-	else if (plano == "cercar") { it.x = lado * 0.8; it.z = d > 14 ? 0.7 : d < 7 ? -0.5 : 0; if (d < 3 && apertar <= 0) novo("bater", 1.4); }
+	else if (plano == "cercar") { it.x = lado * 0.8; it.z = d > 14 ? 0.7 : d < 7 * j.longe ? -0.5 : 0; if (d < 3 && apertar <= 0) novo("bater", 1.4); }
 	else if (plano == "avancar") { it.z = 1; if (!n.mole && d > 12 && !cacou && eu.ki > 30) { it.dragao = true; cacou = true; } it.dash = d > 5 && eu.dragao <= 0; if (d < 9) novo("bater", ale(1, 2)); }
 	else if (plano == "bater")
 	{
@@ -58,7 +65,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 				const std::vector<Combo>& L = eu.noAr() ? eu.estilo().ar : eu.estilo().combos; const bool livre = eu.estado == Est::livre;
 				if (livre) cmd = L[static_cast<size_t>(sorte() * L.size())].cmd;
 				const size_t i = livre ? 0 : static_cast<size_t>(eu.n + 1); char c = i < cmd.size() ? cmd[i] : 's';
-				if ((c == 'h' && eu.hab < R.habCusto) || (c == 'k' && eu.ki < 8)) c = 's';
+				if ((c == 'h' && (junta || eu.hab < R.habCusto)) || (c == 'k' && eu.ki < 8)) c = 's';
 				it.soco = c == 's' || c == 'f' || c == 't'; it.chute = c == 'c' || c == 'u' || c == 'b'; pe = it.chute; it.ki = c == 'k'; it.esp2 = c == 'h'; it.z = c == 'f' || c == 'u' ? 1 : c == 't' || c == 'b' ? -1 : 0;
 				if ((it.soco || it.chute) && eu.estado == Est::ataque && eu.n >= 1 && sorte() < 0.14) { solta = ale(0.5, 1.1); zSolta = std::floor(ale(-1, 2)); }
 			}
@@ -83,6 +90,7 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 
 	if (!it.defesa && eu.estado == Est::livre && !it.soco && !it.chute) { const double dy = o.pos.y + alto - eu.pos.y; if (dy > 1.5) it.subir = true; else if (dy < -1.5) it.descer = true; }
 	if (eu.estado == Est::atingido && eu.comboTomado >= 4 && sorte() < n.desvia * dt * 6) it.vinga = true;
+	if (quer && eu.estado == Est::livre && eu.podeTransformar()) { it = Comandos(); it.vinga = true; antes["vinga"] = false; }
 	if (eu.estado == Est::arremessado && sorte() < dt * 4 / n.ritmo) it.dash = true;
 	if (((o.raio && o.raio->fogo) || (o.laser && !n.mole)) && !it.defesa && sorte() < n.defende) { it.x = lado; it.dash = true; }
 	if (o.estado == Est::agarrar && o.t > 0.15 && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.defesa = false; }
@@ -102,31 +110,32 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 {
 	const Regras& R = jogo.R; auto sorte = [this] { return jogo.aleIA(); };
 	const double r = sorte(), k = n.ritmo; lado = sorte() < 0.5 ? -1 : 1; alto = sorte() < 0.35 ? ale(1, 7) : 0;
-	querUlt = !n.mole && eu.temEspecial() && sorte() < 0.5;
+	querUlt = !n.mole && eu.temEspecial() && sorte() < 0.85; // só no round final: ali ele junta ki para o especial
 	if (n.mole && sorte() < 0.5) return novo("olhar", ale(0.8, 2)); // no Fácil ele hesita bastante
 	if (!n.mole && eu.temEspecial() && eu.ki >= 99.5 && d < 40 && o.estado != Est::caido) return novo("ult", 0.5);
 	const bool aberto = o.estado == Est::ki || o.estado == Est::atingido || o.estado == Est::arremessado || o.estado == Est::caido || o.estado == Est::congelado;
-	const bool pronto = eu.hab >= R.habCusto, longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
+	const bool pronto = !junta && eu.hab >= R.habCusto, longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
 	const bool sober = eu.soberano(), volta = sober && eu.cdNegras <= 0 && eu.ki >= R.soberVoltaKi;
-	if (sober && eu.temHabilidade() && !longe && d < 20 && r < 0.2) return novo("sopro", 0.6);
-	if (volta && !longe && d > 4 && r > 0.86) return novo("atirar", 0.3);
-	if (!sober && sopro && pronto && o.cdGelo <= 0 && d > 2.5 && d < 12 && r < 0.24) return novo("sopro", 0.6);
-	if (agarra && pronto && d > 1.5 && d < 11 && !longe && r < (o.estado == Est::defesa ? 0.5 : 0.24)) return novo("sopro", 0.6);
-	if (trovao && pronto && d > 4 && d < 21 && !longe && r < (aberto ? 0.45 : 0.22)) return novo("sopro", 0.6);
-	if (!sopro && !agarra && !trovao && eu.hab >= R.habCusto + 1 && d < 4.5 && r < 0.2) return novo("sopro", 0.6);
-	if (!n.mole && eu.ki >= 45 && o.estado != Est::caido && sorte() < 0.3 * n.combo * n.combo - 0.08) return novo("sumir", 0.3);
+	if (sober && eu.temHabilidade() && !longe && d < 20 && r < 0.2 * j.habil) return novo("sopro", 0.6);
+	if (volta && !longe && d > 4 && r > 1 - 0.14 * j.atira) return novo("atirar", 0.3);
+	if (!sober && sopro && pronto && o.cdGelo <= 0 && d > 2.5 && d < 12 && r < 0.24 * j.habil) return novo("sopro", 0.6);
+	if (agarra && pronto && d > 1.5 && d < 11 && !longe && r < (o.estado == Est::defesa ? 0.5 : 0.24) * j.habil) return novo("sopro", 0.6);
+	if (trovao && pronto && d > 4 && d < 21 && !longe && r < (aberto ? 0.45 : 0.22) * j.habil) return novo("sopro", 0.6);
+	if (!junta && !sopro && !agarra && !trovao && eu.hab >= R.habCusto + 1 && d < 4.5 && r < 0.2 * j.habil) return novo("sopro", 0.6);
+	if (!n.mole && !junta && eu.ki >= 45 && o.estado != Est::caido && sorte() < (0.3 * n.combo * n.combo - 0.08) * j.some) return novo("sumir", 0.3);
 	if (eu.ki >= R.raioKi && d > 8 && r < (aberto ? 0.6 : 0.26)) return novo("raio", 0.3);
-	if (eu.ki < (querUlt && r < 0.35 ? 80 : 25) && d > 15 && r < 0.75) return novo("carregar", ale(0.8, 2));
-	if (eu.ki < 18 && d < 10 && r < 0.3) return novo("fugir", 1);
+	if (eu.ki < (querUlt && r < 0.5 ? 99 : 25) && d > (querUlt ? 12 : 15) && r < 0.75) return novo("carregar", ale(0.8, 2));
+	if (eu.ki < 18 && d < 10 && r < 0.3 * j.foge) return novo("fugir", 1);
 	if (d > 9)
 	{
-		if (r < 0.5) return novo("avancar", 2);
-		if (r < 0.6 && eu.ki > 30 && !eu.recarga) { viuL = false; return novo("bola", eu.cfg.olhos ? 3 : 1.6); }
-		if (r < 0.78 && (sober ? volta : eu.ki > 20)) return novo("atirar", ale(0.6, 1.3));
+		const double chega = std::min(0.85, 0.5 * j.ataca), bola = chega + 0.1 * j.atira;
+		if (r < chega) return novo("avancar", 2);
+		if (r < bola && eu.ki > 30 && !eu.recarga) { viuL = false; return novo("bola", eu.cfg.olhos ? 3 : 1.6); }
+		if (r < bola + 0.18 * j.atira && (sober ? volta : eu.ki > 20)) return novo("atirar", ale(0.6, 1.3));
 		return novo("cercar", ale(0.4, 0.9) * k);
 	}
-	if (r < 0.66 / std::sqrt(k)) return novo("bater", ale(0.9, 1.8));
-	if (r < 0.85) return novo("cercar", ale(0.4, 0.9) * k);
+	if (r < 0.66 * j.ataca / std::sqrt(k)) return novo("bater", ale(0.9, 1.8));
+	if (r < 1 - 0.15 * j.foge) return novo("cercar", ale(0.4, 0.9) * k);
 	novo("fugir", 0.7);
 }
 }

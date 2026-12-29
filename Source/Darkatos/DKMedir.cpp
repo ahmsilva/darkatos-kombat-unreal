@@ -1,6 +1,7 @@
 #include "DKMedir.h"
 #include "DKModo.h"
 #include "DKPonte.h"
+#include "DKQualidade.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
@@ -12,6 +13,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "RHI.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -24,10 +26,8 @@ ADKMedir::ADKMedir() { PrimaryActorTick.bCanEverTick = true; }
 
 void ADKMedir::Aplicar()
 {
-	Scalability::FQualityLevels N;
-	N.SetFromSingleQualityLevel(Casos[Atual].Nivel);
-	N.ResolutionQuality = Casos[Atual].Resolucao;
-	Scalability::SetQualityLevels(N, true);
+	DKQualidade::Usar(Casos[Atual].Nivel, false); // a mesma qualidade que o jogador escolhe no menu
+	if (Casos[Atual].Resolucao < 100.f) { Scalability::FQualityLevels N = Scalability::GetQualityLevels(); N.ResolutionQuality = Casos[Atual].Resolucao; Scalability::SetQualityLevels(N, true); }
 	T = 0.f; SomaGpu = 0.0; Tempos.Reset();
 	Modo->MudarNivel(TEXT("normal"));
 	Modo->Preparar(); // cada qualidade usa efeitos diferentes: espera ficarem prontos antes de medir
@@ -52,13 +52,14 @@ void ADKMedir::Tick(float Dt)
 		Atual = 0; FParse::Value(FCommandLine::Get(), TEXT("DKCaso="), Atual); Atual = FMath::Clamp(Atual, 0, static_cast<int32>(UE_ARRAY_COUNT(Casos)) - 1); Aplicar(); Relogio = Agora; return; // -DKCaso=N começa do caso N
 	}
 	dk::Partida& P = *Modo->Luta;
-	for (dk::Lutador* L : P.l) if (P.fase == dk::Fase::luta) { L->vida = P.R.vida; L->ki = P.R.ki; } // luta sem fim, com raios o tempo todo
+	for (dk::Lutador* L : P.l) if (P.fase == dk::Fase::luta) { L->vida = L->cfg.vida; L->ki = P.R.ki; } // luta sem fim, com raios o tempo todo
 	P.tempo = 99; const dk::Comandos Pedidos = P.travado; P.travado = dk::Comandos(); P.travado.juntaApertos(Pedidos);
 	const float Ciclo = FMath::Fmod(T, 3.5f);
 	if (Ciclo < 1.8f) P.travado.socoP = FMath::Fmod(T, 0.12f) < Dt; else P.travado.raioP = Ciclo - 1.8f < Dt * 2.f;
 #if !UE_BUILD_SHIPPING
 	if (T < 6.f && T + Dt >= 6.f && FParse::Param(FCommandLine::Get(), TEXT("DKPerfil"))) GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); // quanto cada etapa do quadro gasta na placa de vídeo, no log
 #endif
+	if (T < 2.f && T + Dt >= 2.f && FParse::Param(FCommandLine::Get(), TEXT("DKFoto"))) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Medir") / Casos[Atual].Nome + TEXT(".png"), false, false);
 	T += Dt;
 	if (T > Assenta) { Tempos.Add((Agora - Relogio) * 1000.0); SomaGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); }
 	Relogio = Agora;

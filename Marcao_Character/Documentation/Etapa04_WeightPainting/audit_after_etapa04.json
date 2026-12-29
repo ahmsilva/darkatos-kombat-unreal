@@ -1,0 +1,112 @@
+{
+  "meshes": {
+    "Head_Mesh": {
+      "verts": 1616,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Body_Mesh": {
+      "verts": 36378,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 4,
+      "unnormalized": 0,
+      "twist_verts": 6089,
+      "jcm_shape_keys": 8
+    },
+    "Hands_Mesh": {
+      "verts": 6766,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 4,
+      "unnormalized": 0,
+      "twist_verts": 393,
+      "jcm_shape_keys": 0
+    },
+    "Feet_Mesh": {
+      "verts": 2948,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Hair_Mesh": {
+      "verts": 6764,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 1,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Eyebrows_Mesh": {
+      "verts": 84,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 1,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Clothing_Jumpsuit_Mesh": {
+      "verts": 14493,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 4,
+      "unnormalized": 0,
+      "twist_verts": 2984,
+      "jcm_shape_keys": 8
+    },
+    "Clothing_Vest_Mesh": {
+      "verts": 7908,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Accessories_Sash_Mesh": {
+      "verts": 2808,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Accessories_Bandages_Mesh": {
+      "verts": 3056,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 3,
+      "unnormalized": 0,
+      "twist_verts": 2838,
+      "jcm_shape_keys": 0
+    },
+    "Accessories_LegWarmers_Mesh": {
+      "verts": 8966,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    },
+    "Accessories_Sandals_Mesh": {
+      "verts": 2940,
+      "unweighted": 0,
+      "over_4_influences": 0,
+      "max_influences": 2,
+      "unnormalized": 0,
+      "twist_verts": 0,
+      "jcm_shape_keys": 0
+    }
+  }
+}

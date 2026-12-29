@@ -155,10 +155,10 @@ void FDKTelas::Revanche() { if (bLutaDaTorre && bVaiSubir) { AbrirMenu(-1); Abri
 void FDKTelas::AbrirTorre(int32 Tela, bool bSubiu)
 {
 	bMenu = true; TelaTorre = Tela; bVaiSubir = false; const int32 N = Subida.ativa() ? Subida.total() : 1; Sobe = FMath::Min(Subida.andar, N - 1);
-	if (Tela == 1) Foco(EDKJanela::Torre) = 61; else { Foco(EDKJanela::Torre) = 70; TSobe = bSubiu ? 0.f : 9.f; bSomSobe = bSubiu; if (bSubiu && !Subida.venceu()) Sobe -= 1; }
+	if (Tela == 1) { Foco(EDKJanela::Torre) = 61; for (int32 i = 0; i < 3; i++) Ofertas[i].comeca(Ids(), DK::Dados()->fichas[P[0]].id, dk::torres()[i].id, Sorte); } else { Foco(EDKJanela::Torre) = 70; TSobe = bSubiu ? 0.f : 9.f; bSomSobe = bSubiu; if (bSubiu && !Subida.venceu()) Sobe -= 1; }
 }
-void FDKTelas::EscolherTorre(const FString& Id) { Subida.comeca(Ids(), DK::Dados()->fichas[P[0]].id, DK::Simples(Id), Sorte); Aj.Torre = DK::Texto(Subida.guarda()); Aj.Guardar(); AbrirTorre(2); }
-void FDKTelas::LutarNaTorre() { bDois = false; bLutaDaTorre = true; MostrarVS(Pedido()); if (Subida.noChefe()) bFotoChefe = true; }
+void FDKTelas::EscolherTorre(const FString& Id) { for (const dk::Subida& O : Ofertas) if (O.tipo == DK::Simples(Id)) Subida = O; Aj.Torre = DK::Texto(Subida.guarda()); Aj.Guardar(); AbrirTorre(2); TDesce = 0.f; }
+void FDKTelas::LutarNaTorre() { bDois = false; bLutaDaTorre = true; MostrarVS(Pedido()); }
 void FDKTelas::VoltarDaTorre()
 {
 	if (Subida.ativa() && Subida.venceu()) Subida = dk::Subida(); TelaTorre = 0;
@@ -214,21 +214,18 @@ void FDKTelas::ItensTorre(TArray<FDKItem>& L)
 	const float Cx = Larg / 2;
 	if (TelaTorre == 1)
 	{
-		for (int32 i = 0; i < 3; i++) { FDKItem I; I.Id = 60 + i; I.X = Cx - 475 + 340 * i; I.Y = 289.4f; I.W = 270; I.H = 440; I.Estilo = EDKEstilo::Carta; I.Texto = DK::Texto(dk::torres()[i].nome); I.Ok = [this, i] { EscolherTorre(DK::Texto(dk::torres()[i].id)); }; L.Add(I); }
-		auto Gira = [&](int32 Id, float X, const TCHAR* S, TFunction<void(int32)> Lado) { FDKItem I; I.Id = Id; I.X = X; I.Y = 766.6f; I.W = 240; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = Virgulas(S); I.bGira = true; I.Lado = Lado; I.Ok = [Lado] { Lado(1); }; L.Add(I); };
+		const float Vao = FMath::Min(440.f, (Larg - 330) / 2); for (int32 i = 0; i < 3; i++) { FDKItem I; I.Id = 60 + i; I.X = Cx - 150 + Vao * (i - 1); I.Y = 210; I.W = 300; I.H = 690; I.Estilo = EDKEstilo::Carta; I.Texto = DK::Texto(dk::torres()[i].nome); I.Ok = [this, i] { EscolherTorre(DK::Texto(dk::torres()[i].id)); }; L.Add(I); }
+		auto Gira = [&](int32 Id, float X, const TCHAR* S, TFunction<void(int32)> Lado) { FDKItem I; I.Id = Id; I.X = X; I.Y = 948; I.W = 240; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = Virgulas(S); I.bGira = true; I.Lado = Lado; I.Ok = [Lado] { Lado(1); }; L.Add(I); };
 		Gira(63, Cx - 247, DKOpcao::Mostra(DKOpcao::Rounds, Aj.Rounds), [this](int32 d) { Aj.Rounds = DKOpcao::Vizinho(DKOpcao::Rounds, Aj.Rounds, d); Aj.Guardar(); });
 		Gira(64, Cx + 7, DKOpcao::Mostra(DKOpcao::Tempo, Aj.Tempo), [this](int32 d) { Aj.Tempo = DKOpcao::Vizinho(DKOpcao::Tempo, Aj.Tempo, d); Aj.Guardar(); });
-		FDKLetra T; T.Fonte = EDKFonte::Teko; T.Tam = 19; FDKItem I; I.Id = 65; I.W = FDKPincel::Mede(TEXT("Voltar"), T) + 36; I.X = Cx - I.W / 2; I.Y = 828.6f; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = TEXT("Voltar"); I.Ok = [this] { VoltarDaTorre(); }; L.Add(I);
+		FDKLetra T; T.Fonte = EDKFonte::Teko; T.Tam = 19; FDKItem I; I.Id = 65; I.W = FDKPincel::Mede(TEXT("Voltar"), T) + 36; I.X = Cx - I.W / 2; I.Y = 1006; I.H = 46; I.Estilo = EDKEstilo::Torre; I.Texto = TEXT("Voltar"); I.Ok = [this] { VoltarDaTorre(); }; L.Add(I);
 		return;
 	}
-	/* os botões da subida: em fileira, quebrando a linha; o alto delas é decidido no desenho */
-	TArray<FDKItem> B; auto Poe = [&](int32 Id, const TCHAR* S, bool bPrincipal, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.Estilo = bPrincipal ? EDKEstilo::TorrePrincipal : EDKEstilo::Torre; I.Texto = S; I.Ok = Ok; FDKLetra T; T.Fonte = EDKFonte::Teko; T.Tam = bPrincipal ? 28 : 19; I.W = FDKPincel::Mede(bPrincipal ? DK::Maiusculas(S) : FString(S), T) + (bPrincipal ? 68 : 36); I.H = bPrincipal ? 60 : 46; B.Add(I); };
+	/* os botões da subida: o principal ao pé da torre, os outros nos cantos */
+	auto Poe = [&](int32 Id, const TCHAR* S, bool bPrincipal, TFunction<void()> Ok) { FDKItem I; I.Id = Id; I.Estilo = bPrincipal ? EDKEstilo::TorrePrincipal : EDKEstilo::Torre; I.Texto = S; I.Ok = Ok; FDKLetra T; T.Fonte = EDKFonte::Teko; T.Tam = bPrincipal ? 28 : 19; I.W = FDKPincel::Mede(bPrincipal ? DK::Maiusculas(S) : FString(S), T) + (bPrincipal ? 110 : 36); I.H = bPrincipal ? 66 : 46; I.X = Id == 70 ? Cx - I.W / 2 : Id == 71 ? 64 : Larg - 64 - I.W; I.Y = 1012 - I.H / 2; L.Add(I); };
 	const bool bGanhou = Subida.venceu();
 	if (bGanhou) Poe(70, TEXT("Subir outra torre"), true, [this] { Subida = dk::Subida(); AbrirTorre(1); }); else { Poe(70, Subida.noChefe() ? TEXT("Enfrentar o chefão") : TEXT("Lutar"), true, [this] { LutarNaTorre(); }); Poe(71, TEXT("Trocar de lutador ou torre"), false, [this] { AbrirModo(false, true, false); TelaTorre = 0; }); }
 	Poe(72, TEXT("Menu principal"), false, [this] { if (Subida.venceu()) Subida = dk::Subida(); TelaTorre = 0; IrEtapa(-1); });
-	float X = 0, Y = 0, Alto = 0; int32 Ini = 0; const float Col = FMath::Min(535.f, Larg / 2 - 60); auto Fecha = [&](int32 Ate) { for (int32 k = Ini; k < Ate; k++) B[k].H = Alto; };
-	for (int32 i = 0; i < B.Num(); i++) { if (X > 0 && X + B[i].W > Col) { Fecha(i); Y += Alto + 12; X = Alto = 0; Ini = i; } B[i].X = Cx + 25 + X; B[i].Y = Y; X += B[i].W + 12; Alto = FMath::Max(Alto, B[i].H); } Fecha(B.Num());
-	for (FDKItem& I : B) I.Y += YBotoes; L.Append(B);
 }
 TArray<FDKItem> FDKTelas::Itens(EDKJanela J)
 {
@@ -354,14 +351,20 @@ void FDKTelas::Passo(float Dt)
 	auto Vai = [Dt](float& V, float Alvo, float T) { V = FMath::Clamp(V + (Alvo > V ? Dt : -Dt) / T, FMath::Min(V, Alvo), FMath::Max(V, Alvo)); };
 	Vai(AlfaMoldura, Etapa == 3 ? 0.f : 1.f, 0.3f); for (int32 i = 0; i < 2; i++) Vai(AlfaFaixa[i], i > Etapa ? 0.4f : 1.f, 0.25f / 0.6f); for (int32 i = 0; i < 3; i++) Vai(Ergue[i], TelaTorre == 1 && Foco(EDKJanela::Torre) == 60 + i ? 1.f : 0.f, 0.15f);
 	if (Etapa < 0) { const float Quer = Foco(EDKJanela::Menu); if (Quer != Marca) { const float K = DKCurva::Sai(MarcaT); MarcaDe = MarcaT < 1.f ? FMath::Lerp(MarcaDe, Marca, K) : Marca; Marca = Quer; MarcaT = 0.f; } MarcaT = FMath::Min(1.f, MarcaT + Dt / 0.12f); }
-	if (TelaTorre == 2) { TSobe += Dt; if (TSobe >= 0.45f && bSomSobe) { bSomSobe = false; Som(TEXT("escolhe")); } if (Subida.ativa()) { const float Fim = FMath::Min(Subida.andar, Subida.total() - 1); if (TSobe >= 0.45f && Sobe < Fim) Sobe = Fim - 1 + DKCurva::Bezier(FMath::Min(1.f, (TSobe - 0.45f) / 1.1f), .4f, 0.f, .2f, 1.f); } }
+	if (TelaTorre == 2) { TSobe += Dt; TDesce += Dt; if (TSobe >= 0.45f && bSomSobe) { bSomSobe = false; Som(TEXT("escolhe")); } if (Subida.ativa()) { const float Fim = FMath::Min(Subida.andar, Subida.total() - 1); if (TSobe >= 0.45f && Sobe < Fim) Sobe = Fim - 1 + DKCurva::Bezier(FMath::Min(1.f, (TSobe - 0.45f) / 1.1f), .4f, 0.f, .2f, 1.f); } }
 	if (bMenu && Etapa == 3 && !TelaTorre) { TempoVS += Dt; if (TempoVS >= 2.3f) ComecarLuta(); }
 }
 
 /** o que o palco fotografa neste quadro */
 void FDKTelas::Palco(float Dt)
 {
-	ADKPalco* A = Modo->Palco; if (!bMenu || TelaTorre) { A->Fechar(); return; } if (Etapa < 0) { A->Vitrine(Dt, Larg); return; }
+	ADKPalco* A = Modo->Palco; if (!bMenu || TelaTorre == 1 || (TelaTorre && !Subida.ativa())) { A->Fechar(); return; }
+	if (TelaTorre) // a subida: o jogador de um lado e o rival do andar do outro; torre vencida, só o jogador
+	{
+		static const dk::Ficha Sombra = dk::chefao(*DK::Dados()->ficha("raff")); ADKPalco::FBusto B[2]; B[0].F = DK::Dados()->ficha(Subida.eu);
+		if (!Subida.venceu()) B[1].F = !Subida.noChefe() ? DK::Dados()->ficha(Subida.rivais[Subida.andar]) : Subida.sombra() ? &Sombra : DK::Dados()->ficha("raff");
+		A->Bustos(Dt, Larg, B); return;
+	} if (Etapa < 0) { A->Vitrine(Dt, Larg); return; }
 	ADKPalco::FBusto B[2]; const auto& F = DK::Dados()->fichas;
 	for (int32 i = 0; i < 2; i++)
 	{

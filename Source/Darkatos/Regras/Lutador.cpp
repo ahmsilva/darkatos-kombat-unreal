@@ -38,14 +38,14 @@ const char* nome(Est x)
 Lutador::Lutador(const Ficha& c, Corpo* corpo_, Partida& jogo_, int lado_) : cfg(c), corpo(corpo_), jogo(jogo_), lado(lado_) { reset(V()); }
 const Estilo& Lutador::estilo() const { return jogo.D.estilos.at(cfg.golpes); }
 /** o ataque especial só sai uma vez por round (no Treino, à vontade) */
-bool Lutador::temEspecial() const { return !cfg.especial.empty() && (!usouEsp || jogo.treino); }
+bool Lutador::temEspecial() const { return !cfg.especial.empty() && (jogo.treino || (!usouEsp && jogo.roundFinal())); }
 void Lutador::fx(Fx f, const V& p, double tam, double outro, const char* cor, const V& ate) { jogo.saida.efeito(f, p, ate, cor ? cor : cfg.cor, tam, outro); }
 void Lutador::tremor(double k) { jogo.tremor = std::fmax(jogo.tremor, k); }
 
 void Lutador::reset(const V& p)
 {
 	const Regras& R = jogo.R;
-	pos = p; piso = 0; tVarou = tEsmagado = -9; vel = V(); vida = vidaFantasma = R.vida; ki = R.kiInicial; hab = R.habInicial;
+	pos = p; piso = 0; tVarou = tEsmagado = -9; vel = V(); vida = vidaFantasma = cfg.vida; ki = R.kiInicial; hab = R.habInicial;
 	janelaS = cdS = passo = cdPasso = dragao = tSeg = 0; altGuarda = 0;
 	estado = Est::livre; t = 0; golpe = nullptr; n = 0; buffer = 0; no = nullptr; cmd.clear(); zPreso = 0; segura = 0;
 	cdKi = janela = cdJanela = invul = 0; perseg = 0; maoAlt = dashing = false; tRajada = 9; brilhoHit = 0;
@@ -65,7 +65,7 @@ void Lutador::mirar(double dt, double rapidez)
 
 void Lutador::atualizar(double dt, const Comandos& it)
 {
-	const Regras& R = jogo.R; t += dt; Lutador& o = *alvo;
+	const Regras& R = jogo.R; t += estado == Est::ataque ? dt * cfg.ritmo : dt; Lutador& o = *alvo; // cada um bate no seu ritmo: o relógio do golpe é que anda mais depressa ou mais devagar
 	cdKi -= dt; janela -= dt; cdJanela -= dt; invul -= dt; tRajada += dt; tDesvio += dt; brilhoHit -= dt; tCombo -= dt;
 	if (tCombo <= 0) comboTomado = 0;
 	if (comboTomado == 0) { castigo = 0; cravou = false; }
@@ -88,8 +88,8 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	if (estado != Est::livre) toqueK = false;
 	tSolta += dt; if (concentra && estado != Est::ki) largarConcentracao();
 	if (casca < couraca() && (cdCasca -= dt) <= 0) casca = couraca();
-	if ((cfg.furia || cfg.chamas) && !furioso && vida < R.vida * R.furiaVida && !derrotado() && jogo.fase == Fase::luta && e(estado, { Est::livre, Est::defesa })) enfurecer();
-	else if (furioso && vida > R.vida * 0.7) furioso = false; // no Treino a vida volta a encher
+	if ((cfg.furia || cfg.chamas) && !furioso && vida < cfg.vida * R.furiaVida && !derrotado() && jogo.fase == Fase::luta && e(estado, { Est::livre, Est::defesa })) enfurecer();
+	else if (furioso && vida > cfg.vida * 0.7) furioso = false; // no Treino a vida volta a encher
 	const bool solto = e(estado, { Est::livre, Est::ataque, Est::defesa, Est::ki, Est::segurando, Est::raio, Est::percepcao, Est::bola, Est::especial, Est::metralha, Est::agarrar, Est::transformando, Est::puxar, Est::negras, Est::chidori, Est::palma, Est::volta });
 	if (solto && estado != Est::raio) mirar(dt); else { d3 = o.pos - pos; dist = d3.tam(); if (dist == 0) dist = 0.001; temDist = true; d3 *= 1 / dist; }
 	if (it.defesaP && cdJanela <= 0) { janela = R.desvioJanela; cdJanela = 0.55; }
@@ -126,31 +126,37 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (it.sumirP && sumirAtacar()) break;
 		lerCombo(it);
 		segura = it.soco || it.chute ? segura + dt : 0;
-		if (!acertou && t < g.bate && dist > 1.55 && dist < (g.alcance ? 30 : 13) && aprox < (g.alcance ? g.alcance : 0.32))
+		if (!acertou && t < g.bate && dist > 1.55 && dist < (g.alcance ? 30 : subiu ? 13 : cfg.avanco) && aprox < (g.alcance ? g.alcance : 0.32))
 		{
 			aprox += dt; t = std::fmin(t, 0.03); vel = d3; vel *= std::fmin(58.0, (dist - 1.3) / dt); aura = 0.4;
 		}
 		else if (t < g.bate) vel *= 1 - amort(18, dt);
 		else vel *= 1 - amort(9, dt);
-		if (!acertou && t >= g.bate)
+		if (!acertou && t >= g.bate + toque * g.passo * (g.dur - g.bate))
 		{
-			acertou = true;
+			const bool fecha = ++toque >= g.vezes; if (fecha) acertou = true; // os toques do meio só batem; quem arremessa é o último
 			if (dist < 2.5)
 			{
-				Pancada h; h.dano = g.dano * cfg.forca; h.dir = d3; h.tipo = g.lanca ? Tipo::forte : Tipo::leve; h.lanca = g.lanca; h.quebra = g.carga > 0.75; h.altura = g.altura; h.golpe = true; h.de = this; h.temN = true; h.n = n;
+				Pancada h; h.dano = g.dano * cfg.forca / g.vezes; h.dir = d3; h.tipo = g.lanca && fecha ? Tipo::forte : Tipo::leve; h.lanca = fecha ? g.lanca : 0; h.quebra = g.carga > 0.75; h.altura = fecha ? g.altura : 0; h.golpe = true; h.de = this; h.temN = true; h.n = n;
 				const Deu r = o.receber(h); conectou = r == Deu::acertou || r == Deu::defendeu;
-				if (!g.efeito.empty() && conectou) efeitoGolpe(g, r == Deu::defendeu);
+				if (!g.efeito.empty() && conectou) efeitoGolpe(g, r == Deu::defendeu, fecha);
 				if (r != Deu::acertou) nCorrente = 0; // golpes físicos normais nunca disparam raios/fogo do céu
-				if (r == Deu::acertou && !g.lanca) vel.soma(d3, 5); // o corpo entra junto com o golpe
-				if (r == Deu::acertou && no && !no->nome.empty() && g.lanca)
+				if (r == Deu::acertou && !h.lanca) vel.soma(d3, fecha ? 5 : 8); // o corpo entra junto com o golpe
+				if (r == Deu::acertou && no && !no->nome.empty() && h.lanca)
 				{
 					jogo.combo(this, no->nome); if (no->nome != ultimoCombo) ganharHab(R.comboNovo); // variar os combos rende losango
 					ultimoCombo = no->nome;
 				}
 			}
 			else { conectou = false; nCorrente = 0; jogo.saida.tocar("vento"); }
+			vazio = !conectou;
 		}
-		if (t >= g.dur)
+		// pegou e o próximo botão já veio: emenda antes de o braço voltar. O 'tarde' espera a direção que vem logo depois do botão
+		if (acertou && conectou && buffer && !eraForte && !g.lanca && t < g.dur && t >= g.bate + (g.dur - g.bate) * std::fmax(cfg.emenda, (g.vezes - 1) * g.passo + 0.12) && (tarde <= 0 || (buffer != 's' && buffer != 'c')))
+		{
+			if (seguirCombo()) break; buffer = 0;
+		}
+		if (t >= g.dur + (vazio ? cfg.errou : 0))
 		{
 			if (conectou && !g.lanca && segura > 0.22) { muda(Est::segurando); jogo.saida.tocar(somEnergia()); }
 			else if (!conectou && segura > 0.3) { muda(Est::segurando); jogo.saida.tocar(somEnergia()); }
@@ -285,7 +291,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 			fx(Fx::Onda, p, 7.5, 0.45, cr); fx(Fx::Faiscas, p, 2.2, 10, cr);
 			if (!noAr()) { fx(Fx::Po, pos, 4.5); fx(Fx::Pedra, pos, 0.9, 14); fx(Fx::Marca, pos, 2.8); }
 			jogo.saida.tocar("barreira_forte"); jogo.saida.tocar("explosao");
-			jogo.saida.aviso(lado, portao >= 2 ? "8º PORTÃO: PORTÃO DA MORTE!" : "6º PORTÃO: PORTÃO DA VISÃO!");
+			jogo.saida.aviso(lado, portao >= 2 ? "8º PORTÃO: PORTÃO DA MORTE!" : "6º PORTÃO: PORTÃO DA VISÃO!"); jogo.saida.fala(lado, portao >= 2 ? "portao8" : "portao6");
 			tremor(1); estourar(R.ondaRaio * 1.15, R.ondaDano * 0.45);
 		}
 		if (t > 1.75) { invul = 0.35; muda(Est::livre); }
@@ -308,13 +314,13 @@ void Lutador::atualizar(double dt, const Comandos& it)
 			soltou = true; tTrans = R.transDura; cdPuxa = cdNegras = 0; nCorrente = 0; const V p = meio(); const char* cr = cfg.corRaio.c_str();
 			for (int i = 0; i < 3; i++) fx(Fx::Raiao, V(p.x + (i - 1) * 9, p.y + 55, p.z + (i % 2 ? 7 : -5)), i ? 0.16 : 0.45, 0.5, i == 1 ? "#ffffff" : cr, i == 1 ? p : V(p.x, pos.y, p.z));
 			jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.9, 0); fx(Fx::Faiscas, p, 2, 8, cr); if (!noAr()) { fx(Fx::Po, pos, 4); fx(Fx::Pedra, pos, 0.9, 14); fx(Fx::Marca, pos, 2.6); }
-			jogo.saida.tocar("relampago_forte"); jogo.saida.tocar("barreira_forte"); jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "vinganca"); tremor(1); estourar(R.ondaRaio, R.ondaDano * 0.4);
+			jogo.saida.tocar("relampago_forte"); jogo.saida.tocar("barreira_forte"); jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "transforma"); tremor(1); estourar(R.ondaRaio, R.ondaDano * 0.4);
 		}
 		if (t > R.transPrep) { invul = 0.3; muda(Est::livre); }
 		break;
 	}
 	case Est::puxar: atualizarPuxao(dt); aura = 0.8; break;
-	case Est::negras: atualizarChamas(dt); aura = 0.8; break;
+	case Est::negras: atualizarChamas(dt); aura = raio ? 0 : 0.8; break; // na disputa a aura some, para se ver o corpo
 	case Est::congelado: // no ar também: fica parado onde congelou, sem cair
 		vel = V(); if (ataca || it.defesaP || it.dashP) t += 0.09; // apertar botões ajuda a sair do gelo
 		if (t > tGelo) { invul = 0.3; muda(Est::livre); }
@@ -383,7 +389,7 @@ void Lutador::ascender(double dt, const Comandos& it)
 	if (!soltou)
 	{
 		soltou = true; pos = solo; if (!transformado()) virarSoberano(); // pulou a cena: muda aqui mesmo
-		const V p(solo.x, solo.y + 0.7, solo.z); jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "vinganca"); for (const char* s : { "explosao", "pouso_forte", "sonico", "barreira_forte" }) jogo.saida.tocar(s); tremor(1);
+		const V p(solo.x, solo.y + 0.7, solo.z); jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "transforma"); for (const char* s : { "explosao", "pouso_forte", "sonico", "barreira_forte" }) jogo.saida.tocar(s); tremor(1);
 		fx(Fx::Explosao, p, 3.4, 0, ouro); fx(Fx::Onda, p, 16, 0.7, "#ffffff"); fx(Fx::Onda, p, 11, 0.5, cr); fx(Fx::PoRasteiro, solo, 17, 1.7, "#a98663"); fx(Fx::Po, solo, 5); fx(Fx::Pedra, solo, 1.5, 28); fx(Fx::Marca, solo, 5); fx(Fx::Marca, solo, 2.4); fx(Fx::Brasas, solo, 3.5, 46, "#ff7a2a");
 		estourar(R.ondaRaio * 1.4, R.ondaDano * 0.6);
 	}
@@ -491,7 +497,7 @@ void Lutador::romper(bool anel)
 }
 
 /** golpe com números trocados na hora: carregado, perseguição, investida */
-const Golpe* Lutador::prepara(const Golpe& base, std::function<void(Golpe&)> troca) { Golpe g = base; g.obj = &base == &jogo.D.investida ? base.obj : novoObj(); troca(g); forteG = g; temForte = true; return &forteG; }
+const Golpe* Lutador::prepara(const Golpe& base, std::function<void(Golpe&)> troca) { Golpe g = base; g.vezes = 1; g.obj = &base == &jogo.D.investida ? base.obj : novoObj(); troca(g); forteG = g; temForte = true; return &forteG; }
 
 void Lutador::atacar(int qual, const Golpe* g, const Comandos* it)
 {
@@ -503,8 +509,8 @@ void Lutador::atacar(int qual, const Golpe* g, const Comandos* it)
 		no = p.lugar; if (!no) { noSolto = p.no; no = &noSolto; }
 		cmd = std::string(1, p.c);
 	}
-	n = g ? 4 : qual; golpe = g ? g : no->golpe;
-	muda(Est::ataque); golpeNovo = true; acertou = conectou = false; buffer = 0; aprox = 0; segura = 0;
+	n = g ? 4 : qual; golpe = g ? g : no->golpe; toque = 0;
+	muda(Est::ataque); golpeNovo = true; acertou = conectou = vazio = false; buffer = 0; aprox = 0; segura = 0;
 	if (golpe->esp) jogo.saida.tocar(corpo && corpo->espadaFora() ? "esp_vento" : "esp_saca"); else if (qual == 0) jogo.saida.tocar("vento");
 	jogo.saida.fala(lado, golpe->lanca ? "forte" : "ataque");
 }
@@ -512,7 +518,7 @@ void Lutador::trocar(int k)
 {
 	const auto& L = estilo().solto.at(k % 3 == 2 ? 'c' : 's'); const Golpe* g = L[k % L.size()]; for (const Golpe* q : L) if (g->esp) g = q; // de mãos vazias, se houver
 	no = nullptr; cmd.clear(); pe = k % 3 == 2; n = 0; golpe = prepara(*g, [](Golpe& f) { f.bate = 0.075; f.dur = 0.24; f.lanca = 0; f.altura = 0; });
-	muda(Est::ataque); golpeNovo = acertou = conectou = true; buffer = 0; aprox = segura = 0;
+	muda(Est::ataque); golpeNovo = acertou = conectou = true; vazio = false; buffer = 0; aprox = segura = 0;
 }
 void Lutador::rematar()
 {
@@ -541,11 +547,29 @@ bool Lutador::seguirCombo()
 	Proximo p; if (!proximoGolpe(estilo(), no, c, noAr(), n, p)) return false;
 	if (c == 'k') ki -= jogo.R.custoKiCombo;
 	cmd += p.c; no = p.lugar; if (!no) { noSolto = p.no; no = &noSolto; }
-	atacar(n + 1, nullptr); return true;
+	atacar(n + 1, nullptr); if (golpe->some) porTras(); return true;
 }
-void Lutador::efeitoGolpe(const Golpe& g, bool parou)
+/** no meio do combo: some e surge do outro lado do rival, já no golpe */
+void Lutador::porTras()
 {
-	const V p = alvo->meio(); const char* cr = cfg.corRaio.c_str();
+	Lutador& o = *alvo; if (dist > 4.5 || o.estado == Est::defesa || o.derrotado()) return; // contra quem defende, bate de frente
+	V d(d3.x, 0, d3.z); if (d.tam2() < 0.01) return; d.normaliza();
+	fx(Fx::Sumico, pos); jogo.saida.tocar("sumir"); pos = o.pos; pos.soma(d, 1.45); vel = V(); limites(); mirar(1, 99); fx(Fx::Sumico, pos);
+}
+void Lutador::efeitoGolpe(const Golpe& g, bool parou, bool fecha)
+{
+	const V p = alvo->meio(); const char* cr = cfg.corRaio.c_str(); const bool lanca = g.lanca && fecha;
+	// os poderes do meio do combo: o mesmo elemento de cada um, em tamanho de soco
+	if (g.efeito == "laser") { fx(Fx::OlhosGolpe, corpo->rosto(0), 1, 0, cr, p); fx(Fx::Faiscas, p, 1.1, 5, cr); fx(Fx::Onda, p, 1.6, 0.2, cr); jogo.saida.tocar("olhos_tiro"); return; }
+	if (g.efeito == "geada") { fx(Fx::Congela, p, 1, 0, "#d8f7ff", p + d3); jogo.saida.tocar("gelo"); return; }
+	if (g.efeito == "raio") // o Chidori na mão: os raios saem dela e atravessam o rival
+	{
+		const V m = corpo->mao(false); for (int i = 0; i < (lanca ? 5 : 3); i++) fx(Fx::Relampago, m, 0.09, 0.7, i % 2 ? "#ffffff" : cr, p + V(jogo.ale() - 0.5, jogo.ale() - 0.5, jogo.ale() - 0.5) * (lanca ? 3.2 : 2));
+		fx(Fx::Faiscas, p, lanca ? 1.8 : 1.1, lanca ? 8 : 4, cr); if (lanca) { fx(Fx::Onda, p, 4.5, 0.3, cr); fx(Fx::Explosao, p, 2, 0, cr); jogo.saida.tocar("trovao"); } jogo.saida.tocar("eletrico"); return;
+	}
+	if (g.efeito == "vento") { fx(Fx::Onda, p, 3.4, 0.28, "#ffffff"); fx(Fx::Onda, p, 2.2, 0.22, cr); if (!noAr()) fx(Fx::PoRasteiro, pos, 5, 0.7, "#a98663"); jogo.saida.tocar("ar_solta"); return; }
+	if (g.efeito == "bomba") { fx(Fx::Explosao, p, 1.5, 0, cr); fx(Fx::Onda, p, 2.6, 0.25, cr); jogo.saida.tocar("blast_forte"); return; }
+	if (g.efeito == "chao") { fx(Fx::Onda, p, 2.4, 0.22, "#ffffff"); tremor(0.55); if (!noAr()) { fx(Fx::PoRasteiro, pos, 6, 0.9, "#a98663"); fx(Fx::Pedra, pos, 0.8, 9); fx(Fx::Marca, pos, 1.8); } jogo.saida.tocar("tremor"); return; }
 	if (g.efeito == "corte") { fx(Fx::Corte, p, g.lanca ? 3.4 : 2, g.risco, cr); fx(Fx::Faiscas, p, g.lanca ? 1.3 : 0.8, g.lanca ? 5 : 2, cr); if (!parou) jogo.saida.tocar(g.lanca ? "esp_forte" : "esp_corte"); if (g.lanca) jogo.saida.tocar("eletrico"); }
 	else if (g.efeito == "chama") // o corte da espada em brasa: a lâmina abre e o fogo entra atrás dela
 	{
@@ -553,7 +577,7 @@ void Lutador::efeitoGolpe(const Golpe& g, bool parou)
 		if (!parou) jogo.saida.tocar(g.lanca ? "esp_forte" : "esp_corte"); jogo.saida.tocar(g.lanca ? "fogao" : "fogo");
 	}
 	else if (g.efeito == "olhos") { fx(Fx::OlhosGolpe, corpo->rosto(0), 1, 0, cr, p); fx(Fx::Explosao, p, 2.4, 0, cr); jogo.saida.tocar("olhos_abre"); jogo.saida.tocar("explosao"); }
-	else if (g.efeito == "fogo") { fx(Fx::FogoGolpe, p, 2.4, 0, "#ff9a3c"); jogo.saida.tocar("explosao"); }
+	else if (g.efeito == "fogo") { fx(Fx::FogoGolpe, p, lanca ? 2.4 : 1.2, 0, "#ff9a3c"); jogo.saida.tocar("explosao"); }
 	else if (g.efeito == "ki") { fx(Fx::Explosao, p, 2.6, 0, cr); jogo.saida.tocar("explosao"); }
 	else if (g.efeito == "palmada") { fx(Fx::Onda, p, 5, 0.35, "#ffffff"); fx(Fx::Onda, p, 3.4, 0.3); fx(Fx::Po, pos, 3); tremor(0.6); jogo.saida.tocar("explosao"); }
 	else fx(Fx::Onda, p, 2.4, 0.22, "#ffffff");
@@ -572,7 +596,7 @@ bool Lutador::podePerseguir() const { const Lutador& o = *alvo; return (o.estado
 void Lutador::perseguir(bool comPe)
 {
 	pe = comPe; Lutador& o = *alvo; ki -= jogo.R.perseguirKi; perseg++; fx(Fx::Sumico, pos); jogo.saida.tocar("sumir");
-	a = o.cravo > 0 ? o.dir : o.vel; a.normaliza(); pos = o.pos; pos.soma(a, 2.6); // cravado na pedra, surge do lado de fora dela pos.y = std::fmax(0.0, pos.y); o.vel *= 0.15; limites();
+	a = o.cravo > 0 ? o.dir : o.vel; a.normaliza(); pos = o.pos; pos.soma(a, 2.6); pos.y = std::fmax(0.0, pos.y); o.vel *= 0.15; limites(); // cravado na pedra, surge do lado de fora dela
 	dir.set(-a.x, 0, -a.z); if (dir.tam2() < 0.01) dir.set(0, 0, 1);
 	dir.normaliza(); vel = V(); fx(Fx::Sumico, pos);
 	const auto& L = comPe ? estilo().persegueC : estilo().persegue; const Golpe& g = *L[(perseg - 1) % L.size()];
@@ -582,7 +606,7 @@ void Lutador::perseguir(bool comPe)
 bool Lutador::tecnica(const Comandos& it)
 {
 	const Regras& R = jogo.R; const bool tem = !cfg.especial.empty();
-	if (it.ultP && tem && !temEspecial()) { jogo.saida.aviso(lado, "ESPECIAL JÁ USADO NESTE ROUND"); jogo.saida.tocar("falhou"); }
+	if (it.ultP && tem && !temEspecial()) { jogo.saida.aviso(lado, usouEsp ? "ESPECIAL JÁ USADO NESTE ROUND" : "ESPECIAL SÓ NO ROUND FINAL"); jogo.saida.tocar("falhou"); }
 	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, (cfg.portoes ? std::string("DRAGÃO DO OITAVO PORTÃO") : cfg.cena == "tempestade" && transformado() ? std::string("TENGAI SHINSEI") : soberano() ? std::string("FÚRIA DE AÇO") : maiusculas(cfg.especial)) + "!"); jogo.saida.fala(lado, "especial_inicio"); return true; }
 	if (it.sumirP && sumirAtacar()) return true;
 	if (it.raioP && soltarRaioOuChamas()) return true;
@@ -622,6 +646,18 @@ void Lutador::transformar()
 	hab -= jogo.R.transCusto; soltou = false; dragao = 0; ergueu = pos.y; decolou = pos; muda(Est::transformando); mirar(1); rumoSol = V(dir.x, 0, dir.z); if (rumoSol.tam2() < 0.01) rumoSol = V(0, 0, 1); rumoSol.normaliza();
 	Lutador& o = *alvo; const bool mirava = e(o.estado, { Est::raio, Est::laser }); o.pararRaio(); o.palma.reset(); if (mirava) o.muda(Est::livre); // nenhum raio fica parado no ar durante a cena
 }
+void Lutador::soltarChidori()
+{
+	muda(Est::chidori); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = d3; jogo.saida.tocar("chidori"); jogo.saida.aviso(lado, cfg.raio + "!"); jogo.saida.fala(lado, "chidori");
+}
+/** transformado, ele responde ao golpe do rival parado, com um jato contínuo das Chamas Negras saindo dos olhos: é ele que disputa força. bJa: o do rival já está saindo, e não só carregando */
+bool Lutador::vemDisputa(bool bJa) const
+{
+	const Lutador& o = *alvo; if (!cfg.chidori || !transformado() || jogo.choque.ativo || jogo.fase != Fase::luta || dist < 3 || dist > jogo.R.raioArena * 2) return false;
+	if (o.raio) return !bJa || o.raio->fogo;
+	if (o.estado == Est::chidori && o.golpeT && o.golpeT->fase == 0) return !bJa || o.t >= 0.35;
+	return o.estado == Est::negras && !o.soltou && (!bJa || (o.t >= 0.35 && t >= 0.35)); // dois Boris transformados
+}
 /** RT + Y: o raio de sempre, que no Soberano é muito maior, ou, transformado, as Chamas Negras */
 bool Lutador::soltarRaioOuChamas()
 {
@@ -632,14 +668,14 @@ bool Lutador::soltarRaioOuChamas()
 		if (ki < R.raioKi) return false;
 		ki -= R.raioKi; muda(Est::trovao); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = d3;
 		jogo.saida.tocar("decola"); jogo.saida.tocar("vento");
-		jogo.saida.aviso(lado, portao >= 2 ? "Elefante Noturno!" : portao >= 1 ? "Pavão da Manhã!" : "Furacão da Folha!");
+		jogo.saida.aviso(lado, portao >= 2 ? "Elefante Noturno!" : portao >= 1 ? "Pavão da Manhã!" : "Furacão da Folha!"); jogo.saida.fala(lado, portao >= 2 ? "elefante" : portao >= 1 ? "pavao" : "furacao");
 		return true;
 	}
 	if (!transformado() || cfg.soberano) { if (ki < (soberano() ? R.soberFeixeKi : R.raioKi)) return false; if (!cfg.chidori) { iniciarRaio(); return true; }
-		ki -= R.raioKi; muda(Est::chidori); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = d3; jogo.saida.tocar("chidori"); jogo.saida.aviso(lado, cfg.raio + "!"); return true;
+		ki -= R.raioKi; soltarChidori(); return true;
 	}
-	if (cdNegras > 0 || ki < R.negrasKi) { jogo.saida.tocar("falhou"); return false; }
-	ki -= R.negrasKi; cdNegras = R.negrasDescanso; soltou = false; muda(Est::negras); jogo.saida.tocar("sharingan"); jogo.saida.aviso(lado, "Chamas Negras!"); return true;
+	if ((cdNegras > 0 && !vemDisputa(false)) || ki < R.negrasKi) { jogo.saida.tocar("falhou"); return false; } // para disputar força não precisa esperar o descanso
+	ki -= R.negrasKi; cdNegras = R.negrasDescanso; soltou = false; muda(Est::negras); jogo.saida.tocar("sharingan"); jogo.saida.aviso(lado, "Chamas Negras!"); jogo.saida.fala(lado, "negras"); return true;
 }
 /** RT + X transformado: uma força invisível traz o rival até a mão, mesmo de guarda alta ou voando longe */
 void Lutador::atualizarPuxao(double dt)
@@ -647,7 +683,7 @@ void Lutador::atualizarPuxao(double dt)
 	const Regras& R = jogo.R; Lutador& o = *alvo; const char* cr = cfg.corRaio.c_str(); vel *= 1 - amort(12, dt); if (t < R.puxaPrep) return;
 	if (!soltou)
 	{
-		soltou = true; jogo.saida.aviso(lado, "Puxão!"); jogo.saida.tocar("puxao_rinnegan"); tremor(0.35); fx(Fx::Onda, corpo->mao(true), 2.2, 0.3, cr);
+		soltou = true; jogo.saida.aviso(lado, "Puxão!"); jogo.saida.fala(lado, "puxao"); jogo.saida.tocar("puxao_rinnegan"); tremor(0.35); fx(Fx::Onda, corpo->mao(true), 2.2, 0.3, cr);
 		puxando = dist < R.puxaAlcance && o.serPuxado(this); if (puxando) { fx(Fx::Suga, o.meio(), 3); fx(Fx::Onda, o.meio(), 2.6, 0.35, cr); jogo.saida.tocar("dash"); }
 	}
 	if (puxando && o.estado != Est::atingido) puxando = false; // escapou no caminho
@@ -666,7 +702,15 @@ void Lutador::atualizarPuxao(double dt)
 /** RT + Y transformado: o fogo negro nasce onde ele olha, sem viajar. Guarda corta o tempo pela metade; desvio na hora certa escapa */
 void Lutador::atualizarChamas(double dt)
 {
-	const Regras& R = jogo.R; Lutador& o = *alvo; vel *= 1 - amort(12, dt);
+	const Regras& R = jogo.R; Lutador& o = *alvo;
+	if (raio) { atualizarRaio(dt); return; } // o jato da disputa
+	vel *= 1 - amort(12, dt);
+	if (!soltou && vemDisputa(true))
+	{
+		soltou = true; t = std::fmax(t, R.negrasPrep + 0.01); raio = std::make_shared<FeixeE>(); raio->obj = novoObj(); raio->negro = raio->fogo = true; raio->orig = bocaKi(); raio->dir = (o.meio() - raio->orig).normaliza(); raio->dur = R.raioDur;
+		jogo.saida.tocar("amaterasu"); jogo.saida.tocar("fogao"); tremor(0.4); return;
+	}
+	if (!soltou && vemDisputa(false)) { t = std::fmin(t, R.negrasPrep - 0.01); return; } // o do rival ainda está carregando: ele segura o olhar e solta junto
 	if (t > R.negrasPrep && !soltou)
 	{
 		soltou = true; jogo.saida.tocar("amaterasu"); jogo.saida.tocar("fogao"); tremor(0.4);
@@ -706,7 +750,7 @@ V Lutador::bocaKi()
 	if (cfg.esfera && estado == Est::bola) return corpo->mao(true) + UP * (0.1 + 0.42 * (0.5 + 1.1 * std::fmin(1.0, t / 1.25))); // flutua em cima da palma
 	if (cfg.peito && estado == Est::raio) return { pos.x + dir.x * 0.42, pos.y + cfg.altura * 0.735, pos.z + dir.z * 0.42 };
 	if (cfg.espada && estado == Est::raio) return corpo->ponta();
-	if (cfg.olhos) return (corpo->rosto(1) + corpo->rosto(-1)) * 0.5;
+	if (cfg.olhos || estado == Est::negras) return (corpo->rosto(1) + corpo->rosto(-1)) * 0.5;
 	if (cfg.duasMaos) return (corpo->mao(true) + corpo->mao(false)) * 0.5;
 	return corpo->mao(true);
 }
@@ -718,7 +762,7 @@ void Lutador::sumirAtras(const char* txt)
 void Lutador::rajada(bool rapida)
 {
 	const Regras& R = jogo.R;
-	const double abre = rapida ? 2.2 : 1; ki -= rapida ? R.metralhaKi : R.rajadaKi; cdKi = rapida ? R.metralhaRitmo : 0.17; maoAlt = !maoAlt; tRajada = 0; grande = false;
+	const double abre = rapida ? 2.2 : 1; ki -= rapida ? R.metralhaKi : R.rajadaKi; cdKi = rapida ? R.metralhaRitmo : 0.17; maoAlt = !maoAlt; tRajada = 0; grande = false; jogo.saida.fala(lado, "tiro");
 	jogo.saida.tocar(cfg.fogo || cfg.chamas ? "fogo" : cfg.olhos ? "olhos_tiro" : rapida ? "blast_rapido" : "blast");
 	const V o = cfg.olhos ? bocaKi() : cfg.fogo ? (corpo->rosto(0) - UP * 0.09 + d3 * 0.26) : cfg.chamas ? meio() + d3 * 0.9 : corpo->mao(maoAlt); a = alvo->meio(); const double tempo = (a - o).tam() / R.rajadaVel;
 	a.soma(alvo->vel, tempo * 0.45); a -= o; a.normaliza(); a.x += (jogo.ale() - 0.5) * 0.05 * abre; a.y += (jogo.ale() - 0.5) * 0.04 * abre;
@@ -837,7 +881,13 @@ void Lutador::atualizarRaio(double dt)
 		return;
 	}
 	r->t += dt; if (cfg.olhos && (r->som -= dt) <= 0) { r->som = 0.1; jogo.saida.tocar(s ? "olhos_max" : "olhos_raio"); } // segue enquanto o raio durar, inclusive na disputa
-	if (r->choque) { r->dir = a; tremor(0.2); return; }
+	if (r->choque) { r->dir = a; r->travou = true; tremor(0.2); return; }
+	if (r->negro && r->travou) // ganhou a disputa: o fogo negro toma o rival inteiro. Tira o mesmo que as Chamas Negras de sempre
+	{
+		const V p = o.meio(); Pancada h; h.poder = true; h.dano = R.negrasGolpe; h.dir = a; h.tipo = Tipo::forte; h.lanca = 34; h.de = this; h.fim = true; pararRaio(); muda(Est::livre); const Deu d = o.receber(h);
+		if (d == Deu::acertou || d == Deu::defendeu) { o.fogoNegro = R.negrasDur * (d == Deu::acertou ? 1 : 0.5); o.tFogo = 0; }
+		fx(Fx::Onda, p, 6, 0.35, "#ff3a1a"); jogo.saida.tocar("amaterasu"); jogo.saida.tocar("explosao"); tremor(0.7); return;
+	}
 	// o raio acompanha devagar: dá para escapar de lado
 	const double ang = r->dir.angulo(a); if (ang > 0.001) r->dir.rumo(a, std::fmin(1.0, (s ? R.soberFeixeGiro : 0.3) * dt / ang)).normaliza();
 	dir.set(r->dir.x, 0, r->dir.z); if (dir.tam2() < 0.01) dir.set(0, 0, 1);
@@ -882,7 +932,7 @@ bool Lutador::tracarRaio(FeixeE& r, double dt, V& pt)
 	pt = r.orig; pt.soma(r.dir, r.comp); return bateu;
 }
 // laser segurado do Dedos: sai dos olhos enquanto o botão estiver apertado e houver carga
-void Lutador::iniciarLaser() { muda(Est::laser); laser = std::make_shared<FeixeE>(); laser->obj = novoObj(); laser->dir = d3; laser->orig = bocaKi(); laser->fogo = true; recarga = !soberano(); if (soberano()) { cargaL = 1; laser->larg = jogo.R.soberLaserLarg; } /* o do Soberano não esquenta: só o ki acaba */ jogo.saida.tocar("olhos_tiro"); }
+void Lutador::iniciarLaser() { muda(Est::laser); laser = std::make_shared<FeixeE>(); laser->obj = novoObj(); laser->dir = d3; laser->orig = bocaKi(); laser->fogo = true; recarga = !soberano(); if (soberano()) { cargaL = 1; laser->larg = jogo.R.soberLaserLarg; } /* o do Soberano não esquenta: só o ki acaba */ jogo.saida.tocar("olhos_tiro"); jogo.saida.fala(lado, "tiro"); }
 void Lutador::atualizarLaser(double dt, const Comandos& it)
 {
 	const Regras& R = jogo.R; const std::shared_ptr<FeixeE> r = laser; Lutador& o = *alvo; const bool s = soberano(); const char* cr = cfg.corRaio.c_str(); if (!r) { muda(Est::livre); return; }
@@ -927,7 +977,7 @@ void Lutador::atualizarSopro(double dt)
 void Lutador::baterPalma()
 {
 	cdPuxa = jogo.R.soberPalmaDescanso; soltou = false; muda(Est::palma); palma = std::make_shared<PalmaE>(); palma->obj = novoObj(); palma->dir = d3;
-	jogo.saida.tocar("vento"); jogo.saida.tocar("ar_suga"); jogo.saida.aviso(lado, "Palma Sônica!"); jogo.saida.fala(lado, "forte");
+	jogo.saida.tocar("vento"); jogo.saida.tocar("ar_suga"); jogo.saida.aviso(lado, "Palma Sônica!"); jogo.saida.fala(lado, "palma");
 }
 void Lutador::atualizarPalma(double dt)
 {
@@ -968,7 +1018,7 @@ bool Lutador::darAVolta()
 	const Regras& R = jogo.R; Lutador& o = *alvo;
 	if (cdNegras > 0 || ki < R.soberVoltaKi || o.derrotado() || e(o.estado, { Est::vitoria, Est::espera })) { if (ki < R.soberVoltaKi) negou = 0.4; jogo.saida.tocar("falhou"); return false; }
 	ki -= R.soberVoltaKi; cdNegras = R.soberVoltaDescanso; vel *= 0.3; muda(Est::volta); golpeT = std::make_shared<TrovaoE>(); golpeT->obj = novoObj(); golpeT->dir = dir;
-	jogo.saida.tocar("campo_mao"); jogo.saida.tocar("ar_suga"); jogo.saida.aviso(lado, "Volta ao Mundo!"); jogo.saida.fala(lado, "forte"); return true;
+	jogo.saida.tocar("campo_mao"); jogo.saida.tocar("ar_suga"); jogo.saida.aviso(lado, "Volta ao Mundo!"); jogo.saida.fala(lado, "volta"); return true;
 }
 void Lutador::atualizarVolta(double dt)
 {
@@ -1024,7 +1074,7 @@ void Lutador::congelar(Lutador* de, const V& para, double dura)
 	const Regras& R = jogo.R; pararRaio(); sopro.reset(); const double frio = R.soproDano * de->multDano * abate(); castigo++; vida = std::fmax(1.0, vida - frio); tCombo = 1.1; agressor = de; de->stats.dano += frio; vel = V();
 	muda(Est::congelado); tGelo = dura; cdGelo = dura + R.geloDescanso; congelouAgora = true; fx(Fx::Congela, meio(), 1, 0, "#d8f7ff", meio().soma(para, 1)); jogo.saida.tocar("gelo");
 }
-void Lutador::quebrarGelo() { congelouAgora = false; fx(Fx::GeloQuebra, meio(), 1, 0, "#d8f7ff"); jogo.saida.tocar("gelo"); }
+void Lutador::quebrarGelo() { congelouAgora = false; if (!derrotado()) jogo.saida.fala(lado, "gelo"); fx(Fx::GeloQuebra, meio(), 1, 0, "#d8f7ff"); jogo.saida.tocar("gelo"); }
 
 /* ---- agarrão ---- */
 bool Lutador::pegavel(Lutador* de, bool voando)
@@ -1154,13 +1204,14 @@ void Lutador::atualizarArrasto(double dt)
 void Lutador::enfurecer()
 {
 	furioso = true; ki = std::fmin(jogo.R.ki, ki + jogo.R.furiaKi); casca = cfg.couraca; invul = std::fmax(invul, 0.35); const char* cr = cfg.corRaio.c_str();
-	jogo.saida.aviso(lado, cfg.chamas ? "CORAÇÃO EM CHAMAS!" : "FÚRIA!"); if (cfg.chamas) { jogo.saida.tocar("fogao"); fx(Fx::FogoGolpe, meio(), 1.8, 0, "#ff9a3c"); } jogo.saida.fala(lado, "vinganca"); jogo.saida.tocar("barreira_forte"); jogo.saida.tocar("explosao"); jogo.congelar(0.08); tremor(1);
+	jogo.saida.aviso(lado, cfg.chamas ? "CORAÇÃO EM CHAMAS!" : "FÚRIA!"); if (cfg.chamas) { jogo.saida.tocar("fogao"); fx(Fx::FogoGolpe, meio(), 1.8, 0, "#ff9a3c"); } jogo.saida.fala(lado, "furia"); jogo.saida.tocar("barreira_forte"); jogo.saida.tocar("explosao"); jogo.congelar(0.08); tremor(1);
 	fx(Fx::Onda, meio(), 9, 0.5, cr); fx(Fx::Onda, meio(), 5, 0.35, "#ffffff"); fx(Fx::Explosao, meio(), 2.6, 0, cr); if (!noAr()) { fx(Fx::PoRasteiro, pos, 9, 1.2, "#a98663"); fx(Fx::Pedra, pos, 1.2, 16); fx(Fx::Marca, pos, 2.4); }
 }
-/** couraça: golpe leve não interrompe o que ele está fazendo; dói um pouco menos e gasta uma camada */
+/** couraça: golpe leve não interrompe a pancada pesada nem o poder que ele está carregando; dói um pouco menos e gasta uma camada */
 bool Lutador::aguentar(const Pancada& h, double dano, const V& p)
 {
 	if (casca <= 0 || !h.golpe || h.lanca || h.quebra || h.fim || h.tipo == Tipo::raio || h.tipo == Tipo::rajada || !e(estado, { Est::ataque, Est::segurando, Est::bola, Est::agarrar, Est::raio, Est::ki, Est::laser, Est::sopro, Est::palma })) return false;
+	if (estado == Est::ataque && (!golpe || !golpe->lanca)) return false; // só segura quem já vem com a pancada pesada ou carregando um poder: soco leve troca de igual para igual
 	dano *= jogo.R.couracaDano; if (vida <= dano) return false;
 	casca--; cdCasca = jogo.R.couracaVolta; vida -= dano; brilhoHit = 0.08; tCombo = 1.1; agressor = h.de; h.de->stats.dano += dano; vel.soma(h.dir, 1.5);
 	if (h.conta) { comboTomado++; h.de->stats.golpes++; h.de->stats.maiorCombo = std::max(h.de->stats.maiorCombo, comboTomado); }
@@ -1182,7 +1233,7 @@ V Lutador::paraOLado(const V& vinha) const
 V Lutador::desviar(const V& vinha, double custa, bool leve)
 {
 	const bool novo = tDesvio > 0.7; ladoDesvio = -ladoDesvio; tDesvio = 0; ki = std::fmax(0.0, ki - custa); const V d = paraOLado(vinha), p = meio() + d * 0.45;
-	fx(Fx::Impacto, p, leve ? 0.2 : 0.5, 0, "#ffffff"); jogo.saida.tocar(leve ? "defesa" : "contra"); if (novo) jogo.saida.aviso(lado, "PERCEPÇÃO!");
+	fx(Fx::Impacto, p, leve ? 0.2 : 0.5, 0, "#ffffff"); jogo.saida.tocar(leve ? "defesa" : "contra"); if (novo) jogo.saida.aviso(lado, "PERCEPÇÃO!"); jogo.saida.fala(lado, "esquiva");
 	if (!leve) { fx(Fx::Onda, p, 2.4, 0.25, "#ffffff"); fx(Fx::Faiscas, p, 1.2, 5, "#ffffff"); jogo.congelar(0.05); tremor(0.25); }
 	return d;
 }
@@ -1222,13 +1273,13 @@ Deu Lutador::receber(Pancada h)
 	{
 		if (h.poder && !h.golpe) { desviar(h.dir, leveRajada ? 1.5 : 8, leveRajada); return Deu::refletiu; }
 		if (!h.golpe) { ki -= leveRajada ? 1.5 : 8; fx(Fx::Impacto, p, 0.15, 0, "#ffffff"); jogo.saida.tocar("defesa"); return Deu::defendeu; }
-		ki -= R.percepGolpe; invul = 0.25; jogo.saida.tocar("contra"); fx(Fx::Impacto, p, 0.4, 0, "#ffffff"); jogo.saida.aviso(lado, "PERCEPÇÃO!"); jogo.congelar(0.06);
+		ki -= R.percepGolpe; invul = 0.25; jogo.saida.tocar("contra"); fx(Fx::Impacto, p, 0.4, 0, "#ffffff"); jogo.saida.aviso(lado, "PERCEPÇÃO!"); jogo.saida.fala(lado, "esquiva"); jogo.congelar(0.06);
 		Lutador& q = *h.de; q.atordoado = 0.6; q.vel = h.dir; q.vel *= 3; if (h.poder) q.vel = desviar(h.dir, 0) * 14; // o Passo do Trovão sai pela lateral
 		 q.tCombo = 0.6; q.muda(Est::atingido); q.nReacao++; muda(Est::livre); return Deu::desviou;
 	}
 	if (h.tipo != Tipo::raio && !h.fim && janela > 0 && ki >= R.desvioKi && e(estado, { Est::livre, Est::defesa, Est::atingido }))
 	{
-		ki -= R.desvioKi; janela = 0; cdJanela = 0; if (leveRajada) { fx(Fx::Sumico, pos); jogo.saida.tocar("sumir"); invul = 0.3; } else sumirAtras();
+		ki -= R.desvioKi; janela = 0; cdJanela = 0; if (leveRajada) { fx(Fx::Sumico, pos); jogo.saida.tocar("sumir"); invul = 0.3; } else { sumirAtras(); jogo.saida.fala(lado, "esquiva"); }
 		return Deu::desviou;
 	}
 	// combo longo demais sempre termina em arremesso: ninguém fica preso
@@ -1242,7 +1293,7 @@ Deu Lutador::receber(Pancada h)
 		dano *= R.defesaPassa; vida = std::fmax(1.0, vida - dano); brilhoHit = 0.05; tCombo = 1.1; comboTomado = 0; h.de->stats.dano += dano; // a guarda corta boa parte do dano, nunca tudo; sozinha ela não deixa ninguém ser nocauteado
 		 vel.soma(h.dir, h.lanca ? 14 : h.tipo == Tipo::raio ? 1.5 : 4);
 		if (h.poder || !h.golpe || h.tipo == Tipo::corte) fx(Fx::Impacto, p, 0.1, 0, "#cfe6ff");
-		chute ^= 1; nGuarda++; if (h.tipo != Tipo::corte) jogo.saida.tocar(h.golpe && h.de->estado == Est::ataque && h.de->golpe && h.de->golpe->esp ? "esp_aco" : "defesa");
+		chute ^= 1; nGuarda++; if (h.tipo != Tipo::corte) jogo.saida.tocar(h.golpe && h.de->estado == Est::ataque && h.de->golpe && h.de->golpe->esp ? "esp_aco" : "defesa"); jogo.saida.fala(lado, "defesa");
 		return Deu::defendeu;
 	}
 	if (emChoque()) return Deu::nada;
@@ -1254,7 +1305,7 @@ Deu Lutador::receber(Pancada h)
 	if (h.conta) { comboTomado++; h.de->stats.golpes++; h.de->stats.maiorCombo = std::max(h.de->stats.maiorCombo, comboTomado); }
 	pararRaio(); sopro.reset(); if (palma && !palma->solta) palma.reset();
 	const bool forte = h.lanca || vida <= 0;
-	if (vida > 0) { const bool baixa = vida < 300 && !avisouVida; if (baixa) avisouVida = true; const char* ev = baixa ? "vida_baixa" : forte ? "dano_forte" : leveRajada || h.tipo == Tipo::raio ? "" : "dano"; if (*ev) jogo.saida.fala(lado, ev); }
+	if (vida > 0) { const bool baixa = vida < 300 && !avisouVida; if (baixa) avisouVida = true; const char* ev = baixa ? "vida_baixa" : forte ? "dano_forte" : h.tipo == Tipo::raio ? "dano_raio" : leveRajada ? "" : "dano"; if (*ev) jogo.saida.fala(lado, ev); }
 	if (h.tipo != Tipo::raio)
 	{
 		const bool atacando = h.de->estado == Est::ataque && h.de->golpe;
@@ -1277,7 +1328,7 @@ Deu Lutador::receber(Pancada h)
 	}
 	else if (estado != Est::arremessado || (h.golpe && h.de->subiu)) // quem subiu atrás segura o rival no ar
 	{
-		vel = h.dir; vel *= h.tipo == Tipo::raio ? 9 : leveRajada ? 3 : 7.5; atordoado = h.quebra ? 0.8 : leveRajada ? 0.2 : h.tipo == Tipo::raio ? 0.3 : std::fmax(0.5, 0.58 - comboTomado * 0.01); chute ^= 1; muda(Est::atingido);
+		vel = h.dir; vel *= h.tipo == Tipo::raio ? 9 : leveRajada ? 3 : 7.5; atordoado = h.quebra ? 0.8 : leveRajada ? 0.2 : h.tipo == Tipo::raio ? 0.3 : std::fmax(0.5, 0.58 - comboTomado * 0.01); if (h.golpe && h.de->cfg.ritmo < 1) atordoado /= h.de->cfg.ritmo; chute ^= 1; /* quem bate devagar não perde o combo no meio */ muda(Est::atingido);
 	}
 	if (vida <= 0) { if (jogo.fase == Fase::luta) fx(Fx::Quadro, p, 1); jogo.nocaute(this, h.de); }
 	else if (forte && h.golpe && h.de->estado == Est::ataque && h.de->golpe && h.de->golpe->quadro) fx(Fx::Quadro, p, 0);

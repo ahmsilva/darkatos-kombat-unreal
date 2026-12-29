@@ -1,5 +1,6 @@
 #include "DKArena.h"
 #include "DKPonte.h"
+#include "DKQualidade.h"
 #include "DKVento.h"
 #include "DKVisao.h"
 #include "Regras/Cena.h"
@@ -264,6 +265,6 @@ void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOr
 	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
 	if (bFora) Ceu->SetWorldLocation(O ? O->Centro : DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
 	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim }) X->SetVisibility(bIlha && !(bFim && X == Capim)); // a cratera de DKCena toma o lugar de tudo
-	const bool bReflexo = bIlha && !bFora && !bFim; if (ReflexoMar && ReflexoMar->IsVisible() != bReflexo) ReflexoMar->SetVisibility(bReflexo);
+	const bool bReflexo = DKQualidade::Espelha() && bIlha && !bFora && !bFim; if (ReflexoMar && ReflexoMar->IsVisible() != bReflexo) ReflexoMar->SetVisibility(bReflexo);
 	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
 }

@@ -134,8 +134,9 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 			for (int32 i : { Terra, Cascalho, Halo }) { Numero(i, "racha", T.racha); Numero(i, "ex", Ex); }
 			for (int32 i : { Terra, Cascalho }) Numero(i, "giro", T.giro);
 			{ // o ar em volta da Terra: a placa acompanha a câmera, senão de lado aparece cortado ao meio
-				dk::V Olho = C->cam.posAntes; Olho.rumo(C->cam.pos, Entre); const FVector Onde = DK::Lugar(C->centro), Para = (DK::Lugar(Olho) - Onde).GetSafeNormal(1e-6, FVector(0, 1, 0));
-				Pecas[Halo]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(Para, FVector::UpVector).ToQuat(), Onde - Para * 800, FVector(dk::Cena::RT * 3)));
+				// de perto, a beira que se vê da bola fica maior do que a placa: no Tengai Shinsei, que é filmado assim, ela cresce junto
+				dk::V Olho = C->cam.posAntes; Olho.rumo(C->cam.pos, Entre); const double Dist = FMath::Max((Olho - C->centro).tam(), dk::Cena::RT * 1.2), Abre = C->qual == dk::Cena::tengai ? FMath::Max(1.0, (Dist + 8) / FMath::Sqrt(Dist * Dist - dk::Cena::RT * dk::Cena::RT) / 1.09) : 1.0; const FVector Onde = DK::Lugar(C->centro), Para = (DK::Lugar(Olho) - Onde).GetSafeNormal(1e-6, FVector(0, 1, 0));
+				Pecas[Halo]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(Para, FVector::UpVector).ToQuat(), Onde - Para * 800, FVector(dk::Cena::RT * 3 * Abre)));
 			}
 			Numero(FogoTerra, "ex", Ex); Numero(FogoTerra, "raioF", T.raioF); Numero(Anel, "onda", T.onda);
 			Numero(FogoTerra, "entra", T.entra); Numero(FogoTerra, "sai", T.sai); Numero(FogoTerra, "vaza", T.vaza); Numero(Terra, "sai", T.sai); if (Mats[FogoTerra]) Mats[FogoTerra]->SetVectorParameterValue("eixo", FLinearColor(T.eixo.x, T.eixo.y, T.eixo.z)); // o ponto em brasa da entrada, o jorro da saída e a luz das rachaduras
@@ -236,12 +237,12 @@ namespace
 void ADKCena::FazerMeteoros()
 {
 	constexpr int32 N = 96; FRandomStream Sorte(41); struct FCova { FVector D; double R, F; }; TArray<FCova> Covas;
-	for (int32 i = 0; i < 34; i++) { const double R = 0.09 + 0.3 * FMath::Pow(Sorte.FRand(), 2.2f); Covas.Add({ FVector(Sorte.GetUnitVector()), R, R * 0.24 }); }
+	for (int32 i = 0; i < 34; i++) { const double R = 0.09 + 0.3 * FMath::Pow(Sorte.FRand(), 2.2f); Covas.Add({ FVector(Sorte.GetUnitVector()), R, R * 0.17 }); }
 	auto Ruido = [](const FVector& X, int32 Oitavas) { double S = 0, A = 1, F = 1; for (int32 i = 0; i < Oitavas; i++, A *= 0.5, F *= 2.07) S += A * FMath::PerlinNoise3D(X * F + FVector(7.3 * i + 3.1, 1.7 * i, 4.9 * i)); return S; };
 	auto Liso = [](const FVector& D) { return FMath::SmoothStep(-0.95, -0.6, D.Z); }; // 0 embaixo, onde o rival põe as mãos
 	auto Alto = [&](const FVector& D)
 	{
-		double H = 0.2 * Ruido(D * 1.5, 4) + 0.07 * (0.5 - FMath::Abs(Ruido(D * 3.4 + FVector(19.0), 3))) + 0.02 * Ruido(D * 13.0, 3);
+		double H = 0.085 * Ruido(D * 1.5, 4) + 0.05 * (0.5 - FMath::Abs(Ruido(D * 3.4 + FVector(19.0), 3))) + 0.02 * Ruido(D * 13.0, 3);
 		for (const FCova& Q : Covas) { const double X = FVector::Dist(D, Q.D) / Q.R; if (X < 1.35) H += X < 1 ? Q.F * (X * X * 1.25 - 1) : Q.F * 0.25 * FMath::Square((1.35 - X) / 0.35); } // cratera com a beira erguida
 		return 1.0 + H * FMath::Lerp(0.015, 1.0, Liso(D));
 	};
@@ -310,7 +311,7 @@ void ADKCena::Destrocos(const dk::Cena* C, double Entre)
 	for (int32 i = 0; i < Cacos.Num(); i++) // cada um tem o caminho sorteado pelo número dele: basta o tempo para saber onde está
 	{
 		FRandomStream S(977 * i + 13); const double Q = FMath::Pow(S.FRand(), 2.4f); const FRotator Giro(S.FRandRange(0.f, 360.f), S.FRandRange(0.f, 360.f), S.FRandRange(0.f, 360.f)); const FVector Eixo(S.GetUnitVector()); const double Roda = S.FRandRange(0.5f, 2.6f) / (1 + Q * 2); FVector P; double R, Hora = T;
-		if (Y.noEspaco) { R = 0.5 + 5 * Q; const FVector D = (Lado + FVector(S.GetUnitVector()) * 0.95).GetSafeNormal(); P = Meio + D * (R + T * S.FRandRange(9.f, 42.f) / (1 + Q)) * 100; }
+		if (Y.noEspaco) { R = 0.25 + 2 * Q; const FVector D = (Lado + FVector(S.GetUnitVector()) * 0.95).GetSafeNormal(); P = Meio + D * (R + T * S.FRandRange(6.f, 28.f) / (1 + Q)) * 100; }
 		else
 		{
 			R = 1 + 12 * Q; const double G = S.FRandRange(0.f, UE_TWO_PI), Longe = 27 + R * 1.7 + 190 * FMath::Pow(S.FRand(), 1.3f), Voo = S.FRandRange(1.9f, 4.2f), Alto = S.FRandRange(35.f, 120.f), U = FMath::Min(T / Voo, 1.0), X = FMath::Cos(G) * Longe, Z = FMath::Sin(G) * Longe; Hora = FMath::Min(T, Voo);

@@ -1,6 +1,8 @@
 // Tradução da simulação de src/main.js: rounds, relógio, tiros, disputa de raios e nocaute.
 #include "Cena.h"
 #include "Rocha.h"
+#include <algorithm>
+#include <cstring>
 #include <random>
 
 namespace dk
@@ -8,7 +10,7 @@ namespace dk
 const char* nome(Fase f) { static const char* N[] = { "intro", "luta", "ko", "fim" }; return N[static_cast<int>(f)]; }
 
 Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida& s, bool ja)
-	: D(D_), R(D_.R), op(op_), saida(s), sombra(op_.chefe ? chefao(*D_.ficha(op_.p1)) : Ficha()), a(*D_.ficha(op_.p1), c1, *this, 0), b(op_.chefe ? sombra : *D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
+	: D(D_), R(D_.R), op(op_), saida(s), sombra(op_.chefe ? vilaoDaTorre(D_, op_.p1) : Ficha()), a(*D_.ficha(op_.p1), c1, *this, 0), b(op_.chefe ? sombra : *D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
 {
 	auto motor = std::make_shared<std::mt19937>(std::random_device{}()); ale = aleIA = [motor] { return std::uniform_real_distribution<double>(0, 1)(*motor); };
 	pedras = D.pedras; a.alvo = &b; b.alvo = &a; if (ja) comecar(); // a arena é montada antes de a luta começar e já precisa das pedras
@@ -24,7 +26,7 @@ void Partida::iniciarRound()
 	const bool segue = round > 1 || empate; const auto sa = a.stats; const auto sb = b.stats;
 	if (!lava.ativo) pedras = D.pedras; lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
-	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
+	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, a.cfg.jeito, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, b.cfg.jeito, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; troca = {}; descansoTroca = 3; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
 	b.multDano = op.dois ? 1 : op.bate >= 0 ? op.bate : n.forca; a.multDano = op.couro; if (treino) mudarRival(op.rival);
 	static const char* NUMERO[] = { "", "um", "dois", "tres", "quatro" };
@@ -37,7 +39,7 @@ void Partida::iniciarRound()
 		const bool iguais = &a.cfg == &b.cfg; const int um = iguais || quemComeca(a.cfg.id, b.cfg.id) == a.cfg.id ? 0 : 1;
 		for (int k = 0; k < (iguais ? 1 : 2); k++)
 		{
-			const int q = k ? 1 - um : um; const Conversa c = entradaDe(l[q]->cfg, l[1 - q]->cfg); if (c.texto.empty()) continue;
+			const int q = k ? 1 - um : um; const Conversa c = entradaDe(l[q]->cfg, l[1 - q]->cfg, ale()); if (c.texto.empty()) continue;
 			const double grava = std::fmin(6.0, saida.duracaoExata(q, c.evento.c_str())); roteiro.push_back({ quando, q, c }); quando += (grava > 0 ? grava : 1.1 + letras(c.texto) * 0.05) + 0.35;
 		}
 	}
@@ -46,7 +48,7 @@ void Partida::iniciarRound()
 /** no Treino o rival pode ficar parado, defender, soltar raios ou lutar de verdade, no nível Normal */
 void Partida::mudarRival(RivalTreino r)
 {
-	op.rival = r; if (!treino) return; const Nivel& n = *D.nivel(r == RivalTreino::luta ? "normal" : op.nivel); ia[1].reset(new Rival(n, *this)); b.multDano = n.forca; tRaioRival = 0;
+	op.rival = r; if (!treino) return; const Nivel& n = *D.nivel(r == RivalTreino::luta ? "normal" : op.nivel); ia[1].reset(new Rival(n, b.cfg.jeito, *this)); b.multDano = n.forca; tRaioRival = 0;
 }
 void Partida::iniciarProva()
 {
@@ -96,7 +98,7 @@ std::string maiusculas(std::string s)
 	return s;
 }
 int letras(const std::string& s) { int n = 0; for (const char c : s) n += (c & 0xC0) != 0x80; return n; }
-Conversa entradaDe(const Ficha& quem, const Ficha& rival)
+Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte)
 {
 	static const struct { const char *quem, *rival, *evento, *texto; } L[] = {
 		{ "dedos", "marcao", "entrada", "Última chance, Marcão. Vai pra casa." },
@@ -115,23 +117,36 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival)
 		{ "raff", "mario", "entrada_mario", "Foguinho? EU APAGO NO SOCO!" },
 		{ "raff", "raff", "entrada_raff", "SÓ VAI SOBRAR UM!" },
 		{ "raff", "darkatos", "entrada", "Sombra? EU TE RASGO NO MEIO!" },
-		{ "boris", "dedos", "entrada_dedos", "Dizem que você é de aço. Vim testar." },
-		{ "boris", "marcao", "entrada_marcao", "Eu vim cortar essa sua risada." },
+		{ "boris", "dedos", "entrada_dedos", "Um herói. Nenhum apareceu quando eu precisei." },
+		{ "boris", "dedos", "entrada_dedos_1", "Você salva todo mundo. Quem vai salvar você?" },
+		{ "boris", "marcao", "entrada_marcao", "Cala a boca, Marcão. A sua voz me irrita." },
+		{ "boris", "marcao", "entrada_marcao_1", "Pode treinar mil anos. Estes olhos veem tudo." },
 		{ "mario", "dedos", "entrada_dedos", "Que olhar firme! Mostre toda a sua força, Dedos!" },
 		{ "mario", "marcao", "entrada_marcao", "Ria enquanto pode, Marcão. O meu fogo não ri!" },
 		{ "mario", "boris", "entrada_boris", "Uma espada digna, Boris! Que as nossas lâminas conversem!" },
 		{ "mario", "raff", "entrada_raff", "Quanta raiva, Raff! Venha, eu aguento o calor!" },
 		{ "mario", "mario", "entrada_mario", "Magnífico! Dois corações, uma só chama!" },
 		{ "mario", "darkatos", "entrada", "Toda sombra some quando a chama acende!" },
-		{ "boris", "mario", "entrada_mario", "Fogo faz barulho. O raio chega antes." },
-		{ "boris", "", "entrada", "Não pisca. Vai acabar rápido." } }; // rival vazio: serve para qualquer um
-	for (const auto& f : L) if (quem.id == f.quem && (!*f.rival || rival.id == f.rival)) return { f.evento, f.texto };
+		{ "boris", "mario", "entrada_mario", "Esse sorriso, Mario. Eu vou apagar." },
+		{ "boris", "mario", "entrada_mario_1", "O seu fogo ilumina. O meu consome." },
+		{ "boris", "", "entrada", "Não me olha assim. Eu já vi monstros piores no espelho." },
+		{ "boris", "", "entrada_1", "Sai do meu caminho. Eu não aviso duas vezes." } }; // rival vazio: serve para qualquer um
+	std::vector<Conversa> serve; for (const char* r : { rival.id.c_str(), "" }) // as próprias para este rival; sem nenhuma, as que servem para qualquer um
+	{
+		for (const auto& f : L) if (quem.id == f.quem && !std::strcmp(f.rival, r)) serve.push_back({ f.evento, f.texto });
+		if (!serve.empty()) return serve[std::min(serve.size() - 1, static_cast<size_t>(sorte * serve.size()))];
+	}
 	return quem.frase.empty() ? Conversa() : Conversa{ "entrada", quem.frase };
 }
 Ficha chefao(const Ficha& p)
 {
 	Ficha c = p; c.obj = novoObj(); c.id = "darkatos"; c.nome = "Darkatos"; c.estilo = "A sombra no topo da torre"; c.altura *= 1.28; c.forca *= 1.08;
 	c.cor = c.corUI = c.corMenu = "#ff3a10"; c.corRaio = c.sombra = "#ff2a08"; c.frase = "Você subiu até aqui... só para cair."; return c;
+}
+Ficha vilaoDaTorre(const Dados& D, const std::string& eu)
+{
+	const Ficha& r = *D.ficha("raff"); if (eu == "raff") return chefao(r);
+	Ficha c = r; c.obj = novoObj(); c.estilo = "O vilão no topo da torre"; c.altura *= 1.12; c.forca *= 1.08; return c;
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
@@ -248,6 +263,7 @@ void Partida::iniciarCena(Lutador* x, Lutador* v) { projeteis.clear(); cena = st
 void Partida::iniciarChoque()
 {
 	choque = {}; choque.ativo = true; choque.longe = (a.pos - b.pos).tam(); bool mao = false; for (Lutador* q : l) if (q->raio) q->raio->choque = true; else if (q->golpeT) { q->golpeT->choque = mao = true; q->golpeT->fase = 1; q->vel *= 0.1; }
+	for (int q : { 0, 1 }) saida.fala(q, "choque");
 	saida.tocar("raio"); if (mao) saida.tocar("chidori"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0);
 }
 bool Partida::segurarNaMao(Lutador& q)
@@ -269,7 +285,8 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 	p = ma && !mb ? pa : mb && !ma ? pb : pa; if (ma == mb) p.rumo(pb, ma ? 0.5 : choque.pos);
 	if (!ma) { a.raio->comp = mb ? d : d * choque.pos; a.raio->t = 0.2; } if (!mb) { b.raio->comp = ma ? d : d * (1 - choque.pos); b.raio->t = 0.2; }
 	if ((ma || mb) && std::floor(antes / 2.6) != std::floor(choque.t / 2.6)) saida.tocar("chidori"); // o chiado segue enquanto a disputa durar
-	if (ale() < 0.5) saida.efeito(Fx::Impacto, p, {}, ale() < 0.5 ? a.cfg.corRaio : b.cfg.corRaio, 0.7, 0);
+	const bool na = a.raio && a.raio->negro, nb = b.raio && b.raio->negro; // com o fogo negro no encontro, só respinga o raio do outro, e pouco
+	if (ale() < 0.5) { const bool deA = ale() < 0.5; if (!na && !nb) saida.efeito(Fx::Impacto, p, {}, deA ? a.cfg.corRaio : b.cfg.corRaio, 0.7, 0); else if (deA && na != nb) saida.efeito(Fx::Impacto, p, {}, na ? b.cfg.corRaio : a.cfg.corRaio, 0.3, 0); }
 	if (choque.pos > 1 - CHOQUE_LIMITE || choque.pos < CHOQUE_LIMITE || choque.t > CHOQUE_TEMPO)
 	{
 		Lutador &g = choque.pos >= 0.5 ? a : b, &q = *g.alvo; choque.ativo = false; q.pararRaio(); if (q.golpeT) q.golpeT->choque = false;
@@ -414,7 +431,7 @@ void Partida::simular(double dt)
 	}
 	if (treino && fase == Fase::luta) comandosDoTreino(cmd, dt);
 	// treino: com a barra infinita ligada o ki volta rápido; a vida enche 1,5 s depois do último golpe
-	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (!(provaFinal && q == l[1 - ladoProva]) && q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = R.vida; }
+	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (!(provaFinal && q == l[1 - ladoProva]) && q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = q->cfg.vida; }
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
 	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
@@ -469,7 +486,7 @@ void Partida::simular(double dt)
 		if (tFase > 0.5) lento = 1;
 		if (tFase > 2 && vencedor->estado != Est::vitoria)
 		{
-			vencedor->muda(Est::vitoria); const std::string ev = vencedor->vida >= R.vida && saida.duracaoNarrador("perfeito") > 0 ? "perfeito" : "vence_" + vencedor->cfg.id;
+			vencedor->muda(Est::vitoria); const std::string ev = vencedor->vida >= vencedor->cfg.vida && saida.duracaoNarrador("perfeito") > 0 ? "perfeito" : "vence_" + vencedor->cfg.id;
 			saida.narrador(ev); fimNarra = 2 + std::fmax(saida.duracaoNarrador(ev), 0.2); faltaFalaFim = acabou; vencedor->dir = camera - vencedor->pos; vencedor->dir.y = 0; vencedor->dir.normaliza();
 		}
 		if (faltaFalaFim && tFase > fimNarra) { saida.fala(vencedor->lado, "vitoria"); faltaFalaFim = false; }
@@ -479,6 +496,7 @@ void Partida::simular(double dt)
 
 void Partida::quadro(double real)
 {
+	for (Entrada& e : entradas) e.vigiar(); // o toque dado durante a pausa do impacto entra no combo assim que ela acaba
 	double dt = real; if (gelo > 0) { gelo -= real; dt = 0; }
 	dt *= fase == Fase::ko && lento < 1 ? lento : 1; if (cena) { cena->real += real; dt *= cena->ritmo(); }
 	if (fase == Fase::ko && lento < 1) tFase += real * 0.5;

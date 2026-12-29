@@ -1,0 +1,41 @@
+{
+  "armature": "ARM_Marcao_Rig",
+  "total_bones": 169,
+  "def_bones_count": 57,
+  "ctrl_bones_count": 68,
+  "mch_bones_count": 44,
+  "finger_def_bones": 30,
+  "bone_collections": [
+    "01_CTRL_Main",
+    "02_CTRL_IK",
+    "03_CTRL_FK",
+    "04_CTRL_Fingers",
+    "05_MCH_Rig",
+    "06_DEF_Skeleton"
+  ],
+  "zero_length_bones": [],
+  "invalid_constraints": [],
+  "max_lr_symmetry_error_mm": 0.0,
+  "finger_to_surface_max_mm": {
+    "Thumb": 8.5,
+    "Index": 7.77,
+    "Middle": 9.8,
+    "Ring": 10.57,
+    "Pinky": 9.55
+  },
+  "ik_fk_switches": [
+    "IK_FK_Arm_L",
+    "IK_FK_Arm_R",
+    "IK_FK_Leg_L",
+    "IK_FK_Leg_R"
+  ],
+  "hand_master_controls": [
+    "Curl_All",
+    "Spread_All",
+    "Curl_Thumb",
+    "Curl_Index",
+    "Curl_Middle",
+    "Curl_Ring",
+    "Curl_Pinky"
+  ]
+}

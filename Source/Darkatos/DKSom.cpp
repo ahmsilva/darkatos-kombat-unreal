@@ -48,7 +48,8 @@ TArray<USoundBase*> UDKSom::Versoes(const FString& Nome)
 {
 	TArray<USoundBase*> L;
 	if (USoundBase* S = Abrir(Nome)) L.Add(S);
-	for (int32 i = 1; i < 9; i++) { if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i))) L.Add(S); else break; }
+	const bool bVoz = Falas.Contains(Nome.Left(Nome.Find(TEXT("_")))); // na voz pode faltar uma do meio: cada um grava as que quiser
+	for (int32 i = 1; i < 9; i++) { if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i))) L.Add(S); else if (!bVoz) break; }
 	return L;
 }
 
@@ -142,9 +143,9 @@ float UDKSom::NivelFala(const FString& Quem) const
 	return Env * Entra * Sai;
 }
 
-bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R)
+bool UDKSom::Dizer(const FString& Quem, const FString& Evento, const FRegra& R, bool bExata)
 {
-	const TArray<USoundBase*> L = Versoes(Quem + TEXT("_") + Evento);
+	TArray<USoundBase*> L; if (USoundBase* S = bExata ? Abrir(Quem + TEXT("_") + Evento) : nullptr) L.Add(S); else L = Versoes(Quem + TEXT("_") + Evento); // exata: só a gravação que casa com a legenda
 	if (!L.Num() || bMudo) return false;
 	FVoz& V = Vozes.FindOrAdd(Quem); const double T = Agora(); const bool bFalando = T < V.Fim;
 	if (bFalando && R.Prio <= V.Prio && !(R.Prio == V.Prio && R.Prio >= 3)) return false;
@@ -167,6 +168,9 @@ bool UDKSom::Falar(const FString& Quem, const FString& Rival, const FString& Eve
 {
 	const TMap<FString, FRegra>* F = Falas.Find(Quem);
 	if (!F) return false;
+	// falas que nasceram de outra: enquanto não têm gravação própria, sai a de antes
+	static const TMap<FString, FString> Antes = { { TEXT("transforma"), TEXT("vinganca") }, { TEXT("furia"), TEXT("vinganca") }, { TEXT("palma"), TEXT("forte") }, { TEXT("volta"), TEXT("forte") } };
+	if (const FString* A = Antes.Find(Evento)) if (!Versoes(Quem + TEXT("_") + Evento).Num()) return Falar(Quem, Rival, *A);
 	// a fala feita para este rival, se existir; senão a comum
 	const FString Dele = Evento + TEXT("_") + Rival;
 	if (const FRegra* R = F->Find(Dele)) if (!(Evento == TEXT("provocacao") && FMath::FRand() < 0.4f) && Versoes(Quem + TEXT("_") + Dele).Num()) return Dizer(Quem, Dele, *R);
@@ -180,8 +184,8 @@ void UDKSom::Narrar(const FString& Evento)
 	Dizer(TEXT("narrador"), Evento, R);
 }
 
-float UDKSom::DuracaoExata(const FString& Quem, const FString& Evento) { float D = 0.f; for (const USoundBase* S : Versoes(Quem + TEXT("_") + Evento)) D = FMath::Max(D, S->GetDuration()); return D; }
-bool UDKSom::FalarExata(const FString& Quem, const FString& Evento) { const TMap<FString, FRegra>* F = Falas.Find(Quem); const FRegra* R = F ? F->Find(Evento) : nullptr; return R && Dizer(Quem, Evento, *R); }
+float UDKSom::DuracaoExata(const FString& Quem, const FString& Evento) { if (const USoundBase* S = Abrir(Quem + TEXT("_") + Evento)) return S->GetDuration(); float D = 0.f; for (const USoundBase* S : Versoes(Quem + TEXT("_") + Evento)) D = FMath::Max(D, S->GetDuration()); return D; }
+bool UDKSom::FalarExata(const FString& Quem, const FString& Evento) { const TMap<FString, FRegra>* F = Falas.Find(Quem); const FRegra* R = F ? F->Find(Evento) : nullptr; if (F && !R && Evento.Len() > 2 && Evento[Evento.Len() - 2] == TEXT('_')) R = F->Find(Evento.LeftChop(2)); /* "entrada_1" segue a regra de "entrada" */ return R && Dizer(Quem, Evento, *R, true); }
 
 float UDKSom::DuracaoNarrador(const FString& Evento)
 {

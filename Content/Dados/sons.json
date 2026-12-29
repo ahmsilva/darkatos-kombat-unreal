@@ -235,6 +235,51 @@
     "chance": 1,
     "prio": 3,
     "espera": 0
+   },
+   "tiro": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 1.2
+   },
+   "defesa": {
+    "chance": 0.3,
+    "prio": 0,
+    "espera": 1.6
+   },
+   "esquiva": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 3
+   },
+   "dano_raio": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 2
+   },
+   "gelo": {
+    "chance": 0.9,
+    "prio": 1,
+    "espera": 3
+   },
+   "choque": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 3
+   },
+   "transforma": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "palma": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "volta": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
    }
   },
   "marcao": {
@@ -402,6 +447,61 @@
     "chance": 1,
     "prio": 3,
     "espera": 0
+   },
+   "tiro": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 1.2
+   },
+   "defesa": {
+    "chance": 0.3,
+    "prio": 0,
+    "espera": 1.6
+   },
+   "esquiva": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 3
+   },
+   "dano_raio": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 2
+   },
+   "gelo": {
+    "chance": 0.9,
+    "prio": 1,
+    "espera": 3
+   },
+   "choque": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 3
+   },
+   "furacao": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "pavao": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "elefante": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "portao6": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "portao8": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
    }
   },
   "boris": {
@@ -561,6 +661,56 @@
     "espera": 0.7
    },
    "entrada": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "tiro": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 1.2
+   },
+   "defesa": {
+    "chance": 0.3,
+    "prio": 0,
+    "espera": 1.6
+   },
+   "esquiva": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 3
+   },
+   "dano_raio": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 2
+   },
+   "gelo": {
+    "chance": 0.9,
+    "prio": 1,
+    "espera": 3
+   },
+   "choque": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 3
+   },
+   "transforma": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "chidori": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "negras": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
+   },
+   "puxao": {
     "chance": 1,
     "prio": 3,
     "espera": 0
@@ -741,6 +891,41 @@
     "chance": 1,
     "prio": 3,
     "espera": 0
+   },
+   "tiro": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 1.2
+   },
+   "defesa": {
+    "chance": 0.3,
+    "prio": 0,
+    "espera": 1.6
+   },
+   "esquiva": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 3
+   },
+   "dano_raio": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 2
+   },
+   "gelo": {
+    "chance": 0.9,
+    "prio": 1,
+    "espera": 3
+   },
+   "choque": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 3
+   },
+   "furia": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
    }
   },
   "mario": {
@@ -903,6 +1088,46 @@
     "chance": 1,
     "prio": 3,
     "espera": 0
+   },
+   "tiro": {
+    "chance": 0.35,
+    "prio": 0,
+    "espera": 1.2
+   },
+   "defesa": {
+    "chance": 0.3,
+    "prio": 0,
+    "espera": 1.6
+   },
+   "esquiva": {
+    "chance": 0.6,
+    "prio": 1,
+    "espera": 3
+   },
+   "dano_raio": {
+    "chance": 0.8,
+    "prio": 1,
+    "espera": 2
+   },
+   "gelo": {
+    "chance": 0.9,
+    "prio": 1,
+    "espera": 3
+   },
+   "choque": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 3
+   },
+   "furia": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0
+   },
+   "entrada_mario": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0
    }
   },
   "narrador": {
@@ -1039,6 +1264,21 @@
    "dedos": {
     "chance": 1,
     "prio": 5,
+    "espera": 0
+   },
+   "ult_sem_escolha": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_olhar_negro": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_tengai": {
+    "chance": 1,
+    "prio": 7,
     "espera": 0
    }
   }

@@ -18307,6 +18307,570 @@
     ]
    ],
    "livre": true
+  },
+  "olharCurto": {
+   "k": [
+    [
+     0,
+     "pre_olhar"
+    ],
+    [
+     0.6,
+     "pre_olhar"
+    ],
+    [
+     1,
+     "olhar"
+    ]
+   ],
+   "passa": 0.08,
+   "segura": 0.2
+  },
+  "soproCurto": {
+   "k": [
+    [
+     0,
+     "inspira"
+    ],
+    [
+     0.6,
+     "inspira"
+    ],
+    [
+     1,
+     "sopra"
+    ]
+   ],
+   "passa": 0.06,
+   "segura": 0.25
+  },
+  "punhoVoo": {
+   "k": [
+    [
+     0,
+     "pre_investida"
+    ],
+    [
+     0.5,
+     "pre_investida"
+    ],
+    [
+     1,
+     "investida"
+    ]
+   ],
+   "passa": 0.08,
+   "segura": 0.25
+  },
+  "trovaoPalmas": {
+   "k": [
+    [
+     0,
+     "pre_palmas"
+    ],
+    [
+     0.55,
+     "pre_palmas"
+    ],
+    [
+     1,
+     "palmas"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.3
+  },
+  "chuteVoo": {
+   "k": [
+    [
+     0,
+     "pre_foguete"
+    ],
+    [
+     0.5,
+     "pre_lado"
+    ],
+    [
+     1,
+     "voadora"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.2
+  },
+  "joelhoVoo": {
+   "k": [
+    [
+     0,
+     "levanta_agacha"
+    ],
+    [
+     0.5,
+     "pre_foguete"
+    ],
+    [
+     1,
+     "joelhada"
+    ]
+   ],
+   "passa": 0.1
+  },
+  "milChutes": {
+   "k": [
+    [
+     0,
+     "pre_sola"
+    ],
+    [
+     1,
+     "sola"
+    ],
+    [
+     1.093,
+     "pre_sola"
+    ],
+    [
+     1.222,
+     "sola"
+    ],
+    [
+     1.369,
+     "pre_sola"
+    ],
+    [
+     1.528,
+     "sola"
+    ],
+    [
+     1.816,
+     "pre_sola"
+    ]
+   ],
+   "livre": true
+  },
+  "sombraFolha": {
+   "k": [
+    [
+     0,
+     "pre_direto",
+     30
+    ],
+    [
+     0.55,
+     "pre_lado",
+     240
+    ],
+    [
+     1,
+     "chute_lado",
+     360
+    ]
+   ],
+   "passa": 0.02
+  },
+  "giroBaixo": {
+   "k": [
+    [
+     0,
+     "pre_rasteira",
+     20
+    ],
+    [
+     0.55,
+     "pre_rasteira",
+     230
+    ],
+    [
+     1,
+     "rasteira",
+     360
+    ]
+   ],
+   "passa": 0.06
+  },
+  "tufao": {
+   "k": [
+    [
+     0,
+     "pre_chute_m",
+     -30
+    ],
+    [
+     0.5,
+     "pre_lado",
+     190
+    ],
+    [
+     1,
+     "chute_alto",
+     360
+    ]
+   ],
+   "passa": 0.02
+  },
+  "joelhoVoador": {
+   "k": [
+    [
+     0,
+     "pre_foguete"
+    ],
+    [
+     0.5,
+     "pre_joelho"
+    ],
+    [
+     1,
+     "joelhada"
+    ]
+   ],
+   "passa": 0.07
+  },
+  "passoCorte": {
+   "k": [
+    [
+     0,
+     "espada_saca"
+    ],
+    [
+     1,
+     "corte_lado"
+    ],
+    [
+     1.35,
+     "corte_lado_fim"
+    ]
+   ],
+   "livre": true
+  },
+  "cruzCortada": {
+   "k": [
+    [
+     0,
+     "espada_alta"
+    ],
+    [
+     1,
+     "corte_desce"
+    ],
+    [
+     1.134,
+     "corte_desce_fim"
+    ],
+    [
+     1.338,
+     "corte_sobe"
+    ],
+    [
+     1.64,
+     "corte_sobe_fim"
+    ]
+   ],
+   "livre": true
+  },
+  "correnteRaio": {
+   "k": [
+    [
+     0,
+     "chidori_carga"
+    ],
+    [
+     0.5,
+     "chidori_carga"
+    ],
+    [
+     1,
+     "chidori_fura"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.2
+  },
+  "trovaoFinal": {
+   "k": [
+    [
+     0,
+     "pre_ki"
+    ],
+    [
+     0.6,
+     "chidori_carga"
+    ],
+    [
+     1,
+     "chidori_fura"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.35
+  },
+  "soproFogo": {
+   "k": [
+    [
+     0,
+     "fogo_selo"
+    ],
+    [
+     0.6,
+     "fogo_boca_carga"
+    ],
+    [
+     1,
+     "fogo_boca_sopra"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.4
+  },
+  "bombaPalma": {
+   "k": [
+    [
+     0,
+     "pre_lanca_esfera"
+    ],
+    [
+     0.55,
+     "pre_lanca_esfera"
+    ],
+    [
+     1,
+     "lanca_esfera"
+    ]
+   ],
+   "passa": 0.08,
+   "segura": 0.2
+  },
+  "atropelo": {
+   "k": [
+    [
+     0,
+     "pre_ombrada"
+    ],
+    [
+     1,
+     "ombrada"
+    ]
+   ],
+   "passa": 0.1
+  },
+  "esmagaDuplo": {
+   "k": [
+    [
+     0,
+     "pre_marreta"
+    ],
+    [
+     0.55,
+     "pre_marreta"
+    ],
+    [
+     1,
+     "marreta"
+    ],
+    [
+     1.117,
+     "pre_marreta"
+    ],
+    [
+     1.241,
+     "marreta"
+    ],
+    [
+     1.528,
+     "marreta"
+    ]
+   ],
+   "livre": true
+  },
+  "rugido": {
+   "k": [
+    [
+     0,
+     "peito_carga"
+    ],
+    [
+     0.6,
+     "peito_carga"
+    ],
+    [
+     1,
+     "peito_fogo"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.35
+  },
+  "treme": {
+   "k": [
+    [
+     0,
+     "pre_sola"
+    ],
+    [
+     0.6,
+     "pre_pisao"
+    ],
+    [
+     1,
+     "pisao"
+    ]
+   ],
+   "passa": 0.06,
+   "segura": 0.2
+  },
+  "chamaDupla": {
+   "k": [
+    [
+     0,
+     "m_lado_arma"
+    ],
+    [
+     1,
+     "m_lado"
+    ],
+    [
+     1.134,
+     "m_lado_fim"
+    ],
+    [
+     1.338,
+     "m_volta"
+    ],
+    [
+     1.64,
+     "m_volta_fim"
+    ]
+   ],
+   "livre": true
+  },
+  "passoFogo": {
+   "k": [
+    [
+     0,
+     "brasa_prepara"
+    ],
+    [
+     0.5,
+     "brasa_prepara"
+    ],
+    [
+     1,
+     "m_lado"
+    ],
+    [
+     1.35,
+     "brasa_corta"
+    ]
+   ],
+   "livre": true
+  },
+  "fenixGiro": {
+   "k": [
+    [
+     0,
+     "fenix_carga",
+     -360
+    ],
+    [
+     0.5,
+     "fenix_carga",
+     -300
+    ],
+    [
+     1,
+     "m_sobe"
+    ],
+    [
+     1.25,
+     "fenix_solta"
+    ],
+    [
+     1.6,
+     "fenix_solta"
+    ]
+   ],
+   "livre": true
+  },
+  "dragaoCurto": {
+   "k": [
+    [
+     0,
+     "dragao_carga"
+    ],
+    [
+     0.6,
+     "dragao_carga"
+    ],
+    [
+     1,
+     "dragao_fogo"
+    ]
+   ],
+   "passa": 0.05,
+   "segura": 0.4
+  },
+  "chuteBrasa": {
+   "k": [
+    [
+     0,
+     "pre_sola"
+    ],
+    [
+     0.55,
+     "pre_sola"
+    ],
+    [
+     1,
+     "sola"
+    ]
+   ],
+   "passa": 0.1,
+   "segura": 0.25
+  },
+  "machadoBrasa": {
+   "k": [
+    [
+     0,
+     "pre_sola"
+    ],
+    [
+     0.6,
+     "pre_machado"
+    ],
+    [
+     1,
+     "machado"
+    ]
+   ],
+   "passa": 0.12
+  },
+  "mortalBrasa": {
+   "k": [
+    [
+     0,
+     "pre_mortal"
+    ],
+    [
+     0.45,
+     "pre_mortal"
+    ],
+    [
+     1,
+     "mortal"
+    ],
+    [
+     1.4,
+     "mortal_volta",
+     0,
+     -215
+    ],
+    [
+     1.8,
+     "levanta_agacha",
+     0,
+     -360
+    ]
+   ],
+   "livre": true
   }
  },
  "sequencias": {

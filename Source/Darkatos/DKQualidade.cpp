@@ -1,10 +1,14 @@
 #include "DKQualidade.h"
+#include "DKAjustes.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "PipelineStateCache.h"
+#include "RHI.h"
 #include "ShaderPipelineCache.h"
+#include "UnrealClient.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
 #endif
@@ -12,11 +16,14 @@
 namespace
 {
 	const TCHAR* Secao = TEXT("Darkatos");
-	int32 Escolhido = 3;
+	int32 Escolhido = 3, AlturaVista = 0;
+	int32 AlturaTela() { return FMath::Max(360, GSystemResolution.ResY); }
+	void Poe(const TCHAR* Qual, int32 V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Qual)) C->Set(V, ECVF_SetByCode); }
 
 	/** de que tamanho o jogo desenha, em porcentagem da tela. O TSR junta os quadros anteriores e completa o resto: em 2K, 77% são 1972 x 1109 pontos, quase metade do trabalho, e a imagem que chega à tela é 2560 x 1440. Em 1080p não vale a pena: há pontos de menos para ele completar */
 	float Escala(int32 Nivel, int32 Altura)
 	{
+		if (DKQualidade::Leve()) { static const float Linhas[] = { 576.f, 648.f, 684.f, 792.f }; return FMath::Clamp(100.f * Linhas[Nivel] / Altura, 45.f, 100.f); } // o custo não depende do tamanho da janela: o jogo desenha sempre este número de linhas
 		static const float Em2K[] = { 62.f, 70.f, 77.f, 88.f }, EmHD[] = { 80.f, 100.f, 100.f, 100.f };
 		return (Altura >= 1300 ? Em2K : EmHD)[Nivel];
 	}
@@ -38,6 +45,13 @@ int32 DKQualidade::Faltam()
 }
 
 int32 DKQualidade::Atual() { return Escolhido; }
+bool DKQualidade::Leve() { static const bool b = [] { int32 V = -1; return FParse::Value(FCommandLine::Get(), TEXT("DKLeve="), V) ? V != 0 : bool(GRHIDeviceIsIntegrated); }(); return b; }
+bool DKQualidade::Espelha() { return Escolhido > (Leve() ? 2 : 0); }
+void DKQualidade::Conferir()
+{
+	if (AlturaTela() == AlturaVista || FDKAjustes::Teste()) return; AlturaVista = AlturaTela();
+	if (UGameUserSettings* G = Leve() ? UGameUserSettings::GetGameUserSettings() : nullptr) { G->SetResolutionScaleValueEx(Escala(Escolhido, AlturaVista)); G->ApplyNonResolutionSettings(); }
+}
 
 void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 {
@@ -45,7 +59,17 @@ void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings();
 	if (!G) return;
 	G->SetOverallScalabilityLevel(Escolhido);
-	G->SetResolutionScaleValueEx(Escala(Escolhido, G->GetScreenResolution().Y));
+	if (Leve())
+	{
+		/* medido numa Iris Xe com Vulkan: o Lumen custa 9 ms por quadro e ainda estoura a imagem inteira em rosa; sem ele, nenhum nível quebra */
+		Scalability::FQualityLevels& Q = G->ScalabilityQuality; AlturaVista = AlturaTela();
+		Q.GlobalIlluminationQuality = Q.ReflectionQuality = 0; Q.PostProcessQuality = Q.AntiAliasingQuality = FMath::Min(Escolhido, 1);
+		Poe(TEXT("r.Streaming.PoolSize"), 1200); // só os planetas passam de 340 MB: com os 400 da baixa, o resto ficava borrado
+		Poe(TEXT("r.AmbientOcclusionLevels"), Escolhido ? -1 : 0); Poe(TEXT("r.DepthOfFieldQuality"), Escolhido < 3 ? 0 : 1); // a lente que borra o fundo levava 2 ms
+		if (!FDKAjustes::Teste()) Poe(TEXT("t.MaxFPS"), 60); // o processador e a placa dividem o mesmo calor: quadro que a tela não mostra só esquenta
+	}
+	Poe(TEXT("r.AntiAliasingMethod"), Leve() || Escolhido == 0 ? 2 : 4); // o TSR sozinho levava 16 dos 43 ms da baixa; o TAA faz o mesmo papel por uma fração
+	G->SetResolutionScaleValueEx(Escala(Escolhido, Leve() ? AlturaVista : G->GetScreenResolution().Y));
 	G->ApplyNonResolutionSettings();
 	if (!bGuardar) return;
 	GConfig->SetInt(Secao, TEXT("Qualidade"), Escolhido, GGameUserSettingsIni);
@@ -60,6 +84,7 @@ void DKQualidade::Iniciar()
 	if (GConfig->GetInt(Secao, TEXT("Qualidade"), Nivel, GGameUserSettingsIni)) { Usar(Nivel, false); return; }
 	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings();
 	if (!G) return;
+	if (Leve()) { UE_LOG(LogTemp, Display, TEXT("QUALIDADE: placa integrada, escolhi baixa")); Usar(0, true); return; } // 66 quadros por segundo numa Iris Xe em 1080p; a média dá 50 e a alta, 37
 	G->RunHardwareBenchmark();
 	const float Placa = G->GetLastGPUBenchmarkResult(), Processador = G->GetLastCPUBenchmarkResult();
 	// iluminação e reflexos são o que mais pesa: a nota do Unreal para eles decide o conjunto

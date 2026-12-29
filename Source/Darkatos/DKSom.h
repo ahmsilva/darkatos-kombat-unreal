@@ -54,7 +54,7 @@ private:
 	struct FVoz { FString Evento; int32 Prio = -1; double Inicio = -1.0, Fim = -1.0; TMap<FString, double> Ultima; TMap<FString, int32> Vez; };
 	USoundBase* Abrir(const FString& Nome);
 	TArray<USoundBase*> Versoes(const FString& Nome);
-	bool Dizer(const FString& Quem, const FString& Evento, const FRegra& R);
+	bool Dizer(const FString& Quem, const FString& Evento, const FRegra& R, bool bExata = false);
 	double Agora() const;
 	float Abafado() const { return FMath::Lerp(0.25f, 1.f, FMath::Clamp(static_cast<float>(Agora() - FimAbafado) / 0.6f, 0.f, 1.f)); }
 	struct FFaixa { float Nivel = 0.f, Alvo = 0.f, Tau = 0.35f; double Calada = 0.0; bool bParada = true, bUmaVez = false, bAcabou = false; float Onde = 0.f, Dura = 0.f; };
