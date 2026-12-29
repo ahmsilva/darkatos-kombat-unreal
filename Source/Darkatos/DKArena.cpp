@@ -61,6 +61,7 @@ ADKArena::ADKArena()
 #endif
 	ReflexoMar->NormalDistortionStrength = 0.20f; ReflexoMar->PrefilterRoughness = 0.02f; // o reflexo quebra e estica com as ondas
 	ReflexoMar->DistanceFromPlaneFadeoutStart = 2000.f; ReflexoMar->DistanceFromPlaneFadeoutEnd = 60000.f; ReflexoMar->ScreenPercentage = 70;
+	ChaoPraca = Peca(TEXT("ChaoPraca"), false); ChaoPraca->SetVisibility(false);
 	Capim = CreateDefaultSubobject<UInstancedStaticMeshComponent>("Capim"); Capim->SetupAttachment(RootComponent); Capim->SetCollisionEnabled(ECollisionEnabled::NoCollision); Capim->SetCastShadow(false); Capim->SetReceivesDecals(false); Capim->bAffectDistanceFieldLighting = false; Capim->bAffectDynamicIndirectLighting = false;
 
 	Sol = CreateDefaultSubobject<UDirectionalLightComponent>("Sol"); Sol->SetupAttachment(RootComponent); Sol->SetMobility(EComponentMobility::Movable);
@@ -95,10 +96,27 @@ void ADKArena::BeginPlay()
 {
 	Super::BeginPlay();
 	auto Vestir = [this](UStaticMeshComponent* C, UStaticMesh* M, const TCHAR* Mat) { UMaterialInterface* X = DK::Material(Mat); Faltando += !M + !X; C->SetStaticMesh(M); C->SetMaterial(0, X); };
-	Vestir(Ceu, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")), TEXT("M_Ceu")); MatCeu = Ceu->CreateDynamicMaterialInstance(0); if (MatCeu) MatCeu->SetVectorParameterValue("RumoSol", FLinearColor(DoSol()));
+	Vestir(Ceu, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")), TEXT("M_Ceu")); MatCeu = Ceu->CreateDynamicMaterialInstance(0); CeuIlha = MatCeu; if (UMaterialInterface* M = DK::Material(TEXT("M_Ceu_Praca"))) { CeuPraca = UMaterialInstanceDynamic::Create(M, this); CeuPraca->SetScalarParameterValue("Noite", 1.f); } else Faltando++;
+	for (UMaterialInstanceDynamic* M : { CeuIlha.Get(), CeuPraca.Get() }) if (M) M->SetVectorParameterValue("RumoSol", FLinearColor(DoSol()));
 	Vestir(Mar, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), TEXT("M_Mar")); if (UMaterialInstanceDynamic* M = Mar->CreateDynamicMaterialInstance(0)) M->SetVectorParameterValue("RumoSol", FLinearColor(DoSol()));
 	Vestir(Chao, DK::Forma(TEXT("SM_Chao")), TEXT("M_Chao")); MatChao = Chao->CreateDynamicMaterialInstance(0); Vestir(Montanhas, DK::Forma(TEXT("SM_Montanhas")), TEXT("M_Montanhas")); Vestir(Capim, DK::Forma(TEXT("SM_Tufo")), TEXT("M_Capim"));
 	MatCapim = Capim->CreateDynamicMaterialInstance(0);
+	Vestir(ChaoPraca, DK::Forma(TEXT("SM_Praca_Chao")), TEXT("M_Chao_Praca")); MatChaoPraca = ChaoPraca->CreateDynamicMaterialInstance(0);
+	if (const dk::Dados* D = DK::Dados(); D && D->temPraca) // tudo em volta do Pirulito, que é a pedra 0
+	{
+		const FVector Meio(D->pedrasPraca[0].x * 100, D->pedrasPraca[0].z * 100, 0); ChaoPraca->SetRelativeLocation(Meio); if (MatChaoPraca) MatChaoPraca->SetVectorParameterValue("Praca", FLinearColor(Meio.X / 100, Meio.Y / 100, 50.5f, 0.f)); // 50,5: a linha de parada, LINHA em Regras/Carros.cpp
+		for (const TCHAR* N : { TEXT("SM_Praca_Predios"), TEXT("SM_Praca_Cidade"), TEXT("SM_Praca_Rua"), TEXT("SM_Praca_Arvores") })
+		{
+			UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetRelativeLocation(Meio); X->SetVisibility(false); X->SetCastShadow(N != FString(TEXT("SM_Praca_Cidade")));
+			X->RegisterComponent(); Vestir(X, DK::Forma(N), N == FString(TEXT("SM_Praca_Arvores")) ? TEXT("M_Folha_Praca") : TEXT("M_Praca")); Cidade.Add(X);
+		}
+		for (int32 i = 0; i < 13; i++) // os postes: quatro nas ilhas em volta do Pirulito, quatro no meio das avenidas, quatro nos quarteirões fechados e, juntos numa luz só, os globos do Pirulito. Na qualidade baixa só acendem os quatro primeiros e os globos (Aparecer)
+		{
+			const int32 Grupo = i / 4; const float An = FMath::DegreesToRadians(i * 90.f + (Grupo < 2 ? 45.f : 0.f)), D = Grupo == 0 ? 3300.f : Grupo == 1 ? 10600.f : Grupo == 2 ? 7600.f : 0.f; static const float Altos[] = { 1420.f, 1180.f, 430.f, 900.f }, Forcas[] = { 620.f, 520.f, 70.f, 150.f }, Raios[] = { 5600.f, 5200.f, 3000.f, 2600.f };
+			UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetMobility(EComponentMobility::Movable); L->SetCastShadows(false); L->SetIntensityUnits(ELightUnits::Candelas); L->SetVisibility(false);
+			L->SetRelativeLocation(Meio + FVector(FMath::Cos(An) * D, FMath::Sin(An) * D, Altos[Grupo])); L->SetIntensity(Forcas[Grupo]); L->SetAttenuationRadius(Raios[Grupo]); L->SetLightColor(Grupo > 1 ? FLinearColor(1.f, 0.80f, 0.52f) : FLinearColor(1.f, 0.60f, 0.28f)); L->SetSourceRadius(40.f); L->SetSpecularScale(0.6f); L->SetVolumetricScatteringIntensity(2.2f); L->RegisterComponent(); Postes.Add(L);
+		}
+	}
 	for (UStaticMeshComponent* X : { Ceu.Get(), Mar.Get(), Chao.Get(), Montanhas.Get() }) DeDia.Add(X->GetMaterial(0));
 	for (const TCHAR* N : { TEXT("M_Ceu_Fim"), TEXT("M_Mar_Fim"), TEXT("M_Chao_Fim"), TEXT("M_Montanhas_Fim") }) { UMaterialInterface* X = DK::Material(N); Faltando += !X; DoFim.Add(X); }
 	if (DoFim[2]) { MatChaoFim = UMaterialInstanceDynamic::Create(DoFim[2], this); DoFim[2] = MatChaoFim; }
@@ -129,29 +147,47 @@ void ADKArena::BeginPlay()
 	else { Faltando++; UE_LOG(LogTemp, Error, TEXT("Não consegui ler o capim")); }
 }
 
-void ADKArena::Montar(const dk::Partida& P)
+void ADKArena::Montar()
 {
-	UMaterialInterface* Mat = DK::Material(TEXT("M_Pedra")); Faltando += !Mat + P.pedras.empty();
-	for (int32 i = Pedras.Num(); i < static_cast<int32>(P.pedras.size()); i++)
+	const dk::Dados* D = DK::Dados(); UMaterialInterface* Mat = DK::Material(TEXT("M_Pedra")); Faltando += !Mat + !D; if (!D) return;
+	for (int32 i = PedrasPraca.Num(); i < static_cast<int32>(D->pedrasPraca.size()); i++) // o modelo começa no chão
 	{
-		const dk::Pedra& Q = P.pedras[i]; UStaticMesh* M = DK::Forma(*FString::Printf(TEXT("SM_Pedra%02d"), i)); Faltando += !M;
+		const dk::Pedra& Q = D->pedrasPraca[i]; UStaticMesh* M = DK::Forma(TEXT("SM_Pirulito")); UMaterialInterface* X = DK::Material(TEXT("M_Praca")); Faltando += !M + !X;
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetupAttachment(RootComponent); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetReceivesDecals(false); C->SetStaticMesh(M); C->SetMaterial(0, X); C->SetVisibility(false);
+		C->SetRelativeLocation(FVector(Q.x, Q.z, 0) * 100.0); C->RegisterComponent(); PedrasPraca.Add(C); if (!i) if (UMaterialInstanceDynamic* O = C->CreateDynamicMaterialInstance(0)) O->SetScalarParameterValue("Ouro", 1.f);
+	}
+	for (int32 i = Pedras.Num(); i < static_cast<int32>(D->pedras.size()); i++)
+	{
+		const dk::Pedra& Q = D->pedras[i]; UStaticMesh* M = DK::Forma(*FString::Printf(TEXT("SM_Pedra%02d"), i)); Faltando += !M;
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetupAttachment(RootComponent); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetReceivesDecals(false); C->SetStaticMesh(M); C->SetMaterial(0, Mat);
 		C->SetRelativeLocation(FVector(Q.x, Q.z, Q.h * 0.5 - 0.3) * 100.0); C->RegisterComponent(); Pedras.Add(C); // h já desconta os 60 cm enterrados
 	}
 }
 
+/** o que está à vista: a ilha ou a praça. O planeta destruído é o mesmo para as duas */
+void ADKArena::Aparecer()
+{
+	const bool bCidade = bAberta && NaPraca(), bIlha = bAberta && !NaPraca(); auto Poe = [](USceneComponent* X, bool b) { if (X && X->IsVisible() != b) X->SetVisibility(b); };
+	for (UStaticMeshComponent* X : { Chao.Get(), Mar.Get(), Montanhas.Get() }) Poe(X, bIlha); Poe(Capim, bIlha && !bFim); Poe(ChaoPraca, bCidade); for (int32 i = 0; i < Cidade.Num(); i++) { Poe(Cidade[i], bCidade); if (const bool b = i == 0 || (i > 1 && DKQualidade::Atual() > 0); Cidade[i]->CastShadow != b) Cidade[i]->SetCastShadow(b); } /* 0 prédios, 1 cidade ao longe, 2 rua, 3 árvores: na qualidade baixa só os prédios fazem sombra */ for (int32 i = 0; i < Postes.Num(); i++) if (UPointLightComponent* L = Postes[i]) Poe(L, (i < 4 || i == 12 || DKQualidade::Atual() > 0) && bCidade && !Agora.bAstro && !Agora.bOrbita && !bPalco);
+}
+void ADKArena::Escolher(bool bNaPraca)
+{
+	if (bNaPraca == bPraca) return; bPraca = bNaPraca; for (UStaticMeshComponent* X : bPraca ? Pedras : PedrasPraca) X->SetVisibility(false); SomePedra.Reset(); for (UDecalComponent* D : Marcas) D->SetVisibility(false); Aparecer();
+}
+
 void ADKArena::Fim(bool bSim)
 {
 	if (bSim == bFim || DoFim.Num() < 4) return; bFim = bSim; UStaticMeshComponent* const Quem[4] = { Ceu, Mar, Chao, Montanhas };
-	for (int32 i = 0; i < 4; i++) if (DeDia[i] && DoFim[i]) Quem[i]->SetMaterial(0, bFim ? DoFim[i] : DeDia[i]);
-	Capim->SetVisibility(!bFim && Chao->IsVisible()); ReflexoMar->SetVisibility(!bFim); for (UStaticMeshComponent* X : Pedacos) X->SetVisibility(bFim); // lava não espelha
+	for (int32 i = 0; i < 4; i++) if (DeDia[i] && DoFim[i]) Quem[i]->SetMaterial(0, bFim ? DoFim[i].Get() : !i && MatCeu ? static_cast<UMaterialInterface*>(MatCeu.Get()) : DeDia[i].Get()); // o céu volta para o da arena, não para o da ilha
+	Aparecer(); if (bFim) ReflexoMar->SetVisibility(false); // quem o traz de volta é Luz
+	 for (UStaticMeshComponent* X : Pedacos) X->SetVisibility(bFim); // lava não espelha
 	if (bFim) for (UDecalComponent* D : Marcas) D->SetVisibility(false); // as manchas de terra eram do chão antigo
 	// o ar de longe fica ralo, para o espaço aparecer; a fumaça com volume sobe a 74 m; e a lava e o plasma estouram mais na câmera
 	Nevoa->SetFogDensity(bFim ? 0.020f : DensNevoa); Nevoa->SetVolumetricFogDistance(bFim ? 16000.f : AlcanceNevoa); Bruma->SetRelativeLocation(bFim ? FVector(0, 0, 3400) : LugarBruma); Bruma->SetRelativeScale3D(bFim ? FVector(280, 280, 80) : TamBruma);
 	if (MatBruma) MatBruma->SetScalarParameterValue("Fim", bFim ? 1.f : 0.f); Imagem->Settings.BloomIntensity = bFim ? 1.25f : Clarao; Imagem->Settings.BloomThreshold = bFim ? 0.95f : LimiarClarao;
 }
 
-void ADKArena::Reiniciar() { Molhado = 0.f; if (MatChao) MatChao->SetScalarParameterValue("Molhado", 0.f); Agora = FEstado(); Acender(true); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
+void ADKArena::Reiniciar() { Molhado = 0.f; if (MatChao) MatChao->SetScalarParameterValue("Molhado", 0.f); if (MatChaoPraca) MatChaoPraca->SetScalarParameterValue("Molhado", 0.f); Agora = FEstado(); Acender(true); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
 
 void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 {
@@ -162,7 +198,7 @@ void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 		UDecalComponent* D = NewObject<UDecalComponent>(this); D->SetupAttachment(RootComponent); D->SetDecalMaterial(UMaterialInstanceDynamic::Create(Mat, this)); D->SetFadeScreenSize(0.f); D->RegisterComponent(); Marcas.Add(D);
 	}
 	UDecalComponent* D = Marcas[i]; UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(D->GetDecalMaterial());
-	M->SetScalarParameterValue("Id", FMath::FRand() * 97.f); M->SetVectorParameterValue("Cor", Cor);
+	M->SetScalarParameterValue("Id", FMath::FRand() * 97.f); M->SetVectorParameterValue("Cor", NaPraca() ? FLinearColor(0.045f, 0.044f, 0.043f) : Cor); // na praça é asfalto moído
 	D->DecalSize = FVector(60.f, Raio * 115.f, Raio * 92.f); D->SetSortOrder(VezMarca); D->SetWorldLocationAndRotation(FVector(Onde.X, Onde.Y, 0), FRotator(-90.f, FMath::FRandRange(0.f, 360.f), 0.f)); D->SetVisibility(true); D->MarkRenderStateDirty();
 }
 
@@ -183,31 +219,100 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, 
 	}
 	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco;
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
-	Trocas.SetNum(Pedras.Num()); SomePedra.SetNumZeroed(Pedras.Num());
-	for (int32 i = 0; i < Pedras.Num(); i++)
+	MostrarCarros(P); TArray<TObjectPtr<UStaticMeshComponent>>& As = P.praca ? PedrasPraca : Pedras; const int32 Nq = FMath::Min(As.Num(), static_cast<int32>(P.pedras.size())); if (Trocas.Num() < Nq) Trocas.SetNum(Nq); SomePedra.SetNumZeroed(Nq);
+	if (P.praca == bPraca) for (int32 i = 0; i < Nq; i++) // no preparo o cenário mostrado pode ser o outro
 	{
 		UPrimitiveComponent* const T2 = Trocas[i]; const dk::Pedra& Q = P.pedras[i]; bool bVe = Q.viva;
 		if (bVe)
 		{
 			const FVector2D M(Q.x * 100, Q.z * 100); bVe = !Visao.Some(SomePedra[i], Visao.TampaPedra(Q) || (P.cena && P.cena->tampa(Q))); // só nas cenas, em que a câmera tem lugar marcado, o que fica na frente dela some; na luta é a câmera que desvia (FDKCamera)
-			if (const FVector L = Pedras[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) Pedras[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
+			if (const FVector L = As[i]->GetRelativeLocation(); FVector2D::Distance(FVector2D(L), M) > 0.1) As[i]->SetRelativeLocation(FVector(M, L.Z)); // as cenas trocam pedras de lugar
 		}
-		if (Pedras[i]->IsVisible() != (bVe && !T2)) Pedras[i]->SetVisibility(bVe && !T2);
+		if (As[i]->IsVisible() != (bVe && !T2)) As[i]->SetVisibility(bVe && !T2);
 		if (T2 && T2->IsVisible() != bVe) T2->SetVisibility(bVe);
 	}
+}
+
+/** a tinta e as medidas do carro, no material dele e no das peças que voam */
+void ADKArena::Vestir(UMaterialInstanceDynamic* M, const dk::Carro& Q) const
+{
+	static const TCHAR* Tintas[] = { TEXT("#e4e3df"), TEXT("#e4e3df"), TEXT("#dcdbd6"), TEXT("#9a9da0"), TEXT("#a8abad"), TEXT("#5c6063"), TEXT("#17181a"), TEXT("#1c1d20"), TEXT("#8f1512"), TEXT("#a51d17"), TEXT("#23324a"), TEXT("#5a4a3a") }; static const TCHAR* Linhas[] = { TEXT("#1d4f94"), TEXT("#c9cdd0"), TEXT("#c47a1c"), TEXT("#2b7a4a") };
+	static const FLinearColor Dims[] = { { 1.975f, 1.48f, 0.92f, 0.31f }, { 2.225f, 1.45f, 0.92f, 0.32f }, { 2.15f, 1.66f, 1.06f, 0.35f }, { 5.6f, 3.10f, 1.25f, 0.48f } }; static const float Eixos[] = { 1.24f, 1.33f, 1.30f, 2.95f }; // de Ferramentas/arena/carro.mjs
+	M->SetVectorParameterValue("Pintura", DK::Cor(DK::Simples(Q.tipo == 3 ? Linhas[Q.cor % 4] : Tintas[Q.cor % 12]))); M->SetVectorParameterValue("Dim", Dims[Q.tipo]); M->SetVectorParameterValue("Eixo", FLinearColor(Eixos[Q.tipo], Q.tipo == 3 ? 1.f : 0.f, 0.f, 0.f));
+}
+static void Estragar(UMaterialInstanceDynamic* M, const dk::Carro& Q)
+{
+	static const FName Nomes[] = { "Mossa0", "Mossa1", "Mossa2", "Mossa3" }; for (int32 i = 0; i < 4; i++) M->SetVectorParameterValue(Nomes[i], FLinearColor(Q.mossa[i].p.x, Q.mossa[i].p.y, Q.mossa[i].p.z, Q.mossa[i].f));
+	M->SetScalarParameterValue("Amassado", FMath::Clamp(Q.dano / 1.8, 0.0, 1.0)); M->SetScalarParameterValue("Vidro", Q.vidro); M->SetScalarParameterValue("Queimado", Q.queimado); M->SetScalarParameterValue("Brasa", FMath::Clamp(1.0 - Q.tSolto / 14.0, 0.0, 1.0));
+}
+static FQuat GiroDo(const dk::Carro& Q) { return FQuat(-Q.q[0], -Q.q[2], -Q.q[1], Q.q[3]).GetNormalized(); } // trocar a altura de lugar espelha o mundo: o giro inverte
+
+/** a peça sai do lugar dela no carro, com a velocidade dele e um tranco para fora */
+void ADKArena::Soltar(const dk::Carro& Q, int32 Peca)
+{
+	const int32 Max = DKQualidade::Atual() ? 16 : 6; const int32 i = VezPeca++ % Max;
+	while (PecasCarro.Num() <= i) { UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetMobility(EComponentMobility::Movable); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetBoundsScale(1.3f); X->RegisterComponent(); PecasCarro.Add(X); Soltas.AddDefaulted(); }
+	UStaticMeshComponent* X = PecasCarro[i]; X->SetStaticMesh(DK::Forma(*FString::Printf(TEXT("SM_Carro_%d"), Q.tipo))); UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(X->GetMaterial(0)); if (!M) { X->SetMaterial(0, DK::Material(TEXT("M_Carro"))); M = X->CreateDynamicMaterialInstance(0); } if (!M) return;
+	Vestir(M, Q); Estragar(M, Q); M->SetScalarParameterValue("So", Peca); M->SetScalarParameterValue("Farol", 0.f);
+	const dk::V& H = Q.meia(); const float hl = H.x, hy = H.y, hz = H.z, Lado = Peca % 2 ? -1.f : 1.f; static const float Eixos[] = { 1.24f, 1.33f, 1.30f, 2.95f }, Rodas[] = { 0.31f, 0.32f, 0.35f, 0.48f }; FPecaSolta& S = Soltas[i]; S = FPecaSolta(); FVector Fora;
+	if (Peca == 0) { S.Meio = FVector(hl * 0.74f, 0, hy * 0.25f); Fora = FVector(0.2f, 0, 1); } else if (Peca == 1) { S.Meio = FVector(-hl * 0.88f, 0, hy * 0.35f); Fora = FVector(-0.5f, 0, 1); }
+	else if (Peca < 6) { S.Meio = FVector(hl * (Peca < 4 ? 0.15f : -0.33f), Lado * hz * 0.95f, -hy * 0.15f); Fora = FVector(0, Lado, 0.4f); S.Chapa = FVector::RightVector; }
+	else if (Peca < 8) { S.Meio = FVector(hl * (Peca == 6 ? 0.96f : -0.96f), 0, -hy * 0.5f); Fora = FVector(Peca == 6 ? 1 : -1, 0, 0.3f); S.Chapa = FVector::ForwardVector; S.Baixo = 12.f; }
+	else { S.Meio = FVector(Eixos[Q.tipo] * (Peca < 10 ? 1 : -1), Lado * hz * 0.93f, Rodas[Q.tipo] - hy); Fora = FVector(0, Lado, 0.7f); S.Chapa = FVector::RightVector; S.Baixo = 11.f; }
+	S.Meio *= 100; S.Rot = GiroDo(Q); S.Pos = DK::Lugar(Q.pos) + S.Rot.RotateVector(S.Meio); S.Vel = DK::Dir(Q.vel) * 100 * 0.8f + S.Rot.RotateVector(Fora) * FMath::FRandRange(250.f, 620.f) + FVector(0, 0, FMath::FRandRange(100.f, 380.f)); S.Gira = FMath::VRand() * FMath::FRandRange(3.f, 9.f); S.T = 0.f; X->SetVisibility(true);
+}
+void ADKArena::VoarPecas(const dk::Partida& P, bool bAqui)
+{
+	const float Dt = FMath::Clamp(P.t - TPecas, 0.0, 0.05); if (P.t < TPecas) for (FPecaSolta& S : Soltas) S.T = -1.f; TPecas = P.t;
+	for (int32 i = 0; i < Soltas.Num(); i++)
+	{
+		FPecaSolta& S = Soltas[i]; UStaticMeshComponent* X = PecasCarro[i]; if (S.T < 0 || !bAqui) { if (X->IsVisible()) X->SetVisibility(false); continue; }
+		S.T += Dt; if (S.T > 18.f) { S.T = -1.f; continue; } S.Vel.Z -= 1600 * Dt; S.Pos += S.Vel * Dt; const float Ang = S.Gira.Size() * Dt; if (Ang > 1e-4f) S.Rot = (FQuat(S.Gira.GetSafeNormal(), Ang) * S.Rot).GetNormalized();
+		if (const dk::Dados* D = DK::Dados(); D && D->muro.em(S.Pos.X / 100, S.Pos.Y / 100) < 0.2) { const dk::V N = D->muro.sai(S.Pos.X / 100, S.Pos.Y / 100); const FVector F(N.x, N.z, 0); const float C = S.Vel | F; if (C < 0) S.Vel -= F * C * 1.4f; S.Pos += F * 10; }
+		if (S.Pos.Z < S.Baixo) // no chão: quica, raspa e deita
+		{
+			S.Pos.Z = S.Baixo; if (S.Vel.Z < -120) { S.Vel.Z *= -0.32f; S.Gira = S.Gira * 0.6f + FMath::VRand() * 1.5f; } else S.Vel.Z = 0; const float Freia = FMath::Exp(-Dt * 2.6f); S.Vel.X *= Freia; S.Vel.Y *= Freia; S.Gira *= FMath::Exp(-Dt * 6);
+			const FVector N = S.Rot.RotateVector(S.Chapa); S.Rot = (FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(N, FVector(0, 0, N.Z < 0 ? -1 : 1)), 1 - FMath::Exp(-Dt * 7)) * S.Rot).GetNormalized();
+		}
+		X->SetWorldLocationAndRotation(S.Pos - S.Rot.RotateVector(S.Meio) - FVector(0, 0, FMath::Max(0.f, S.T - 16.f) * 20), S.Rot); if (!X->IsVisible()) X->SetVisibility(true);
+	}
+}
+
+/** cada carro no lugar e no giro das regras, com as mossas, os vidros e a tinta dele */
+void ADKArena::MostrarCarros(const dk::Partida& P)
+{
+	const bool bAqui = P.praca == bPraca && NaPraca() && bAberta && !P.cena && !Agora.bOrbita && !Agora.bAstro; const int32 N = bAqui ? static_cast<int32>(P.carros.size()) : 0;
+	for (int32 i = 0; i < FMath::Max(N, Carros.Num()); i++)
+	{
+		if (i >= N) { if (Carros[i]->IsVisible()) Carros[i]->SetVisibility(false); continue; }
+		if (!Carros.IsValidIndex(i))
+		{
+			UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetMobility(EComponentMobility::Movable); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetBoundsScale(1.3f); X->RegisterComponent(); Carros.Add(X); QualCarro.Add(-1); FaltaVista.Add(0);
+		}
+		const dk::Carro& Q = P.carros[i]; UStaticMeshComponent* X = Carros[i]; const int32 Qual = Q.cor * 4 + Q.tipo; UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(X->GetMaterial(0));
+		if (QualCarro[i] != Qual)
+		{
+			X->SetStaticMesh(DK::Forma(*FString::Printf(TEXT("SM_Carro_%d"), Q.tipo))); if (!M) { X->SetMaterial(0, DK::Material(TEXT("M_Carro"))); M = X->CreateDynamicMaterialInstance(0); } if (!M) continue; QualCarro[i] = Qual; FaltaVista[i] = 0; Vestir(M, Q);
+		}
+		if (const uint32 Novas = Q.falta & ~FaltaVista[i]) for (int32 k = 0; k < 12; k++) if (Novas >> k & 1) Soltar(Q, k); FaltaVista[i] = Q.falta;
+		X->SetRelativeLocationAndRotation(DK::Lugar(Q.pos + Q.vel * (Q.dorme ? 0.0 : P.entre * dk::Partida::PASSO)), GiroDo(Q));
+		if (M) { Estragar(M, Q); M->SetScalarParameterValue("Falta", Q.falta); M->SetScalarParameterValue("Roda", FMath::Fmod(Q.roda, 1000.0)); M->SetScalarParameterValue("Farol", Q.dano > 1.4 ? 0.f : 1.f); M->SetScalarParameterValue("Freio", Q.freia ? 1.f : 0.f); }
+		if (!X->IsVisible()) X->SetVisibility(true);
+	}
+	VoarPecas(P, bAqui);
 }
 
 void ADKArena::Molhar(bool bSim, float Dt)
 {
 	const float Era = Molhado; Molhado = FMath::Clamp(Molhado + Dt * (bSim ? 1.f / 5.f : -1.f / 26.f), 0.f, 1.f); // encharca em cinco segundos e demora a secar
-	if (MatChao && Molhado != Era) MatChao->SetScalarParameterValue("Molhado", FMath::SmoothStep(0.f, 1.f, Molhado));
+	if (Molhado != Era) for (UMaterialInstanceDynamic* M : { MatChao.Get(), MatChaoPraca.Get() }) if (M) M->SetScalarParameterValue("Molhado", FMath::SmoothStep(0.f, 1.f, Molhado));
 }
 void ADKArena::Tempestade(float K) { Agora.Escuro = K; Acender(); }
 
 /** junta tempestade, luz da cena e brasa. Com tudo em zero, cada valor é exatamente o do construtor */
 void ADKArena::Acender(bool bForcar)
 {
-	if (Agora == Aceso && !bForcar) return; Aceso = Agora;
+	Agora.bPraca = bPraca && !bPalco && !Agora.bFim && !Agora.bAstro && !Agora.bOrbita; if (Agora == Aceso && !bForcar) return; Aceso = Agora;
 	const bool bFora = Agora.bFim || Agora.bAstro; const float Forte = bFora || Agora.bOrbita ? ForcaSolFora : ForcaSol, F = bFora ? CeuFora : 1.f;
 	const float K = Agora.Escuro, B = Agora.Brasa; const FLinearColor Quente = FMath::Lerp(FLinearColor::White, Agora.Cor, 0.7f);
 	Sol->SetIntensity(Forte * (Agora.bPropria ? Agora.Sol : 1 - 0.654f * K) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(bFora ? Hex("#fff1d0") : CorDoSol(), Hex("#b9a0ff"), K), Quente, 0.5f * B));
@@ -223,6 +328,12 @@ void ADKArena::Acender(bool bForcar)
 		Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bNoite ? Hex("#07040f") : FMath::Lerp(Hex(CorNevoa), Hex("#2a1c46"), K), Agora.Cor * 0.55f, 0.6f * B));
 		const FLinearColor SolNevoa = Agora.bNoite ? FLinearColor::Black : FMath::Lerp(SolNaNevoa(), Hex("#524075") * 0.12f, K); Nevoa->SetDirectionalInscatteringColor(FMath::Lerp(SolNevoa, Agora.Cor * 0.35f, 0.5f * B));
 	}
+	if (Agora.bPraca) // noite na cidade: a lua fria de cima e o céu alaranjado; a tempestade e as cenas escurecem a partir daí. A luz do céu de noite sai de Ferramentas/materiais/ceu.hlsl (Noite)
+	{
+		Sol->SetIntensity((Agora.bPropria ? 1.7f * FMath::Min(Agora.Sol, 1.3f) : 1.7f * (1 - 0.3f * K)) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(0.72f, 0.80f, 1.f), Hex("#b9a0ff"), K), Quente, 0.5f * B)); ClaraoCeu(Agora.bPropria ? FMath::Min(Agora.Ceu, 1.2f) : 1.f - 0.25f * K); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(FLinearColor(0.10f, 0.065f, 0.04f), Agora.Cor * 0.6f, 0.6f * B));
+		Nevoa->SetFogInscatteringColor(FMath::Lerp(FMath::Lerp(FLinearColor(0.060f, 0.036f, 0.030f), Hex("#1a1230"), K), Agora.Cor * 0.55f, 0.6f * B)); Nevoa->SetDirectionalInscatteringColor(FLinearColor::Black);
+	}
+	MatCeu = Agora.bPraca && CeuPraca ? CeuPraca : CeuIlha; if (!bFim && MatCeu && Ceu->GetMaterial(0) != MatCeu) Ceu->SetMaterial(0, MatCeu); Sol->SetEnableLightShaftBloom(!Agora.bPraca);
 	if (Agora.bOrbita) // quase só o sol, dourado e forte: um lado do corpo aceso, o outro em sombra funda, e os braços jogam sombra no peito
 	{
 		const float Q = Agora.Carga, Dia = 1.f - FMath::SmoothStep(0.06f, 0.5f, Agora.Altura), Nasce = FMath::SmoothStep(0.42f, 0.7f, Agora.Altura); bSolFora = true; // na subida ainda há céu; a luz dele acaba antes de o sol nascer
@@ -244,10 +355,10 @@ void ADKArena::Relampejar(const FVector& Onde, float Forca)
 	Raio = FMath::Min(Forca, 1.4f); LuzCeu->SetIntensity(ForcaCeu * (CeuBase + 1.1f * Raio)); if (MatCeu) { MatCeu->SetScalarParameterValue("Raio", Raio); if (Raio > 0.f) MatCeu->SetVectorParameterValue("OndeRaio", FLinearColor(Onde)); }
 }
 
-float ADKArena::ArAceso() const { return Nevoa->IsVisible() && Chao->IsVisible() ? FMath::Clamp(Sol->Intensity / (bFim ? ForcaSolFora : ForcaSol), 0.f, 1.2f) : 0.f; }
+float ADKArena::ArAceso() const { if (NaPraca()) return Nevoa->IsVisible() && ChaoPraca->IsVisible() ? 0.3f : 0.f; return Nevoa->IsVisible() && Chao->IsVisible() ? FMath::Clamp(Sol->Intensity / (bFim ? ForcaSolFora : ForcaSol), 0.f, 1.2f) : 0.f; }
 FVector ADKArena::RumoDaLuz() const { return Sol->GetForwardVector(); }
 
-void ADKArena::LuzDoPalco(float X) { if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); Sol->SetIntensity(Sol->Intensity * 2.6f / (Agora.bFim || Agora.bAstro || Agora.bOrbita ? ForcaSolFora : ForcaSol)); ClaraoCeu(X / 1.5f * 1.96f / ForcaCeu); } // 1.96: o céu do sol baixo é mais escuro que o antigo, e o retrato não pode mudar
+void ADKArena::LuzDoPalco(float X) { bPalco = X >= 0.f; Aparecer(); if (X >= 0.f) { Agora.Brasa = 0.f; Acender(); Sol->SetIntensity(Sol->Intensity * 2.6f / (Agora.bFim || Agora.bAstro || Agora.bOrbita ? ForcaSolFora : ForcaSol)); ClaraoCeu(X / 1.5f * 1.96f / ForcaCeu); } // 1.96: o céu do sol baixo é mais escuro que o antigo, e o retrato não pode mudar
 	 else Acender(true); }
 
 void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOrbita* O)
@@ -264,7 +375,7 @@ void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOr
 	Acender();
 	if (Agora.Brasa > 0.f) { const float T = GetWorld()->GetTimeSeconds(); LuzBrasa->SetIntensity(90.f * Agora.Brasa * (0.92f + 0.05f * FMath::Sin(T * 11.f) + 0.03f * FMath::Sin(T * 27.f + 1.f))); } // treme como fogo
 	if (bFora) Ceu->SetWorldLocation(O ? O->Centro : DK::Lugar(C->centro)); // fica escondido atrás das estrelas, mas continua iluminando quem está no espaço
-	const bool bIlha = !(C && C->cratera.ativa); if (Chao->IsVisible() != bIlha) for (UPrimitiveComponent* X : std::initializer_list<UPrimitiveComponent*>{ Chao, Mar, Montanhas, Capim }) X->SetVisibility(bIlha && !(bFim && X == Capim)); // a cratera de DKCena toma o lugar de tudo
+	bAberta = !(C && C->cratera.ativa); Aparecer(); const bool bIlha = bAberta && !NaPraca(); // a cratera de DKCena toma o lugar de tudo
 	const bool bReflexo = DKQualidade::Espelha() && bIlha && !bFora && !bFim; if (ReflexoMar && ReflexoMar->IsVisible() != bReflexo) ReflexoMar->SetVisibility(bReflexo);
-	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) { Nevoa->SetVisibility(bNevoa); Bruma->SetVisibility(bNevoa); } // no espaço não há névoa
+	const bool bNevoa = !bFora; if (Nevoa->IsVisible() != bNevoa) Nevoa->SetVisibility(bNevoa); if (const bool bBruma = bNevoa && !NaPraca(); Bruma->IsVisible() != bBruma) Bruma->SetVisibility(bBruma); // no espaço não há névoa
 }

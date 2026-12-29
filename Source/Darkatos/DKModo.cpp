@@ -127,7 +127,8 @@ void ADKModo::StartPlay()
 	if (FParse::Value(Linha, TEXT("DKEu="), S) && D->ficha(DK::Simples(S))) { Op.p1 = DK::Simples(S); bDireto = true; }
 	if (FParse::Value(Linha, TEXT("DKRival="), S) && D->ficha(DK::Simples(S))) { Op.p2 = DK::Simples(S); bDireto = true; }
 	if (FParse::Value(Linha, TEXT("DKNivel="), S) && D->nivel(DK::Simples(S))) Op.nivel = DK::Simples(S);
-	Montar(Op); Arena->Montar(*Luta); Arvores->Montar(*Luta); Preparar(bDireto ? EDepois::Luta : EDepois::Menu);
+	if (FParse::Value(Linha, TEXT("DKArena="), S)) Op.arena = DK::Simples(S);
+	Montar(Op); Arena->Montar(); Preparar(bDireto ? EDepois::Luta : EDepois::Menu);
 #if WITH_EDITOR
 	FAssetCompilingManager::Get().FinishAllCompilation(); // no editor, espera animações e materiais ficarem prontos
 #endif
@@ -157,7 +158,7 @@ void ADKModo::Montar(const dk::Opcoes& Op)
 {
 	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Pedras->Limpar(); if (Arvores) Arvores->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
 	Luta = MakeShared<dk::Partida>(*DK::Dados(), Op, Jogador->Corpo(), Rival->Corpo(), *Liga, false);
-	if (Arvores) Arvores->Montar(*Luta);
+	Arena->Escolher(Luta->praca); Ruina->Asfalto(Luta->praca); if (Arvores) Arvores->Montar(*Luta);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) ADKBoneco::EnsombrarLutador(Q, Q->Malha, !Q->L->cfg.sombra.empty());
 	for (dk::Entrada& E : Luta->entradas) E.classico = Telas->Aj.bClassico;
@@ -319,6 +320,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	{
 		const FVector O = Rival->Olho(l), D = P - O; if (FVector::DotProduct(D, Rival->GetActorForwardVector()) > 0) Efeitos->Ponto(FVector3f((O + D * FMath::Min(0.3, 9.0 / FMath::Max(D.Size(), 1.0))) / 100), DK::Cor(Luta->b.cfg.corRaio), 0.16f);
 	}
+	{ const bool bOutra = bPronto ? Luta->praca : GFrameCounter / 40 % 2 == 0; Arena->Escolher(bOutra); Ruina->Asfalto(bOutra); } // no preparo, as duas arenas
 	if (bPronto) Ruina->Mostrar(Luta->cena.get(), Luta->entre, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Fim(bPronto ? Luta->lava.ativo : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::tengai && Q->visivel[Q->a.lado]) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->a.pos) / 100.0) + FVector3f(0, 0, 0.95f)); // a fumaça da cratera nunca tampa o Boris
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::aco && Visao->bForte && Visao->bPerto && Q->visivel[Q->v.lado]) // nem a poeira do Ultimate do Dedos tampa quem se desintegra. Para um metro antes dele: a cinza que sai do corpo fica

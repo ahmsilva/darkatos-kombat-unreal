@@ -153,6 +153,13 @@ struct Dados
 	std::vector<Ficha> fichas;
 	std::vector<Nivel> niveis;
 	std::vector<Pedra> pedras; std::vector<FormaPedra> formas;
+	/** a Praça Sete: as mesmas regras na praça, nas avenidas e nos quarteirões fechados, com o Pirulito (a pedra 0) no lugar das pedras. Sem o arquivo, só existe a ilha */
+	/** os prédios da praça vistos de cima: quantos metros cada ponto do chão está para fora deles; negativo, dentro. Vem da planta oficial (Ferramentas/arena/praca_planta.json) */
+	struct Muro { double x0 = 0, z0 = 0, passo = 1; int n = 0; std::vector<float> d; double em(double x, double z) const; V sai(double x, double z) const; double ate(const V& de, const V& dir, double max, double folga) const; };
+	Muro muro;
+	Regras RPraca; std::vector<Pedra> pedrasPraca; std::vector<FormaPedra> formasPraca; bool temPraca = false;
+	bool lerPraca(const std::string& texto); // depois de ler()
+	bool naPraca(const std::string& arena) const { return temPraca && arena == "praca"; }
 	Dados(); ~Dados();
 	/** a forma de cada pedra; sem ela, a pedra quebra inteira, como antes */
 	bool lerFormas(const std::string& texto);
@@ -452,7 +459,7 @@ const char* nome(Fase);
 /** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
 enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans, mundo };
 enum class RivalTreino { parado, defende, raio, luta };
-struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int rounds = 3; double tempo = 99; bool dois = false, demo = false;
+struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal", arena = "ilha"; /* ou "praca" */ int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
 	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
 	RivalTreino rival = RivalTreino::parado; double forcaChoque = 6.3, vel = 1; // Treino: o que o rival faz, quantas vezes por segundo ele aperta na disputa de raios e a velocidade do jogo
@@ -473,6 +480,16 @@ std::string maiusculas(std::string s);
 
 class Cena; // Cena.h
 
+/** um carro da Praça Sete (Carros.cpp). Andando, segue a avenida; solto, é um corpo que voa, bate e capota. q: o giro (x, y, z, w); via: 0 e 1 vão, 2 e 3 voltam; s: metros andados, contados do Pirulito */
+struct Carro
+{
+	struct Tipo { V meia; double leve; }; static const Tipo TIPOS[4]; // meia: metade do comprimento, da altura e da largura; leve: quanto o golpe empurra
+	const V& meia() const { return TIPOS[tipo].meia; }
+	int tipo = 0, cor = 0, via = 0, pista = 0; V pos, vel, gira; double q[4] = { 0, 0, 0, 1 }, s = 0, v = 0, dano = 0, queimado = 0, parado = 0, presa = 0, descanso = 0, tSolto = 0, tFumo = 0, tSom = -9, tPedra = -9, tDe = -9, vidro = 0, fogo = 0, roda = 0; bool solto = false, dorme = false, freia = false; class Lutador* de = nullptr; // de: quem o jogou. vidro: 0 inteiro, 1 sem nenhum; fogo: segundos até o tanque estourar; roda: o quanto as rodas já giraram
+	struct Mossa { V p; double f = 0; } mossa[4]; // onde a lataria afundou, contado do meio do carro, e quanto, de 0 a 1
+	enum Peca : unsigned { CAPO = 1, TAMPA = 2, PORTA = 4 /* as quatro: 4, 8, 16, 32 */, FRENTE = 64, TRASEIRA = 128, RODA = 256 /* as quatro: 256 a 2048 */ }; unsigned falta = 0; // o que já se soltou
+};
+
 class Partida
 {
 public:
@@ -486,6 +503,7 @@ public:
 	static constexpr double PASSO = 1.0 / 60;
 
 	const Dados& D; const Regras& R; Opcoes op; Saida& saida;
+	const bool praca; const std::vector<Pedra>& deFabrica() const { return praca ? D.pedrasPraca : D.pedras; } // as pedras desta arena, inteiras e no lugar
 	Ficha sombra; // o chefão, quando op.chefe; antes de a e b, que apontam para ela
 	Lutador a, b; Lutador* l[2];
 	std::unique_ptr<Rival> ia[2];
@@ -538,6 +556,14 @@ public:
 	/** pedaços que acabaram de se soltar; quem desenha leva embora */
 	struct Queda { std::shared_ptr<CacoPedra> caco; std::shared_ptr<Rocha> de; V pe, vel; std::string cor; };
 	std::vector<Queda> quedas;
+	/** os carros da praça; na ilha e no mapa destruído, nenhum. Nas cenas ficam parados e fora da imagem */
+	static constexpr int CARROS = 20; std::vector<Carro> carros; double tSinal = 0;
+	void amassar(Carro& c, const V& onde, double f); void porCarros(); void porCarro(Carro& c, double s); void passoCarros(double dt);
+	Carro* carroEm(const V& p, double folga);
+	/** o golpe joga o carro. estrago: quanto amassa; passando de 2, ele explode ao cair */
+	void jogarCarro(Carro& c, const V& empurra, const V& onde, Lutador* de, double estrago);
+	void soprarCarros(const V& onde, double raio, double forca, Lutador* de);
+	void explodirCarro(Carro& c); void cairCarro(Carro& c, double dt); bool atropelar(Lutador& o, Carro& c, double dano, double lanca, bool mata);
 	void dentro(V& p, double r = 0) const; // r = 0: o tamanho da arena
 	void combo(Lutador* quem, const std::string& nome);
 	/** no Treino: logo depois de comecar(), pula a entrada e faz a prova; lado: quem ataca */

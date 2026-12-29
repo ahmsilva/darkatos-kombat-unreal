@@ -14,7 +14,7 @@ class UPointLightComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
-namespace dk { class Cena; class Partida; struct V; }
+namespace dk { struct Carro; class Cena; class Partida; struct V; }
 struct FDKOrbita;
 struct FDKVisao;
 
@@ -26,8 +26,10 @@ class ADKArena : public AActor
 public:
 	ADKArena();
 	virtual void BeginPlay() override;
-	/** as pedras ficam nos lugares das regras */
-	void Montar(const dk::Partida& P);
+	/** faz as pedras da ilha e as da Praça Sete, nos lugares das regras */
+	void Montar();
+	/** em qual das duas arenas se luta; pode pedir a cada quadro. A praça é sempre de noite */
+	void Escolher(bool bNaPraca); bool NaPraca() const { return bPraca && !bFim; }
 	void Reiniciar();
 	/** mancha de terra revirada no chão; Onde em centímetros, Raio em metros */
 	void Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor);
@@ -68,12 +70,29 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bruma;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzBrasa;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Imagem;
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu; // o que está à mostra: um dos dois de baixo
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CeuIlha;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CeuPraca;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DeDia; // os quatro materiais de sempre: céu, mar, chão e montanhas
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DoFim; // e os do planeta destruído, na mesma ordem
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedacos; // do planeta, boiando no ar
 	TArray<FTransform> LugarPedaco; // de onde cada um balança
 	bool bFim = false;
+	/** a Praça Sete: o asfalto, a cidade, o Pirulito, que é a pedra dela, os carros e os postes */
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> ChaoPraca;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cidade;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PedrasPraca;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes;
+	/** um por carro das regras (Regras/Carros.cpp); a forma muda quando entra outro no lugar */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Carros; TArray<int32> QualCarro;
+	/** uma porta, um capô, um para-choque ou uma roda que se soltou: o mesmo modelo do carro, com o material desenhando só aquela peça */
+	struct FPecaSolta { FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector, Gira = FVector::ZeroVector, Meio = FVector::ZeroVector; FQuat Rot = FQuat::Identity; FVector Chapa = FVector::UpVector; float T = -1.f, Baixo = 5.f; };
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PecasCarro; TArray<FPecaSolta> Soltas; TArray<uint32> FaltaVista; int32 VezPeca = 0; double TPecas = 0.0;
+	void Vestir(UMaterialInstanceDynamic* M, const dk::Carro& Q) const; void Soltar(const dk::Carro& Q, int32 Peca); void VoarPecas(const dk::Partida& P, bool bAqui);
+	void MostrarCarros(const dk::Partida& P);
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoPraca;
+	bool bPraca = false, bPalco = false, bAberta = true; // bPalco: os menus estão com a luz; bAberta: falso quando a cratera de uma cena toma o lugar de tudo
+	void Aparecer();
 	TArray<int32> SomePedra, SomePedaco; // a tomada em que cada um saiu da frente da câmera (FDKVisao::Some)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
@@ -83,7 +102,7 @@ private:
 	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
 	struct FEstado
 	{
-		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f;
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false, bPraca = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f;
 		bool operator==(const FEstado&) const = default;
 	};
 	FEstado Agora, Aceso;

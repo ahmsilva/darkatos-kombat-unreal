@@ -100,9 +100,11 @@ void ADKRuina::BeginPlay()
 	Super::BeginPlay();
 	FazerPoco(Poco); FazerPlacas(Placas[0], FVector2D(RDisco, RDisco), 1.7, true, 7); FazerPlacas(Placas[1], FVector2D(Comp, Larg) * 0.5, 1.9, false, 19);
 	auto Mat = [this](const TCHAR* Nome) -> UMaterialInstanceDynamic* { UMaterialInterface* X = DK::Material(Nome); if (!X) { Faltando++; return nullptr; } UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(X, this); Mats.Add(M); return M; };
-	UMaterialInstanceDynamic *Fundo = Mat(TEXT("M_Poco")), *Topo = Mat(TEXT("M_Placa")), *Lado = Mat(TEXT("M_Placa_Lado")), *Racha = Mat(TEXT("M_Racha"));
+	UMaterialInstanceDynamic *Fundo = Mat(TEXT("M_Poco")), *Topo = Mat(TEXT("M_Placa")), *Lado = Mat(TEXT("M_Placa_Lado")), *Racha = Mat(TEXT("M_Racha")); TopoIlha = Topo; TopoPraca = Mat(TEXT("M_Placa_Praca"));
 	Poco->SetMaterial(0, Fundo); for (UProceduralMeshComponent* C : { Placas[0].Get(), Placas[1].Get() }) { C->SetMaterial(0, Topo); C->SetMaterial(1, Lado); } Rachas->SetDecalMaterial(Racha);
 }
+
+void ADKRuina::Asfalto(bool bSim) { UMaterialInstanceDynamic* const T = bSim && TopoPraca ? TopoPraca : TopoIlha; for (UProceduralMeshComponent* C : { Placas[0].Get(), Placas[1].Get() }) if (C && T && C->GetMaterial(0) != T) C->SetMaterial(0, T); }
 
 void ADKRuina::Preparar(ADKArena* Arena)
 {

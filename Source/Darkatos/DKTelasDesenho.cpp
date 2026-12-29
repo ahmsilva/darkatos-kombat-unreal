@@ -214,7 +214,7 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 		else if (Etapa == 2)
 		{
 			const FDKItem* U = L.FindByPredicate([](const FDKItem& I) { return I.Id == 210; }); Quadro(Pi, Cx - 262, 138, 524, U->Y + U->H + 34 - 138); const FDKLetra R = Letra(EDKFonte::Rajdhani, 19, Nevoa);
-			for (const FDKItem& I : L) if (I.Estilo == EDKEstilo::Opcao) { Pi.Texto(I.Id == 200 ? TEXT("Quem usa o quê") : I.Id == 201 ? TEXT("Rounds") : I.Id == 202 ? TEXT("Tempo do round") : TEXT("Música de fundo"), I.X, I.Y - 14, R); }
+			for (const FDKItem& I : L) if (I.Estilo == EDKEstilo::Opcao) { Pi.Texto(I.Id == 200 ? TEXT("Quem usa o quê") : I.Id == 201 ? TEXT("Rounds") : I.Id == 202 ? TEXT("Tempo do round") : TEXT("Arena"), I.X, I.Y - 14, R); }
 			if (bDois) { FString S = Controles == TEXT("tt") ? TEXT("Jogador 1: W A S D, J soco, N chute, K rajada, L defesa, V ou Shift passo.\nJogador 2: setas e teclado numérico: 1 soco, 2 chute, 3 rajada, 4 defesa, 0 passo.") : Controles == TEXT("tc") ? TEXT("Jogador 1 no teclado.\nJogador 2 no controle.") : Controles == TEXT("ct") ? TEXT("Jogador 1 no controle.\nJogador 2 no teclado.") : Controles == TEXT("cc") ? TEXT("Jogador 1 no primeiro controle.\nJogador 2 no segundo.") : TEXT("Jogador 1 no segundo controle.\nJogador 2 no primeiro."); if (!E->Ligados()) S += TEXT("\nTem controle? Ligue e aperte um botão dele."); Pi.Bloco(S, Cx - 228, 251.1f, 456, 16.8f, Letra(EDKFonte::Rajdhani, 14, Osso)); }
 			for (const FDKItem& I : L) if (I.Estilo != EDKEstilo::Rodape) Item(Pi, I, EDKJanela::Menu);
 		}

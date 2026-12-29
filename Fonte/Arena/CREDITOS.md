@@ -24,3 +24,6 @@ Os arquivos `_ARM` guardam três mapas: vermelho = oclusão, verde = aspereza, a
 Os arquivos `fx_` são filmes: cada quadro da imagem é um instante. Vermelho e verde guardam o calor, azul guarda a luz da fumaça e a transparência guarda o contorno; a cor é dada pelo jogo. Para refazer a partir dos originais: `uv run --no-project --with numpy --with pillow python ferramentas/efeitos_atlas.py PASTA_BAIXADA texturas`.
 
 Os arquivos `_n` são os mapas de relevo. Tudo foi reduzido e convertido para webp.
+- `T_Praca_*_ARM` e `T_Granito*` (os materiais da Praça Sete): Poly Haven, itens asphalt_04, concrete_wall_008, concrete_tile_facade, grey_plaster_02, granite_tile_02 e granite_wall, licença CC0, juntados por `Ferramentas/arena/praca_texturas.sh`. `T_Praca_Folha`: fotos de pedaços da copa do modelo jacaranda_tree, também da Poly Haven, CC0. https://polyhaven.com
+- `Ferramentas/arena/praca_planta.json` (contorno e altura dos prédios, calçadas e canteiros em volta da Praça Sete): Prefeitura de Belo Horizonte, BHMap / IDE-BHGEO, camadas EDIFICACAO, MEIO_FIO_QUADRA e CANTEIRO_CENTRAL, girado e ampliado 1,25 vez. https://bhmap.pbh.gov.br
+- Os prédios, a rua e os carros da Praça Sete são nossos, feitos por `Ferramentas/arena/praca.mjs` e `carro.mjs`.

@@ -10,10 +10,10 @@ namespace dk
 const char* nome(Fase f) { static const char* N[] = { "intro", "luta", "ko", "fim" }; return N[static_cast<int>(f)]; }
 
 Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida& s, bool ja)
-	: D(D_), R(D_.R), op(op_), saida(s), sombra(op_.chefe ? vilaoDaTorre(D_, op_.p1) : Ficha()), a(*D_.ficha(op_.p1), c1, *this, 0), b(op_.chefe ? sombra : *D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
+	: D(D_), R(D_.naPraca(op_.arena) ? D_.RPraca : D_.R), op(op_), saida(s), praca(D_.naPraca(op_.arena)), sombra(op_.chefe ? vilaoDaTorre(D_, op_.p1) : Ficha()), a(*D_.ficha(op_.p1), c1, *this, 0), b(op_.chefe ? sombra : *D_.ficha(op_.p2), c2, *this, 1), l{ &a, &b }
 {
 	auto motor = std::make_shared<std::mt19937>(std::random_device{}()); ale = aleIA = [motor] { return std::uniform_real_distribution<double>(0, 1)(*motor); };
-	pedras = D.pedras; a.alvo = &b; b.alvo = &a; if (ja) comecar(); // a arena é montada antes de a luta começar e já precisa das pedras
+	pedras = deFabrica(); a.alvo = &b; b.alvo = &a; if (ja) comecar(); // a arena é montada antes de a luta começar e já precisa das pedras
 }
 void Partida::comecar()
 {
@@ -24,7 +24,7 @@ void Partida::comecar()
 void Partida::iniciarRound()
 {
 	const bool segue = round > 1 || empate; const auto sa = a.stats; const auto sb = b.stats;
-	if (!lava.ativo) pedras = D.pedras; lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
+	if (!lava.ativo) pedras = deFabrica(); porCarros(); lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
 	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, a.cfg.jeito, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, b.cfg.jeito, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; troca = {}; descansoTroca = 3; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
@@ -175,6 +175,7 @@ double Partida::livreAte(const V& de, const V& ate, double folga) const
 		bool fora = false; for (double s = 0; s < livre; s += 0.12) // quem está encostado na pedra começa com menos folga
 			if (fundoNaPedra(q, de + d * (s / l)) <= -std::fmin(folga, 0.1 + s * 0.5)) fora = true; else if (fora) { livre = s; break; }
 	}
+	if (praca) livre = std::fmin(livre, D.muro.ate(de, d * (1 / l), livre, std::fmin(folga, 0.4)));
 	return livre / l;
 }
 double Partida::pisoEm(const V& p) const
@@ -237,7 +238,14 @@ void Partida::quebrar(Pedra& p)
 	const double h = p.h; if (p.forma && p.viva) { if (!p.rocha) p.rocha = std::make_shared<Rocha>(*p.forma); derrubar(p, p.rocha->despedacar(0, 8), V(), V(p.x, 0, p.z)); }
 	p.viva = false; tremor = std::fmax(tremor, 0.6); saida.efeito(Fx::Quebrar, { p.x, h * 0.5, p.z }, {}, "#a98663", p.r, h);
 }
-void Partida::dentro(V& p, double r) const { if (r <= 0) r = R.raioArena; const double h = hipo(p.x, p.z); if (h > r) { p.x *= r / h; p.z *= r / h; } }
+void Partida::dentro(V& p, double r) const
+{
+	if (r <= 0) r = R.raioArena; if (praca && cena) r = std::fmin(r, 46); // as cenas de ultimate ficam no meio da praça, longe dos prédios
+	const double h = hipo(p.x, p.z); if (h > r) { p.x *= r / h; p.z *= r / h; }
+	if (praca) for (int i = 0; i < 4; i++) { const double f = 0.6 - D.muro.em(p.x, p.z); if (f <= 0) break; p.soma(D.muro.sai(p.x, p.z), f + 0.01); } // para fora do prédio, pelo caminho mais curto
+	if (praca && (hipo(p.x, p.z) > r + 0.01 || D.muro.em(p.x, p.z) < 0.4)) // esse caminho saiu da arena ou não chegou à rua: o ponto livre mais perto, do lado de dentro
+		for (double d = 0.5; d < 80; d += 0.5) for (int i = 0; i < 24; i++) { const double g = i * 0.2617994, x = p.x + std::cos(g) * d, z = p.z + std::sin(g) * d; if (hipo(x, z) <= r && D.muro.em(x, z) >= 0.6) { p.x = x; p.z = z; return; } }
+}
 // um combo da lista terminou: mostra o nome
 void Partida::combo(Lutador* q, const std::string& n) { if (n.empty()) return; saida.aviso(q->lado, maiusculas(n) + "!"); q->ki = std::fmin(R.ki, q->ki + 3); }
 
@@ -377,7 +385,7 @@ void Partida::fimDaTroca(int vence)
 /* ---- o mapa destruído ---- */
 void Partida::devastar(const V& c)
 {
-	if (lava.ativo) return; lava = {}; lava.ativo = true; lava.centro = V(c.x, 0, c.z); lava.semente = ale() * 30;
+	if (lava.ativo) return; lava = {}; lava.ativo = true; lava.centro = V(c.x, 0, c.z); carros.clear(); lava.semente = ale() * 30;
 }
 void Partida::passoLava(double dt)
 {
@@ -439,7 +447,7 @@ void Partida::simular(double dt)
 	if (lava.ativo) passoLava(dt);
 	descansoTroca -= dt; if (podeTrocar()) iniciarTroca();
 	if (troca.ativo) { passoTroca(dt, cmd); return; }
-	disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
+	passoCarros(dt); disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
 	if (cena) return;
 	for (int i = static_cast<int>(projeteis.size()) - 1; i >= 0; i--)
 	{
@@ -467,7 +475,11 @@ void Partida::simular(double dt)
 				const Deu r = o.receber(h); if (r == Deu::refletiu) { p.desviado = true; p.t = 0.8; p.vel = o.paraOLado(p.vel) * p.vel.tam(); } // segue para o lado e estoura no que encontrar
 				if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); else if (p.negro) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); }
 			}
-			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1) { if (p.bola) estoura();
+			else if (Carro* const carro = carroEm(p.pos, 0.2 + p.bola * 0.3))
+			{
+				V d = p.vel; d.normaliza(); if (p.bola) { estoura(); jogarCarro(*carro, d * (18 + 8 * p.bola) + V(0, 9, 0), p.pos - V(0, 0.3, 0), p.de, 0.9 + 0.5 * p.bola); } else { jogarCarro(*carro, d * 6 + V(0, 2.5, 0), p.pos, p.de, 0.25); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); } fim = true;
+			}
+			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1 || (praca && D.muro.em(p.pos.x, p.pos.z) < 0.1)) { if (p.bola) estoura();
 				if (rocha) { const std::string brasa = p.negro ? "#c2200a" : cor; V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, brasa); else ferir(*rocha, pe, pe + d * 0.2, (p.larg > 1 ? 0.95 : p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, brasa); } // o ki comum tira uma lasca; a bola, um rombo
 				if (!p.negro) saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); else if (!p.bola) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
 				if (const V d = o.meio() - p.pos; p.esfera && !p.desviado && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega

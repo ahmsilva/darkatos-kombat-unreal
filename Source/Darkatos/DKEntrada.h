@@ -42,6 +42,7 @@ public:
 	bool bMouseMexeu = false, bClicou = false, bSoltou = false, bMouseBaixo = false; float Roda = 0.f;
 	bool bControle = false; int32 PadUsado = 0; // aparelho em uso: muda os botões desenhados
 	bool bMudouAparelho = false, bPerdeuFoco = false, bMudouPads = false;
+	int32 Cairam = 0; bool bCaiuEmUso = false; // neste quadro: os controles que desligaram, um bit cada, e se entre eles estava o que o jogador usava
 	FString Aviso; double AvisoEm = -99.0; // "DualSense conectado", por uns segundos
 
 	/** os testes apertam por aqui, no mesmo caminho das teclas de verdade */

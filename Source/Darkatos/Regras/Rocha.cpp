@@ -68,7 +68,7 @@ void GradePedra::malha(MalhaPedra& m) const
 
 Rocha::Rocha(const FormaPedra& forma)
 {
-	const double R = forma.rmax + 0.6, topo = std::fmax(forma.centro, *std::max_element(forma.borda.begin(), forma.borda.end())); g.o = V(-R, -0.9, -R);
+	const double R = forma.rmax + 0.6, topo = std::fmax(forma.centro, *std::max_element(forma.borda.begin(), forma.borda.end())); g.o = V(-R, -0.9, -R); g.cel = forma.cel;
 	const int n = static_cast<int>(std::ceil(2 * R / g.cel)) + 1; g.abre(n, static_cast<int>(std::ceil((topo + 1.8) / g.cel)) + 1, n);
 	for (int y = 0; y < g.ny; y++) for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) g.f[g.em(x, y, z)] = static_cast<float>(std::fmax(-1.5, std::fmin(1.5, forma.campo(g.lugar(x, y, z)))));
 	contar(area0);

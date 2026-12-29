@@ -780,7 +780,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim', 'M_Praca'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -821,7 +821,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         x = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -1400, len(ligas) * 120)
         x.set_editor_property('parameter_name', n)
         x.set_editor_property('default_value', unreal.LinearColor(*v))
-        ligas.append((n, x, 'RGBA' if n in BURACOS or n == 'Vento' else ''))  # a saída comum só leva três números; buraco e vento usam os quatro
+        ligas.append((n, x, 'RGBA' if n in BURACOS or n in ('Vento', 'Dim', 'Mossa0', 'Mossa1', 'Mossa2', 'Mossa3') else ''))  # a saída comum só leva três números; buraco, vento e a medida dos carros usam os quatro
     for n, faz in (extra or {}).items():
         ligas.append((n, faz(m), ''))
     ini = []
@@ -905,14 +905,14 @@ def materiais_da_ruina():
     placa_de_chao()
 
 
-def placa_de_chao():
+def placa_de_chao(de='M_Chao', para='M_Placa'):
     """o topo das placas é o próprio chão: uma cópia de M_Chao que anda e gira com cada placa, sem emenda enquanto ela não se mexe"""
-    c = '/Game/Materiais/M_Placa'
+    c = '/Game/Materiais/' + para
     if E.does_asset_exist(c):
         E.delete_asset(c)
-    m = E.duplicate_asset('/Game/Materiais/M_Chao', c)
+    m = E.duplicate_asset('/Game/Materiais/' + de, c)
     if not m:
-        erros.append('M_Placa: não consegui copiar M_Chao')
+        erros.append(f'{para}: não consegui copiar {de}')
         return
     for k, v in dict(blend_mode=unreal.BlendMode.BLEND_OPAQUE, two_sided=True, used_with_nanite=False, has_pixel_animation=True, enable_tessellation=False).items():
         m.set_editor_property(k, v)
@@ -964,19 +964,19 @@ def placa_de_chao():
     E.save_asset(c)
 
 
-def pedra_quebrada():
+def pedra_quebrada(nome='M_Pedra_Quebrada', foto='T_Paredao'):
     """a pedra que levou golpe e os pedaços dela: a mesma foto da inteira, a quebra em pedra viva e a beira em brasa (Source/Darkatos/DKPedras.cpp)"""
-    m, no = hlsl('M_Pedra_Quebrada', ['pedra_quebrada'], ['Vc'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)],
-                 [('tA', 'T_Paredao'), ('tAn', 'T_Paredao_N'), ('tAr', 'T_Paredao_ARM'), ('tG', 'T_Grama'), ('tR', 'T_Ruido_Chao')], dict(Esfria=1.0), dict(Origem=(0, 0, 0, 0), Cor=(1, 0.4, 0.1, 1)), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
+    m, no = hlsl(nome, ['pedra_quebrada'], ['Vc'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)],
+                 [('tA', foto), ('tAn', foto + '_N'), ('tAr', foto + '_ARM'), ('tG', 'T_Grama'), ('tR', 'T_Ruido_Chao')], dict(Esfria=1.0, Granito=0.0), dict(Origem=(0, 0, 0, 0), Cor=(1, 0.4, 0.1, 1)), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
     gira = MEL.create_material_expression(m, unreal.MaterialExpressionTransform, 100, 400)
     gira.set_editor_property('transform_source_type', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL)
     gira.set_editor_property('transform_type', unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     reto = MEL.create_material_expression(m, unreal.MaterialExpressionNormalize, 300, 400)
     if not (MEL.connect_material_expressions(no, 'Normal', gira, '') and MEL.connect_material_expressions(gira, '', reto, '') and MEL.connect_material_property(reto, '', PROP.MP_NORMAL)):
-        erros.append('M_Pedra_Quebrada: o relevo não girou com a pedra')
+        erros.append(f'{nome}: o relevo não girou com a pedra')
     MEL.connect_material_property(constante(m, 0.25), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
-    E.save_asset('/Game/Materiais/M_Pedra_Quebrada')
+    E.save_asset('/Game/Materiais/' + nome)
 
 
 def material_do_chao():
@@ -1024,6 +1024,28 @@ def material_do_chao():
     E.save_asset('/Game/Materiais/M_Chao')
 
 
+def materiais_da_praca():
+    """a Praça Sete de noite: o asfalto, que abre como o chão da ilha, as placas dele e a cidade"""
+    m, _ = hlsl('M_Chao_Praca', ['buraco', 'chao_praca'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
+                [('tR', 'T_Ruido_Chao'), ('tA', 'T_Praca_Asfalto_ARM'), ('tS', 'T_Praca_Piso_ARM')], dict(Molhado=0.0), cores={**BURACOS, 'Praca': (-8, -24, 50.5, 0)}, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Chao_Praca')
+    placa_de_chao('M_Chao_Praca', 'M_Placa_Praca')
+    luz = [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL)]
+    hlsl('M_Praca', ['praca'], ['Lugar', 'Face', 'Fundo', 'Olhar'], luz, [('tC', 'T_Praca_Concreto_ARM'), ('tP', 'T_Praca_Placas_ARM'), ('tR', 'T_Praca_Reboco_ARM'), ('tS', 'T_Praca_Piso_ARM')], dict(Ouro=0.0), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=False)
+    m, _ = hlsl('M_Folha_Praca', ['folha_praca'], ['Lugar', 'Face'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tF', 'T_Praca_Folha')], uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
+    MEL.connect_material_property(constante(m, 0.85), '', PROP.MP_ROUGHNESS)
+    MEL.connect_material_property(constante(m, 0.04), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Folha_Praca')
+    m, no = hlsl('M_Carro', ['carro'], ['Lugar', 'Face', 'T', 'Fundo'], luz + [('Metal', 1, PROP.MP_METALLIC), ('Verniz', 1, PROP.MP_CUSTOM_DATA0), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Empurra', 3, PROP.MP_WORLD_POSITION_OFFSET)], [], dict(Amassado=0.0, Vidro=0.0, Falta=0.0, So=-1.0, Roda=0.0, Farol=1.0, Freio=0.0, Queimado=0.0, Brasa=1.0), cores={'Pintura': (0.6, 0.6, 0.58, 1), 'Dim': (2, 1.48, 0.92, 0.31), 'Eixo': (1.24, 0, 0, 0), **{f'Mossa{i}': (0, 0, 0, 0) for i in range(4)}}, uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+    MEL.connect_material_property(constante(m, 0.06), '', PROP.MP_CUSTOM_DATA1)  # o verniz é liso
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Carro')
+    pedra_quebrada('M_Pedra_Quebrada_Praca', 'T_Granito')  # cópias só da praça: as da ilha ficam como estão
+    material_do_ceu('M_Ceu_Praca')
+
+
 def materiais_da_arena():
     COR = PROP.MP_BASE_COLOR
     relevo = [('Normal', 3, PROP.MP_NORMAL)]
@@ -1058,6 +1080,7 @@ def materiais_da_arena():
     E.save_asset('/Game/Materiais/M_Marca')
     material_da_nevoa()
     material_do_ceu()
+    materiais_da_praca()
 
 
 def material_do_capim():
@@ -1251,11 +1274,11 @@ def tom(m, cor):
 RUMO_SOL = (0.737, 0.573, 0.358, 0.0)  # de onde vem o sol da arena; quem manda no valor de verdade é DKArena (AlturaSol)
 
 
-def material_do_ceu():
+def material_do_ceu(nome='M_Ceu'):
     de, para = os.path.join(FONTE, 'Arena', 'T_Ceu_HDR.exr'), os.path.join(RAIZ, 'Content', 'Arena', 'T_Ceu_HDR.uasset')
-    if not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para):
+    if nome == 'M_Ceu' and (not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para)):
         textura(de)
-    hlsl('M_Ceu', ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0), dict(RumoSol=RUMO_SOL, CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    hlsl(nome, ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0), dict(RumoSol=RUMO_SOL, CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
 def material_da_nevoa():
@@ -1548,6 +1571,14 @@ if 'novos' in partes:  # só o que está em Fonte/Arena e ainda não entrou, sem
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_*')) + glob.glob(os.path.join(FONTE, 'Arena', 'SM_*.glb'))):
         if not E.does_asset_exist('/Game/Arena/' + os.path.splitext(os.path.basename(a))[0]):
             forma(a, os.path.basename(a) in INTEIRAS) if a.endswith('.glb') else textura(a)
+if {'praca', 'praca_texturas'} & set(partes):  # as fotos dos materiais (Ferramentas/arena/praca_texturas.sh)
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_Praca_*.png')) + glob.glob(os.path.join(FONTE, 'Arena', 'T_Granito*.jpg'))):
+        textura(a)
+if 'praca' in partes:  # a Praça Sete inteira; antes, node Ferramentas/arena/praca.mjs . faz os modelos em Fonte/Praca
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_*.glb'))):
+        forma(a, True)  # sem simplificar: as janelas e as lajes finas se deformavam
+if {'praca', 'praca_materiais'} & set(partes):
+    materiais_da_praca()
 if 'gelo' in partes:  # só o do Sopro Congelante
     for a in ('T_Geada', 'T_Gelo', 'T_Gelo_N'):
         textura(os.path.join(FONTE, 'Arena', a + '.png'))

@@ -8,7 +8,7 @@ namespace dk
 /** a forma de fábrica de uma pedra: raio por ângulo e altura (Content/Dados/formas_pedras.json). Lugares contados do pé da pedra, no meio dela */
 struct FormaPedra
 {
-	int lados = 0, niveis = 0; double y0 = 0, y1 = 0, centro = 0, rmax = 0; std::vector<float> raio, borda; // borda: altura da beira do topo; centro: a do meio
+	int lados = 0, niveis = 0; double y0 = 0, y1 = 0, centro = 0, rmax = 0, cel = 0.3; std::vector<float> raio, borda; // borda: altura da beira do topo; centro: a do meio; cel: o passo da grade em que ela quebra
 	/** metros para dentro da rocha; negativo: fora */
 	double campo(const V& p) const;
 };
