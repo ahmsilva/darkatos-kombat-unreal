@@ -68,6 +68,9 @@ public:
 	bool RetratosProntos() const { return Fila.IsEmpty(); }
 	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
 
+	/** fotografa um lutador da luta só ele, sem fundo, com a luz do palco, e guarda num .png. Lado: de onde a câmera olha */
+	void Recortar(const AActor* Quem, const FVector& Meio, const FVector& Lado, const FLinearColor& Cor, const FString& Arquivo);
+
 	/* menu principal */
 	void NovaDupla(bool bRaio);
 	void Vitrine(float Dt, float Larg);
@@ -85,7 +88,7 @@ public:
 	int32 Heroi = -1; /* quem aparece no menu principal: todos se revezam */ float AlfaHeroi = 0.f; float Relogio = 0.f; int32 Tirou = 0;
 private:
 	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra, CorSol = FLinearColor::White; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; };
-	void Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T);
+	void Tirar(const TArray<UPrimitiveComponent*>& Pecas, UTextureRenderTarget2D* Alvo, const FTiro& T);
 	void Preparar(int32 i, float Larg, float Escala);
 	void PoseDeMenu(ADKBoneco* B);
 	/** os bonecos só se mexem quando alguém os fotografa: na luta eles continuariam calculando a pose a cada quadro, sem aparecer */
@@ -98,6 +101,7 @@ private:
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sol;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Contraluz;
 	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Alvos[2];
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Recorte;
 	UPROPERTY() TMap<FString, TObjectPtr<UTextureRenderTarget2D>> Retratos;
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatRetratos;
 	TArray<FString> Fila; int32 Espera = 0, Calmos = 0; double Desde = 0, Agitado = 0;

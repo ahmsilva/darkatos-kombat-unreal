@@ -106,8 +106,7 @@ void UDKSom::Reger(const ADKModo& M)
 	/* música Rock dinâmica durante o combate: começa baixinha e sobe volume + pitch conforme a intensidade da luta */
 	if (L.fase == dk::Fase::luta && !C && TemMusica(TEXT("batalha_rock")))
 	{
-		const float VidaMax = FMath::Max(1.f, static_cast<float>(L.R.vida));
-		const float MinVida = FMath::Min(static_cast<float>(L.a.vida), static_cast<float>(L.b.vida)) / VidaMax;
+		const float MinVida = static_cast<float>(FMath::Min(L.a.vida / L.a.cfg.vida, L.b.vida / L.b.cfg.vida));
 		const float Perigo = FMath::Clamp((0.85f - MinVida) / 0.65f, 0.f, 1.f);
 		const int32 MaxCombo = FMath::Max(FMath::Max(L.a.comboTomado, L.b.comboTomado), FMath::Max(L.a.nCorrente, L.b.nCorrente));
 		const float ComboF = FMath::Clamp(static_cast<float>(MaxCombo) / 8.f, 0.f, 1.f);

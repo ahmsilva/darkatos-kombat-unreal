@@ -1,5 +1,6 @@
 // Tradução de src/entrada.js.
 #include "Regras.h"
+#include <cstring>
 
 namespace dk
 {
@@ -35,6 +36,20 @@ void Entrada::tecla(const std::string& qual, bool desce)
 		zSoco = (f ? 1 : 0) - (t ? 1 : 0);
 	}
 }
+void Entrada::vigiar()
+{
+	const char* const* B = classico ? CLASSICO : PADRAO;
+	for (int i = 0; i < 16; i++)
+	{
+		const bool v = pad.ligado && pad.b[i]; if (!v) presos[i] = false;
+		if (v && !vistos[i] && !presos[i] && i < 12 && B[i])
+		{
+			const std::string a = B[i]; pend[a] = true; usandoControle = true; for (int q = 0; q < 12; q++) if (B[q] && pad.b[q] && !presos[q] && !std::strcmp(B[q], "carregar")) comRT = true;
+			if (a == "soco" || a == "chute") zSoco = std::fabs(pad.eixo[1]) > 0.25 ? -pad.eixo[1] : 0;
+		}
+		vistos[i] = v;
+	}
+}
 // um aperto rápido nunca se perde, mesmo entre dois quadros
 Comandos Entrada::ler()
 {
@@ -51,7 +66,7 @@ Comandos Entrada::ler()
 	}
 	if (pend["soco"] || pend["chute"]) { it.zs = zSoco; it.temZs = true; }
 	// carregar (RT) segurado muda o sentido de ataque, ki e dash
-	const bool mod = s["carregar"]; std::map<std::string, bool> bate; n++;
+	const bool mod = s["carregar"] || comRT; comRT = false; std::map<std::string, bool> bate; n++;
 	for (const char* a : { "soco", "chute", "ki", "dash" })
 	{
 		bate[a] = pend[a] || (s[a] && !cru[a]); cru[a] = s[a]; if (bate[a]) desvio[a] = mod; else if (!s[a]) desvio[a] = false;

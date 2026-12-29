@@ -69,8 +69,8 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Retrato(Q.cfg.sombra.empty() ? DK::Texto(Q.cfg.id) : TEXT("darkatos_") + DK::Texto(Q.cfg.modelo))) P.Foto(F, Xr, 29, 86, 86, FBox2f(FVector2f(0.1f, 0), FVector2f(0.9f, 1)));
 	P.Ret(Xr, 111, 86, 4, Dele); P.Volta();
 	FDKLetra N = Letra(EDKFonte::Teko, 25, Osso, 4, bD); N.Espaco = 30; DKVisual::Dito(P, (L.op.dois ? FString::Printf(TEXT("J%d "), i + 1) : FString()) + DK::Maiusculas(DK::Texto(Q.cfg.nome)), bD ? Fora - 118 : Fora + 118, 35, N);
-	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: verde (1500..1000) -> laranja (1000..500) -> vermelho (500..0) -> Preta */
-	const float Pct = FMath::Clamp(float(Q.vida / R.vida), 0.f, 1.f), Ghost = FMath::Clamp(float(Q.vidaFantasma / R.vida), Pct, 1.f);
+	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: um terço da vida em cada: verde -> laranja -> vermelho -> Preta */
+	const float Pct = FMath::Clamp(float(Q.vida / Q.cfg.vida), 0.f, 1.f), Ghost = FMath::Clamp(float(Q.vidaFantasma / Q.cfg.vida), Pct, 1.f);
 	constexpr float T1 = 1.f / 3.f, T2 = 2.f / 3.f;
 	FCheio Vida[3];
 	if (Pct > T2)
@@ -110,7 +110,7 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 		P.Texto(TEXT("LASER"), bD ? Fora - De : Fora + De, Ym, T); De += Wt + 6; const float Xl = X(De, 92); if (bNega) { P.Inclina(-24, Ym); P.Brilho(Xl, Ym - 5.5f, 92, 11, 2, 8, "#ff2414"); P.Volta(); }
 		const FCheio Lz[1] = { { float(Q.cargaL), bSeco ? "#8f7f70" : "#ff8a70", bSeco ? "#8f7f70" : "#ff2414" } }; Barra(P, Xl, Ym - 5.5f, 92, 11, 2, -24, bNega ? Branco : Tinta, Lz, bD); De += 92 + 8;
 	}
-	const bool bTem = Q.temEspecial(); FDKLetra T = Letra(EDKFonte::RajdhaniForte, 15, bTem ? Sol : Nevoa, 3, bD); const float Wt = P.Texto(TEXT("ESPECIAL"), bD ? Fora - De : Fora + De, Ym, T); if (!bTem) P.Ret(X(De, Wt), Ym, Wt, 1.5f, T.Cor);
+	const bool bTem = Q.temEspecial(); FDKLetra T = Letra(EDKFonte::RajdhaniForte, 15, bTem ? Sol : Nevoa, 3, bD); const float Wt = P.Texto(TEXT("ESPECIAL"), bD ? Fora - De : Fora + De, Ym, T); if (!bTem && Q.usouEsp) P.Ret(X(De, Wt), Ym, Wt, 1.5f, T.Cor); // riscado: já foi; só apagado: ainda não é o round final
 }
 
 /** seta em cima do rival, com a distância */

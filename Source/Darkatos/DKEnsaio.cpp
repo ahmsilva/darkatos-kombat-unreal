@@ -2,6 +2,7 @@
 #include "DKEfeitos.h"
 #include "DKLutador.h"
 #include "DKModo.h"
+#include "DKPalco.h"
 #include "DKPonte.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -116,7 +117,11 @@ void ADKEnsaio::Tick(float Dt)
 			Camera->SetActorLocationAndRotation(Onde, (O - Onde).Rotation());
 		}
 		const float Hora = FMath::Lerp(X.De, X.Ate, Foto / FMath::Max(1.f, X.Fotos - 1.f));
-		if (Foto < X.Fotos && T >= Hora) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Ensaio") / FString::Printf(TEXT("%s_%s_%02d.png"), *Quem, *X.Nome, Foto++), false, false);
+		if (float Gira = 0.f; FParse::Value(FCommandLine::Get(), TEXT("DKRecorte="), Gira)) // só o lutador, sem fundo, com a câmera a tantos graus da frente dele
+		{
+			if (Foto < X.Fotos && T >= Hora) Modo->Palco->Recortar(Q, Aqui, FRotator(0.f, Olhar + Gira, 0.f).Vector(), DK::Cor(P.a.cfg.corRaio), FPaths::ProjectSavedDir() / TEXT("Ensaio") / FString::Printf(TEXT("%s_%s_%02d.png"), *Quem, *X.Nome, Foto++));
+		}
+		else if (Foto < X.Fotos && T >= Hora) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Ensaio") / FString::Printf(TEXT("%s_%s_%02d.png"), *Quem, *X.Nome, Foto++), false, false);
 		if (T < X.Ate + 0.15f) return;
 		UE_LOG(LogTemp, Display, TEXT("ENSAIO: %s %s: maior tranco %.0f graus (%s), pe no chao anda %.1f cm por quadro em %d quadros"), *Quem, *X.Nome, Medida.Pior, *Medida.Onde, Medida.Contatos ? Medida.Escorrega / Medida.Contatos : 0.f, Medida.Contatos);
 	}

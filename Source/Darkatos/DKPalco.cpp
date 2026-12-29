@@ -18,6 +18,8 @@
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ImageUtils.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 
 namespace
@@ -176,12 +178,12 @@ UTextureRenderTarget2D* ADKPalco::Tela(int32 L, int32 A)
 }
 
 /** acende as luzes desta foto, enquadra e fotografa na hora. X0 e X1: o que aparece dos lados, em meias alturas da tela */
-void ADKPalco::Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T)
+void ADKPalco::Tirar(const TArray<UPrimitiveComponent*>& Pecas, UTextureRenderTarget2D* Alvo, const FTiro& T)
 {
 	Sol->SetVisibility(true); Sol->SetIntensity(T.Sol); Sol->SetLightColor(T.CorSol, false); Sol->SetWorldRotation((T.SolAlvo - T.SolDe).Rotation());
 	Contraluz->SetVisibility(T.ForcaContra > 0.f); Contraluz->SetIntensity(T.ForcaContra); Contraluz->SetLightColor(T.CorContra, false); Contraluz->SetWorldLocation(T.Contra);
 	if (Arena) Arena->LuzDoPalco(T.Ceu);
-	Camera->ShowOnlyComponents.Reset(); for (UPrimitiveComponent* P : B->Pecas()) Camera->ShowOnlyComponents.Add(P);
+	Camera->ShowOnlyComponents.Reset(); for (UPrimitiveComponent* P : Pecas) Camera->ShowOnlyComponents.Add(P);
 	const double t = FMath::Tan(FMath::DegreesToRadians(T.Fov / 2.0)), L = T.X0 * t, R = T.X1 * t;
 	Camera->CustomProjectionMatrix = FMatrix(FPlane(2 / (R - L), 0, 0, 0), FPlane(0, 1 / t, 0, 0), FPlane(-(R + L) / (R - L), 0, 0, 1), FPlane(0, 0, 5, 0));
 	Camera->TextureTarget = Alvo; Camera->CaptureScene(); Tirou++; bAceso = true;
@@ -208,7 +210,7 @@ bool ADKPalco::Retratar()
 	if (Espera == 0) { Desde = Agitado = Agora; Calmos = 0; B->Vestir(Id == Chave ? *F : dk::chefao(*F)); B->SetActorLocation(No(0, 0, 0)); Virar(B, 0, 1); if (Id == TEXT("dedos")) B->Pose(TEXT("Pose_Heroi")); else B->Pose(TEXT("Repouso"), 0.f); }
 	B->Mostrar(1.f / 60); Espera++;
 	const FVector H = B->Cabeca() + FVector(0, 0, 7); FTiro T; T.Fov = 20.f; T.X0 = -1.25f; T.X1 = 1.25f; T.Olho = H + Vai(0.35, 0.05, 1.35); T.SolAlvo = H; T.SolDe = H + Vai(2, 3, 4); T.Sol = 2.1f; T.Ceu = 1.f;
-	TObjectPtr<UTextureRenderTarget2D>& R = Retratos.FindOrAdd(Chave); if (!R) R = Tela(480, 384); Camera->SetWorldLocationAndRotation(T.Olho, (H - T.Olho).Rotation()); Tirar(B, R, T);
+	TObjectPtr<UTextureRenderTarget2D>& R = Retratos.FindOrAdd(Chave); if (!R) R = Tela(480, 384); Camera->SetWorldLocationAndRotation(T.Olho, (H - T.Olho).Rotation()); Tirar(B->Pecas(), R, T);
 	bool bChegando = false; const bool bNitido = B->Nitido(bChegando); 
 	const int32 Vindo = bNitido ? 0 : IStreamingManager::Get().StreamAllResources(0.5f); // com o disco frio o Unreal demora a pedir as texturas: aqui ele pede e espera na hora
 	if (bChegando || Vindo > 0 || DKQualidade::Faltam() > 0) { Agitado = Agora; Calmos = 0; } else Calmos++;
@@ -217,6 +219,18 @@ bool ADKPalco::Retratar()
 	Borrados += !bNitido;
 	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
 	Fila.RemoveAt(0); Espera = 0; return true;
+}
+
+void ADKPalco::Recortar(const AActor* Quem, const FVector& Meio, const FVector& Lado, const FLinearColor& Cor, const FString& Arquivo)
+{
+	constexpr int32 N = 1600; TArray<UPrimitiveComponent*> Pecas; TInlineComponentArray<UMeshComponent*> Todas(Quem);
+	for (UMeshComponent* C : Todas) if (C->IsVisible() && C->GetFName() != "Gelo" && C->GetFName() != "Rastro") { C->SetLightingChannels(false, true, false); Pecas.Add(C); }
+	const FVector Cima(0, 0, 1), Dir = FVector::CrossProduct(Cima, Lado).GetSafeNormal(); FTiro T; T.Fov = 20.f; T.Olho = Meio + Lado * 1050.0 + Cima * 25.0; T.SolAlvo = Meio; T.SolDe = Meio + Lado * 300.0 + Dir * 260.0 + Cima * 340.0; T.Sol = 2.5f; T.Ceu = 0.85f;
+	T.Contra = Meio - Lado * 110.0 - Dir * 120.0 + Cima * 90.0; T.CorContra = Cor; T.ForcaContra = 7.f;
+	if (!Recorte) Recorte = Tela(N, N); Camera->SetWorldLocationAndRotation(T.Olho, (Meio - T.Olho).Rotation()); Tirar(Pecas, Recorte, T);
+	TArray<FLinearColor> Cores; FReadSurfaceDataFlags Como(RCM_MinMax); Como.SetLinearToGamma(false); if (!Recorte->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Cores, Como)) return;
+	TArray<FColor> Saida; Saida.Reserve(Cores.Num()); for (const FLinearColor& C : Cores) { const float A = FMath::Clamp(1.f - C.A, 0.f, 1.f); FLinearColor X = C / FMath::Max(A, 0.001f); X.A = A; Saida.Add(X.ToFColor(true)); } // o vazio vem com 1 na transparência
+	TArray64<uint8> Png; FImageUtils::PNGCompressImageArray(N, N, TArrayView64<const FColor>(Saida.GetData(), Saida.Num()), Png); FFileHelper::SaveArrayToFile(Png, *Arquivo);
 }
 
 float ADKPalco::Claridade(const FString& Chave) const
@@ -273,7 +287,7 @@ void ADKPalco::Vitrine(float Dt, float Larg)
 	FTiro T; T.Olho = No(Px, Cy - 0.015 * e, Pz + 1.5 * e); T.SolAlvo = C; T.SolDe = C + Vai(-12, 6.4, 5.2); T.Sol = 3.2f * Luz; T.CorSol = DK::Cor("#ffd9b8"); T.Ceu = 0.04f + 0.2f * Luz + 0.2f * Raio;
 	T.Contra = No(Px + 0.75, Cy + 0.35, Pz - 0.6); T.CorContra = DK::Cor("#ff3a2a"); T.ForcaContra = 6.5f * Luz + 4.f * Raio; T.X0 = -650.f / 540; T.X1 = 650.f / 540;
 	XFoto[0] = Meio * Larg - 650; LFoto[1] = 0; Preparar(0, 1300, 1.f);
-	Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[0], Alvos[0], T);
+	Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[0]->Pecas(), Alvos[0], T);
 }
 
 /* ===== escolha ===== */
@@ -289,6 +303,6 @@ void ADKPalco::Bustos(float Dt, float Larg, const FBusto (&B)[2])
 		const double e = Bonecos[i]->Altura / 1.8; const FVector C = Bonecos[i]->Cabeca(); const double Px = 4 * s, Cy = (C.Z - Base.Z) / 100, x = Px + s * Entrada[i] * 0.9, y0 = Cy - 0.03 * e, d = 2.15 * e, k = B[i].Luz;
 		FTiro T; T.Olho = No(x, y0 - 0.03, d); T.SolAlvo = C; T.SolDe = C + Vai(-14 * s, 11, 13); T.Sol = 2.9f * k; T.Ceu = 0.55f * k + 0.05f; T.Contra = No(Px + 0.75 * s, Cy + 0.35, -0.55);
 		T.CorContra = DK::Cor(Bonecos[i]->bSombra ? "#ff2a08" : i ? "#e8b85c" : "#ff3a2a"); T.ForcaContra = B[i].bSorteio ? 1.5f : 5.f * k; const float E = FMath::Max(960.f, Larg * 0.5f); T.X0 = -E / 1080; T.X1 = E / 1080;
-		Preparar(i, E, 1.f); Camera->SetWorldLocationAndRotation(T.Olho, (No(x, y0, 0) - T.Olho).Rotation()); Tirar(Bonecos[i], Alvos[i], T);
+		Preparar(i, E, 1.f); Camera->SetWorldLocationAndRotation(T.Olho, (No(x, y0, 0) - T.Olho).Rotation()); Tirar(Bonecos[i]->Pecas(), Alvos[i], T);
 	}
 }

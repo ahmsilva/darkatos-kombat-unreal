@@ -9,8 +9,8 @@ const std::vector<TipoTorre>& torres()
 {
 	static const std::vector<TipoTorre> T = {
 		{ "novato", "Torre do Novato", { "facil", "facil", "normal", "normal" }, 0.85, 0.9 },
-		{ "guerreiro", "Torre do Guerreiro", { "facil", "normal", "normal", "dificil", "dificil", "normal" }, 0.92, 0.9 },
-		{ "campeao", "Torre do Campeão", { "normal", "normal", "normal", "dificil", "dificil", "dificil", "dificil", "dificil" }, 0.9, 0.88 } };
+		{ "guerreiro", "Torre do Guerreiro", { "facil", "normal", "normal", "dificil", "dificil", "normal" }, 0.95, 0.88 },
+		{ "campeao", "Torre do Campeão", { "normal", "normal", "normal", "dificil", "dificil", "dificil", "dificil", "dificil" }, 0.95, 0.85 } };
 	return T;
 }
 const TipoTorre* torre(const std::string& id) { for (const TipoTorre& t : torres()) if (t.id == id) return &t; return nullptr; }
@@ -31,11 +31,16 @@ std::vector<std::string> rivais(const std::vector<std::string>& ids, const std::
 	return L;
 }
 
-void Subida::comeca(const std::vector<std::string>& ids, const std::string& quem, const std::string& qual, const std::function<double()>& ale) { eu = quem; tipo = qual; andar = quedas = 0; rivais = dk::rivais(ids, quem, total() - 1, ale); }
+void Subida::comeca(const std::vector<std::string>& ids, const std::string& quem, const std::string& qual, const std::function<double()>& ale) 
+{
+	eu = quem; tipo = qual; andar = quedas = 0;
+	std::vector<std::string> comuns; for (const std::string& x : ids) if (x != "raff") comuns.push_back(x); // o vilão só aparece no topo
+	rivais = dk::rivais(comuns, quem, total() - 1, ale);
+}
 void Subida::prepara(Opcoes& op) const
 {
 	const TipoTorre& T = t(); const int k = std::min(andar, total() - 1); const bool c = k == total() - 1;
-	op.p1 = eu; op.p2 = c ? eu : rivais[k]; op.nivel = T.andares[k]; op.chefe = c; op.bate = c ? T.bate : -1; op.couro = c ? T.couro : 1; op.dois = false;
+	op.p1 = eu; op.p2 = c ? "raff" : rivais[k]; op.nivel = T.andares[k]; op.chefe = c; op.bate = c ? T.bate : -1; op.couro = c ? T.couro : 1; op.dois = false;
 }
 std::string Subida::guarda() const
 {
@@ -48,6 +53,8 @@ bool Subida::abre(const std::string& linha, const std::vector<std::string>& ids)
 	for (std::string r; i >> r;) s.rivais.push_back(r);
 	auto ok = [&](const std::string& id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
 	if (!ok(s.eu) || static_cast<int>(s.rivais.size()) != s.total() - 1 || !std::all_of(s.rivais.begin(), s.rivais.end(), ok) || s.andar < 0 || s.andar >= s.total() || s.quedas < 0) return false;
+	for (size_t k = 0; k < s.rivais.size(); k++) if (s.rivais[k] == "raff") // subida guardada de antes de o vilão ficar só no topo
+		for (const std::string& x : ids) if (x != "raff" && (!k || s.rivais[k - 1] != x) && (k + 1 >= s.rivais.size() || s.rivais[k + 1] != x)) { s.rivais[k] = x; break; }
 	*this = s; return true;
 }
 }

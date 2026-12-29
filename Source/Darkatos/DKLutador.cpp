@@ -245,7 +245,7 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 	Gelar(DtLuta); Desfazer(C && &C->v == L ? static_cast<float>(C->some) : 0.f);
 	{
 		// Degradação progressiva em batalha (3 barras de vida: capa + roupas/corpo) e expressões faciais / lip-sync
-		const float VidaMax = FMath::Max(1.f, static_cast<float>(L->jogo.R.vida));
+		const float VidaMax = FMath::Max(1.f, static_cast<float>(L->cfg.vida));
 		const float QuerDano = FMath::Pow(FMath::Clamp(1.f - static_cast<float>(L->vida) / VidaMax, 0.f, 1.f), 0.85f);
 		const float Perdeu = FMath::Max(0.f, static_cast<float>(VidaVista - L->vida));
 		const bool bNovoImpacto = L->nReacao != ReacaoDanoVista;
@@ -918,7 +918,7 @@ void ADKLutador::Pose(float DtLuta)
 	case Est::caido:
 	{
 		// inteiro ainda, salta de costas para os pés; machucado, levanta pelo joelho
-		const FDKReacao* R = L->derrotado() || L->vida > L->jogo.R.vida * 0.65 ? nullptr : A.Reacao(TEXT("Levanta")); TErgue = R ? static_cast<float>(T) - 0.3f : 9.f;
+		const FDKReacao* R = L->derrotado() || L->vida > L->cfg.vida * 0.65 ? nullptr : A.Reacao(TEXT("Levanta")); TErgue = R ? static_cast<float>(T) - 0.3f : 9.f;
 		if (R && TErgue >= 0.f) { bNoChao = !bAr; X.Mostra(TEXT("ergue"), Ergue(*R), 0.05f); break; }
 		if (L->derrotado() && T >= 0.45) if (const FDKReacao* D = A.Reacao(TEXT("Caido_Derrotado"))) { bNoChao = false; X.Mostra(TEXT("caido_ko"), D->Ciclo(static_cast<float>(T) - 0.45f), 0.14f); break; }
 		const bool bFica = L->derrotado() || T < 0.35; FDKPose P = Seq(bFica ? TEXT("caido") : TEXT("levanta"), T); bNoChao = !bAr && !bFica; if (L->derrotado()) P[TroncoFrente] += FMath::Sin(Relogio * 1.6f) * 1.2f; X.Mostra(bFica ? TEXT("caido") : TEXT("levanta"), P, bFica ? 0.03f : 0.04f); break;
@@ -1602,6 +1602,19 @@ void ADKLutador::Raio(float DtLuta)
 		}
 	}
 	const V3 Fim = Metros(DK::Lugar(R->orig)) + Dir * FMath::Max(Comp, 1.f); const float Sorteio = L->lado * 0.37f;
+	if (R->negro) // as Chamas Negras na disputa: dele não sai raio nenhum. O fogo queima só no ponto de encontro, segura o raio do rival e anda para um lado ou para o outro conforme os dois apertam
+	{
+		if (Comp <= 0.f || !R->choque || DtLuta <= 0.f) return;
+		const float Pos = static_cast<float>(L->jogo.choque.pos), S = FMath::Clamp(((L->lado ? 1.f - Pos : Pos) - 0.12f) / 0.76f, 0.f, 1.f), F = 0.85f + 0.75f * S, Chao = static_cast<float>(L->chao()); static const FLinearColor Brasa(0.9f, 0.09f, 0.02f); const V3 P = Fim;
+		for (int32 i = Vezes(2.6f + 0.8f * S, DtLuta); i > 0; i--) // a fogueira: línguas grandes que sobem e se inclinam para cima do rival
+		{
+			const float Tam = Ale(0.95f, 1.75f) * F; const V3 O = Solto().GetSafeNormal() * Ale(0.f, 0.75f) * F; Efeitos->Negra(P + O - V3(0, 0, Tam * 0.75f), Dir * Ale(0.4f, 2.2f) + V3(Ale(-0.4f, 0.4f), Ale(-0.4f, 0.4f), Ale(1.2f, 2.8f)), Tam, Ale(0.3f, 0.6f), Ale(0.8f, 1.3f));
+		}
+		if (P.Z - Chao < 3.f) for (int32 i = Vezes(0.5f, DtLuta); i > 0; i--) { const float A = Ale(0, UE_TWO_PI), Rd = Ale(0.3f, 1.8f) * F; Efeitos->Negra(V3(P.X + FMath::Cos(A) * Rd, P.Y + FMath::Sin(A) * Rd, Chao + 0.02f), V3(0, 0, Ale(0.3f, 0.8f)), Ale(0.5f, 1.f), Ale(0.8f, 1.4f)); } // pinga no chão e deixa um rastro aceso por onde a disputa passou
+		for (int32 i = Vezes(0.35f, DtLuta); i > 0; i--) { ADKEfeitos::FPontoOp O; O.Cresce = 2.2f; O.Alfa = 0.45f; O.Freio = 0.6f; O.Turb = 0.6f; Efeitos->Poeira(P + V3(0, 0, 1.1f * F) + Solto() * 0.4f, V3(0, 0, Ale(1.6f, 3.f)), FLinearColor(0.008f, 0.008f, 0.01f), Ale(0.9f, 1.5f), Ale(0.8f, 1.3f), O); }
+		for (int32 i = Vezes(1.2f, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp Q; Q.Vida = Ale(0.3f, 0.8f); Q.Larg = Ale(0.01f, 0.022f); Q.G = -1.8f; Q.Brilho = 7.f; Efeitos->Fagulha(P + Solto() * 0.6f * F, Solto() * 3.5f + V3(0, 0, 1.5f), Brasa, Q); }
+		Efeitos->Luz(P, V3(0.8f, 0.16f, 0.06f), 6.f + 6.f * S, 7.f); Efeitos->Entorta(P, 1.6f * F, 0.35f); return;
+	}
 	if (R->larg > 1 && Comp > 0.f) FeixeSoberano(Meio, Fim, L->laser ? Larg * 0.21f : Larg * 0.8f, Tempo, DtLuta); // o mesmo feixe de sempre, cheio e muito mais grosso
 	else if (L->cfg.olhos) FeixeDosOlhos(Fim, Comp, Larg, Tempo);
 	else { const V3 D = Fim - Meio; Efeitos->Raio(Meio, Comp > 0 ? D : Dir, Comp > 0 ? D.Size() : 0.f, Larg, Tempo, Cor, Sorteio); }

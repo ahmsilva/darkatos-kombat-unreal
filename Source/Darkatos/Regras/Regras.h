@@ -2,6 +2,7 @@
 // Regras da luta, traduzidas do jogo do navegador (src/lutador.js, golpes.js, ia.js, entrada.js e main.js).
 // Aqui não entra nada do Unreal: metros, segundos, Y para cima, passos fixos de 1/60 s. Assim dá para
 // rodar este código sozinho ao lado do original e comparar os dois número a número (Ferramentas/comparar).
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -78,6 +79,9 @@ struct Golpe
 	double gira = 0, alcance = 0, carga = 0, risco = 0, fio = 50;
 	std::string efeito;
 	bool esp = false, inteiro = false, sobe = false;
+	int vezes = 1;                // quantos toques o golpe dá; o dano se divide entre eles e só o último arremessa
+	double passo = 0;             // de um toque ao outro, em parte da volta do golpe (0,3 = 30% do que vai da batida ao fim)
+	bool some = false;            // no meio do combo: some e bate pelas costas do rival
 	std::string zona = "corpo", membro; // onde pega no rival e com que parte do corpo
 	int lado = 1;
 	bool varre = false;
@@ -99,11 +103,18 @@ struct Estilo
 	const Golpe* some = nullptr;
 };
 
+/** a personalidade de quem o computador controla: multiplica a chance de cada escolha; 1 é o comum. longe: a distância que gosta de manter */
+struct Jeito { double ataca = 1, atira = 1, foge = 1, habil = 1, some = 1, defende = 1, desvia = 1, longe = 1; };
 struct Ficha // um personagem
 {
 	std::string id, nome, raio, golpes, cor, corRaio, corUI, especial, cena, postura, repouso;
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
+	double vida = 1500;               // sem ela em personagens.json, vale a das regras
+	double ritmo = 1;                 // velocidade dos golpes: 1,1 é 10% mais rápido, na batida e na volta
+	double avanco = 13;               // de quantos metros o primeiro golpe ainda corre até o rival
+	double emenda = 1;                // no combo, quanto da volta do golpe ele espera para emendar o próximo: 1 espera o corpo voltar inteiro, 0,5 sai na metade
+	double errou = 0;                 // segundos a mais, exposto, quando o golpe não pega
 	bool usaKi = false;               // só quem vem de anime, ou quem o criador quiser: os outros enchem a mesma barra concentrando
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false, chidori = false;
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
@@ -121,10 +132,13 @@ struct Ficha // um personagem
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
+	Jeito jeito;                      // como luta quando é o computador
 	std::string sombra, frase;        // só o chefão: a cor da brasa e o que diz na entrada
 };
 /** o chefão é a sombra de quem está subindo a torre: mesmos golpes, maior, com brilho de brasa */
 Ficha chefao(const Ficha& p);
+/** o vilão no topo da torre é sempre o Raff, maior e mais forte; só quando é ele quem sobe o topo fica com a sombra dele */
+Ficha vilaoDaTorre(const struct Dados& D, const std::string& eu);
 
 struct Nivel { std::string id, nome; bool parado = false, mole = false; double reacao = 0, defende = 0, desvia = 0, combo = 0, ritmo = 1, choque = 0, forca = 1; };
 class Rocha; struct FormaPedra; struct CacoPedra;
@@ -178,12 +192,13 @@ public:
 	void usarMapa(Mapa qual);
 	void tecla(const std::string& qual, bool desce);
 	Comandos ler();
-	void limpar() { pend.clear(); k.clear(); }
+	void vigiar(); // a cada quadro da tela, mesmo com a luta parada no impacto: guarda o botão do controle apertado nesse instante
+	void limpar() { pend.clear(); k.clear(); comRT = false; }
 	void prender() { for (int i = 0; i < 16; i++) presos[i] = pad.b[i]; }
 private:
 	std::map<std::string, std::string> k;
 	std::map<std::string, bool> pend, antes, cru, desvio;
-	bool presos[16] = {};
+	bool presos[16] = {}, vistos[16] = {}, comRT = false; // comRT: o botão guardado foi apertado com o carregar segurado
 	double zSoco = 0;
 	int n = 0, qSoco = -99, qDash = -50, qMod = -99;
 };
@@ -246,7 +261,7 @@ const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
 
-struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false; V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0, larg = 1; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras; larg: quantas vezes mais grosso que o comum
+struct FeixeE { uint64_t obj = 0; bool fogo = false, choque = false, solo = false, negro = false, travou = false; /* negro: o jato das Chamas Negras, que só existe para a disputa; travou: já disputou */ V dir, orig; double comp = 0, tick = 0, dur = 0, t = 0, som = 0, cava = 0, larg = 1; int n = 0; bool refletiu = false, rochaR = false; V origR, dirR; double compR = 0; }; // origR, dirR e compR: o pedaço que a percepção jogou para o lado; rochaR: ele termina numa pedra // cava: quando tira mais um pouco das pedras; larg: quantas vezes mais grosso que o comum
 struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; double alcance = 15, angulo = 0, gelo = 0; };
 struct TrovaoE { uint64_t obj = 0; int fase = 0; bool choque = false; /* o Chidori travado contra um raio ou outro Chidori */ V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
@@ -322,8 +337,8 @@ public:
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
-	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
-	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false; // toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
+	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0, toque = 0; // toque: quantos dos vários toques do golpe já saíram
+	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false; // toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
 	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
 	bool subiu = false; std::string ultimoCombo; // subiu: já seguiu o rival no ar neste combo; ultimoCombo: repetir o mesmo não rende losango
@@ -345,7 +360,7 @@ private:
 	const Golpe* prepara(const Golpe& base, std::function<void(Golpe&)> muda);
 	void lerCombo(const Comandos& it);
 	bool seguirCombo();
-	void efeitoGolpe(const Golpe& g, bool parou);
+	void efeitoGolpe(const Golpe& g, bool parou, bool fecha); void porTras();
 	bool podePerseguir() const;
 	void perseguir(bool pe);
 	bool tecnica(const Comandos& it);
@@ -358,7 +373,7 @@ private:
 	void ascender(double dt, const Comandos& it);
 	void virarSoberano();
 	void soprar(const char* aviso);
-	bool soltarRaioOuChamas();
+	bool soltarRaioOuChamas(); void soltarChidori(); bool vemDisputa(bool bJa) const;
 	void atualizarPuxao(double dt);
 	void atualizarChamas(double dt);
 	bool pegavel(Lutador* de, bool voando);
@@ -405,14 +420,17 @@ struct Projetil { Lutador* de; V pos, vel, antes; double bola = 0, t = 0, dano =
 class Rival
 {
 public:
-	Rival(const Nivel& nivel, Partida& jogo) : n(nivel), jogo(jogo) {}
+	Rival(const Nivel& nivel, const Jeito& jeito, Partida& jogo) : n(nivel), j(jeito), jogo(jogo) { n.defende = std::min(0.95, n.defende * j.defende); n.desvia = std::min(0.95, n.desvia * j.desvia); }
 	Comandos pensar(double dt, Lutador& eu);
 private:
 	void novo(const char* p, double tempo) { cacou = false; plano = p; t = tempo; }
 	void escolher(Lutador& eu, Lutador& o, double d);
 	double ale(double a, double b);
-	const Nivel& n; Partida& jogo;
+	Nivel n; Jeito j; Partida& jogo;
 	std::string plano = "cercar", cmd;
+	/** com que parte da vida ele resolve se transformar: sorteada uma vez por round; o 8º Portão fica para o aperto */
+	bool querMudar(const Lutador& eu);
+	double muda = -1; bool junta = false; // junta: guarda os losangos para isso, em vez de gastar com habilidade
 	double t = 0.8, apertar = 0, guarda = 0, solta = 0, alto = 0, atraso = 0, zGuarda = 0, zSolta = 0, lado = 1;
 	uint64_t viu = 0;
 	bool usaPercep = false, superC = false, desvio = false, pe = false, cacou = false, viuL = false, querUlt = false;
@@ -428,14 +446,14 @@ struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal"; int ro
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
 	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
 	RivalTreino rival = RivalTreino::parado; double forcaChoque = 6.3, vel = 1; // Treino: o que o rival faz, quantas vezes por segundo ele aperta na disputa de raios e a velocidade do jogo
-	bool chefe = false;          // o segundo lutador é a sombra do primeiro
+	bool chefe = false;          // o segundo lutador é o vilão da torre: o Raff
 	bool troca = false;          // golpes ao mesmo tempo viram choque de socos; a comparação com o original não tem
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
 };
 /** uma fala da conversa antes da luta */
 struct Conversa { std::string evento, texto; };
 /** o que quem diz a rival na entrada; evento vazio: nada */
-Conversa entradaDe(const Ficha& quem, const Ficha& rival);
+Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte = 0); // sorte, de 0 a 1: qual das versões; cada uma tem a sua gravação e a sua legenda
 /** quem fala primeiro nesta dupla; as que não têm regra começam pelo primeiro */
 std::string quemComeca(const std::string& a, const std::string& b);
 /** letras de um texto, como o navegador conta */
@@ -515,6 +533,8 @@ public:
 	/** no Treino: logo depois de comecar(), pula a entrada e faz a prova; lado: quem ataca */
 	void provar(Prova p, int lado) { prova = p; ladoProva = lado; }
 	void mudarRival(RivalTreino r);
+	/** o round que decide a luta (1 a 1 na melhor de 3, 2 a 2 na de 5) ou a luta de um round só: é onde o ataque especial e o Ultimate aparecem */
+	bool roundFinal() const { return vitAlvo <= 1 || (vit[0] >= vitAlvo - 1 && vit[1] >= vitAlvo - 1); }
 	bool decide(const Lutador* q) const { return (!treino || provaFinal) && vit[q->lado] + 1 >= vitAlvo; }
 	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */
 	void encerrarFinal(Lutador* q) { ganhou(q); fase = Fase::fim; }

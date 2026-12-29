@@ -115,7 +115,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		else if (P.choque.ativo)
 		{
 			const double l = FMath::Min(dist * 0.75 + 5, 40.0); auto Filma = [&](int32 i) { const double s = i % 2 ? 1 : -1; return dk::V(A.x + dx * 0.4 - fz * l * s, FMath::Max(1.0, (A.y + B.y) / 2 + 3 + l * 0.12) + (i - 1) / 2 * 7.0, A.z + dz * 0.4 + fx * l * s); };
-			if (!Choque) for (Choque = 1; Choque < 6; Choque++) if (const dk::V F = Filma(Choque); P.livreAte(A + dk::V(0, 1.4, 0), F, 0.3) >= 1 && P.livreAte(B + dk::V(0, 1.4, 0), F, 0.3) >= 1) break; // o primeiro lugar, dos dois lados e cada vez mais alto, de onde se veem os dois
+			if (!Choque) for (Choque = 1; Choque < 6; Choque++) if (const dk::V F = Filma(Choque); P.livreAte(A + dk::V(0, 1.4, 0), F, 0.3) >= 1 && P.livreAte(B + dk::V(0, 1.4, 0), F, 0.3) >= 1 && P.livreAte(dk::V(A.x + dx * 0.3, A.y + dy * 0.3 + 1.4, A.z + dz * 0.3), F, 0.3) >= 1 && P.livreAte(dk::V(A.x + dx * 0.5, A.y + dy * 0.5 + 1.4, A.z + dz * 0.5), F, 0.3) >= 1 && P.livreAte(dk::V(A.x + dx * 0.7, A.y + dy * 0.7 + 1.4, A.z + dz * 0.7), F, 0.3) >= 1) break; // o primeiro lugar, dos dois lados e cada vez mais alto, de onde se veem os dois e o caminho entre eles
 			qPos = Filma(Choque); qOlha.set(A.x + dx / 2, A.y + dy / 2 + 1, A.z + dz / 2); k = 5;
 		}
 		else if (((a.raio && !a.raio->fogo) || (a.estado == dk::Est::chidori && a.golpeT && !a.golpeT->fase) || (a.estado == dk::Est::especial && a.t < 0.78)) && !P.op.demo) { if (!bClose) corte = bClose = true; if (a.cfg.olhos && a.raio) // o calor nasce em volta dos olhos: a câmera chega no rosto
