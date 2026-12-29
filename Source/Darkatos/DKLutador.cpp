@@ -193,6 +193,13 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	// a visão de calor dói em quem usa: enquanto carrega, a testa fecha e as pálpebras apertam e tremem; no disparo os olhos se abrem de vez
 	const float Queima = FMath::Clamp((Calor - 0.32f) / 0.6f, 0.f, 1.f), Solta = FMath::SmoothStep(1.f, 1.12f, Calor), Treme = 0.5f + 0.5f * FMath::Sin(TRosto * 43.f) * FMath::Sin(TRosto * 17.f);
 	if (Queima > 0.f && !bVence) { Q[Franze] = FMath::Max(Q[Franze], 0.85f * Queima); Q[Aperta] = FMath::Max(Q[Aperta] * (1.f - Solta), Queima * (0.42f + 0.22f * Treme) * (1.f - 0.8f * Solta)); Q[Pisca] *= 1.f - Queima; Q[Dentes] = FMath::Max(Q[Dentes], 0.30f * Queima); }
+	const dk::Regras& R = L->jogo.R; const bool bNoSol = L->naOrbita() && L->t >= R.soberOrbita - 0.5 && L->t < R.soberDesce;
+	if (bNoSol) // recebendo o sol: fala baixo, fecha a boca, fecha os olhos num suspiro e os abre devagar, já acesos. Nada de testa franzida nem de dentes
+	{
+		const float t = static_cast<float>(L->t), Olhar = static_cast<float>(R.soberOlhar), Cheio = FMath::SmoothStep(static_cast<float>(R.soberCarga), Olhar, t), Suspira = FMath::SmoothStep(Olhar - 0.5f, Olhar - 0.12f, t) * (1.f - FMath::SmoothStep(Olhar + 0.12f, Olhar + 0.62f, t));
+		for (float& X : Q) X = 0.f; Q[Abre] = 0.42f * Fala; Q[Bico] = 0.55f * Fala * FMath::Square(Silaba); Q[Dentes] = 0.12f * Fala * (1.f - Silaba);
+		Q[Pisca] = Suspira; Q[Ergue] = 0.22f * Cheio; Q[Aperta] = 0.14f * Cheio; Q[Sorri] = 0.12f * Cheio * (1.f - Fala);
+	}
 	if (bMorto) { for (float& X : Q) X = 0.f; Q[Pisca] = Morte == TEXT("pescoco_morto") ? 0.38f : 0.93f; Q[Abre] = 0.24f; }
 	if (C && &C->a == L && C->qual == dk::Cena::dragao)
 	{
@@ -224,7 +231,8 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	// os olhos procuram o rival, com os saltinhos que todo olho dá
 	TMira -= Dt; if (TMira <= 0.f) { TMira = Ale(0.5f, 1.9f); MiraSolta = FVector2f(Ale(-0.13f, 0.13f), Ale(-0.06f, 0.06f)); }
 	FVector2f Quer = MiraSolta;
-	if (L->alvo && !bMorto && !bPesa && !bVence)
+	if (bNoSol) Quer = MiraSolta * 0.12f; // só o sol na frente dele
+	else if (L->alvo && !bMorto && !bPesa && !bVence)
 	{
 		const FVector Vai = (DK::Lugar(L->alvo->meio()) + FVector(0, 0, 45) - Olho(0)).GetSafeNormal(), Aqui = GiroCabeca.RotateVector(Malha->GetSocketQuaternion("Head").UnrotateVector(Vai)); // na cabeça parada: X para a esquerda dele, Y para a frente, Z para cima
 		if (Aqui.Y > 0.25f) Quer += FVector2f(FMath::Clamp(static_cast<float>(Aqui.X / Aqui.Y) * 1.9f, -0.95f, 0.95f), FMath::Clamp(static_cast<float>(Aqui.Z / Aqui.Y) * 1.5f, -0.45f, 0.45f));
@@ -450,13 +458,14 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		const float DtRosto = FMath::Max(Dt, 0.f);
 		const float Fala = Som ? Som->NivelFala(DK::Texto(L->cfg.id)) : 0.f;
 		const bool bGritoForte = E(L->estado, { dk::Est::ki, dk::Est::transformando, dk::Est::especial, dk::Est::raio, dk::Est::sopro, dk::Est::palma });
+		const bool bNoSol = L->naOrbita() && L->t >= L->jogo.R.soberOrbita - 0.5 && L->t < L->jogo.R.soberDesce, bNoCeu = L->estado == dk::Est::transformando && L->cfg.soberano && L->t >= L->jogo.R.soberEspaco && L->t < L->jogo.R.soberRaio; // de frente para o sol, em paz; e em toda a viagem ele só abre a boca para falar
 		const bool bGritoMedio = E(L->estado, { dk::Est::bola, dk::Est::atingido, dk::Est::arremessado });
 		const dk::Cena* Mata = L->jogo.cena.get(); if (Mata && (Mata->qual != dk::Cena::pescoco || L->estado != dk::Est::cine)) Mata = nullptr; // no mata-leão: a raiva de quem aperta, a dor de quem está preso e, no fim, a angústia
 		const bool bMata = Mata && &Mata->a == L, bAngustia = bMata && (Mata->final ? Mata->i == 0 : Mata->i == dk::Cena::pGrito) && Mata->t > 1.1 && Mata->t < 4.1, bPesar = bMata && (Mata->final || Mata->i >= dk::Cena::pEstrondo), bSufoca = Mata && !bMata && !Mata->final && (Mata->i < dk::Cena::pQuebra || (Mata->i == dk::Cena::pQuebra && Mata->t < dk::Cena::ESTALA));
-		const float BocaAlvo = bAngustia ? 1.f : bSufoca && Mata->i >= dk::Cena::pPrende ? FMath::Max(Fala, 0.55f) : L->estado == dk::Est::congelado ? 0.f : FMath::Max(Fala, bGritoForte ? 0.85f : bGritoMedio ? 0.65f : 0.f);
+		const float BocaAlvo = bAngustia ? 1.f : bSufoca && Mata->i >= dk::Cena::pPrende ? FMath::Max(Fala, 0.55f) : L->estado == dk::Est::congelado ? 0.f : FMath::Max(Fala, bNoCeu ? 0.f : bGritoForte ? 0.85f : bGritoMedio ? 0.65f : 0.f);
 		const bool bRaivaForte = L->transformado() || L->furioso || E(L->estado, { dk::Est::ataque, dk::Est::ki, dk::Est::transformando, dk::Est::especial, dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::chidori, dk::Est::onda, dk::Est::sopro, dk::Est::negras, dk::Est::puxar, dk::Est::agarrando });
 		const bool bDescanso = E(L->estado, { dk::Est::vitoria, dk::Est::espera, dk::Est::caido });
-		const float RaivaAlvo = bMata ? (bPesar ? 0.25f : 1.f) : bRaivaForte ? 1.f : (bDescanso ? 0.f : (L->jogo.fase == dk::Fase::luta || L->estado == dk::Est::defesa ? 0.35f : 0.f));
+		const float RaivaAlvo = bNoSol ? 0.f : bMata ? (bPesar ? 0.25f : 1.f) : bRaivaForte ? 1.f : (bDescanso ? 0.f : (L->jogo.fase == dk::Fase::luta || L->estado == dk::Est::defesa ? 0.35f : 0.f));
 		const float DorAlvo = bAngustia || bSufoca ? 1.f : bPesar ? 0.7f : E(L->estado, { dk::Est::atingido, dk::Est::arremessado, dk::Est::caido }) ? 1.f : 0.f;
 		BocaAgora += (BocaAlvo - BocaAgora) * DK::Amort(26.f, DtRosto);
 		RaivaAgora += (RaivaAlvo - RaivaAgora) * DK::Amort(12.f, DtRosto);
@@ -1031,15 +1040,23 @@ void ADKLutador::Pose(float DtLuta)
 		{
 			const float K = FMath::SmoothStep(0.1f, 1.1f, t), Ergue = FMath::SmoothStep(0.3f, 0.85f, t); FDKPose P = X.Minha(TEXT("repouso")); for (int32 i = BracoFrente; i <= MaoDobra; i++) P[dkp::E(i)] = P[dkp::D(i)] = X.Pose(TEXT("imponente"))[dkp::D(i)];
 			P[CabecaFrente] += 24.f * (1.f - Ergue) + 7.f * Ergue; P[TroncoFrente] += 9.f * K; for (int32 l = 0; l < 2; l++) { const int32 o = l * PorLado; P[OmbroSobe + o] += 9.f * K; P[BracoAbre + o] += 7.f * K; P[Cotovelo + o] += 22.f * K; P[Joelho + o] += 6.f * K; }
-			Treme(P, 0.15f + 1.7f * K * K); Poe(TEXT("soberano0"), P, 0.08f); break;
+			Treme(P, 0.1f + 0.7f * K * K); Poe(TEXT("soberano0"), P, 0.08f); break;
 		}
-		if (t < Punho + 0.28f) { FDKPose P = X.Pose(TEXT("solar_agacha")); Treme(P, 1.6f); X.Mostra(TEXT("soberano1"), P, 0.05f); break; }
+		if (t < Punho + 0.28f) { FDKPose P = X.Pose(TEXT("solar_agacha")); Treme(P, 0.8f); X.Mostra(TEXT("soberano1"), P, 0.05f); break; }
 		if (t < Espaco) { FDKPose P = X.Pose(TEXT("cruzeiro_dedos")); Treme(P, 0.6f); X.Mostra(TEXT("soberano2"), P, 0.035f); break; } // de punho para cima
-		if (t < Desce) // os braços se abrem devagar; com a carga o peito estufa e a cabeça cai para trás; com o olhar aceso, ela volta e encara o sol
+		if (t < Desce) // os braços se abrem devagar; com a carga o peito estufa e a cabeça cai para trás; com o olhar aceso, ela volta e encara o sol. Aqui nada treme: ele flutua, respira fundo e a força aparece no corpo que se abre
 		{
-			FDKPose P = X.Pose(TEXT("imponente")); P.Rumo(X.Pose(TEXT("solar_abre")), FMath::SmoothStep(Abre, Abre + 1.5f, t)); const float Cheio = FMath::SmoothStep(Carga, Olhar - 0.3f, t), Encara = FMath::SmoothStep(Olhar - 0.45f, Olhar - 0.05f, t), Virou = t - Vira, Forca = FMath::SmoothStep(Olhar + 0.3f, Vira, t);
+			FDKPose P = X.Pose(TEXT("imponente")); P.Rumo(X.Pose(TEXT("solar_abre")), FMath::SmoothStep(Abre, Abre + 2.1f, t)); const float Cheio = FMath::SmoothStep(Carga, Olhar - 0.3f, t), Encara = FMath::SmoothStep(Olhar - 0.35f, Olhar + 0.75f, t), Virou = t - Vira, Forca = FMath::SmoothStep(Olhar + 0.3f, Vira, t);
 			P[TroncoFrente] -= 7.f * Cheio; P[CabecaFrente] += -10.f * Cheio * (1.f - Encara) + 12.f * Encara; for (int32 l = 0; l < 2; l++) P[OmbroFrente + l * PorLado] -= 5.f * Cheio;
-			X.Vida(P, 0.6f); P[QuadrilZ] += FMath::Sin(Relogio * 1.1f) * 2.5f; Treme(P, Virou < 0.f ? 0.25f * Cheio + 0.9f * Forca : 1.8f * FMath::Exp(-Virou * 3.2f)); if (t < Orbita) { const float Para = FMath::SmoothStep(Espaco + 1.35f, Orbita - 0.1f, t); FDKPose Sobe = X.Pose(TEXT("cruzeiro_dedos")); Treme(Sobe, 0.9f * (1.f - Para)); Sobe.Rumo(P, Para); P = Sobe; } // sobe de punho para cima e, freando, se endireita de peito aberto
+			X.Vida(P, 0.4f); P[QuadrilZ] += FMath::Sin(Relogio * 1.1f) * 2.5f; P[QuadrilFrente] += FMath::Sin(Relogio * 0.7f + 0.6f) * 1.4f;
+			const float Ar = Relogio * 1.5f, Golpe = Virou > 0.f ? FMath::SmoothStep(0.f, 0.14f, Virou) * FMath::Exp(-Virou * 1.7f) : 0.f; // Ar: a respiração funda, que sai do peito e chega às mãos por último; Golpe: no clarão o corpo se abre de uma vez e volta devagar
+			P[TroncoFrente] -= FMath::Sin(Ar) * (0.8f + 1.5f * Cheio) + 4.f * Forca * (Virou < 0.f ? 1.f : FMath::Exp(-Virou * 1.4f)) + 9.f * Golpe; P[CabecaFrente] += FMath::Sin(Ar - 0.5f) * (0.7f + 0.9f * Cheio) - 7.f * Golpe;
+			for (int32 l = 0; l < 2; l++)
+			{
+				const int32 o = l * PorLado; P[OmbroSobe + o] += FMath::Sin(Ar - 0.25f) * (0.8f + 1.6f * Cheio) + 3.f * Golpe; P[BracoAbre + o] += FMath::Sin(Ar - 0.6f) * (0.8f + 1.4f * Cheio) + 5.f * Forca * (Virou < 0.f ? 1.f : FMath::Exp(-Virou * 1.4f)); P[BracoFrente + o] -= 9.f * Golpe; P[Cotovelo + o] += FMath::Sin(Ar - 0.95f) * 1.8f; P[MaoDobra + o] += FMath::Sin(Ar - 1.3f) * 2.2f;
+				P[CoxaFrente + o] += FMath::Sin(Relogio * 0.9f + l * 1.9f) * 2.f; P[Joelho + o] += FMath::Sin(Relogio * 0.9f - 0.7f + l * 1.9f) * 2.6f; // as pernas soltas, uma fora do tempo da outra
+			}
+			if (t < Orbita) { const float Para = FMath::SmoothStep(Espaco + 1.35f, Orbita - 0.1f, t); FDKPose Sobe = X.Pose(TEXT("cruzeiro_dedos")); Treme(Sobe, 0.35f * FMath::Square(1.f - Para)); Sobe.Rumo(P, Para); P = Sobe; } // sobe de punho para cima e, freando, se endireita de peito aberto
 			X.Mostra(TEXT("soberano3"), P, 0.05f); break;
 		}
 		if (t < Bate) // de punho à frente: tomba na direção da Terra e depois já vem em brasa, 65 graus para baixo
@@ -1244,7 +1261,7 @@ static const FVolume& VolumeDe(const FString& Pasta)
 void ADKLutador::MataLeao(ADKLutador& V, const dk::Cena& C)
 {
 	using namespace dkp; using E = FDKEsqueleto; const float t = static_cast<float>(C.t), Quebrou = static_cast<float>(dk::Cena::ESTALA);
-	const float Pega = C.i == dk::Cena::pQuebra ? FMath::SmoothStep(0.02f, 0.28f, t) : C.i > dk::Cena::pQuebra ? 1.f : 0.f, Torce = C.i == dk::Cena::pQuebra ? FMath::SmoothStep(Quebrou - 0.03f, Quebrou + 0.07f, t) : C.i > dk::Cena::pQuebra ? 1.f : 0.f; // Pega: a mão sai da nuca e passa pela frente até o queixo
+	const float Pega = C.i == dk::Cena::pQuebra ? FMath::SmoothStep(0.02f, 0.28f, t) : C.i > dk::Cena::pQuebra ? 1.f : 0.f, Torce = C.i == dk::Cena::pQuebra ? FMath::SmoothStep(Quebrou - 0.05f, Quebrou - 0.01f, t) : C.i > dk::Cena::pQuebra ? 1.f : 0.f; // Pega: a mão sai da nuca e passa pela frente até o queixo
 	const float K = C.i == dk::Cena::pAvanca ? FMath::SmoothStep(0.45f, 0.72f, t) : C.i == dk::Cena::pPrende || C.i == dk::Cena::pQuebra ? 1.f : C.i == dk::Cena::pEstrondo ? 1.f - FMath::SmoothStep(0.08f, 0.35f, t) : 0.f; if (K <= 0.f) return;
 	UDKAnim* TA = Cast<UDKAnim>(Malha->GetAnimInstance()); UDKAnim* TV = Cast<UDKAnim>(V.Malha->GetAnimInstance());
 	if (!TA || !TV || !TA->bMao || !TV->bMao || !TA->Esqueleto.Valido() || !TV->Esqueleto.Valido()) return;
@@ -1274,7 +1291,7 @@ void ADKLutador::MataLeao(ADKLutador& V, const dk::Cena& C)
 	Y.bMao = TA->Dedos.Tem(); if (Y.bMao) Y.Mao = FRotationMatrix::MakeFromXZ(Rumo, Dentro).ToQuat() * FRotationMatrix::MakeFromXZ(TA->Dedos.Ponta(1), TA->Dedos.Palma(1)).ToQuat().Inverse();
 	TA->Alcancar(1, Y); E::Braco(A, 1, Y);
 
-	const float Segura = K * (C.i == dk::Cena::pEstrondo ? 0.f : C.i == dk::Cena::pQuebra ? 1.f - FMath::SmoothStep(Quebrou, Quebrou + 0.15f, t) : 1.f); // as mãos dele caem com o estalo
+	const float Segura = K * (C.i == dk::Cena::pEstrondo ? 0.f : C.i == dk::Cena::pQuebra ? 1.f - FMath::SmoothStep(Quebrou, Quebrou + 0.09f, t) : 1.f); // as mãos dele caem com o estalo
 	if (Segura > 0.01f) for (int32 l = 0; l < 2; l++) // a direita puxa perto do cotovelo e a esquerda perto do punho, com os cotovelos dele para baixo e para fora do peito; quando a mão chega ao rosto, a esquerda larga o antebraço e tenta arrancar a mão
 	{
 		const double S = l ? 1.0 : -1.0; FDKAlvo Z; Z.Peso = Segura; Z.Polo = FVector(S * 0.6, 0.3, -1);
@@ -1687,13 +1704,13 @@ void ADKLutador::Ascensao(const V3& Pes, float DtLuta)
 		{
 			const float Vida = Ale(0.45f, 0.75f); const V3 De = Peito + Sol * Ale(6.f, 11.f) + Solto() * Ale(0.5f, 3.2f), Ate = Peito + Solto() * V3(0.25f, 0.25f, 0.4f); ADKEfeitos::FFagulhaOp O; O.Vida = Vida; O.Larg = Ale(0.004f, 0.011f); O.G = 0.f; O.Brilho = 8.f; Fx.Fagulha(De, (Ate - De) / Vida, i % 4 ? Ouro : Claro, O);
 		}
-		if (K > 0.05f) // o ar em volta treme de calor
+		if (K > 0.05f) // a luz do sol no peito, respirando com ele. A ondulação do ar fica quase nada: mais do que isso, o corpo parece tremer
 		{
-			Fx.Vibra(Peito, 1.9f, 0.45f * K, true, Ouro, 0.13f); Fx.Luz(Peito + Sol * 1.3f, V3(1.f, 0.62f, 0.28f), 5.f * K * (0.85f + 0.15f * FMath::Sin(Relogio * 21.f)), 6.f);
+			Fx.Vibra(Peito, 1.9f, 0.08f * K, true, Ouro, 0.13f); Fx.Luz(Peito + Sol * 1.3f, V3(1.f, 0.62f, 0.28f), 6.f * K * (0.9f + 0.1f * FMath::Sin(Relogio * 1.5f)), 6.f);
 		}
 		if (Olhar > 0.3f && Virou < 0.12f) // cheios de sol, os olhos só brilham, cada vez mais: nada sai deles. De perto o clarão é pequeno, para não lavar o rosto; quando a câmera recua, cresce com a distância
 		{
-			const float Forte = FMath::SmoothStep(0.3f, 0.9f, Olhar) * (0.92f + 0.08f * FMath::Sin(Relogio * 17.f)); const V3 Camera = V3(DK::Dir(L->jogo.camera));
+			const float Forte = FMath::SmoothStep(0.25f, 1.1f, Olhar) * (0.94f + 0.06f * FMath::Sin(Relogio * 2.3f)); const V3 Camera = V3(DK::Dir(L->jogo.camera));
 			for (int32 l : { 1, -1 }) { const V3 O = Metros(Olho(l)), D = Camera - O; const float Dist = FMath::Max(D.Size(), 0.01f); Fx.Ponto(O + D * (0.05f / Dist), C, (0.028f + 0.085f * FMath::Clamp((Dist - 0.8f) / 2.4f, 0.f, 1.f)) * Forte); }
 			Fx.Luz((Metros(Olho(1)) + Metros(Olho(-1))) * 0.5f + F * 0.5f, V3(C.R, C.G, C.B), 1.6f * Forte, 3.f);
 		}

@@ -281,9 +281,7 @@
    "transforma_sol": {
     "chance": 1,
     "prio": 4,
-    "espera": 0,
-    "de": "ki",
-    "quais": [3]
+    "espera": 0
    },
    "transforma_pouso": {
     "chance": 1,

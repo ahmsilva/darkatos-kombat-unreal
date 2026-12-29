@@ -368,14 +368,14 @@ void Lutador::ascender(double dt, const Comandos& it)
 	{
 		pos.set(decolou.x, ORBITA + 3, decolou.z);
 		if (passou(R.soberAbre)) jogo.saida.tocar("ar_solta");
-		if (passou(R.soberCarga)) { jogo.saida.tocar("carga"); jogo.saida.tocar("campo_mao"); }
-		if (passou(R.soberCarga + 1)) jogo.saida.tocar("ar_suga");
+		if (passou(R.soberAbre + 0.65)) jogo.saida.fala(lado, "transforma_sol"); // contemplando o sol, em voz calma e quase em silêncio; daqui até a queda ele não abre mais a boca
+		if (passou(R.soberOlhar - 0.45)) { jogo.saida.tocar("carga"); jogo.saida.tocar("campo_mao"); } // a força só se ouve depois da fala
 		if (passou(R.soberOlhar)) jogo.saida.tocar("olhos_abre");
-		if (passou(R.soberOlhar + 0.62)) { jogo.saida.tocar("olhos_maxabre"); jogo.saida.fala(lado, "transforma_sol"); } // os olhos brilham no máximo, sem disparar
+		if (passou(R.soberOlhar + 0.62)) jogo.saida.tocar("olhos_maxabre"); // os olhos brilham no máximo, sem disparar
 		if (passou(R.soberPleno)) jogo.saida.tocar("ar_suga"); // de braços abertos, cheio de sol, até o clarão
 		if (t >= R.soberTroca && !transformado()) virarSoberano();
 		if (passou(R.soberTroca + 0.5)) jogo.saida.tocar("ar_solta"); // a capa enche de vento
-		if (t < R.soberTroca) tremor(0.12 * cargaSolar()); return;
+		return; // nada treme aqui: a energia do sol entra em silêncio
 	}
 	if (t < R.soberCai) // mergulha na direção da Terra
 	{
