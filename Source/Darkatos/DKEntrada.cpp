@@ -153,10 +153,11 @@ void FDKEntrada::Ouvir()
 	bOuvindo = true; FSlateApplication& A = FSlateApplication::Get(); A.RegisterInputPreProcessor(AsShared());
 #if PLATFORM_WINDOWS
 	Teclado = MakeUnique<FDKTeclado>(this);
-	if (const TSharedPtr<GenericApplication> W = A.GetPlatformApplication(); W && !FApp::IsUnattended()) static_cast<FWindowsApplication*>(W.Get())->AddMessageHandler(*Teclado);
+	const bool bSoTesteCmd = FParse::Param(FCommandLine::Get(), TEXT("DKTeste"));
+	if (const TSharedPtr<GenericApplication> W = A.GetPlatformApplication(); W && !bSoTesteCmd) static_cast<FWindowsApplication*>(W.Get())->AddMessageHandler(*Teclado);
 	else Teclado.Reset();
 #else
-	bOuveTeclas = !FApp::IsUnattended();
+	bOuveTeclas = !FParse::Param(FCommandLine::Get(), TEXT("DKTeste"));
 #endif
 	OuveFoco = A.OnApplicationActivationStateChanged().AddRaw(this, &FDKEntrada::Foco);
 }

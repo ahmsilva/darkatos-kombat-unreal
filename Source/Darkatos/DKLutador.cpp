@@ -81,7 +81,8 @@ FVector ADKLutador::Lamina(float Longe) const { return Espada->GetComponentTrans
 
 void ADKLutador::VestirCorpo(const FString& Nome)
 {
-	Pasta = TEXT("/Game/") + Nome; Anims.Reset(); MatsMarcaoV2.Reset(); AnimVitoriaMarcao = nullptr;
+	Pasta = TEXT("/Game/") + Nome; Anims.Reset(); MatsMarcaoV2.Reset();
+	AnimVitoriaMarcao = AnimChuteGiratorioMarcao = AnimGuardaMarcao = AnimSocoDiretoMarcao = AnimSocoGanchoMarcao = AnimChuteAltoMarcao = AnimCarregaKiMarcao = AnimEsquivaMarcao = nullptr;
 	if (UDKAnim* A = Cast<UDKAnim>(Malha->GetAnimInstance())) A->Camadas.Reset();
 	USkeletalMesh* Modelo = nullptr;
 	const bool bUsaMarcaoV2 = Nome == TEXT("Lee") || Nome == TEXT("Lee6") || Nome == TEXT("Lee8") || Nome == TEXT("Marcao_V2");
@@ -110,6 +111,13 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 			if (UMaterialInstanceDynamic* M = Malha->CreateDynamicMaterialInstance(i)) { M->SetScalarParameterValue("GateLevel", PortaoSuave); MatsMarcaoV2.Add(M); }
 		MatMarcao = nullptr;
 		AnimVitoriaMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_Intro_Confident.AS_Intro_Confident"));
+		AnimChuteGiratorioMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_KonohaSenpu.AS_UniMate_KonohaSenpu"));
+		AnimGuardaMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_GuardaViva.AS_UniMate_GuardaViva"));
+		AnimSocoDiretoMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_SocoDireto.AS_UniMate_SocoDireto"));
+		AnimSocoGanchoMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_SocoGancho.AS_UniMate_SocoGancho"));
+		AnimChuteAltoMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_ChuteAlto.AS_UniMate_ChuteAlto"));
+		AnimCarregaKiMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_CarregaKi.AS_UniMate_CarregaKi"));
+		AnimEsquivaMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_SaltoEsquiva.AS_UniMate_SaltoEsquiva"));
 	}
 	else if (Nome.StartsWith(TEXT("Lee"))) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); } // a cópia leva o desgaste da luta; // os outros já vêm vestidos do modelo ou ganham a cópia deles em Vestir
 }
@@ -872,6 +880,24 @@ void ADKLutador::Pose(float DtLuta)
 		}
 		const bool bLonge = !bVoa && X.Andando() < 0.05f && L->dist > (L->cfg.heroi ? 6 : 8);
 		TParado = bLonge ? TParado + DtLuta : 0.f; const float Quer = TParado > (L->cfg.heroi ? 0.35f : 1.1f) ? 1.f : 0.f; Descansa += (Quer - Descansa) * DK::Amort(Quer > Descansa ? 5.f : 12.f, DtLuta);
+		if (L->cfg.portoes && !bAr)
+		{
+			// Esquiva ninja (passo lateral) em 60 FPS do Pack Naruto Storm 4
+			if (S.bEsquiva && AnimEsquivaMarcao)
+			{
+				const float Len = FMath::Max(0.2f, AnimEsquivaMarcao->GetPlayLength());
+				const float Progresso = FMath::Clamp(1.f - static_cast<float>(L->passo) / 0.34f, 0.f, 1.f);
+				Tela->Marcar(AnimEsquivaMarcao, FMath::Clamp(Progresso * Len, 0.f, Len - 0.01f), 0.045f);
+				X.Esquece(); return;
+			}
+			// Guarda baixa viva de Taijutsu (60 FPS loop perfeito) quando parado em combate sem descanso de bracos cruzados
+			const bool bGuardaViva = !bVoa && AnimGuardaMarcao && Descansa < 0.22f && X.Andando() < 0.04f && L->tRajada >= 0.4 && TPouso > 0.55f && TFreia > 0.65f && TErgue > 0.75f && TSolta > 0.45f;
+			if (bGuardaViva)
+			{
+				Tela->Tocar(AnimGuardaMarcao, true, 0.14f, 1.f);
+				X.Esquece(); return;
+			}
+		}
 		FDKPose P;
 		if (bVoa) { P = X.Voo(); if (bAr && TSolta < 0.45f) FDKMovimento::Tronco(P, Seq(L->cfg.arrasta ? TEXT("pegada_rosto_solta") : TEXT("pegada_solta"), TSolta), 1.f - FMath::SmoothStep(0.15f, 0.45f, TSolta)); }
 		else
@@ -909,6 +935,40 @@ void ADKLutador::Pose(float DtLuta)
 		const double Q = T < G.bate ? FMath::Pow(FMath::Max(T, 0.0) / FMath::Max(G.bate, 0.001), 1.5) * B : B + FMath::Pow(FMath::Min((T - G.bate) / FMath::Max(G.dur - G.bate, 0.001), 1.0), 1.25) * (Dur - B);
 		const bool bNovo = L->golpeNovo || !GolpeVisto; L->golpeNovo = bPerto; GolpeVisto = &G; // enquanto chega perto ainda não começou
 		const FString Nome = It != Dados->golpes.end() ? DK::Texto(Id) : FString(TEXT("investida"));
+		if (L->cfg.portoes && !bAr)
+		{
+			// Pack Naruto Storm 4 (UniMate + Blender 4.5 a 60 FPS com Lip-Sync WAV + 52 ARKit + 12 JCMs):
+			// Sincroniza o pico exato de cada golpe com G.bate das regras de combate!
+			UAnimSequence* ClipeMarcao = nullptr;
+			float PicoClipe = 0.5f;
+			if (AnimChuteGiratorioMarcao && (Nome == TEXT("giratorio") || Nome == TEXT("girado") || Nome == TEXT("tufao")))
+			{
+				ClipeMarcao = AnimChuteGiratorioMarcao; PicoClipe = 0.633f;
+			}
+			else if (AnimChuteAltoMarcao && (Nome == TEXT("chute") || Nome == TEXT("chute_m") || Nome == TEXT("milChutes") || Nome == TEXT("sombraFolha")))
+			{
+				ClipeMarcao = AnimChuteAltoMarcao; PicoClipe = 0.600f;
+			}
+			else if (AnimSocoDiretoMarcao && (Nome == TEXT("jab") || Nome == TEXT("direto") || Nome == TEXT("corpo") || Nome == TEXT("garra")))
+			{
+				ClipeMarcao = AnimSocoDiretoMarcao; PicoClipe = 0.500f;
+			}
+			else if (AnimSocoGanchoMarcao && (Nome == TEXT("costas") || Nome == TEXT("costas_m") || Nome == TEXT("cruzado_m") || Nome == TEXT("cotovelo") || Nome == TEXT("cotovelo_m")))
+			{
+				ClipeMarcao = AnimSocoGanchoMarcao; PicoClipe = 0.567f;
+			}
+			if (ClipeMarcao)
+			{
+				const float Len = FMath::Max(0.2f, ClipeMarcao->GetPlayLength());
+				const float Pico = FMath::Min(PicoClipe, Len * 0.52f);
+				const float Bate = FMath::Max(0.05f, static_cast<float>(G.bate));
+				const float DurG = FMath::Max(Bate + 0.05f, static_cast<float>(G.dur));
+				const float Tf = static_cast<float>(T);
+				const float TClipe = Tf < Bate ? (Tf / Bate) * Pico : Pico + FMath::Clamp((Tf - Bate) / (DurG - Bate), 0.f, 1.f) * (Len - Pico);
+				Tela->Marcar(ClipeMarcao, FMath::Clamp(TClipe, 0.f, Len - 0.01f), 0.045f, bNovo);
+				X.Esquece(); return;
+			}
+		}
 		if (const FDKGolpeCaptura* Cap = A.GolpeCap(Nome))
 		{
 			Poe(TEXT("golpe_") + Nome, Cap->Em(static_cast<float>(T), static_cast<float>(G.bate), static_cast<float>(G.dur)), FMath::Clamp(static_cast<float>(G.bate) * 0.18f, 0.014f, 0.028f), bNovo && !(bPerto && TChega > DtLuta * 1.5f)); Mira = 1.f;
@@ -961,6 +1021,16 @@ void ADKLutador::Pose(float DtLuta)
 		P[TroncoFrente] += FMath::Sin(Relogio * 5.5f) * 1.4f;
 		if (bAr) P[QuadrilZ] += FMath::Sin(Relogio * 2.2f) * 2.f;
 		Poe(TEXT("ki_boris"), P, 0.085f); break;
+	}
+	if (L->cfg.portoes && !bAr && AnimCarregaKiMarcao) // Marcão (Might Guy): carga de Ki/Chakra em 60 FPS (base larga, punhos cerrados, aura + Lip-Sync)
+	{
+		const float Len = FMath::Max(0.3f, AnimCarregaKiMarcao->GetPlayLength());
+		const float t = static_cast<float>(T);
+		// Sobe ate o pico de concentracao (~1.25s) e mantem leve pulsacao energetica enquanto o jogador segurar o botao de Ki
+		const float HoldBase = FMath::Min(1.22f, Len - 0.25f);
+		const float TClipe = t < HoldBase ? t : HoldBase + 0.14f * (0.5f + 0.5f * FMath::Sin((t - HoldBase) * 4.5f));
+		Tela->Marcar(AnimCarregaKiMarcao, FMath::Clamp(TClipe, 0.f, Len - 0.02f), 0.08f);
+		X.Esquece(); return;
 	}
 	if (L->cfg.usaKi) // Marcão (Vegeta): base larga, cotovelos abertos e punhos erguidos carregando ki
 	{
