@@ -58,4 +58,14 @@ ARQUIVO: Marcao_Character/Documentation/Rig_Configuration.txt
   Punho Fechado (flexao palmar dos 5 dedos), Apontar Indicador e Polegar Estendido Independente.
 
 STATUS FINAL DA ETAPA 03: ETAPA CONCLUIDA E VALIDADA.
+
+6. EVOLUCAO FINAL CONSOLIDADA DO RIG (ETAPAS 06 A 12 — VERSAO PRODUCAO UE 5.9)
+- Total final de ossos de deformacao exportados (use_deform = True): 84
+  * 1 Root Bone (`Root`, indice #0 na Unreal Engine 5.9)
+  * 52 ossos corpo + dedos (100% match 52/52 Mixamo / RGB MoCap `mapping.py`)
+  * 4 ossos de twist (`Left/RightArmTwist`, `Left/RightForeArmTwist` — 0.78 influence)
+  * 3 ossos faciais (`FAC_Eye_L`, `FAC_Eye_R`, `FAC_Jaw`) + `CTRL_Facial_Board` (52 ARKit)
+  * 16 ossos de fisica secundaria de cabelo (`HAIR_Fringe/Top/Side/Back_*`)
+  * 8 ossos de fisica secundaria de roupa (`CLOTH_Vest_Hem_*`, `CLOTH_Sash_TailA/B_*`)
+- Morph Targets corretivos e faciais exportados no FBX/UE5: 64 (52 ARKit + 12 JCM).
 ===============================================================================

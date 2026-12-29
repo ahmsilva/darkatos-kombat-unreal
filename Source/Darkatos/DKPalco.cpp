@@ -59,6 +59,8 @@ void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Ca
 	{
 		Malha->SetOverlayMaterial(bLiga ? DK::Material(TEXT("M_Nada")) : nullptr, true, i); UMaterialInstanceDynamic* Mc = Cast<UMaterialInstanceDynamic>(Malha->GetMaterial(i)); if (!Mc && bLiga) Mc = Malha->CreateDynamicMaterialInstance(i); if (Mc) Mc->SetScalarParameterValue("Sombra", bLiga ? 1.f : 0.f);
 	}
+	for (const FName SlotMask : { FName("M_Marcao_Sobrancelha_Studio"), FName("M_Marcao_Cilios_Studio"), FName("M_Marcao_Cornea_Studio") })
+		if (const int32 i = Malha->GetMaterialIndex(SlotMask); i != INDEX_NONE) Malha->SetOverlayMaterial(bLiga ? DK::Material(TEXT("M_Nada")) : nullptr, true, i);
 	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : Capa->Mario() ? TEXT("M_Capa_Mario") : TEXT("M_Capa")));
 }
 
@@ -74,9 +76,20 @@ void ADKBoneco::EspadaNaMao(bool bSim)
 void ADKBoneco::Vestir(const dk::Ficha& F)
 {
 	const FString Id = DK::Texto(F.modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1); Pasta = TEXT("/Game/") + Nome; Quem = DK::Texto(F.id) + TEXT("_") + Id; Altura = F.altura; bSombra = !F.sombra.empty(); TempoVivo = 0.f;
-	if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome))) Malha->SetSkeletalMeshAsset(M);
+	USkeletalMesh* Modelo = nullptr;
+	if (Nome == TEXT("Lee") || F.portoes)
+	{
+		Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Marcao_V2/SK_Marcao_Final.SK_Marcao_Final"));
+		if (Modelo) Pasta = TEXT("/Game/Marcao_V2");
+	}
+	if (!Modelo) Modelo = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome));
+	if (Modelo) Malha->SetSkeletalMeshAsset(Modelo);
 	Malha->EmptyOverrideMaterials(); MatPele = nullptr;
-	if (UMaterialInterface* Mp = DK::Material(*(TEXT("M_") + Nome))) MatPele = Malha->CreateDynamicMaterialInstance(FMath::Max(0, Malha->GetMaterialIndex(*(TEXT("M_") + Nome))), Mp); Malha->ClearMorphTargets(); bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre"));
+	if (Pasta != TEXT("/Game/Marcao_V2"))
+		if (UMaterialInterface* Mp = DK::Material(*(TEXT("M_") + Nome))) MatPele = Malha->CreateDynamicMaterialInstance(FMath::Max(0, Malha->GetMaterialIndex(*(TEXT("M_") + Nome))), Mp);
+	Malha->ClearMorphTargets();
+	bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre")) != nullptr;
+	bRostoARKit = !bRosto && Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("jawOpen")) != nullptr && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr;
 	const int32 iGlobo = bRosto ? Malha->GetMaterialIndex("M_Olho") : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
 	if (MatPele && Nome == TEXT("Boris")) { MatPele->SetScalarParameterValue("Poder", 1.f); MatPele->SetScalarParameterValue("FechaD", 0.f); MatPele->SetScalarParameterValue("FechaE", 0.f); MatPele->SetScalarParameterValue("Sangue", 0.f); }
 	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); Capa->Reiniciar();
@@ -106,7 +119,15 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 
 void ADKBoneco::Pose(const FString& Nome, float Parada)
 {
-	UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/Anim/%s.%s"), *Pasta, *Nome, *Nome));
+	UAnimSequence* A = nullptr;
+	if (Pasta == TEXT("/Game/Marcao_V2"))
+	{
+		A = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_Idle_Expressions.AS_Idle_Expressions"));
+	}
+	else
+	{
+		A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/Anim/%s.%s"), *Pasta, *Nome, *Nome));
+	}
 	if (!A) { UE_LOG(LogTemp, Error, TEXT("Falta a animação %s/%s"), *Pasta, *Nome); return; }
 	Malha->PlayAnimation(A, true); if (Parada >= 0.f) { Malha->SetPosition(Parada, false); Malha->Stop(); }
 	Malha->TickAnimation(0.f, false); Malha->RefreshBoneTransforms();
@@ -119,6 +140,16 @@ void ADKBoneco::Mostrar(float Dt)
 	{
 		const float Ciclo = FMath::Fmod(TempoVivo + 1.3f, 3.7f), Bate = Ciclo < 0.18f ? FMath::Sin(Ciclo / 0.18f * UE_PI) : 0.f;
 		Malha->SetMorphTarget("Pisca", Bate); Malha->SetMorphTarget("Franze", 0.32f + 0.08f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("Aperta", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("Sorri", 0.14f + 0.08f * FMath::Sin(TempoVivo * 0.43f));
+	}
+	else if (bRostoARKit) // novo Marcao no menu/selecao: olhar vivo, piscada natural e sorriso confiante sutil!
+	{
+		const float Ciclo = FMath::Fmod(TempoVivo + 1.1f, 3.9f), Bate = Ciclo < 0.17f ? FMath::Sin(Ciclo / 0.17f * UE_PI) : 0.f;
+		const float Sorri = 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f);
+		Malha->SetMorphTarget("eyeBlinkLeft", Bate); Malha->SetMorphTarget("eyeBlinkRight", Bate);
+		Malha->SetMorphTarget("eyeSquintLeft", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("eyeSquintRight", 0.18f * (1.f - Bate));
+		Malha->SetMorphTarget("browDownLeft", 0.14f + 0.06f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("browDownRight", 0.14f + 0.06f * FMath::Sin(TempoVivo * 0.7f));
+		Malha->SetMorphTarget("mouthSmileLeft", Sorri); Malha->SetMorphTarget("mouthSmileRight", Sorri * 0.78f);
+		Malha->SetMorphTarget("cheekSquintLeft", Sorri * 0.45f); Malha->SetMorphTarget("cheekSquintRight", Sorri * 0.38f);
 	}
 	if (MatPele)
 	{

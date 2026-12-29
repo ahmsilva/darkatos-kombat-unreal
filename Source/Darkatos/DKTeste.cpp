@@ -35,7 +35,7 @@ void ADKTeste::Aperta(const char* Codigo, bool bDesce) { Modo->Entrada->Tecla(Co
 namespace
 {
 	/** olha se a cor do corpo e da espada chegaram: sem material próprio o Unreal usa o xadrez cinza */
-	bool Vestido(const ADKLutador* Q) { return Q->Malha->GetSkeletalMeshAsset() && Q->Malha->GetSkeletalMeshAsset()->GetName() == TEXT("SK_") + DK::Texto(Q->L->cfg.id).Left(1).ToUpper() + DK::Texto(Q->L->cfg.id).Mid(1); }
+	bool Vestido(const ADKLutador* Q) { if (!Q->Malha->GetSkeletalMeshAsset()) return false; const FString N = Q->Malha->GetSkeletalMeshAsset()->GetName(); return N == TEXT("SK_") + DK::Texto(Q->L->cfg.id).Left(1).ToUpper() + DK::Texto(Q->L->cfg.id).Mid(1) || (Q->L->cfg.portoes && N == TEXT("SK_Marcao_Final")); }
 }
 
 /** golpes que só Marcão e Boris têm */

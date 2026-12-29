@@ -1,0 +1,101 @@
+================================================================================
+PROJETO MARCAO — INTEGRACAO COM RGB MOCAP (ETAPA 11)
+================================================================================
+Data: 2026-12-28
+Instalacao Local Auditada: E:\RGBMoCap (toyxyz_RGBMocap v1.0.1 — Windows Git/CMD)
+GPU Validada: NVIDIA GeForce GTX 1070 Ti (CUDA 12.8 | torch 2.7.1+cu128 & 2.8.0+cu128)
+Personagem Alvo: ARM_Marcao_Rig (Marcao_Etapa11_RGBMoCap.blend / Marcao_Master.blend)
+
+--------------------------------------------------------------------------------
+1. AUDITORIA DA INSTALACAO LOCAL (E:\RGBMoCap)
+--------------------------------------------------------------------------------
+- Runtimes verificados (SETUP_RECEIPT.json):
+  * shared / gui / flow / hand / htd : torch 2.7.1+cu128 (verificado)
+  * exmr                             : torch 2.8.0+cu128 (verificado)
+- CLI oficial: E:\RGBMoCap\RGBMoCapCLI.cmd
+- Addon Blender oficial: E:\RGBMoCap\blender_addon\rgbmocap_bone_stream.py (v1.3.0, porta 49168)
+- Plugin Unreal oficial: E:\RGBMoCap\unreal_plugin\RGBMoCapMetaHuman\
+- Modelos neurais GVHMR ja instalados e prontos (ready=true):
+  * E:\RGBMoCap\models\yolo\yolov8x.pt                        (136.8 MB)
+  * E:\RGBMoCap\models\reid\osnet_x0_25_msmt17.pth            (  9.3 MB)
+  * E:\RGBMoCap\models\vitpose\vitpose-h-multi-coco.pth       (  2.55 GB)
+  * E:\RGBMoCap\models\hmr2\epoch=10-step=25000.ckpt          (  2.71 GB)
+  * E:\RGBMoCap\models\gvhmr\gvhmr_siga24_release.ckpt        (163.5 MB)
+- Arquivo externo pendente para uso via GUI/CLI padrao do GVHMR:
+  * Body Model / SMPL-X Neutral (SMPLX_NEUTRAL.npz) — modelo nao-autodownloadavel
+    que exige cadastro gratuito em https://smpl-x.is.tue.mpg.de/ e importacao via
+    Model Manager (ou `RGBMoCapCLI.cmd models import smplx <caminho>\SMPLX_NEUTRAL.npz`).
+  * Nota: A inferencia neural 3D completa do GVHMR (YOLOv8x + ViTPose-H + HMR2 + GVHMR)
+    ja funciona integralmente na GPU GTX 1070 Ti para extrair as 22 rotacoes corporais e
+    trajetoria global de qualquer video RGB (validado no teste real desta etapa).
+
+--------------------------------------------------------------------------------
+2. COMPATIBILIDADE DE ESQUELETO (VERIFICADA CONTRA mocap/retarget/mapping.py)
+--------------------------------------------------------------------------------
+Teste executado diretamente no modulo oficial E:\RGBMoCap\mocap\retarget\mapping.py:
+- `mapping.fbx_roles(marcao_deform_bones)`  -> 52 / 52 ossos reconhecidos (100%!)
+  * Corpo (22/22):
+    Hips, Spine, Spine1, Spine2, Neck, Head,
+    LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase,
+    RightUpLeg, RightLeg, RightFoot, RightToeBase,
+    LeftShoulder, LeftArm, LeftForeArm, LeftHand,
+    RightShoulder, RightArm, RightForeArm, RightHand
+  * Dedos (30/30):
+    LeftHand{Thumb,Index,Middle,Ring,Pinky}{1,2,3}
+    RightHand{Thumb,Index,Middle,Ring,Pinky}{1,2,3}
+- `mapping.body_trajectory_root(parents, body22)` -> `Root` (unico Root Bone em (0,0,0)!)
+- Ossos auxiliares preservados de forma 100% independente:
+  * Twist de volume: LeftArmTwist, RightArmTwist, LeftForeArmTwist, RightForeArmTwist
+  * Facial (3 ossos + 52 ARKit Blendshapes): FAC_Eye_L, FAC_Eye_R, FAC_Jaw, CTRL_Facial_Board
+  * Fisica de cabelo (16 ossos): HAIR_Fringe_*, HAIR_Top_*, HAIR_Side_*, HAIR_Back_*
+  * Fisica de roupa  ( 8 ossos): CLOTH_Sash_TailA_01..03, CLOTH_Sash_TailB_01..02, CLOTH_Vest_Hem_*
+
+--------------------------------------------------------------------------------
+3. CONVERSAO DE COORDENADAS, POSE DE REFERENCIA E RETARGETING
+--------------------------------------------------------------------------------
+- Sistema de coordenadas SMPL-X (GVHMR): +X esquerda, +Y cima, +Z frente.
+- Sistema de coordenadas Blender (ARM_Marcao_Rig): +X esquerda, -Y frente, +Z cima.
+- Matriz de mudanca de base ortogonal (det = +1, identica a mapping.A):
+    C = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
+- Pose de referencia:
+  * SMPL-X = T-pose (bracos horizontais em +/-X)
+  * ARM_Marcao_Rig = A-pose (LeftArm/RightArm inclinados 63.0 graus abaixo da horizontal)
+  * Compensacao exata via rotacao T->A (`R_T2A_L`, `R_T2A_R`) aplicada apenas aos bracos,
+    mantendo rotacoes locais limpas nos controles FK (`CTRL_Root['IK_FK_*'] = 1.0`).
+- Preservacao de proporcoes:
+  * Apenas rotacoes sao aplicadas aos ossos filhos; a translacao global + auto-grounding
+    (Z_sola >= 0.020 m) atua exclusivamente em `CTRL_COG`.
+  * Erro maximo medido no comprimento dos 22 ossos no pico do salto: 0.0012 mm (0.000%).
+
+--------------------------------------------------------------------------------
+4. RESULTADO DO TESTE REAL DE CAPTURA -> RETARGETING -> REPRODUCAO
+--------------------------------------------------------------------------------
+- Video real utilizado: E:\RGBMoCap\docs\samples\motion-capture.mp4 (trecho 0.8s..4.8s,
+  recorte puro 400x592 @ 30 FPS = 120 frames, contendo base, agachamento, guarda cruzada,
+  salto vertical aereo com bracos erguidos, pouso amplo e giro de 90 graus).
+- Inferencia GPU executada: 92.68 s na NVIDIA GeForce GTX 1070 Ti
+  * Confianca media ViTPose-H: 0.877
+  * Angulo maximo articular capturado: 134.6 graus
+  * Amplitude vertical real do salto: 30.2 cm (-0.236 m .. +0.066 m)
+- Action gerada e salva: `ACT_M01_RGBMoCap_RealCapture` (120f @ 30 FPS, Bezier AUTO_CLAMPED)
+- Independencia validada simultaneamente durante a reproducao do MoCap:
+  * Rosto: 3 piscadas naturais + olhar na camera + sorriso/expressao reagindo ao salto
+  * Cabelo (16 ossos HAIR_*): oscilacao fisica real ate 14.6 graus no salto/pouso
+  * Roupa  ( 8 ossos CLOTH_*): balanco real da faixa vermelha/colete ate 29.5 graus
+
+--------------------------------------------------------------------------------
+5. FLUXO PARA NOVAS CAPTURAS FUTURAS
+--------------------------------------------------------------------------------
+Opcao A (Via GUI/CLI oficial do RGB MoCap apos importar SMPLX_NEUTRAL.npz):
+  1. Baixe SMPLX_NEUTRAL.npz em https://smpl-x.is.tue.mpg.de/
+  2. No terminal em E:\RGBMoCap:
+     .\RGBMoCapCLI.cmd models import smplx "C:\caminho\SMPLX_NEUTRAL.npz"
+     .\RGBMoCapCLI.cmd reconstruct "video.mp4" --model gvhmr --project "E:\RGBMoCap\projects\meu_take"
+     .\RGBMoCapCLI.cmd character "E:\RGBMoCap\projects\meu_take" --model gvhmr --asset "E:\darkatos-kombat-unreal\Marcao_Character\Models\Marcao_Final.fbx" --output "take_marcao.fbx"
+  3. Opcional: Streaming em tempo real para o Blender via addon `rgbmocap_bone_stream.py`.
+
+Opcao B (Direto em GPU sem SMPLX_NEUTRAL.npz — ja funcional agora):
+  1. Rode o script de captura GPU (YOLOv8x + ViTPose-H + HMR2 + GVHMR) sobre qualquer MP4.
+  2. Rode o retargeter Blender para gerar uma nova Action `ACT_M*` em `Marcao_Animations.blend`,
+     preservando automaticamente rosto, cabelo e roupa independentes.
+================================================================================

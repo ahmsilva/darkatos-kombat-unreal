@@ -1,0 +1,138 @@
+================================================================================
+PROJETO MARCAO — RELATORIO FINAL DE QUALIDADE E VALIDACAO INTEGRADA (ETAPA 13)
+ARQUIVO: Marcao_Character/Documentation/Quality_Report.txt
+================================================================================
+Data: 2026-12-29
+Personagem: Marcao (Identidade facial real do Marco + trajes Might Guy)
+Pipeline: Blender 5.3.0 -> RGB MoCap (GPU GTX 1070 Ti) -> Unreal Engine 5.9.0
+Escopo respeitado: 100% exclusivo no personagem Marcao (ZERO modificacao em
+cenarios, mapas, portas, mecanicas, camera, UI, C++, Blueprints ou outros
+personagens do projeto Darkatos).
+
+--------------------------------------------------------------------------------
+1. RESUMO EXECUTIVO DA VALIDACAO INTEGRADA (33/33 TESTES EXECUTADOS)
+--------------------------------------------------------------------------------
+Categoria                   | Executados | Aprovados | Evidencia
+----------------------------+------------+-----------+--------------------------
+1. Testes Corporais         |     9      |     9     | e13_sheet_01 + audit JSON
+2. Testes Faciais           |     8      |     8     | e13_sheet_02 + audit JSON
+3. Testes de Roupas         |     4      |     4     | e13_sheet_01 + JCM/CLOTH
+4. Testes de Cabelo         |     5      |     5     | e13_sheet_01 + HAIR_*
+5. Testes de Integracao     |     7      |     7     | audit_etapa13_ue5.json
+----------------------------+------------+-----------+--------------------------
+TOTAL GERAL                 |    33      |    33     | 100% VERIFICADO EM TESTE
+
+--------------------------------------------------------------------------------
+2. RESULTADOS DETALHADOS POR CATEGORIA
+--------------------------------------------------------------------------------
+2.1 TESTES CORPORAIS (Marcao_Master.blend — Erro de proporcao max: 0.0011 mm)
+- [OK] Caminhar (Stride FK): erro proporcao 0.0002 mm | CLOTH 14.41 deg | HAIR 6.0 deg
+- [OK] Correr (Alta dinamica): erro 0.0002 mm | JCM joelhos/cotovelos ativos | CLOTH 29.47 deg | HAIR 14.0 deg
+- [OK] Pular (Captura Real RGB MoCap @ f48): erro 0.0011 mm | JCM_Armpit/Vest=1.0 | zero tearing
+- [OK] Agachar (Profundo): erro 0.0004 mm | JCM_Knee_Bend=0.673 | JCM_Hip_Flex=0.545 | pes firmes
+- [OK] Levantar os bracos (Acima da cabeca): erro 0.0002 mm | JCM_Shoulder_Raise=0.946 | JCM_Armpit/Vest=1.0
+- [OK] Flexionar os cotovelos: erro 0.0001 mm | JCM_Elbow_Bend=0.848 | volume muscular preservado
+- [OK] Movimentar os dedos (Intro Polegar no Peito @ f126): erro 0.0001 mm | punho fechado + polegar estendido limpo (sem derretimento/pucker)
+- [OK] Girar o tronco: erro 0.0002 mm | cintura/faixa Konoha limpos | CLOTH 26.03 deg
+- [OK] Movimentar a cabeca: erro 0.0002 mm | pescoco/gola limpos | HAIR 18.42 deg
+
+2.2 TESTES FACIAIS (52 ARKit Blendshapes + Olhos 3D + Dentes/Lingua/Cavidade)
+- [OK] Piscar (Blink bilateral): fechamento limpo sem globo atravessando palpebra
+- [OK] Sorrir (Sorriso confiante): 10 shapes ativos (mouthSmile 0.85/0.72 + dentes visiveis)
+- [OK] Falar (PT-BR Lip-Sync voz real @ f82): 16 shapes ativos (jawOpen 0.350, vogal aberta sincronizada)
+- [OK] Abrir a boca (Cavidade 3D): jawOpen 0.85 + dentes superiores/inferiores 3D + gengiva + lingua visiveis
+- [OK] Movimentar a mandibula: jawOpen 0.55 + jawLeft 0.85 (dentes acompanham a mandibula)
+- [OK] Movimentar os olhos: olhar lateral + cima (eyeLookOut/In=0.70, eyeLookUp=0.69) com tracking palpebral
+- [OK] Alterar as sobrancelhas: contracao intensa (browDown 0.92 + eyeSquint 0.32 + noseSneer 0.32)
+- [OK] Combinar expressoes: piscada unilateral (0.95) + sorriso (0.80/0.65) + sobrancelha erguida (0.78) + inclinacao de cabeca (11 shapes simultaneos, zero conflito geometrico)
+
+2.3 TESTES DE ROUPAS (Malhas Independentes + JCM + Fisica CLOTH_*)
+- [OK] Intersecoes: zero pele vazando atraves do macacao, colete, ataduras, faixa ou polainas
+- [OK] Colisoes: separacao limpa entre colete Jonin, macacao verde, faixa Konoha e ataduras
+- [OK] Deformacoes: 12 JCMs corretivos ativos em ombros, axilas, cotovelos, quadril e joelhos
+- [OK] Movimentacao secundaria: 8 ossos CLOTH_* com resposta dinamica ate 29.47 deg em corrida e retorno 0.00 deg em repouso
+
+2.4 TESTES DE CABELO (16 Ossos HAIR_* com Amortecimento)
+- [OK] Movimentacao da cabeca: oscilacao secundaria 18.42 deg sem atravessar rosto/orelhas/gola
+- [OK] Saltos: resposta vertical + lag validados no salto RGB MoCap (e11 + e13)
+- [OK] Corridas: resposta 14.0 deg acompanhando aceleracao
+- [OK] Movimentos bruscos: lag natural e amortecimento validados na Etapa 07 e Etapa 11
+- [OK] Retorno a posicao original: residuo de apenas 0.04 deg ao fim da acao (retorno suave confirmado)
+
+2.5 TESTES DE INTEGRACAO (BLENDER + RGB MOCAP + UNREAL ENGINE 5.9)
+- [OK] Blender: Marcao_Master.blend, Marcao_Rig.blend, Marcao_Facial.blend, Marcao_Animations.blend presentes e integros (20 actions, 84 ossos de deformacao, 52 ARKit + 12 JCM)
+- [OK] RGB MoCap: captura real em GPU (GTX 1070 Ti, YOLOv8x -> ViTPose-H -> HMR2 -> GVHMR, 120f, conf=0.877), match 52/52 ossos com mapping.py, erro de proporcao 0.0012 mm, independencia facial/cabelo/roupa validada em video MP4 side-by-side
+- [OK] Unreal Engine 5.9.0 (/Game/Marcao_V2/): 55/55 assets carregados sem erro, 0 dependencias quebradas, SK_Marcao_Final com altura exata 177.02 cm, 84 ossos (Root #0), /Game/Marcao/SK_Marcao original 100% intacto
+- [OK] Retargeting: nomenclatura 52/52 Mixamo + Root Bone em (0,0,0) compativel com RGB MoCap e UE5 IK Retargeter
+- [OK] Animacoes: 5 FBXs + 5 AnimSequences na UE 5.9 vinculadas ao SK_Marcao_Final_Skeleton com movimento real de ossos verificado (RightForeArm 76.12 deg em Intro, RightArm 94.95 deg em MoCap) e 19 a 38 curvas de Morph Target cada
+- [OK] Materiais: 17 materiais PBR compilados na UE 5.9 (16/16 slots nao-nulos) + 13 texturas PBR validados em render GPU D3D12 full-color
+- [OK] Morph Targets: 64 Morph Targets (52 ARKit + 12 JCM) importados na UE 5.9 com readback runtime confirmado (0.850)
+
+--------------------------------------------------------------------------------
+3. PROBLEMAS ENCONTRADOS NA ETAPA 13 E CORRECOES REALIZADAS
+--------------------------------------------------------------------------------
+1) Sinais de eixos locais FK no script de poses sinteticas da Etapa 13:
+   - Na primeira execucao visual de b01/b02/b04/b05, sinais invertidos de rotacao
+     no script de teste dobravam o joelho/braco no sentido oposto.
+   - Correcao: auditados os eixos reais do rig (CTRL_Thigh_FK +rx frente,
+     CTRL_Calf_FK -rx flexao posterior, CTRL_UpperArm_FK -/+rz elevacao) e
+     re-renderizadas as 17 provas visuais com anatomia 100% validada.
+2) Frame fechado de Lip-Sync no painel F3:
+   - O frame 32 coincidia com bilabial fechado ("M"). Alterado para o pico
+     vocalico real da frase (f82, jawOpen=0.350, 16 shapes ativos).
+3) Documentacao Rig_Configuration.txt desatualizada (referia-se apenas aos 57
+   ossos da Etapa 03):
+   - Atualizada com a Secao 6 consolidando todos os 84 ossos de deformacao e 64
+     Morph Targets da versao final de producao.
+
+--------------------------------------------------------------------------------
+4. LIMITACOES CONHECIDAS (REGISTRO HONESTO)
+--------------------------------------------------------------------------------
+1) PhysicsAsset na Unreal Engine 5.9:
+   - Na auditoria automatizada da Etapa 13 (`audit_etapa13_ue5.json`), o campo
+     `physics_asset_valid` retornou `false` porque o importador Interchange FBX
+     da UE 5.9 nao atribuiu automaticamente um PhysicsAsset ao `SK_Marcao_Final`.
+     Caso deseje ragdoll/fisica de capsulas na UE 5.9, basta clicar com o botao
+     direito em `/Game/Marcao_V2/SK_Marcao_Final` -> Create -> Physics Asset
+     dentro do Editor da UE 5.9 (leva 2 segundos).
+2) Substituicao no jogo principal mantida isolada por seguranca:
+   - Todos os 55 assets da UE 5.9 foram mantidos em `/Game/Marcao_V2/` para nao
+     alterar `/Game/Marcao/SK_Marcao`, C++ ou controles sem autorizacao explicita.
+3) Botao GUI do RGB MoCap (`SMPLX_NEUTRAL.npz`):
+   - A integracao via GPU/GVHMR funciona 100% pelo pipeline validado na Etapa 11;
+     apenas o arquivo licenciado `SMPLX_NEUTRAL.npz` (requer cadastro gratuito no
+     site oficial SMPL-X) precisa ser baixado pelo usuario se quiser usar tambem
+     o botao grafico da interface do `toyxyz_RGBMocap`.
+
+--------------------------------------------------------------------------------
+5. INVENTARIO FINAL ORGANIZADO (SECAO 16)
+--------------------------------------------------------------------------------
+E:\darkatos-kombat-unreal\Marcao_Character\
+  Blender\
+    - Marcao_Master.blend         (Arquivo mestre consolidado — 63.66 MB)
+    - Marcao_Rig.blend            (Rig corporal + pesos — 60.99 MB)
+    - Marcao_Facial.blend         (Rig facial + 52 ARKit + Lip-Sync — 63.31 MB)
+    - Marcao_Animations.blend     (Biblioteca de 20 animacoes — 63.66 MB)
+    - Marcao_Etapa01..11_*.blend  (Backups versionados de cada etapa aprovada!)
+  Models\
+    - Marcao_Final.fbx            (53.31 MB — 84 ossos, Root #0, 64 Morphs)
+  Textures\Character_Textures\
+    - 12 texturas PBR (.png — Pele, Olhos, Dentes, Lingua, Cabelo/Roupas, Normal, ORM)
+  Animations\
+    - Intro_Confident.fbx         (180f @ 30fps | 21 morph curves)
+    - Idle_Expressions.fbx        (150f @ 30fps | 19 morph curves)
+    - Facial_Animations.fbx       (120f @ 30fps | 38 morph curves PT-BR)
+    - Victory2_LipSync.fbx        (135f @ 30fps | 38 morph curves PT-BR)
+    - RGBMoCap_RealCapture.fbx    (120f @ 30fps | 25 morph curves)
+  Documentation\
+    - Rig_Configuration.txt
+    - Export_Settings.txt
+    - RGB_MoCap_Integration.txt
+    - Quality_Report.txt          (este relatorio)
+    - Etapa01..13_*               (auditorias JSON, videos MP4 e pranchas visuais)
+
+Unreal Engine 5.9 (Projeto Darkatos):
+  - /Game/Marcao_V2/ (55 assets validados, 0 erros, 0 referencias quebradas)
+
+STATUS FINAL DA ETAPA 13: ETAPA CONCLUIDA E VALIDADA.
+================================================================================

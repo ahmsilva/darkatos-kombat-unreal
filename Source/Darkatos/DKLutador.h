@@ -125,6 +125,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaMario; // a capa dele (M_Capa_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatEspada; // a espada dele, com o fogo pintado na lâmina (M_Espada_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMarcao; // pele/rosto do Marcão (M_Marcao)
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsMarcaoV2; // 16 materiais PBR do novo SK_Marcao_Final (GateLevel 0..2)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimVitoriaMarcao; // AS_Intro_Confident (polegar no peito) do novo SK_Marcao_Final
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatSoberano; // corpo do Soberano (M_Soberano) quando bForma está ativa
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;
@@ -142,15 +144,15 @@ private:
 	float DanoVisual = 0.f, QueimadoVisual = 0.f, CorteVisual = 0.f; // quanto a capa já se gastou na luta (0..1)
 	float BocaAgora = 0.f, RaivaAgora = 0.f, DorAgora = 0.f; // lip-sync sincronizado com a fala + expressões faciais (0..1)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGlobo; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBoca; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCabelo; // o globo do olho e a boca por dentro, no rosto novo
-	bool bRosto = false; float Rosto8[8] = {}, TPisca = 9.f, EsperaPisca = 2.f, TMira = 0.f, TRosto = 0.f; FVector2f Mira = FVector2f::ZeroVector, MiraSolta = FVector2f::ZeroVector; // Rosto8: quanto há agora de cada forma, na ordem de FORMAS
+	bool bRosto = false, bRostoARKit = false; float Rosto8[8] = {}, TPisca = 9.f, EsperaPisca = 2.f, TMira = 0.f, TRosto = 0.f; FVector2f Mira = FVector2f::ZeroVector, MiraSolta = FVector2f::ZeroVector; // Rosto8: quanto há agora de cada forma, na ordem de FORMAS
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float SolAgora = 0.f, TSol = 9.f; // quanto a aura solar está acesa e há quanto tempo ele pousou da transformação
 	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
-	bool bFora = false, bRisca = false, bOssoOlhos = false; // bOssoOlhos: o modelo tem um osso em cada olho
-	bool bForma = false; int32 PortaoVisto = 0; float Altivo = 0.f; // bForma: está com o corpo do Soberano; PortaoVisto: 0=Base, 1=6º Portão, 2=8º Portão; Altivo: quanto da pose imponente ele mostra, de 0 a 1
+	bool bFora = false, bRisca = false, bOssoOlhos = false, bOssoOlhosFAC = false; // bOssoOlhos / bOssoOlhosFAC: o modelo tem ossos dedicados para cada olho
+	bool bForma = false; int32 PortaoVisto = 0; float PortaoSuave = 0.f, Altivo = 0.f; // bForma: está com o corpo do Soberano; PortaoVisto: 0=Base, 1=6º Portão, 2=8º Portão; Altivo: quanto da pose imponente ele mostra, de 0 a 1
 	float FogoVisto = 0.f; // quanto faltava das chamas negras no quadro passado
 	float PoderOlho = 0.f, Sangue = 0.f; // dos olhos da transformação: 0 apagado, 1 aceso, mais que isso no clarão; Sangue: quanto já escorreu
 	FVector LugarOlho[2]; // direito e esquerdo, a partir do osso da cabeça, com o modelo em repouso

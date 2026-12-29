@@ -44,7 +44,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	FString Pasta;
 	float TempoVivo = 0.f;
-	bool bEspadaNaMao = false, bRosto = false; // bRosto: tem o rosto novo, com expressões
+	bool bEspadaNaMao = false, bRosto = false, bRostoARKit = false; // bRosto / bRostoARKit: rosto novo com expressões faciais ao vivo
 public:
 	void EspadaNaMao(bool bSim);
 	/** um fio de luz nos olhos do rosto novo: do lado da sombra eles sumiam */

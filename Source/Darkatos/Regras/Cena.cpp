@@ -1508,9 +1508,9 @@ void Cena::iniDragao()
 		jogo.tremor = 1.0;
 		break;
 	case 4: // Manifestação gigantesca do Dragão de Energia Vermelha nos céus
-		a1 = a.pos; fera = Fera(); fera.visivel = true; fera.esc = 4.6; fera.nasce = 0; fera.a = 1;
+		a1 = a.pos; fera = Fera(); fera.visivel = true; fera.esc = 5.4; fera.nasce = 0; fera.a = 1;
 		fala("especial_grito"); tocar("fera"); tocar("tempestade_rugido"); tocar("fogao");
-		clarao(0.75); onda(a.meio(), CARMESIM, 38, 0.9); jogo.tremor = 1.1;
+		clarao(0.75); onda(a.meio(), CARMESIM, 44, 0.95); jogo.tremor = 1.15;
 		ang = -1; tick = 0; som = false;
 		break;
 	case 5: // Descida supersônica em chute definitivo envolvido pelo dragão
@@ -1654,7 +1654,7 @@ void Cena::passoDragao(double k, double dt)
 		olhar(a, dir); escurece(0.96); a.aura = 1.0; brasa.onde = a.pos; brasa.forca = 1.0;
 		fera.visivel = true; fera.t = t; fera.a = 1.0;
 		fera.nasce = lim(0.28 + k * 2.4);
-		fera.esc = mix(4.6, 5.8, suave(k));
+		fera.esc = mix(5.4, 7.2, suave(k));
 		fera.giro = std::atan2(dir.x, dir.z) + (1.0 - suave(k)) * 0.45;
 		fera.inclina = mix(0.25, 0.92, suave(k));
 		fera.pos = a.pos + dir * 2.5 + V(0, 1.2, 0);
@@ -1686,7 +1686,7 @@ void Cena::passoDragao(double k, double dt)
 		a.pos = de; a.pos.rumo(alvoKick, u); olhar(a, dir);
 		V merg = alvoKick - de; if (merg.tam2() > 0.01) merg.normaliza();
 		escurece(0.96); a.aura = 1.0; brasa.forca = 1.0; brasa.onde = ate;
-		fera.visivel = true; fera.t = 2.05 + t; fera.a = 1.0; fera.nasce = 1.0; fera.esc = 6.0;
+		fera.visivel = true; fera.t = 2.05 + t; fera.a = 1.0; fera.nasce = 1.0; fera.esc = 7.4;
 		fera.giro = std::atan2(dir.x, dir.z); fera.inclina = 1.15;
 		fera.pos = a.pos + merg * 4.5;
 		fera.voar(t * 3.4, 1.0, 1.0);
@@ -1727,38 +1727,38 @@ void Cena::passoDragao(double k, double dt)
 		fera.a = 1.0 - lim(t / 0.45); fera.nasce = 1.0 - lim(t / 0.5);
 		if (t > 0.5) fera.visivel = false;
 
-		// Cratera massiva + rachaduras profundas de 78m + placas arrancadas = ~metade da arena visível!
-		ruina.corte = 10.0 + 24.0 * g;
-		ruina.regiao = 56.0;
-		ruina.fundo = 3.0 + 8.5 * g;
-		ruina.piso = 3.5 + 3.0 * g;
-		ruina.racha = 24.0 + 54.0 * lim(t / 1.1);
-		ruina.arranca = 1.35 * g;
-		ruina.ergue = 2.6 * (1.0 - suave(lim((t - 0.65) / 0.95)));
+		// Cratera massiva + rachaduras profundas de 86m + placas arrancadas = ~metade da arena visível!
+		ruina.corte = 12.0 + 26.0 * g;
+		ruina.regiao = 64.0;
+		ruina.fundo = 3.2 + 9.2 * g;
+		ruina.piso = 3.8 + 3.4 * g;
+		ruina.racha = 26.0 + 60.0 * lim(t / 1.1);
+		ruina.arranca = 1.45 * g;
+		ruina.ergue = 2.8 * (1.0 - suave(lim((t - 0.65) / 0.95)));
 		ruina.calor = 1.0; ruina.acende = 1.0;
-		ruina.queima = 18.0 + 24.0 * g; ruina.queimado = 1.0;
-		brasa.onde = c; brasa.forca = 1.0 - 0.35 * lim((t - 1.5) / 1.9);
+		ruina.queima = 20.0 + 28.0 * g; ruina.queimado = 1.0;
+		brasa.onde = c; brasa.forca = 1.0 - 0.45 * lim((t - 1.5) / 1.9);
 		if (!matou) assenta(suave(lim((t - 2.2) / 1.1))); // se o rival sobreviveu, o chão assenta no final; se morreu, fica destruído para a vitória!
 
-		escurece(0.9 - 0.35 * suave(lim((t - 1.2) / 2.0)));
-		a.aura = 0.65; v.pos = c; v.pos.y = std::fmin(0.0, 0.1 - ruina.fundura());
-		tremor(1.1 * (1.0 - lim(t / 1.8)) + 0.1);
+		escurece(0.9 - 0.42 * suave(lim((t - 1.2) / 2.0)));
+		a.aura = t < HEROI ? 0.65 : 0.25; v.pos = c; v.pos.y = std::fmin(0.0, 0.1 - ruina.fundura());
+		tremor(1.1 * (1.0 - lim(t / 1.8)) + 0.05);
 
-		if (t < 1.8 && (tick -= dt) <= 0)
+		if (t < 1.65 && (tick -= dt) <= 0)
 		{
-			tick = 0.28; const double an = ale(0, 6.2832), d = ale(10, 42);
+			tick = 0.28; const double an = ale(0, 6.2832), d = ale(10, 44);
 			const V p(c.x + std::cos(an) * d, 0, c.z + std::sin(an) * d);
 			explosao(no(p, 0.8), sorte(0.5) ? CARMESIM : BRASA, ale(4.5, 9.0));
 			detritos(p, p, CARMESIM, 1.8, 8);
 			if (vez++ % 2 == 0) tocar("tremor");
 		}
-		if (t < 2.2 && (tickR -= dt) <= 0)
+		if (t < 1.8 && (tickR -= dt) <= 0)
 		{
-			tickR = 0.36; const double an = ale(0, 6.2832), d = ale(8, 34);
+			tickR = 0.36; const double an = ale(0, 6.2832), d = ale(8, 36);
 			geiser(V(c.x + std::cos(an) * d, 0, c.z + std::sin(an) * d), ale(12, 26), 2.4, CARMESIM);
-			brasas(c, CARMESIM, 28, 42);
+			brasas(c, CARMESIM, 24, 38);
 		}
-		if (sorte(0.55)) poeira(V(c.x + ale(-26, 26), ale(0.5, 4.0), c.z + ale(-26, 26)), V(0, ale(2, 6), 0), "#4a2820", 4.2, 1.5, 1.4, 0.45);
+		if (t < HEROI && sorte(0.55)) poeira(V(c.x + ale(-26, 26), ale(0.5, 4.0), c.z + ale(-26, 26)), V(0, ale(2, 6), 0), "#4a2820", 4.2, 1.5, 1.4, 0.45);
 		if (t >= 2.2 && !foi) { foi = true; tocar("vento"); }
 
 		const int nn = t < HEROI ? 0 : 1; const bool troca = nn != ang; ang = nn;

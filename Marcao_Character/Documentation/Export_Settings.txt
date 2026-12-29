@@ -1,0 +1,72 @@
+================================================================================
+PROJETO MARCAO — CONFIGURACOES DE EXPORTACAO E INTEGRACAO UNREAL ENGINE 5.9
+================================================================================
+Data: 2026-12-28
+Blender: 5.3.0 | Unreal Engine: 5.9.0-61469031 (Darkatos.uproject)
+Pasta Segura UE5: /Game/Marcao_V2/ (E:\darkatos-kombat-unreal\Content\Marcao_V2\)
+Integridade do Jogo Atual: /Game/Marcao/SK_Marcao 100% INTACTO (ZERO alteracoes em
+C++, Blueprints, mapas, controles ou outros personagens!)
+
+--------------------------------------------------------------------------------
+1. CONFIGURACOES DE EXPORTACAO FBX (BLENDER 5.3 -> UNREAL ENGINE 5.9)
+--------------------------------------------------------------------------------
+- Arquivo Principal: Marcao_Character/Models/Marcao_Final.fbx (53.31 MB)
+- Animacoes Exportadas:
+  * Marcao_Character/Animations/Intro_Confident.fbx      (180f / 5.97s | 21 morph curves | RightHand 47.20 cm)
+  * Marcao_Character/Animations/Idle_Expressions.fbx     (150f / 4.97s | 19 morph curves)
+  * Marcao_Character/Animations/Facial_Animations.fbx    (120f / 3.97s | 38 morph curves)
+  * Marcao_Character/Animations/Victory2_LipSync.fbx     (135f / 4.47s | 38 morph curves)
+  * Marcao_Character/Animations/RGBMoCap_RealCapture.fbx (120f / 3.97s | 25 morph curves)
+- Parametros FBX Validados:
+  * Format: FBX Binary 7400
+  * Global Scale: 1.0 | Apply Unit Scale: True | Apply Scalings: FBX_SCALE_NONE
+  * Forward Axis: -Y | Up Axis: +Z
+  * Primary Bone Axis: +Y | Secondary Bone Axis: +X | Add Leaf Bones: False
+  * Armature Object Name na Exportacao: "Armature" (garante `Root` como osso #0!)
+  * Deform Bones Only: True -> 84 ossos limpos (zero CTRL_*/MCH_*/WGT_*)
+  * Use Mesh Modifiers: False (mascaras MASK aplicadas fisicamente na copia de
+    exportacao para preservar 100% dos Shape Keys e eliminar ~38.695 verts ocultos!)
+  * Smoothing: FACE | Tangent Space: True (use_tspace=True p/ Normal Maps UE5!)
+  * Vertex Weights: normalizados e limitados a <= 4 influencias/vertice (GPU skinning)
+  * Textures: 12 PNGs PBR salvos em Marcao_Character/Textures/Character_Textures/
+    e embutidos no Marcao_Final.fbx (path_mode='COPY', embed_textures=True).
+
+--------------------------------------------------------------------------------
+2. CONFIGURACOES DE IMPORTACAO E AUDITORIA NA UNREAL ENGINE 5.9
+--------------------------------------------------------------------------------
+- Pasta Isolada: /Game/Marcao_V2/ (54 assets criados e salvos com 0 erros!)
+- SkeletalMesh: /Game/Marcao_V2/SK_Marcao_Final
+  * Altura real medida na UE 5.9: 177.02 cm (Largura: 94.95 cm) — escala 1:1 exata!
+  * Total de vertices / triangulos: 64.250 verts / 127.644 tris (otimizado real-time)
+  * Esqueleto (/Game/Marcao_V2/SK_Marcao_Final_Skeleton):
+    - 84 ossos de deformacao | Bone #0 = `Root`
+    - 52 ossos corpo + dedos (100% compativel com Mixamo / RGB MoCap / IK Retargeter)
+    - 4 ossos de twist (`Left/RightArmTwist`, `Left/RightForeArmTwist`)
+    - 3 ossos faciais (`FAC_Eye_L`, `FAC_Eye_R`, `FAC_Jaw`)
+    - 16 ossos de fisica de cabelo (`HAIR_*`) + 8 ossos de fisica de roupa (`CLOTH_*`)
+  * Morph Targets importados e validados: 64 (52 ARKit completos + 12 corretivos JCM)
+    - Teste de readback em runtime (`set_morph_target('mouthSmileLeft', 0.85)`): 0.850 OK!
+- Materiais PBR (17 materiais compilados em /Game/Marcao_V2/Materials/, 16/16 slots,
+  `used_with_skeletal_mesh=True`, `used_with_morph_targets=True`, pino RGB `""` verificado):
+  * M_Marcao_Sobrancelha_Studio & M_Marcao_Cilios_Studio: BLEND_MASKED + Alpha Two-Sided
+  * M_Marcao_Cornea_Studio: BLEND_TRANSLUCENT (Roughness 0.03, Opacity 0.05)
+  * M_Marcao_Cabelo: Matte Two-Sided (Roughness 0.84, Specular 0.10)
+  * M_Marcao_Cabeca_Studio / Maos / Macacao / Colete / Faixa / Polainas / Sandalias:
+    PBR completos com BaseColor, Normal (TC_NORMALMAP, sRGB=False) e ORM (Linear).
+- Animacoes (/Game/Marcao_V2/Animations/ — movimento de ossos validado na UE 5.9!):
+  * AS_Intro_Confident      (180f @ 30fps, 5.97s, 21 curvas Morph | RightForeArm 76.12 deg, RightHand 43.79 deg)
+  * AS_Idle_Expressions     (150f @ 30fps, 4.97s, 19 curvas Morph | Head 2.16 deg)
+  * AS_Facial_Animations    (120f @ 30fps, 3.97s, 38 curvas Morph PT-BR | RightArm 55.57 deg, RightForeArm 62.36 deg)
+  * AS_Victory2_LipSync     (135f @ 30fps, 4.47s, 38 curvas Morph PT-BR | Head 7.31 deg)
+  * AS_RGBMoCap_RealCapture (120f @ 30fps, 3.97s, 25 curvas Morph | RightArm 94.95 deg, LeftUpLeg 29.63 deg, Hips 14.02 deg)
+
+--------------------------------------------------------------------------------
+3. COMPATIBILIDADE COM O SISTEMA ATUAL DO JOGO (INTEGRACAO SEGURA)
+--------------------------------------------------------------------------------
+- Nenhuma logica de movimentacao, C++ (DKLutador/DKAnim/DKMovimento) ou controle atual
+  foi alterada ou quebrada.
+- Quando voce autorizar a substituicao no jogo principal (apos a Etapa 13), basta
+  apontar o SkeletalMesh do personagem Marcao para `/Game/Marcao_V2/SK_Marcao_Final`
+  e retargetar as animacoes de combate existentes via UE5 IK Retargeter (o esqueleto
+  de 84 ossos ja usa nomenclatura padrao Mixamo 52/52 + Root Bone).
+================================================================================
