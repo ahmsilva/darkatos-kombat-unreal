@@ -69,10 +69,11 @@ void UDKSom::Tocar(const FString& Nome)
 		FimLaco.Add(Nome, T + *Dura);
 		TObjectPtr<UAudioComponent>& C = Tocando.FindOrAdd(Nome);
 		if (C && C->IsPlaying() && C->GetPlayState() != EAudioComponentPlayState::FadingOut) return;
-		USoundBase* S = Abrir(Nome + TEXT("_laco"));
+		FString Base = Nome; const float Volume = Base.RemoveFromEnd(TEXT("_fundo")) ? 0.4f : 1.f; // "_fundo": o mesmo laço, baixo, para segurar uma cena inteira sem cobrir o resto
+		USoundBase* S = Abrir(Base + TEXT("_laco"));
 		if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true;
 		if (C) C->Stop();
-		C = S ? UGameplayStatics::CreateSound2D(Onde, S, 1.f, 1.f, 0.f, nullptr, false, false) : nullptr;
+		C = S ? UGameplayStatics::CreateSound2D(Onde, S, Volume, 1.f, 0.f, nullptr, false, false) : nullptr;
 		if (C) C->FadeIn(0.05f, 1.f, S->GetDuration() < 100.f ? FMath::FRand() * S->GetDuration() : 0.f);
 		return;
 	}

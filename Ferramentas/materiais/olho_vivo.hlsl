@@ -1,10 +1,11 @@
 // o globo do olho, que é uma peça à parte (Ferramentas/animar/corpo/dedos/13_rosto.py). U0 = lugar em raios da íris, a partir do centro dela; U1 = quantos cm faltam até a pálpebra de cima e a de baixo
+// Claro = quanto o castanho clareia: o Raff usa mais, para não virar preto atrás dos óculos
 // Mira = para onde ele olha, em raios da íris; Pupila = 1 é a comum; Sangue = olho injetado; Calor = o mesmo da pele (calor_olhos.hlsl)
 float3 Vt = mul(Parameters.TangentToWorld, Parameters.CameraVector); float2 d0 = U0 - Mira.xy; float raso = length(d0);
 float2 fundo = Vt.xy / max(Vt.z, 0.35) * 0.20 * (1 - K.sv(0.7, 1.1, raso)); float2 d = d0 - fundo; float r = length(d), passo = length(ddx(U0)) + length(ddy(U0)); // a íris fica atrás da córnea
 float iris = 1 - K.sv(0.93 - passo, 1.06 + passo, raso); float2 rumo = d / max(r, 1e-3);
 float fibra = K.rn(rumo * 11 + r * 1.5 + 20) * 0.6 + K.rn(rumo * 27 + r * 2.0 + 60) * 0.4;
-float3 cor = float3(0.030, 0.0145, 0.0078) * (0.45 + 1.25 * fibra) * (1 + 0.8 * exp(-pow(abs(r - 0.48) / 0.14, 2)));
+float3 cor = float3(0.030, 0.0145, 0.0078) * Claro * (0.45 + 1.25 * fibra) * (1 + 0.8 * exp(-pow(abs(r - 0.48) / 0.14, 2)));
 float pup = 0.33 * Pupila; cor = lerp(0.003, cor * (1 - 0.85 * K.sv(0.76, 1, r)), K.sv(pup, pup + 0.07 + passo, r));
 float longe = abs(U0.x) / 2.6; float3 branco = float3(0.40, 0.355, 0.335) * lerp(1, float3(0.80, 0.62, 0.58), K.sv(0.5, 1.05, longe));
 float veia = pow(saturate(1 - abs(K.rn(float2(U0.x * 2.9, U0.y * 5.2) + 40) * 2 - 1)), 8) * (0.35 + 0.65 * Sangue) * K.sv(0.45, 1.0, longe + 0.5 * Sangue);

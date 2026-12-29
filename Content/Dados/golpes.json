@@ -1107,6 +1107,239 @@
    "lado": 1,
    "varre": false,
    "membro": "footR"
+  },
+  "patada": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 22,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": true,
+   "membro": "handR"
+  },
+  "lariat": {
+   "bate": 0.18,
+   "dur": 0.44,
+   "dano": 27,
+   "alcance": 0.5,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "foreR"
+  },
+  "rompe": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 23,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "coice": {
+   "bate": 0.15,
+   "dur": 0.38,
+   "dano": 23,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "footL"
+  },
+  "jbruto": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 22,
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "shinR"
+  },
+  "jvoador": {
+   "bate": 0.16,
+   "dur": 0.43,
+   "dano": 26,
+   "alcance": 0.42,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "shinR"
+  },
+  "pisaRaiva": {
+   "bate": 0.2,
+   "dur": 0.47,
+   "dano": 27,
+   "efeito": "cratera",
+   "zona": "perna",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "naCara": {
+   "bate": 0.2,
+   "dur": 0.48,
+   "dano": 32,
+   "efeito": "lendario",
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "enterra": {
+   "bate": 0.23,
+   "dur": 0.68,
+   "dano": 54,
+   "lanca": 32,
+   "altura": -1,
+   "efeito": "cratera",
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "martelao": {
+   "bate": 0.24,
+   "dur": 0.7,
+   "dano": 56,
+   "lanca": 34,
+   "altura": -1,
+   "efeito": "cratera",
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "erupcao": {
+   "bate": 0.22,
+   "dur": 0.67,
+   "dano": 53,
+   "lanca": 34,
+   "altura": 1,
+   "efeito": "lendario",
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "lariatao": {
+   "bate": 0.22,
+   "dur": 0.7,
+   "dano": 55,
+   "lanca": 40,
+   "gira": -360,
+   "efeito": "lendario",
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "foreR"
+  },
+  "mundo": {
+   "bate": 0.24,
+   "dur": 0.7,
+   "dano": 57,
+   "lanca": 42,
+   "efeito": "lendario",
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "bramido": {
+   "bate": 0.25,
+   "dur": 0.74,
+   "dano": 58,
+   "lanca": 40,
+   "efeito": "lendario",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "handR"
+  },
+  "colosso": {
+   "bate": 0.24,
+   "dur": 0.68,
+   "dano": 55,
+   "lanca": 40,
+   "efeito": "lendario",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "jcolosso": {
+   "bate": 0.22,
+   "dur": 0.67,
+   "dano": 53,
+   "lanca": 34,
+   "altura": 1,
+   "efeito": "lendario",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "shinR"
+  },
+  "pcolosso": {
+   "bate": 0.25,
+   "dur": 0.7,
+   "dano": 57,
+   "lanca": 32,
+   "altura": -1,
+   "efeito": "cratera",
+   "zona": "corpo",
+   "lado": 1,
+   "varre": false,
+   "membro": "footR"
+  },
+  "gigante": {
+   "bate": 0.23,
+   "dur": 0.67,
+   "dano": 55,
+   "lanca": 42,
+   "efeito": "lendario",
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "tresMartelos": {
+   "bate": 0.21,
+   "dur": 1.0,
+   "dano": 66,
+   "vezes": 3,
+   "passo": 0.27,
+   "lanca": 34,
+   "altura": -1,
+   "efeito": "cratera",
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "patada_m": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 22,
+   "zona": "cabeca",
+   "lado": 1,
+   "varre": true,
+   "membro": "handL"
+  },
+  "rompe_m": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 23,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
+  "jbruto_m": {
+   "bate": 0.14,
+   "dur": 0.36,
+   "dano": 22,
+   "zona": "corpo",
+   "lado": -1,
+   "varre": false,
+   "membro": "shinL"
   }
  },
  "estilos": {
@@ -1581,7 +1814,7 @@
   "raff": {
    "combos": [
     {
-     "nome": "Fúria Cega",
+     "nome": "Mão Pesada",
      "cmd": "sss",
      "golpes": ["garra", "cruzado_m", "esmagaDuplo"]
     },
@@ -1738,6 +1971,182 @@
    "persegue": ["marreta", "porCima", "ganchao"],
    "persegueC": ["pisao", "solaco", "joelhaco"],
    "some": "palmada"
+  },
+  "lendario": {
+   "combos": [
+    {
+     "nome": "Ira Lendária",
+     "cmd": "sss",
+     "golpes": ["patada", "patada_m", "tresMartelos"]
+    },
+    {
+     "nome": "Erupção",
+     "cmd": "ssf",
+     "golpes": ["patada", "patada_m", "erupcao"]
+    },
+    {
+     "nome": "Enterra-Estrela",
+     "cmd": "sst",
+     "golpes": ["patada", "patada_m", "enterra"]
+    },
+    {
+     "nome": "Punho Titânico",
+     "cmd": "sks",
+     "golpes": ["patada", "naCara", "gigante"]
+    },
+    {
+     "nome": "Sol Verde",
+     "cmd": "skk",
+     "golpes": ["patada", "naCara", "bramido"]
+    },
+    {
+     "nome": "Guilhotina",
+     "cmd": "fss",
+     "golpes": ["lariat", "cabeca", "lariatao"]
+    },
+    {
+     "nome": "Fim dos Mundos",
+     "cmd": "fkk",
+     "golpes": ["lariat", "naCara", "mundo"]
+    },
+    {
+     "nome": "Tritura-Ossos",
+     "cmd": "fcb",
+     "golpes": ["lariat", "jbruto_m", "pcolosso"]
+    },
+    {
+     "nome": "Parte-Montanha",
+     "cmd": "tsc",
+     "golpes": ["rompe", "rompe_m", "colosso"]
+    },
+    {
+     "nome": "Rasga-Ventre",
+     "cmd": "tss",
+     "golpes": ["rompe", "rompe_m", "gigante"]
+    },
+    {
+     "nome": "Gêiser Verde",
+     "cmd": "tkf",
+     "golpes": ["rompe", "naCara", "erupcao"]
+    },
+    {
+     "nome": "Demolição",
+     "cmd": "ccc",
+     "golpes": ["coice", "jbruto", "colosso"]
+    },
+    {
+     "nome": "Joelho do Colosso",
+     "cmd": "ccu",
+     "golpes": ["coice", "jbruto", "jcolosso"]
+    },
+    {
+     "nome": "Cova Rasa",
+     "cmd": "ccb",
+     "golpes": ["coice", "jbruto", "pcolosso"]
+    },
+    {
+     "nome": "Hora da Fera",
+     "cmd": "csk",
+     "golpes": ["coice", "lariat", "bramido"]
+    },
+    {
+     "nome": "Abre-Cratera",
+     "cmd": "bks",
+     "golpes": ["pisaRaiva", "naCara", "gigante"]
+    },
+    {
+     "nome": "Cataclismo",
+     "cmd": "bst",
+     "golpes": ["pisaRaiva", "costas_m", "martelao"]
+    },
+    {
+     "nome": "Cometa Humano",
+     "cmd": "uss",
+     "golpes": ["jvoador", "patada_m", "lariatao"]
+    },
+    {
+     "nome": "Caçada",
+     "cmd": "ccsh",
+     "golpes": ["coice", "jbruto", "patada"]
+    }
+   ],
+   "ar": [
+    {
+     "nome": "Meteoro Vivo",
+     "cmd": "ccb",
+     "golpes": ["jbruto", "coice", "pcolosso"]
+    },
+    {
+     "nome": "Aríete Estelar",
+     "cmd": "ckc",
+     "golpes": ["jbruto", "naCara", "colosso"]
+    },
+    {
+     "nome": "Rasga-Estrelas",
+     "cmd": "sku",
+     "golpes": ["patada", "naCara", "jcolosso"]
+    },
+    {
+     "nome": "Martelo Celeste",
+     "cmd": "sst",
+     "golpes": ["patada", "patada_m", "martelao"]
+    },
+    {
+     "nome": "Chuva de Punhos",
+     "cmd": "sss",
+     "golpes": ["patada", "patada_m", "tresMartelos"]
+    },
+    {
+     "nome": "Supernova",
+     "cmd": "skk",
+     "golpes": ["patada", "naCara", "mundo"]
+    },
+    {
+     "nome": "Touro Cósmico",
+     "cmd": "fkf",
+     "golpes": ["lariat", "naCara", "erupcao"]
+    },
+    {
+     "nome": "Arrasa-Quarteirão",
+     "cmd": "csb",
+     "golpes": ["jbruto", "lariat", "enterra"]
+    }
+   ],
+   "solto": {
+    "s": ["rompe", "costas_m", "cabeca"],
+    "c": ["jbruto", "coice", "sola"]
+   },
+   "fecha": {
+    "s": "lariatao",
+    "c": "colosso"
+   },
+   "fim": {
+    "f": "erupcao",
+    "t": "martelao",
+    "u": "jcolosso",
+    "b": "pcolosso",
+    "k": "bramido"
+   },
+   "nomes": {
+    "f": "Erupção",
+    "t": "Martelo Celeste",
+    "u": "Joelho do Colosso",
+    "b": "Cova Rasa",
+    "k": "Sol Verde"
+   },
+   "forte": {
+    "0": "gigante",
+    "1": "erupcao",
+    "-1": "martelao"
+   },
+   "forteC": {
+    "0": "colosso",
+    "1": "jcolosso",
+    "-1": "pcolosso"
+   },
+   "persegue": ["martelao", "lariatao", "erupcao"],
+   "persegueC": ["pcolosso", "colosso", "jcolosso"],
+   "some": "mundo"
   },
   "mario": {
    "combos": [

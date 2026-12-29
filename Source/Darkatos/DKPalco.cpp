@@ -108,7 +108,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	Malha->ClearMorphTargets();
 	bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre")) != nullptr;
 	bRostoARKit = !bRosto && Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("jawOpen")) != nullptr && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr;
-	const int32 iGlobo = bRosto ? FMath::Max(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Olho_Boris")) : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
+	const int32 iGlobo = bRosto ? FMath::Max(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Olho_Boris")) : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo); if (MatGlobo && Nome == TEXT("Raff")) MatGlobo->SetScalarParameterValue("Claro", 2.2f);
 	if (Nome == TEXT("Boris")) for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx) { Mx->SetScalarParameterValue("Poder", 1.f); Mx->SetScalarParameterValue("FechaD", 0.f); Mx->SetScalarParameterValue("FechaE", 0.f); Mx->SetScalarParameterValue("Sangue", 0.f); }
 	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };

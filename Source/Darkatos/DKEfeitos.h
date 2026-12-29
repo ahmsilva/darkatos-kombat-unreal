@@ -131,14 +131,14 @@ public:
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKDestrocos> Destrocos; // o que racha de verdade na Praça Sete
 	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
-	void Livrar(const V3& De, const V3& Ate) { bLivra = true; LivraDe = De; LivraAte = Ate; }
+	void Livrar(const V3& De, const V3& Ate, float Fica = 0.f) { Livres.Add({ De, Ate, Fica }); } /** Fica: quanto da nuvem sobra na frente dele */
 	/** a regra das cenas, só nos quadros em que uma lasca no ar tamparia o lutador; nula: aparecem todas. DKModo avisa antes de Atualizar */
 	const struct FDKVisao* Visao = nullptr;
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
 private:
 	bool bPedraDaPraca = false; void VestirPedras(); // na praça as lascas são de concreto, asfalto e tijolo
-	bool bLivra = false; V3 LivraDe = V3::ZeroVector, LivraAte = V3::ZeroVector;
+	struct FLivra { V3 De, Ate; float Fica; }; TArray<FLivra, TInlineAllocator<4>> Livres;
 	/** quanto sobra de uma nuvem de largura Tam em P: 0 na frente do lutador, 1 fora do caminho ou atrás dele */
 	float Sobra(const V3& P, float Tam) const;
 	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };

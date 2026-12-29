@@ -58,7 +58,7 @@ FDKPose FDKSequencia::Em(float T) const
 FDKPose FDKReacao::Em(float T) const
 {
 	FDKPose S; const float x = T * 30.f; const int32 i = FMath::FloorToInt32(x); if (i < 0 || i + 1 >= Quadros.Num()) return S;
-	const float u = x - i; S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); return S;
+	S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); return S; // em linha reta entre um quadro e outro: suavizar aqui parava o corpo 30 vezes por segundo
 }
 
 FDKPose FDKReacao::Ciclo(float T) const
@@ -66,7 +66,7 @@ FDKPose FDKReacao::Ciclo(float T) const
 	const int32 N = Quadros.Num(); if (N < 2) return N ? Quadros[0] : FDKPose();
 	const float Fim = static_cast<float>(N - 1), x = FMath::Fmod(FMath::Fmod(T * 30.f, Fim) + Fim, Fim);
 	const int32 i = FMath::Clamp(FMath::FloorToInt32(x), 0, N - 2);
-	const float u = x - i; FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); return S;
+	FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); return S;
 }
 
 FDKPose FDKGolpeCaptura::Em(float T, float Bate, float DurGolpe) const
@@ -78,7 +78,7 @@ FDKPose FDKGolpeCaptura::Em(float T, float Bate, float DurGolpe) const
 	else tCap = Impacto + FMath::Clamp((T - B) / (D - B), 0.f, 1.f) * FMath::Max(0.01f, Dur - Impacto);
 	const float x = FMath::Clamp(tCap * 30.f, 0.f, static_cast<float>(N - 1));
 	const int32 i = FMath::Min(FMath::FloorToInt32(x), N - 2);
-	const float u = x - i; FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], u * u * (3.f - 2.f * u)); S.Limita(); return S;
+	FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); S.Limita(); return S;
 }
 
 const FDKGolpeCaptura* FDKAcervo::GolpeCap(const FString& Id) const
@@ -107,7 +107,7 @@ FDKPose FDKAcervo::Passada(int32 Tipo, int32 Lado, float F) const
 {
 	if (Lado > 0 && Lado < 4) return Passada(Tipo, 8 - Lado, F + 0.5f).Espelho(); // a direita é o espelho da esquerda: os dois lados andam iguais
 	const TArray<FDKPose>& Q = Passos[Tipo][Lado].Quadros; if (!Q.Num()) return FDKPose();
-	F = (F - FMath::FloorToFloat(F)) * Q.Num(); const int32 i = FMath::FloorToInt32(F) % Q.Num(); const float u = F - FMath::FloorToFloat(F); FDKPose P = Q[i]; P.Rumo(Q[(i + 1) % Q.Num()], u * u * (3.f - 2.f * u)); return P;
+	F = (F - FMath::FloorToFloat(F)) * Q.Num(); const int32 i = FMath::FloorToInt32(F) % Q.Num(); FDKPose P = Q[i]; P.Rumo(Q[(i + 1) % Q.Num()], F - FMath::FloorToFloat(F)); return P;
 }
 
 void FDKAcervo::Ler()
@@ -229,7 +229,7 @@ void FDKAcervo::Ler()
 		for (const TSharedPtr<FJsonValue>& N : Par.Value->AsArray()) { if (Reacoes.Contains(N->AsString())) L.Add(N->AsString()); else { Faltando++; UE_LOG(LogTemp, Error, TEXT("Falta a captura %s em reacoes.json"), *N->AsString()); } }
 	}
 	// golpes capturados a 30 fps (opcional: se ausente, cai no movimentos.json)
-	GolpesCap.Reserve(64);
+	GolpesCap.Reserve(192); // GolpeCap() devolve ponteiro: com os espelhados, a tabela não pode mudar de lugar
 	if (const TSharedPtr<FJsonObject> Gc = Json(TEXT("capturas_golpes.json"))) if (const TSharedPtr<FJsonObject>* Lista; Gc->TryGetObjectField(TEXT("golpes"), Lista))
 	{
 		for (const auto& Par : (*Lista)->Values)
@@ -256,6 +256,8 @@ void FDKAcervo::Ler()
 
 /* ---------- vida e consertos ---------- */
 void FDKMovimento::Vestir(const FString& Id) { Quem = Id; FDKAcervo::Pegar(); Reiniciar(); Tempo = GetTypeHash(Id) % 100; }
+
+void FDKMovimento::Mudar(const FString& Id) { if (Quem == Id) return; Quem = Id; PoseVoo = Minha(TEXT("paira")); bVeloz = FDKAcervo::Pegar().Tem(TEXT("veloz_lado_") + Id) && FDKAcervo::Pegar().Tem(TEXT("veloz_tras_") + Id); }
 
 void FDKMovimento::Reiniciar()
 {
@@ -361,7 +363,7 @@ void FDKMovimento::Voar(float Dt)
 
 	// inclinação do corpo inteiro
 	const float Sobe = FMath::RadiansToDegrees(FMath::Atan2(V.Z, FMath::Max(Chato, 0.5f))), A1 = 1.f / 140.f; const FVector A(Acel * A1); // aceleração em partes de 140 m/s²
-	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante ? 50.f : FMath::Clamp((Quem == TEXT("raff") ? 58.f + 14.f * Turbo : 84.f) - Sobe, 4.f, 168.f); // o Raff voa de peito erguido, quase em pé, e só no turbo se joga de ombro
+	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante ? 50.f : FMath::Clamp((Quem == TEXT("raff") || Quem == TEXT("lendario") ? 58.f + 14.f * Turbo : 84.f) - Sobe, 4.f, 168.f); // o Raff voa de peito erguido, quase em pé, e só no turbo se joga de ombro
 	// rápido de lado ou de ré: o corpo se deita para onde vai. A conta é no rumo do rival e o quadril pode estar um pouco virado
 	const float Giro = bVeloz ? Azimute * C : 0.f, Sn = FMath::Sin(FMath::DegreesToRadians(Giro)), Cs = FMath::Cos(FMath::DegreesToRadians(Giro));
 	const float CaiF = FMath::Clamp(V.Y * 1.2f, -40.f, 40.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), CaiL = FMath::Clamp(V.X * 1.2f, -42.f, 42.f) * M + FMath::Clamp(A.X * 13.f, -14.f, 14.f), VelozF = Pitch0 + CaiF * Cs + CaiL * Sn, VelozL = CaiL * Cs - CaiF * Sn;
@@ -430,7 +432,9 @@ FDKPose FDKMovimento::Descanso(float K) const
 {
 	FDKPose G = Minha(TEXT("guarda"));
 	if (Quem == TEXT("marcao") || Quem == TEXT("lee")) if (const FDKReacao* Gl = FDKAcervo::Pegar().Reacao(TEXT("Guarda_Luta"))) G = Gl->Ciclo(Tempo);
-	const FDKPose& R = Minha(TEXT("repouso")); FDKPose P = G; P.Rumo(R, K);
+	// quem tem a guarda e o repouso capturados respira, troca o peso de perna e mexe os braços como gente; o giro do pulso, que a captura não traz, é o da pose feita à mão
+	auto Viva = [this](const TCHAR* Qual, const FDKPose& Base) { const FDKReacao* C = FDKAcervo::Pegar().Reacao(FString(Qual) + Quem); if (!C) return Base; FDKPose Q = C->Ciclo(Tempo); Q[Fio] = Base[Fio]; Q[Duas] = Base[Duas]; for (int32 l = 0; l < 2; l++) for (int32 i = MaoTorce; i <= MaoDobra; i++) Q[i + l * PorLado] = Base[i + l * PorLado]; return Q; };
+	G = Viva(TEXT("Guarda_"), G); const FDKPose R = Viva(TEXT("Repouso_"), Minha(TEXT("repouso"))); FDKPose P = G; P.Rumo(R, K);
 	if (!CruzaBracos()) return P;
 	// o esquerdo entra primeiro, junto ao peito, e o direito fecha por cima: fechando juntos, uma luva atravessa a outra
 	const float Vai[2] = { FMath::SmoothStep(0.3f, 1.f, K), FMath::SmoothStep(0.f, 0.65f, K) }, Volteia = FMath::Square(FMath::Sin(PI * FMath::Clamp(K, 0.f, 1.f)));
@@ -463,7 +467,7 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 	C[QuadrilFrente] += ParaFrente * Cs + ParaLado * Sn; C[QuadrilLado] += ParaLado * Cs - ParaFrente * Sn;
 	if (Quem == TEXT("boris")) { const FDKPose& G = Minha(TEXT("guarda")); for (int32 i = E(OmbroSobe); i <= E(MaoDobra); i++) C[i] += (G[i] - C[i]) * 0.8f; } // corre com a mão na bainha
 	else if (Quem == TEXT("marcao") && RumoChao.Y > 0.3f) for (int32 l = 0; l < 2; l++) { C[BracoFrente + l * PorLado] -= 14.f * Corre; C[BracoAbre + l * PorLado] += 6.f * Corre; }
-	else if (Quem == TEXT("raff")) for (int32 l = 0; l < 2; l++) { C[BracoAbre + l * PorLado] += 15.f; C[Cotovelo + l * PorLado] -= 12.f * (1.f - Corre); } // grande demais para encostar os braços no corpo
+	else if (Quem == TEXT("raff") || Quem == TEXT("lendario")) for (int32 l = 0; l < 2; l++) { C[BracoAbre + l * PorLado] += 9.f; C[BracoFrente + l * PorLado] *= 1.15f; C[OmbroSobe + l * PorLado] += FMath::Abs(C[TroncoGira]) * 0.25f; if (!l) { C[TroncoGira] *= 1.3f; C[TroncoLado] *= 1.35f; C[QuadrilLado] *= 1.3f; } } // pesado: os ombros e o quadril balançam com a passada, e os braços vão soltos, um pouco afastados do corpo
 	if (Quem == TEXT("mario")) // de espada na mão: no passo de luta as duas seguram o cabo; correndo, ela vai solta para trás e só a esquerda balança
 	{
 		const FDKPose &G = Minha(TEXT("guarda")), &B = Minha(TEXT("corre")); const float Solta = FMath::SmoothStep(0.35f, 0.9f, Trota) * FMath::Max(0.f, static_cast<float>(RumoChao.Y)); FDKPose Q = G; Q.Rumo(B, Solta);

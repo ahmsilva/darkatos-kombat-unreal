@@ -68,6 +68,7 @@ public:
 	double ritmo() const { return acabou ? 1 : ritmoDe(qual, final, i, t); }
 	static double ritmoDe(Qual q, bool f, int trecho, double hora);
 	double real = 0, batidaEm = 0; // segundos de verdade desde que a cena abriu, com câmera lenta e paradas (Partida::quadro soma); e quando vem a explosão do especial, para a música
+	double ritmoDaQueda() const { return final && qual == aco ? 1.6 : 1; } // no Fim do Mundo os prédios da praça caem mais depressa, para a cidade toda caber na cena
 	/** a cena acabou e a luta volta */
 	bool acabou = false;
 
@@ -143,6 +144,13 @@ private:
 	void bate(const V& p, double f, double gelo);
 	struct Alvo { Pedra* q; double d; };
 	std::vector<Alvo> pedrasNoCaminho(const V& p0, std::initializer_list<double> dist);
+	/** na Praça Sete, a Fúria de Aço vara prédios no lugar das pedras, em três tomadas: ele entra no primeiro; sai de um, cruza a rua e entra em outro; e sai do último para dentro da praça.
+	 *  p: de onde s metros são contados na direção dir. Na primeira é onde ele está; nas outras, a parede por onde sai. l: o lado da rua em que a câmera cabe */
+	struct Varada { int entra = -1, sai = -1; V p, dir; double s = 0, l = 1; }; std::vector<Varada> varadas; int varou = 0;
+	void escolherPredios(); void vararPredios();
+	/** o raio do Fim do Mundo na praça: a frente da destruição, em metros a partir dele, e a cidade que ela alcança */
+	double frente() const; void levarCidade(double alcance); V rua, doAlto;
+	double dura(int trecho) const;
 	void quebrarPerto(double raio);
 	void limparPerto(const V& p, double raio);
 	void maos(V& o, double frente);

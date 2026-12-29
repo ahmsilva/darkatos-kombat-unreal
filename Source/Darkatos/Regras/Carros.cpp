@@ -42,14 +42,14 @@ void Partida::amassar(Carro& c, const V& onde, double f)
 	Carro::Mossa* a = &c.mossa[0]; for (Carro::Mossa& q : c.mossa) { if (q.f > 0 && (q.p - l).tam() < 0.8) { a = &q; break; } if (q.f < a->f) a = &q; } if (a->f <= 0 || (a->p - l).tam() > 0.8) *a = { l, std::fmax(a->f * 0.5, 0.0) }; a->f = std::fmin(1.0, a->f + f); const double era = c.vidro; c.vidro = std::fmin(1.0, c.vidro + f * 0.45); if (era < 0.95 && c.vidro > 0.3) saida.efeito(Fx::Faiscas, c.pos + V(0, m.y * 0.6, 0), {}, "#dfeaf0", 1, 6 + 16 * f); // os cacos de vidro
 	if (a->f < 0.5) return; const double x = l.x / m.x; const bool bus = c.tipo == 3, reta = c.tipo == 5, esq = l.z < 0; unsigned p = 0; // reta: a frente da Kombi não tem capô
 	if (std::fabs(x) > 0.93 && l.y < 0.1 * m.y) p = x > 0 ? Carro::FRENTE : Carro::TRASEIRA; else if (l.y < -0.45 * m.y && std::fabs(std::fabs(x) - 0.61) < 0.16) p = Carro::RODA << ((x > 0 ? 0u : 2u) + (esq ? 1u : 0u)); else if (!bus) p = x > (reta ? 0.72 : 0.5) ? (reta ? 0u : Carro::CAPO) : x < -0.72 ? (reta ? 0u : Carro::TAMPA) : x > -0.12 && x < 0.42 ? Carro::PORTA << (esq ? 1u : 0u) : x > -0.55 && x <= -0.12 ? Carro::PORTA << (2u + (esq ? 1u : 0u)) : 0u;
-	if (p && !(c.falta & p)) { c.falta |= p; a->f *= 0.8; saida.efeito(Fx::Faiscas, onde, {}, "#ffb45a", 1, 12); }
+	if (p && !(c.falta & p)) { c.falta |= p; a->f *= 0.8; }
 }
 void Partida::jogarCarro(Carro& c, const V& empurra, const V& onde, Lutador* de, double estrago)
 {
 	if (c.descanso > 0) return; c.descanso = 0.22; const double leve = Carro::TIPOS[c.tipo].leve; const V v = empurra * leve;
 	if (!c.solto) { c.solto = true; c.tSolto = 0; } c.vel = c.vel * 0.4 + v; c.vel.y = std::fmax(c.vel.y, v.y); c.gira += (onde - c.pos).cruz(v) * (0.16 / (0.6 + c.meia().x * 0.5)) + V(ale() - 0.5, ale() - 0.5, ale() - 0.5) * (v.tam() * 0.10); if (const double g = c.gira.tam(); g > 7) c.gira *= 7 / g;
 	c.dano += estrago; amassar(c, onde, 0.15 + 0.6 * estrago); c.de = de; c.tDe = t; c.parado = 0; c.dorme = false; c.pos.y = std::fmax(c.pos.y, c.meia().y + 0.05);
-	saida.efeito(Fx::Impacto, onde, {}, "#ffffff", 0.35, 0); saida.efeito(Fx::Faiscas, onde, {}, "#ffb45a", 1, 10); saida.tocar(estrago > 0.6 ? "explosao" : "punho_forte"); tremor = std::fmax(tremor, 0.15 + 0.2 * std::fmin(1.0, estrago));
+	saida.efeito(Fx::Impacto, onde, {}, "#ffffff", 0.35, 0); saida.tocar(estrago > 0.6 ? "explosao" : "punho_forte"); tremor = std::fmax(tremor, 0.15 + 0.2 * std::fmin(1.0, estrago));
 }
 void Partida::soprarCarros(const V& onde, double raio, double forca, Lutador* de)
 {

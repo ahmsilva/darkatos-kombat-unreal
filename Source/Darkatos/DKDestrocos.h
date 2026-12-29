@@ -27,7 +27,7 @@ public:
 	void Cratera(const V3& P, float Raio, float Calor);
 	/** uma explosão de raio R: racha o que estiver perto, parede ou chão */
 	void Estouro(const V3& P, float R);
-	void Andar(float Dt, bool bVe);
+	void Andar(float Dt, bool bVe, float Ritmo = 1.f);
 	void Limpar();
 	/** um bloco à vista atrás do aviso de preparo, para o material compilar antes da luta */
 	void Aquecer(const FVector& Olho, const FVector& Frente);

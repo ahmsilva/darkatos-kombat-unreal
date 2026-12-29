@@ -313,7 +313,7 @@ void ADKArena::FazerMonte(int32 i)
 /** o que as regras dizem de cada prédio: rachado, tombando para o lado em que a base foi comida, ou já entulho */
 void ADKArena::MostrarPredios(const dk::Partida& P, bool bAqui)
 {
-	const dk::Dados* D = DK::Dados(); if (!D) return; if (P.praca && MuroVisto != P.muroVersao) { MuroVisto = P.muroVersao; Muro = P.muro; } const float Agora_ = GetWorld()->GetTimeSeconds();
+	const dk::Dados* D = DK::Dados(); if (!D) return; if (P.praca && MuroVisto != P.muroVersao) { MuroVisto = P.muroVersao; Muro = P.muro; } const float Agora_ = GetWorld()->GetTimeSeconds(); bool bFez = false;
 	for (int32 i = 0; i < Predios.Num(); i++)
 	{
 		static const dk::Partida::PredioVivo Inteiro; const dk::Partida::PredioVivo& E = i < static_cast<int32>(P.predios.size()) ? P.predios[i] : Inteiro; const dk::Predio& Q = D->predios[i]; FPredioVisto& V = Vistos[i]; const float T = Q.dura(), Queda = E.tCai < 0 ? -1.f : FMath::Min(E.tCai / T, 1.2), Subiu = E.tCai < 0 ? 0.f : P.subiuMonte(i); UStaticMeshComponent* X = Predios[i];
@@ -328,7 +328,7 @@ void ADKArena::MostrarPredios(const dk::Partida& P, bool bAqui)
 			}
 		}
 		const bool bVe = bAqui && Queda < 1.1f; if (X->IsVisible() != bVe) X->SetVisibility(bVe);
-		V.Subiu = Subiu; if (Subiu > 0.f && !Montes[i]) FazerMonte(i); UProceduralMeshComponent* C = Montes[i]; if (!C) continue; const bool bMonte = bAqui && Subiu > 0.f; if (C->IsVisible() != bMonte) C->SetVisibility(bMonte); if (bMonte && C->GetRelativeScale3D().Z != Subiu) C->SetRelativeScale3D(FVector(1, 1, FMath::Max(0.02f, Subiu)));
+		V.Subiu = Subiu; if (Subiu > 0.f && !Montes[i] && !bFez) { bFez = true; FazerMonte(i); } /* um por quadro: no Fim do Mundo a cidade inteira cai junta */ UProceduralMeshComponent* C = Montes[i]; if (!C) continue; const bool bMonte = bAqui && Subiu > 0.f; if (C->IsVisible() != bMonte) C->SetVisibility(bMonte); if (bMonte && C->GetRelativeScale3D().Z != Subiu) C->SetRelativeScale3D(FVector(1, 1, FMath::Max(0.02f, Subiu)));
 	}
 }
 

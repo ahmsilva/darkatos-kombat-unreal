@@ -111,6 +111,7 @@ void ADKDestrocos::Desabar(int32 i)
 
 void ADKDestrocos::Descer(FQueda& Q, float Dt, bool bVe)
 {
+	const float Junto = FMath::Min(1.f, 5.f / FMath::Max(1, Quedas.Num())); // a cidade inteira caindo: os blocos e o pó são repartidos entre os prédios
 	const dk::Predio& E = DK::Dados()->predios[Q.i]; Q.T += Dt; const float K = Q.T / Q.Dura, Solta = Teto().Solta, Resta = FMath::Max(3.f, float(E.alto) * (1 - K * K)), Tam = FMath::Clamp(float(E.raio) / 24.f, 0.55f, 1.5f); const int32 N = E.p.size(); if (!bVe) return;
 	double Volta = 0; for (int32 k = 0; k < N; k++) Volta += (E.p[(k + 1) % N] - E.p[k]).tam();
 	auto Beira = [&](V3& P, V3& Fora) // um ponto qualquer da fachada, em todo o contorno
@@ -122,20 +123,20 @@ void ADKDestrocos::Descer(FQueda& Q, float Dt, bool bVe)
 	};
 	V3 P, F; if (K < 1.f)
 	{
-		for (Q.Bloco += Dt * 34 * Solta * Tam * (0.4f + K); Q.Bloco >= 1.f; Q.Bloco -= 1.f) // pedaços da fachada e os vidros dela
+		for (Q.Bloco += Dt * 34 * Junto * Solta * Tam * (0.4f + K); Q.Bloco >= 1.f; Q.Bloco -= 1.f) // pedaços da fachada e os vidros dela
 		{
 			Beira(P, F); P.Z = Resta * FMath::Sqrt(FMath::FRand()); const float T = Ale(0.25f, 1.05f); FBloco& B = Blocos[Novo(P + F * (T + 0.5f), T, FMath::FRand() < 0.3f ? 2 : 0, 0.f)]; B.V = F * Ale(2.f, 8.f) + Solto() * 1.5f - V3(0, 0, Ale(0, 6)); B.W = Solto() * (4.f / (0.4f + T * 2)); B.Rastro = T > 0.5f ? 1.f : 0.f;
 			for (int32 k = 0; k < 3; k++) { Beira(P, F); P.Z = Resta * FMath::FRand(); Efeitos->Caco(P + F * 0.5f, F * Ale(1, 6) + Solto() * 2, Ale(0.05f, 0.14f), Ale(2.f, 4.f)); }
 		}
 	}
-	if (K < 1.25f) for (Q.Po += Dt * 26 * FMath::Min(1.f, Solta) * Tam * FMath::Min(1.f, Q.T * 1.5f); Q.Po >= 1.f; Q.Po -= 1.f) // a nuvem que corre pela rua e a que sobe pela parede
+	if (K < 1.25f) for (Q.Po += Dt * 26 * Junto * FMath::Min(1.f, Solta) * Tam * FMath::Min(1.f, Q.T * 1.5f); Q.Po >= 1.f; Q.Po -= 1.f) // a nuvem que corre pela rua e a que sobe pela parede
 	{
-		Beira(P, F); const bool bAlta = FMath::FRand() < 0.35f && K < 0.9f; P.Z = bAlta ? Resta * Ale(0.2f, 0.95f) : Ale(0.5f, 4.f); ADKEfeitos::FFilmeOp O; O.Tam = Ale(3.f, 6.f) * Tam; O.Cresce = 2.6f; O.Vida = Ale(2.6f, 5.f); O.Freio = 0.9f; O.Sobe = bAlta ? -0.8f : 0.35f; O.Alfa = 0.8f; O.Gira = Ale(-0.15f, 0.15f); O.Vel = F * Ale(4.f, bAlta ? 7.f : 15.f) + V3(0, 0, Ale(0, 2)); Efeitos->Filme(ADKEfeitos::Nuvem, P + F * 1.2f, Po(), O);
+		Beira(P, F); const bool bAlta = FMath::FRand() < 0.35f && K < 0.9f; P.Z = bAlta ? Resta * Ale(0.2f, 0.95f) : Ale(0.5f, 4.f); ADKEfeitos::FFilmeOp O; O.Tam = Ale(3.f, 6.f) * Tam * (1.8f - 0.8f * Junto); O.Cresce = 2.6f; O.Vida = Ale(2.6f, 5.f); O.Freio = 0.9f; O.Sobe = bAlta ? -0.8f : 0.35f; O.Alfa = 0.8f; O.Gira = Ale(-0.15f, 0.15f); O.Vel = F * Ale(4.f, bAlta ? 7.f : 15.f) + V3(0, 0, Ale(0, 2)); Efeitos->Filme(ADKEfeitos::Nuvem, P + F * 1.2f, Po(), O);
 	}
-	if ((Q.Ar -= Dt) <= 0.f && K < 1.2f) { Q.Ar = 0.35f; Beira(P, F); Arena->Poeirar(FVector(P + F * 4 + V3(0, 0, 4)) * 100, 1.f); Arena->Abalar(FVector(P) * 100, 1.2f); }
-	if (K < 0.95f || Q.bFim) return; Q.bFim = true; // assentou: os blocos maiores ficam em cima do entulho
+	if ((Q.Ar -= Dt) <= 0.f && K < 1.2f) { Q.Ar = 0.35f / Junto; Beira(P, F); Arena->Poeirar(FVector(P + F * 4 + V3(0, 0, 4)) * 100, 1.f); Arena->Abalar(FVector(P) * 100, 1.2f); }
+	if (K < 0.95f || Q.bFim) return; Q.bFim = true; if (FMath::FRand() > Junto * 1.5f) return; // assentou: os blocos maiores ficam em cima do entulho
 	const V3 Pe = PeDo(Q.i); Efeitos->PoRasteiro(V3(Pe.X, Pe.Y, 0.3f), Po(), float(E.raio) + 9.f, 2.6f); Efeitos->Fumaceira(V3(Pe.X, Pe.Y, 1.5f), Po(), FMath::Min(9.f, float(E.raio) * 0.35f), 6.f);
-	for (int32 k = 0, M = FMath::RoundToInt32(30 * Solta * Tam); k < M; k++)
+	for (int32 k = 0, M = FMath::RoundToInt32(30 * Junto * Solta * Tam); k < M; k++)
 	{
 		const float G = Ale(0, UE_TWO_PI), R = float(E.raio) * FMath::Sqrt(FMath::FRand()); P = Pe + V3(FMath::Cos(G) * R, FMath::Sin(G) * R, 0); if (E.fora(P.X, P.Y) > 1.0) continue; const float T = Ale(0.5f, 1.35f); FBloco& B = Blocos[Novo(P, T, FMath::FRand() < 0.25f ? 2 : 0, 0.f)]; B.P.Z = float(E.monte(P.X, P.Y)) + T * 0.12f; B.bDorme = true;
 	}
@@ -197,11 +198,11 @@ void ADKDestrocos::PorRombos(int32 Predio)
 	M->SetScalarParameterValue("Feridas", Tem); // altura no meio, como em praca.hlsl
 }
 
-void ADKDestrocos::Andar(float Dt, bool bVe)
+void ADKDestrocos::Andar(float Dt, bool bVe, float Ritmo)
 {
 	if (bAquece) { bAquece = false; Limpar(); } // os blocos do preparo não ficam para a luta
 	Folego = FMath::Min(1.f, Folego + Dt * 1.6f); Sossego -= Dt; bool bAlgum = false; TArray<int32, TInlineAllocator<8>> Esfriam;
-	for (int32 i = Quedas.Num() - 1; i >= 0; i--) { Descer(Quedas[i], Dt, bVe); if (Quedas[i].T > Quedas[i].Dura * 1.3f + 0.5f) { const int32 Qual = Quedas[i].i; Rombos.RemoveAll([Qual](const FRombo& R) { return R.Predio == Qual; }); PorRombos(Qual); Quedas.RemoveAt(i); } }
+	for (int32 i = Quedas.Num() - 1; i >= 0; i--) { Descer(Quedas[i], Dt * Ritmo, bVe); if (Quedas[i].T > Quedas[i].Dura * 1.3f + 0.5f) { const int32 Qual = Quedas[i].i; Rombos.RemoveAll([Qual](const FRombo& R) { return R.Predio == Qual; }); PorRombos(Qual); Quedas.RemoveAt(i); } }
 	for (FRombo& Q : Rombos)
 	{
 		Q.Idade += Dt; if (Q.Calor > 0.f) { Q.Calor = Q.Calor < 0.03f ? 0.f : Q.Calor * FMath::Exp(-Dt * 0.35f); Esfriam.AddUnique(Q.Predio); }

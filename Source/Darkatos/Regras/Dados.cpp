@@ -155,8 +155,8 @@ std::string Dados::ler(const std::string& regras, const std::string& golpesJson,
 		f.especial = j["especial"].s("nome"); f.cena = j["especial"].s("cena");
 		f.altura = j.n("altura", 1.8); f.forca = j.n("forca", 1); f.velocidade = j.n("velocidade", 1); f.energia = j.n("energia", 1); f.vida = j.n("vida", R.vida); f.ritmo = j.n("ritmo", 1); f.emenda = j.n("emenda", 1); f.avanco = j.n("avanco", 13); f.errou = j.n("errou"); { const Json& w = j["jeito"]; Jeito& q = f.jeito; q.ataca = w.n("ataca", 1); q.atira = w.n("atira", 1); q.foge = w.n("foge", 1); q.habil = w.n("habil", 1); q.some = w.n("some", 1); q.defende = w.n("defende", 1); q.desvia = w.n("desvia", 1); q.longe = w.n("longe", 1); } if (f.vida <= 0 || f.ritmo <= 0) erro = "o personagem " + f.id + " precisa de vida e ritmo maiores que zero"; f.espada = j.b("espada"); f.usaKi = j.b("usaKi");
 		f.olhos = w.b("olhos"); f.heroi = w.b("heroi"); f.investida = w.b("investida"); f.metralha = w.b("metralha"); f.duasMaos = w.b("duasMaos"); f.fogo = w.b("fogo"); f.chidori = w.b("chidori"); f.resistencia = w.n("resistencia");
-		f.esfera = w.b("esfera"); f.peito = w.b("peito"); f.furia = w.b("furia"); f.chamas = w.b("chamas"); f.arrasta = w.b("arrasta"); f.pesado = w.b("pesado"); f.couraca = static_cast<int>(w.n("couraca"));
-		f.sopro = w.s("sopro"); f.agarrao = w.s("agarrao"); f.trovao = w.s("trovao"); f.transforma = w.s("transformacao"); f.soberano = w.b("soberano"); f.portoes = w.b("portoes");
+		f.esfera = w.b("esfera"); f.peito = w.b("peito"); f.explode = w.b("explode"); f.chamas = w.b("chamas"); f.arrasta = w.b("arrasta"); f.pesado = w.b("pesado"); f.couraca = static_cast<int>(w.n("couraca"));
+		f.sopro = w.s("sopro"); f.agarrao = w.s("agarrao"); f.trovao = w.s("trovao"); f.transforma = w.s("transformacao"); f.soberano = w.b("soberano"); f.lendario = w.b("lendario"); f.portoes = w.b("portoes");
 		if (!estilos.count(f.golpes)) erro = "o personagem " + f.id + " usa golpes que não existem: " + f.golpes;
 		fichas.push_back(f);
 	}

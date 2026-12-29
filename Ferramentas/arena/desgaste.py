@@ -1,5 +1,5 @@
 """Fonte/Arena/T_Dano_<Quem>.png: onde a roupa de cada lutador rasga, por onde o sangue corre e onde a sujeira pega.
-Uso: python Ferramentas/arena/desgaste.py [Boris Dedos Soberano Raff Marcao Mario Lee]   (precisa de numpy, scipy e pillow). A do Lee serve também ao Lee6 e ao Lee8, que têm a mesma malha: as feridas ficam no lugar quando ele abre um portão
+Uso: python Ferramentas/arena/desgaste.py [Boris Dedos Soberano Raff Lendario Marcao Mario Lee]   (precisa de numpy, scipy e pillow). A do Lee serve também ao Lee6 e ao Lee8, que têm a mesma malha: as feridas ficam no lugar quando ele abre um portão
 
 Nada aqui é mancha sorteada: cada rasgo e cada corte tem lugar, rumo e hora escolhidos em FERIDAS, no corpo daquele modelo, e a conta é feita em 3D sobre a malha. Por isso a emenda da imagem não aparece, o pano abre no sentido do puxão e o sangue desce.
 Quem desenha é Ferramentas/materiais/desgaste.hlsl:
@@ -51,6 +51,11 @@ FERIDAS = {
         cortes=[C(9, 133, 'f', -42, 7.5, .28, 7, .20), C(-8, 117, 'f', 28, 5.0, .46, 6, .18), C(-19, 137, 'f', 58, 4.0, .38, 5, .16), C(5, 108, 'f', -20, 3.5, .66, 4), C(27, 125, 'f', -50, 4.0, .54, 5), C(-28, 123, 'f', 46, 3.4, .72, 5), C(-7, 130, 't', -40, 9.0, .40, 8, .20), C(9, 116, 't', 34, 6.0, .60, 6, .18),
                 C(5.4, 166.6, 'f', 60, 1.0, .32, 2.2, .10), C(-5.2, 159.2, 'f', -24, 1.2, .50, 1.4, .08), C(1.8, 156.2, 'f', 80, .3, .44, 2.6, .10), C(-.8, 158.4, 'f', 90, .22, .62, 1.4, .10)],
         olhos=[(-3.8, 162.7), (3.7, 162.7)], baixo='pano'),
+    'Lendario': dict(rasgos=[
+        R(-20, 80, 'f', 70, 8, 1.7, .46, fundo=1), R(18, 84, 'f', 110, 8, 1.6, .66, fundo=1), R(9, 80, 't', 84, 11, 1.9, .54, fundo=1), R(-13, 86, 't', 98, 8, 1.6, .76, fundo=1), R(22, 58, 'f', 28, 6, 1.7, .40, True, .5), R(-22, 54, 'f', -24, 6, 1.7, .60, True, .5), R(20, 58, 't', -20, 6, 1.5, .70, fundo=.5)],
+        cortes=[C(11, 131, 'f', -42, 7.5, .30, 7, .20), C(-9, 117, 'f', 28, 5.0, .48, 6, .18), C(-24, 135, 'f', 58, 4.0, .40, 5, .16), C(6, 111, 'f', -20, 3.5, .68, 4), C(34, 123, 'f', -50, 4.0, .56, 5), C(-35, 121, 'f', 46, 3.4, .74, 5), C(-8, 130, 't', -40, 9.0, .42, 8, .20), C(10, 118, 't', 34, 6.0, .62, 6, .18),
+                C(4.6, 161.8, 'f', 60, .8, .36, 2.0, .09), C(-4.4, 156.6, 'f', -24, 1.1, .54, 1.4, .08), C(1.4, 152.0, 'f', 80, .3, .48, 2.2, .09)],
+        olhos=[(-3.55, 159.0), (3.35, 159.0)], baixo='pano'),
     'Marcao': dict(rasgos=[
         R(25, 124, 'f', -48, 6, 1.6, .36, True), R(-27, 121, 'f', 46, 6, 1.5, .54, True), R(10, 72, 'f', -20, 7, 1.8, .44, True), R(-11, 61, 'f', 20, 7, 1.8, .32, True), R(12, 50, 'f', 66, 5, 1.4, .72), R(11, 66, 't', 14, 7, 1.7, .56), R(-12, 52, 't', -30, 6, 1.5, .70), R(-26, 122, 't', -45, 5, 1.4, .64),
         R(-8, 131, 'f', 52, 7, .8, .40, fundo=1), R(9, 126, 'f', -28, 6, .7, .66, fundo=1), R(6, 130, 't', 38, 9, .9, .50, fundo=1), R(-10, 122, 't', -52, 6, .7, .74, fundo=1)],

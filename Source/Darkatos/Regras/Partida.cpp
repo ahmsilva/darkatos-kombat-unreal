@@ -167,7 +167,7 @@ Ficha vilaoDaTorre(const Dados& D, const std::string& eu)
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
-	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo || de->cfg.chamas; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
+	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo || de->cfg.chamas; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : de->lendario() ? 1.5 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
 }
 Pedra* Partida::pedraEm(const V& p, double folga)
 {
@@ -305,7 +305,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 	const double antes = choque.t; choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k)
 	{
 		const double n = k.forca ? k.forca * dt * (0.7 + ale() * 0.6) : k.socoP || k.chuteP || k.raioP || k.kiP || k.esp2P ? 1 : 0; double& j = choque.junta[q.lado]; // o computador aperta em pedaços: junta até dar um aperto inteiro
-		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia * (q.soberano() ? R.soberChoque : 1);
+		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia * (q.soberano() ? R.soberChoque : q.lendario() ? R.lendaChoque : 1);
 	};
 	const double fa = forca(a, ca), fb = forca(b, cb); choque.pos += fa - fb; const bool ma = !a.raio, mb = !b.raio; // ma e mb: quem segura com a mão
 	V &p = choque.p, pa = ma ? a.corpo->mao(false) : a.raio->orig, pb = mb ? b.corpo->mao(false) : b.raio->orig; const double d = std::fmax(1.0, (pa - pb).tam());
@@ -461,7 +461,7 @@ void Partida::simular(double dt)
 	if (treino && fase == Fase::luta) for (Lutador* q : l) { if (op.kiInfinito && q->estado == Est::livre) q->ki = std::fmin(R.ki, q->ki + 60 * dt); q->hab = R.habMax; if (!(provaFinal && q == l[1 - ladoProva]) && q->tCombo < -0.4 && q->fogoNegro <= 0) q->vida = q->cfg.vida; }
 	if (cena) { cena->passo(dt); if (cena->acabou) cena.reset(); return; }
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
-	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; }
+	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); if (q->cfg.lendario) { passoCarros(dt); passoPredios(dt); } q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // o Raff arrebenta o cenário durante a cena dele: os carros voam e os prédios caem
 	for (Lutador* q : l) if (q->noPlaneta()) { q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // na Volta ao Mundo, enquanto se vê a Terra, o rival espera
 	if (lava.ativo) passoLava(dt);
 	descansoTroca -= dt; if (podeTrocar()) iniciarTroca();

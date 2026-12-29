@@ -60,7 +60,8 @@ struct V
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
 	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
-	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberPalmaDano) R(soberPalmaDescanso) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) R(soberEspecial) R(soberChoque)
+	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberPalmaDano) R(soberPalmaDescanso) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) R(soberEspecial) R(soberChoque) \
+	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeKi) R(lendaFeixeDur) R(lendaFeixeDano) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaBolaDano) R(lendaMarteloSoco) R(lendaMarteloDano) R(lendaMarteloDescanso) R(lendaEspecial) R(lendaChoque)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -120,7 +121,7 @@ struct Ficha // um personagem
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
 	bool peito = false;               // o raio sai do peito, com os braços abertos
 	bool chamas = false;              // luta com a espada em brasa, sempre na mão: o ki sai da lâmina como arcos de fogo, a habilidade é uma arrancada em chamas e, com pouca vida, o coração dele incendeia
-	bool furia = false;               // com pouca vida ele perde o controle e bate mais forte até o fim do round
+	bool explode = false;             // carrega o ki de uma vez: encolhe, abre o corpo e a força estoura em volta
 	bool arrasta = false;             // o agarrão mergulha e esfrega o rival no chão
 	bool pesado = false;              // cai com estrondo de qualquer altura
 	int couraca = 0;                  // quantos golpes leves ele aguenta sem parar o que está fazendo
@@ -128,6 +129,7 @@ struct Ficha // um personagem
 	std::string sopro, agarrao, trovao;
 	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
 	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica, a Volta ao Mundo e a Fúria de Aço no lugar do resto: a do Dedos
+	bool lendario = false;            // a transformação troca o corpo e o estilo de luta (o "lendario" de golpes.json), solta três bolas de ki por vez, amplia o raio do peito e põe o Martelo no lugar do agarrão: a do Raff
 	bool portoes = false;             // Oito Portões Internos (Rock Lee): 1ª transformação = 6º Portão, 2ª = 8º Portão
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
@@ -316,6 +318,11 @@ public:
 	const Estilo& estilo() const;
 	bool transformado() const { return tTrans > 0; }
 	bool soberano() const { return transformado() && cfg.soberano; }
+	bool lendario() const { return transformado() && cfg.lendario; }
+	/** o Martelo Lendário, em segundos desde que pegou: ergue pelo rosto, bate o rival no chão de um lado e do outro, três vezes, ergue de novo na frente e estoura a energia na cara dele */
+	static constexpr double MART_ERGUE = 0.36, MART_BATE = 0.74, MART_CADA = 0.46, MART_SOBE = 2.06, MART_FIM = 2.5;
+	/** onde o rival está no Martelo: alto de 0 (no chão) a 1 (por cima da cabeça), lat de -1 (à esquerda) a 1 (à direita) */
+	static void martelo(double q, double& alto, double& lat);
 	/** a cena da transformação: até quando o tempo fica parado para todo mundo e quando ele volta a obedecer */
 	double transHora() const;
 	double transFim() const;
@@ -414,6 +421,9 @@ private:
 	void raioDoCeu();
 	void ascender(double dt, const Comandos& it);
 	void virarSoberano();
+	void despertar(double dt, const Comandos& it);
+	void virarLendario();
+	void atualizarMartelo(double dt);
 	void soprar(const char* aviso);
 	bool soltarRaioOuChamas(); void soltarChidori(); bool vemDisputa(bool bJa) const;
 	void atualizarPuxao(double dt);
@@ -585,6 +595,10 @@ public:
 	/** pancada na parede: abre o rombo e conta para a queda */
 	void baterPredio(const V& onde, const V& paraFora, double raio, double calor);
 	void soprarVidros(const V& onde, double raio);
+	/** a força que sai de alguém passa por um anel, de `de` a `ate` metros de c, e arrebenta o que houver nele: lasca as pedras e abre rombos nas fachadas. k: de 0 a 1, quanta força */
+	void arrasar(const V& c, double de, double ate, double k, const std::string& cor);
+	/** o prédio inteiro mais perto de p, sem ninguém encostado nele; -1: nenhum */
+	int predioPerto(const V& p, double longe) const;
 	double monteEm(double x, double z) const; double subiuMonte(int i) const; // o entulho dos que caíram
 	/** quantos metros de prédio há de um lado ao outro; ajeita dir para a saída mais perto; 0: não dá para sair */
 	double atravessa(const V& de, V& dir) const;

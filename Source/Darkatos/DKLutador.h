@@ -54,6 +54,8 @@ private:
 	/** escolhe o movimento do estado de agora e entrega a pose pronta ao esqueleto */
 	void Pose(float DtLuta);
 	/** escolhe a forma de cada mão e balança os pulsos no voo; não faz nada em quem não tem ossos nos dedos */
+	/** o Dedos e o Raff: parados, no chão ou no ar, ficam na pose imponente deles, esteja o rival perto ou longe */
+	bool Impoe() const;
 	void Maos(float DtLuta, FDKPose* P);
 	/** quanto a mão livre de quem agarra está enterrada na barriga do rival, de 0 a 1 */
 	float SocoPreso() const;
@@ -68,6 +70,7 @@ private:
 	/** a onda sonora que sai do pescoço quebrado: o ar entorta em cascas que correm para fora. Ha: há quantos segundos foi */
 	void OndaDoEstalo(const FVector3f& Meio, float Ha);
 	void Raio(float DtLuta);
+	void MaosProprias();
 	void Chidori(float DtLuta); float ForcaChidori = 0.f;
 	/** visão de calor: dois feixes finos que se encontram em Fim, em metros */
 	void FeixeDosOlhos(const FVector3f& Fim, float Comp, float Larg, float Tempo);
@@ -94,6 +97,10 @@ private:
 	void Cobrir(UMaterialInterface* M);
 	/** vira o Soberano, com a capa dele, ou volta ao corpo de sempre */
 	void Trocar(bool bSoberano);
+	/** vira o Raff Lendário, com o rosto, os olhos e o cabelo dele, ou volta ao corpo de sempre */
+	void TrocarLenda(bool bVira);
+	/** a transformação do Raff: a energia que vaza, o grito, a coluna de luz e os olhos; depois, a força verde que nunca se acalma em volta dele */
+	void Furor(const FVector3f& Pes, float DtLuta);
 	/** a capa certa para quem ele é agora: a da sombra do chefão, a do Soberano ou a de sempre */
 	UMaterialInterface* PanoDaCapa() const;
 	/** o quanto a capa cresce e para onde o vento dela sopra */
@@ -123,6 +130,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele; // só em quem solta raio pelos olhos
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatRaff; // roupa do Raff (M_Raff)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatLenda; // o corpo dele transformado (M_Lendario); nulo fora da forma
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMario; // pele e uniforme do Mario (M_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaMario; // a capa dele (M_Capa_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatEspada; // a espada dele, com o fogo pintado na lâmina (M_Espada_Mario)
@@ -155,6 +163,7 @@ private:
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false, bOssoOlhosFAC = false; // bOssoOlhos / bOssoOlhosFAC: o modelo tem ossos dedicados para cada olho
+	bool bLenda = false; // está com o corpo do Raff Lendário
 	bool bForma = false; int32 PortaoVisto = 0; float PortaoSuave = 0.f, Altivo = 0.f; // bForma: está com o corpo do Soberano; PortaoVisto: 0=Base, 1=6º Portão, 2=8º Portão; Altivo: quanto da pose imponente ele mostra, de 0 a 1
 	float FogoVisto = 0.f; // quanto faltava das chamas negras no quadro passado
 	float PoderOlho = 0.f, Sangue = 0.f; // dos olhos da transformação: 0 apagado, 1 aceso, mais que isso no clarão; Sangue: quanto já escorreu

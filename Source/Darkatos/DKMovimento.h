@@ -69,6 +69,8 @@ class FDKMovimento
 {
 public:
 	void Vestir(const FString& Id);
+	/** troca as poses de base (guarda, repouso, voo) no meio da luta, sem parar o corpo: a forma transformada do Raff */
+	void Mudar(const FString& Id);
 	void Reiniciar();
 	/** mede velocidade, aceleração e curva e anda com as molas do voo e a passada. Uma vez por quadro, antes de escolher */
 	void Passo(float Dt, const FDKSituacao& S);

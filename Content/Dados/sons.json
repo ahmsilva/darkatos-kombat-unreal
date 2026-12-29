@@ -77,7 +77,8 @@
   "ki": 0.42,
   "olhos_laser": 0.24,
   "olhos_raio": 0.24,
-  "olhos_max": 0.32
+  "olhos_max": 0.32,
+  "olhos_max_fundo": 0.32
  },
  "falas": {
   "dedos": {

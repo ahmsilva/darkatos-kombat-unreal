@@ -32,6 +32,9 @@ VOLUME = [(r'transforma_sol', -14.0), (r'angustia|especial_grito', -11.5), (r'tr
 # repetições (segundos, ganho) somadas à voz seca, cada vez mais escuras. O grito do Sem Escolha ecoa no mapa vazio
 ECO = {'dedos_angustia': [(0.09, 0.26), (0.21, 0.24), (0.42, 0.22), (0.70, 0.15), (1.05, 0.09)]}
 
+# gritos dos Ultimates do Dedos: valem as versões de antes da redublagem, que ficaram melhores. As gravações novas seguem em gravadas, mas não são masterizadas
+ANTIGAS = {'dedos_angustia', 'dedos_especial_grito', 'dedos_especial_grito_1'}
+
 db = lambda x: 20 * np.log10(np.maximum(x, 1e-9))
 ganho = lambda d: 10 ** (d / 20)
 
@@ -198,7 +201,7 @@ def faz(p):
 
 if __name__ == '__main__':
     quais = tuple(sys.argv[1:]) or ('',)
-    todas = [p for p in sorted(glob.glob(os.path.join(VOZES, 'gravadas', '*.wav'))) if os.path.basename(p).startswith(quais)]
+    todas = [p for p in sorted(glob.glob(os.path.join(VOZES, 'gravadas', '*.wav'))) if os.path.basename(p).startswith(quais) and os.path.basename(p)[:-4] not in ANTIGAS]
     with Pool(4) as grupo:
         for linha in grupo.imap(faz, todas):
             print(linha)

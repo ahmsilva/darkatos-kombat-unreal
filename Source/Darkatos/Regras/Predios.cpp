@@ -1,5 +1,6 @@
 // Os prédios da Praça Sete apanham, perdem a base, desabam e viram um monte de entulho em que se pisa. Quem desenha é DKArena e DKDestrocos
-#include "Regras.h"
+#include "Cena.h"
+#include "Rocha.h"
 #include <algorithm>
 
 namespace dk
@@ -52,10 +53,33 @@ void Partida::soprarVidros(const V& onde, double raio)
 	}
 	if (saiu) saida.tocar("gelo");
 }
+void Partida::arrasar(const V& c, double de, double ate, double k, const std::string& cor)
+{
+	for (Pedra& q : pedras)
+	{
+		if (!q.viva) continue; const double larg = q.forma ? q.forma->rmax : q.r; V d(q.x - c.x, 0, q.z - c.z); const double l = d.tam(), beira = std::fmax(0.0, l - larg); if (beira < de || beira >= ate) continue; if (l < 0.1) d = V(1, 0, 0); d.normaliza();
+		const V boca = V(q.x, std::fmin(q.h * 0.6, 0.8 + ale() * 2.6), q.z) - d * larg; ferir(q, boca, boca + d * (larg * (0.4 + 1.5 * k)), 0.5 + 1.1 * k, 0.5, 0.4 + 0.6 * k, d * (5 + 13 * k), cor);
+	}
+	if (!praca) return; const double gira = ale() * 0.45;
+	for (int i = 0; i < 14; i++) // a parede que recebe a força em cada direção
+	{
+		const double g = gira + i * 0.4487990; const V d(std::cos(g), 0, std::sin(g)); const double s = muro.ate(c, d, ate, 0); if (s < de || s >= ate) continue;
+		V m = c + d * s; m.y = std::fmax(c.y, 0.0) + 1.2 + ale() * (2 + 7 * k); baterPredio(m, muro.sai(m.x, m.z), 1.1 + 1.5 * k, 0.7);
+	}
+}
+int Partida::predioPerto(const V& p, double longe) const
+{
+	int qual = -1; for (size_t i = 0; i < predios.size(); i++)
+	{
+		const Predio& q = D.predios[i]; if (predios[i].caiu || predios[i].tCai >= 0 || q.fora(a.pos.x, a.pos.z) < 6 || q.fora(b.pos.x, b.pos.z) < 6) continue;
+		if (const double d = q.fora(p.x, p.z); d < longe) { longe = d; qual = static_cast<int>(i); }
+	}
+	return qual;
+}
 void Partida::derrubarPredio(int i)
 {
 	PredioVivo& e = predios[i]; const Predio& q = D.predios[i]; if (e.tCai >= 0) return; e.tCai = 0; e.dano = q.aguenta(); e.lado.y = 0; if (e.lado.tam2() < 1e-6) e.lado = V(-q.x, 0, -q.z); e.lado.normaliza(); // tomba para onde a base foi comida
-	saida.efeito(Fx::Desaba, V(q.x, 0, q.z), V(q.x, 0, q.z) + e.lado, {}, i, q.alto); saida.tocar("estrondo"); saida.tocar("tremor"); tremor = std::fmax(tremor, 0.8);
+	saida.efeito(Fx::Desaba, V(q.x, 0, q.z), V(q.x, 0, q.z) + e.lado, {}, i, q.alto); if (!cena) { saida.tocar("estrondo"); saida.tocar("tremor"); } /* na cena, quem escolhe os sons é o roteiro */ tremor = std::fmax(tremor, 0.8);
 }
 void Partida::passoPredios(double dt)
 {
@@ -64,7 +88,7 @@ void Partida::passoPredios(double dt)
 		PredioVivo& e = predios[i]; if (e.tCai < 0) continue; const Predio& q = D.predios[i]; const double T = q.dura(); if (e.tCai >= T + 0.5) continue;
 		const double era = e.tCai; e.tCai += dt; const double k = e.tCai / T, k0 = era / T; const double longe = std::fmax(0.0, std::fmin(q.fora(a.pos.x, a.pos.z), q.fora(b.pos.x, b.pos.z)));
 		if (k < 1) tremor = std::fmax(tremor, (0.25 + 0.5 * k) / (1 + longe * 0.03));
-		if (std::floor(era / 0.42) != std::floor(e.tCai / 0.42) && k < 1.05) saida.tocar(std::fmod(std::floor(e.tCai / 0.42), 2) > 0 ? "explosao" : "pouso_forte");
+		if (std::floor(era / 0.42) != std::floor(e.tCai / 0.42) && k < 1.05 && !cena) saida.tocar(std::fmod(std::floor(e.tCai / 0.42), 2) > 0 ? "explosao" : "pouso_forte");
 		if (k0 < 0.6 && k >= 0.6) // o entulho chega à calçada: quem está colado apanha uma vez e é jogado para a rua
 		{
 			for (Lutador* o : l)
@@ -74,7 +98,7 @@ void Partida::passoPredios(double dt)
 			}
 			for (Carro& c : carros) if (c.descanso <= 0 && q.fora(c.pos.x, c.pos.z) < 5) { const V n = muro.sai(c.pos.x, c.pos.z); jogarCarro(c, n * 12 + V(0, 5, 0), c.pos - n * c.meia().z, nullptr, 1.1); }
 		}
-		if (k0 < 0.8 && k >= 0.8) { e.caiu = true; abrirMuro(static_cast<int>(i)); saida.tocar("estrondo"); tremor = std::fmax(tremor, 1 / (1 + longe * 0.03)); }
+		if (k0 < 0.8 && k >= 0.8) { e.caiu = true; if (!cena || !cena->final) abrirMuro(static_cast<int>(i)); /* no final cai a cidade inteira e não há mais luta: refazer as paredes a cada prédio só travaria a imagem */ if (!cena) saida.tocar("estrondo"); tremor = std::fmax(tremor, 1 / (1 + longe * 0.03)); }
 	}
 }
 /** o prédio i virou entulho: onde ele estava se passa. Só as células que dependiam dele são refeitas */

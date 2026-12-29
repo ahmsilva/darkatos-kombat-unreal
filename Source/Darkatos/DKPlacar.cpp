@@ -99,13 +99,13 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	/* habilidades */
 	for (int32 k = 0; k < int32(R.habMax); k++)
 	{
-		const bool bT = Q.transformado(), bS = Q.soberano(); const float n = FMath::Clamp(float(Q.hab) - k, 0.f, 1.f), Xh = X(110 + 24 * k, 15), Yh = 109.5f; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bS ? "#ff3a24" : bT ? "#ff3a50" : "#e8b85c");
-		P.Roda(45, Xh + 7.5f, Yh + 7.5f); P.Ret(Xh, Yh, 15, 15, Tinta); P.Ret(Xh + 2, Yh + 2, 11, 11, b ? bS ? FDKCor("#ff9c86") : bT ? FDKCor("#ffb0a8") : Sol : Vazio); if (!b && n > 0.f) P.Ret(Xh + 2, Yh + 2, 11 * n, 11, bS ? "#ff3a24" : bT ? "#ff3a50" : "#c98a24"); P.Volta();
+		const bool bT = Q.transformado(), bS = Q.soberano(), bL = Q.lendario(); const float n = FMath::Clamp(float(Q.hab) - k, 0.f, 1.f), Xh = X(110 + 24 * k, 15), Yh = 109.5f; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bS ? "#ff3a24" : bL ? "#3dff2e" : bT ? "#ff3a50" : "#e8b85c");
+		P.Roda(45, Xh + 7.5f, Yh + 7.5f); P.Ret(Xh, Yh, 15, 15, Tinta); P.Ret(Xh + 2, Yh + 2, 11, 11, b ? bS ? FDKCor("#ff9c86") : bL ? FDKCor("#b4ff9c") : bT ? FDKCor("#ffb0a8") : Sol : Vazio); if (!b && n > 0.f) P.Ret(Xh + 2, Yh + 2, 11 * n, 11, bS ? "#ff3a24" : bL ? "#3dff2e" : bT ? "#ff3a50" : "#c98a24"); P.Volta();
 	}
 	if (Q.transformado()) // quanto a forma ainda dura; nos últimos 5 segundos pisca
 	{
 		const float Wf = 24 * int32(R.habMax) - 9, Resta = FMath::Clamp(float(Q.tTrans / R.transDura), 0.f, 1.f), Wr = (Wf - 2) * Resta; const bool bPisca = Q.tTrans < 5 && FMath::Fmod(Q.tTrans, 0.5) < 0.2;
-		P.Ret(X(110, Wf), 131, Wf, 6, Tinta); if (Wr > 0.f) P.Ret(X(111, Wr), 132, Wr, 4, bPisca ? FDKCor("#ffffff") : Q.soberano() ? FDKCor("#ff3a24") : FDKCor("#ff3a50"));
+		P.Ret(X(110, Wf), 131, Wf, 6, Tinta); if (Wr > 0.f) P.Ret(X(111, Wr), 132, Wr, 4, bPisca ? FDKCor("#ffffff") : Q.soberano() ? FDKCor("#ff3a24") : Q.lendario() ? FDKCor("#3dff2e") : FDKCor("#ff3a50"));
 	}
 	float De = 110 + 24 * int32(R.habMax) + 6; const float Ym = 117.f;
 	if (Q.cfg.olhos)
@@ -138,7 +138,7 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	if (bPad) T = { FPar(TEXT("X"), TEXT("soco")), FPar(TEXT("B"), TEXT("chute")), FPar(TEXT("Y"), TEXT("ki")), FPar(TEXT("A"), TEXT("passo")), FPar(D, TEXT("defesa")), FPar(TEXT("L3"), TEXT("percepção")), FPar(G, TEXT("carregar")), FPar(G + TEXT("+Y"), TEXT("raio")), FPar(G + TEXT("+X"), Hab), FPar(TEXT("X+A"), TEXT("investida")), FPar(G + TEXT("+B"), TEXT("ESPECIAL")), FPar(TEXT("CRUZ↓"), Cam), FPar(TEXT("CRUZ←"), Voo), FPar(TEXT("CRUZ→"), TEXT("volta à posição")), FPar(TEXT("☰"), TEXT("TESTES")), FPar(TEXT("⧉"), TEXT("recomeça")) };
 	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("T"), Cam), FPar(TEXT("G"), Voo), FPar(TEXT("B"), TEXT("volta à posição")), FPar(TEXT("Esc"), TEXT("TESTES")), FPar(TEXT("R"), TEXT("recomeça")) };
 	if (!F.transforma.empty()) T.Insert(FPar(bPad ? TEXT("R3") : TEXT("F"), TEXT("transformação (3 losangos)")), T.Num() - 2);
-	if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = F.soberano ? TEXT("raio ilimitado") : TEXT("chamas negras"); else if (X.Value == Hab) X.Value = F.soberano ? TEXT("palma sônica") : TEXT("puxão"); }
+	if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = F.soberano ? TEXT("raio ilimitado") : F.lendario ? TEXT("canhão lendário") : TEXT("chamas negras"); else if (X.Value == Hab) X.Value = F.soberano ? TEXT("palma sônica") : F.lendario ? TEXT("martelo lendário") : TEXT("puxão"); }
 	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = L.a.soberano() ? TEXT("volta ao mundo (segurar: laser)") : TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }
 	FDKLetra A = Letra(EDKFonte::RajdhaniForte, 20, Sol, 0), B = Letra(EDKFonte::Rajdhani, 20, Branco, 0); A.Halo = B.Halo = 6; A.SombraY = B.SombraY = 2; A.CorHalo = B.CorHalo = A.CorSombra = B.CorSombra = Tinta;
 	auto Um = [&](FDKPincel* Q, const FPar& X, float x, float Y) { const float W = bPad ? DKBotoes::Frase(Q, X.Key, x + 15, Y, A, bPS) : Q ? Q->Texto(X.Key, x + 15, Y, A) : P.Mede(X.Key, A); if (Q) Q->Texto(X.Value, x + 20 + W, Y, B); return 20 + W + P.Mede(X.Value, B); };

@@ -57,6 +57,24 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 			dk::V Meio = Base; Meio.y += 1.0; const double Sai = Suave(R.soberRaio + 0.25, R.soberPrep); qPos = DoChao(3.9 - 0.7 * Sai, 4.6 - 1.7 * Sai, -0.45, Meio); qOlha = Q; qOlha.y += 0.8 + 0.25 * Sai; fov = 50 - 6 * Sai; k = 24;
 		}
 	}
+	else if (Tr && Tr->cfg.lendario) // o Raff Lendário: os joelhos no chão, o rosto entre as mãos, os raios vazando com a câmera em volta, o grito de perto, o chão se abrindo visto de cima, a coluna até o céu, os olhos brancos se abrindo e o rugido
+	{
+		const dk::Regras& R = P.R; const double T = Tr->t, Perto1 = 1.25, Longe1 = R.lendaGrito + 0.95; const int32 Qual = T < Perto1 ? 1 : T < R.lendaVaza ? 2 : T < R.lendaGrito ? 3 : T < Longe1 ? 4 : T < R.lendaColuna ? 5 : T < R.lendaTroca ? 6 : T < R.lendaEstouro ? 7 : 8; corte = corte || Qual != Plano; Plano = Qual;
+		const dk::V Q = Onde(*Tr), F = Tr->rumoSol, S(F.z, 0, -F.x); auto Suave = [T](double De, double Ate) { return FMath::SmoothStep(De, Ate, T); }; dk::V Meio = Q; Meio.y += 1.1; // S: a esquerda dele
+		auto Livre = [&](double Frente, double Lado, double Alto_, double Menos) // escolhe o lado sem pedra nem parede na frente; se os dois têm, chega mais perto
+		{
+			auto Poe = [&](double s) { dk::V V = Meio; V.soma(F, Frente); V.soma(S, Lado * s); V.y += Alto_; return V; };
+			const double a1 = P.livreAte(Meio, Poe(1), 0.3), a2 = P.livreAte(Meio, Poe(-1), 0.3); const bool b2 = a2 > a1 + 0.01; dk::V V = Meio + (Poe(b2 ? -1 : 1) - Meio) * FMath::Max(Menos, b2 ? a2 : a1); V.y = FMath::Max(V.y, Tr->piso + 0.3); return V;
+		};
+		if (Qual == 1) { qPos = Livre(4.4 - 0.7 * T, 1.7, -0.7, 0.4); qOlha = Q; qOlha.y += 0.85; fov = 48; k = 30; }
+		else if (Qual == 2) { const dk::V O = Tr->corpo->rosto(0); const double q = (T - Perto1) / (R.lendaVaza - Perto1); qPos = O; qPos.soma(F, 1.45 - 0.45 * q); qPos.soma(S, 0.5 - 0.25 * q); qPos.y = FMath::Max(qPos.y - 0.42, Tr->piso + 0.22); qOlha = O; fov = 34; k = 14; }
+		else if (Qual == 3) { const double q = (T - R.lendaVaza) / (R.lendaGrito - R.lendaVaza), g = 0.9 - 1.5 * q, d = 3.6 + 2.2 * q; qPos = Livre(cos(g) * d, sin(g) * d, -0.35 + 0.5 * q, 0.45); qOlha = Q; qOlha.y += 1.0; fov = 56; k = 30; }
+		else if (Qual == 4) { const double q = Suave(R.lendaGrito, Longe1); qPos = Livre(1.9 + 1.1 * q, 0.55, -0.45, 0.4); qOlha = Q; qOlha.y += 1.35; fov = 66 - 8 * q; k = 40; }
+		else if (Qual == 5) { const double q = (T - Longe1) / (R.lendaColuna - Longe1); qPos = Livre(9 + 8 * q, 7 + 5 * q, 3.2 + 4.6 * q, 0.35); qOlha = Q; qOlha.y += 0.8; fov = 60; k = 30; }
+		else if (Qual == 6) { const double q = (T - R.lendaColuna) / (R.lendaTroca - R.lendaColuna); qPos = Livre(24 + 7 * q, 13, 0.6 + 1.2 * q, 0.35); qOlha = Q; qOlha.y += 9 + 3 * q; fov = 70; k = 30; }
+		else if (Qual == 7) { const dk::V O = Tr->corpo->rosto(0); const double q = Suave(R.lendaTroca + 0.3, R.lendaTroca + 1.35), Sai = Suave(R.lendaEstouro - 0.55, R.lendaEstouro); qPos = O; qPos.soma(F, 1.5 - 0.72 * q + 0.7 * Sai); qPos.soma(S, 0.34 - 0.20 * q); qPos.y += -0.20 + 0.12 * q - 0.2 * Sai; qOlha = O; qOlha.y -= 0.01; fov = 32 - 6 * q + 12 * Sai; k = 16; }
+		else { const double q = 1 - exp(-(T - R.lendaEstouro) * 2.6); qPos = Livre(2.2 + 4.6 * q, 1.0 + 1.6 * q, -0.55, 0.4); qOlha = Q; qOlha.y += 1.25; fov = 64 - 8 * q; k = 40; }
+	}
 	else if (Tr) // a transformação: os dois olhos fechados, um de cada vez abrindo, os dois juntos e, quando explode, o corpo inteiro
 	{
 		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.transOlhoD ? 1 : T < R.transOlhoE ? 2 : T < R.transDois ? 3 : T < R.transRaio ? 4 : 5; corte = corte || Qual != Plano; Plano = Qual;

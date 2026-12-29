@@ -2,12 +2,17 @@
 // Referencia do esqueleto (6_esqueleto.py, em cm): Foot=10, botas <26, Leg(joelho)=50, calca 28..78, saia/abas 48..106 (Aba=102..103),
 // Hand=|X|=43.4 Z=99.4, ForeArm=|X|=31.6 Z=118.2, Spine=105, Neck=147, Head=156..180.
 // Vento.xyz: fluxo de ar global em m/s (DKVento::Vetor() N/S/L/O - arrasto do movimento); VentoF: intensidade de Ki/furia/especial.
+// de onde até onde o pano deixa de se mexer: para os lados (as mãos) e para baixo (as botas). O Lendário traz os números dele (importar.py)
+#ifndef MAOS
+#define MAOS 27.0, 33.0
+#define BOTAS 26.0, 34.0
+#endif
 float z = Antes.z, ax = abs(Antes.x), r = length(Antes.xy);
 
 // 1. Mascara anatomica: trava 100% cabeca/rosto, pescoco, peito nu, bracos/maos e botas/pes
 float semTronco = 1.0 - smoothstep(105.0, 112.0, z);
-float semMaos = 1.0 - smoothstep(27.0, 33.0, ax);
-float semBotas = smoothstep(26.0, 34.0, z);
+float semMaos = 1.0 - smoothstep(MAOS, ax);
+float semBotas = smoothstep(BOTAS, z);
 float casca = 0.55 + 0.45 * smoothstep(6.0, 15.0, r);
 
 // Pano/saia vermelha drapeada na cintura (bainha mais solta) + calca branca larga

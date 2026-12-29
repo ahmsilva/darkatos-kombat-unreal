@@ -114,9 +114,10 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 	if (n.mole && sorte() < 0.5) return novo("olhar", ale(0.8, 2)); // no Fácil ele hesita bastante
 	if (!n.mole && eu.temEspecial() && eu.ki >= 99.5 && d < 40 && o.estado != Est::caido) return novo("ult", 0.5);
 	const bool aberto = o.estado == Est::ki || o.estado == Est::atingido || o.estado == Est::arremessado || o.estado == Est::caido || o.estado == Est::congelado;
-	const bool pronto = !junta && eu.hab >= R.habCusto, longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
+	const bool pronto = !junta && (eu.lendario() ? eu.temHabilidade() : eu.hab >= R.habCusto), longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
 	const bool sober = eu.soberano(), volta = sober && eu.cdNegras <= 0 && eu.ki >= R.soberVoltaKi;
 	if (sober && eu.temHabilidade() && !longe && d < 20 && r < 0.2 * j.habil) return novo("sopro", 0.6);
+	if (eu.lendario() && eu.temHabilidade() && !longe && d > 1.5 && d < 14 && r < (o.estado == Est::defesa ? 0.55 : 0.34) * j.habil) return novo("sopro", 0.6); // o Martelo
 	if (volta && !longe && d > 4 && r > 1 - 0.14 * j.atira) return novo("atirar", 0.3);
 	if (!sober && sopro && pronto && o.cdGelo <= 0 && d > 2.5 && d < 12 && r < 0.24 * j.habil) return novo("sopro", 0.6);
 	if (agarra && pronto && d > 1.5 && d < 11 && !longe && r < (o.estado == Est::defesa ? 0.5 : 0.24) * j.habil) return novo("sopro", 0.6);

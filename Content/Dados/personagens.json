@@ -104,7 +104,7 @@
    "id": "raff",
    "usaKi": true,
    "nome": "Raff",
-   "estilo": "Fúria lendária",
+   "estilo": "Força lendária",
    "altura": 2.08,
    "vida": 1620,
    "forca": 0.9,
@@ -124,11 +124,13 @@
     "esfera": true,
     "peito": true,
     "couraca": 2,
-    "furia": true,
+    "explode": true,
     "arrasta": true,
     "pesado": true,
     "resistencia": 0.95,
-    "agarrao": "Arrastão"
+    "agarrao": "Arrastão",
+    "transformacao": "Raff Lendário",
+    "lendario": true
    },
    "especial": {
     "nome": "Meteoro Colossal",
