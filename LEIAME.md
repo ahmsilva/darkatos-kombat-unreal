@@ -50,7 +50,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Nos menus: andar, escolher, voltar | Setas, Enter, Esc | Direcional, A, B |
 | Dificuldade, na tela de escolha | Q / E | LB / RB |
 | Tirar o som, fora da luta | M | – |
-| Quadros por segundo / qualidade da imagem | F3 / F4 | – |
+| Quadros por segundo / qualidade da imagem (também em Opções) | F3 / F4 | – |
 
 No modo 2 Jogadores dá para jogar com dois controles, um controle e o teclado, ou os dois no mesmo teclado; o jogador 2 usa as setas e o teclado numérico (a lista completa está em Controles, no menu). A qualidade da imagem e a tela cheia ficam em Opções. O jogo reconhece sozinho controles de Xbox (XInput), DualSense, DualShock 4 e genéricos, por cabo ou Bluetooth (`DKControleHid.cpp`), e as telas mostram os botões da marca que está em uso; genérico usa os do Xbox.
 

@@ -217,7 +217,7 @@ void ADKModo::Atalhos()
 {
 	for (const FDKTecla& T : TArray<FDKTecla>(Entrada->Teclas)) if (T.bDesce && !T.bRepete && !T.bAtalho)
 	{
-		if (T.Codigo == "F3") bMostraQuadros = !bMostraQuadros; else if (T.Codigo == "F4") { MudarQualidade((DKQualidade::Atual() + 1) % 4); return; }
+		if (T.Codigo == "F3") { Telas->Aj.bFps = !Telas->Aj.bFps; Telas->Aj.Guardar(); } else if (T.Codigo == "F4") { MudarQualidade((DKQualidade::Atual() + 1) % 4); return; }
 		else if (T.Codigo == "KeyM" && (Telas->NoMenu() || bPausado || Luta->fase != dk::Fase::luta)) Som->Mudo();
 	}
 }

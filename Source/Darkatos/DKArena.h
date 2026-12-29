@@ -108,7 +108,8 @@ private:
 	FVector4f Poeiras[4] = { FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0) }; bool bPoeira = false;
 	/** um por carro das regras (Regras/Carros.cpp); a forma muda quando entra outro no lugar */
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> ModelosCarro; UPROPERTY() TArray<TObjectPtr<UTexture>> FotosCarro; // os seis veículos ficam na memória: carregar no meio da luta engasga
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Carros; TArray<int32> QualCarro;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Carros; int32 FaixasDeFabrica = 4; // as faixas de sombra do sol na ilha
+	TArray<int32> QualCarro;
 	/** uma porta, um capô, um para-choque ou uma roda que se soltou: o mesmo modelo do carro, com o material desenhando só aquela peça */
 	struct FPecaSolta { FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector, Gira = FVector::ZeroVector, Meio = FVector::ZeroVector; FQuat Rot = FQuat::Identity; FVector Chapa = FVector::UpVector; float T = -1.f, Baixo = 5.f; bool bFogo = false; };
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PecasCarro; TArray<FPecaSolta> Soltas; TArray<uint32> FaltaVista; int32 VezPeca = 0; double TPecas = 0.0;

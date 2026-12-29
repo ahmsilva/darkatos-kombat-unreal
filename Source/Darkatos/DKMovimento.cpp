@@ -442,6 +442,13 @@ FDKPose FDKMovimento::Descanso(float K) const
 	P[BracoFrente] += 30.f * Volteia; P[BracoTorce] -= 12.f * Volteia; return P;
 }
 
+float FDKMovimento::CorridaNinja() const
+{
+	if (Quem != TEXT("lee") && Quem != TEXT("marcao")) return 0.f;
+	if (S.bAr || S.bRapido || S.bEsquiva) return 0.f;
+	return Anda * FMath::SmoothStep(0.12f, 0.72f, Trota) * FMath::SmoothStep(0.18f, 0.58f, static_cast<float>(RumoChao.Y));
+}
+
 FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 {
 	FDKPose P = Parado; Vida(P, 1.f, Cruzados);
@@ -466,7 +473,38 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 	const FVector Ac = Acel / 140.f; const float ParaFrente = Corre * 5.f * FMath::Max(0.f, static_cast<float>(RumoChao.Y)) + FMath::Clamp(static_cast<float>(Ac.Y) * 13.f, -15.f, 13.f), ParaLado = FMath::Clamp(static_cast<float>(Ac.X) * 13.f + static_cast<float>(S.Vel.X) * 0.35f, -11.f, 11.f), Sn = FMath::Sin(FMath::DegreesToRadians(Vira)), Cs = FMath::Cos(FMath::DegreesToRadians(Vira));
 	C[QuadrilFrente] += ParaFrente * Cs + ParaLado * Sn; C[QuadrilLado] += ParaLado * Cs - ParaFrente * Sn;
 	if (Quem == TEXT("boris")) { const FDKPose& G = Minha(TEXT("guarda")); for (int32 i = E(OmbroSobe); i <= E(MaoDobra); i++) C[i] += (G[i] - C[i]) * 0.8f; } // corre com a mão na bainha
-	else if (Quem == TEXT("marcao") && RumoChao.Y > 0.3f) for (int32 l = 0; l < 2; l++) { C[BracoFrente + l * PorLado] -= 14.f * Corre; C[BracoAbre + l * PorLado] += 6.f * Corre; }
+	else if (Quem == TEXT("lee") || Quem == TEXT("marcao"))
+	{
+		// Corrida Ninja fiel ao anime (Naruto / Might Guy): tronco inclinado à frente e braços baixos/juntos à lateral das costas, levemente erguidos atrás do quadril (sem abrir feito avião!)
+		const float Ninja = FMath::SmoothStep(0.14f, 0.75f, Trota) * FMath::SmoothStep(0.22f, 0.62f, static_cast<float>(RumoChao.Y));
+		if (Ninja > 0.005f)
+		{
+			const float Sprint = FMath::Clamp(Corre, 0.f, 1.f);
+			const float OndaPasso = FMath::Sin(Fase * 2.f * UE_TWO_PI); // 2 batidas suaves por ciclo de passada
+			const float BalancoAlt = FMath::Sin(Fase * UE_TWO_PI);      // leve alternância natural D/E
+			C[QuadrilZ] -= (4.5f + 2.5f * Sprint) * Ninja - OndaPasso * 1.2f * Ninja;
+			C[QuadrilFrente] = FMath::Lerp(C[QuadrilFrente], 13.f + 5.f * Sprint + OndaPasso * 1.2f, Ninja);
+			C[TroncoFrente] = FMath::Lerp(C[TroncoFrente], 19.f + 5.f * Sprint - OndaPasso * 1.0f, Ninja);
+			C[TroncoGira] *= (1.f - 0.55f * Ninja);
+			C[TroncoLado] *= (1.f - 0.35f * Ninja);
+			C[CabecaFrente] = -(C[QuadrilFrente] + C[TroncoFrente]) * 0.88f; // olhos cravados no rival à frente
+			for (int32 l = 0; l < 2; l++)
+			{
+				const int32 o = l * PorLado;
+				const float Sgn = l ? -1.f : 1.f;
+				const float VentoBr = OndaPasso * (1.8f + 1.2f * Sprint) + BalancoAlt * Sgn * 2.4f;
+				// Com o tronco inclinado ~35°-42°, BracoFrente em -20°..-28° posiciona os braços rente à lateral das costas/quadril, levemente inclinados para trás/cima (estilo Naruto!)
+				C[OmbroSobe + o] = FMath::Lerp(C[OmbroSobe + o], -5.f + OndaPasso * 1.0f, Ninja);
+				C[OmbroFrente + o] = FMath::Lerp(C[OmbroFrente + o], -9.f - 3.f * Sprint, Ninja);
+				C[BracoFrente + o] = FMath::Lerp(C[BracoFrente + o], -18.f - 9.f * Sprint + VentoBr, Ninja);
+				C[BracoAbre + o] = FMath::Lerp(C[BracoAbre + o], 9.f + 3.f * Sprint + FMath::Abs(OndaPasso) * 1.2f, Ninja);
+				C[BracoTorce + o] = FMath::Lerp(C[BracoTorce + o], 6.f, Ninja);
+				C[Cotovelo + o] = FMath::Lerp(C[Cotovelo + o], 16.f - 3.f * Sprint + FMath::Sin(Fase * 2.f * UE_TWO_PI - 0.7f + l * 0.8f) * 3.0f, Ninja);
+				C[MaoTorce + o] = FMath::Lerp(C[MaoTorce + o], 0.f, Ninja);
+				C[MaoDobra + o] = FMath::Lerp(C[MaoDobra + o], 0.f, Ninja);
+			}
+		}
+	}
 	else if (Quem == TEXT("raff") || Quem == TEXT("lendario")) for (int32 l = 0; l < 2; l++) { C[BracoAbre + l * PorLado] += 9.f; C[BracoFrente + l * PorLado] *= 1.15f; C[OmbroSobe + l * PorLado] += FMath::Abs(C[TroncoGira]) * 0.25f; if (!l) { C[TroncoGira] *= 1.3f; C[TroncoLado] *= 1.35f; C[QuadrilLado] *= 1.3f; } } // pesado: os ombros e o quadril balançam com a passada, e os braços vão soltos, um pouco afastados do corpo
 	if (Quem == TEXT("mario")) // de espada na mão: no passo de luta as duas seguram o cabo; correndo, ela vai solta para trás e só a esquerda balança
 	{

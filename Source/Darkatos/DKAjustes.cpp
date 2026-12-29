@@ -28,6 +28,7 @@ void FDKAjustes::Abrir()
 	if (GConfig->GetInt(Secao, TEXT("TreinoKiInfinito"), N, A)) bKiInfinito = N != 0;
 	if (GConfig->GetInt(Secao, TEXT("CameraLivre"), N, A)) bCamLivre = N != 0;
 	if (GConfig->GetInt(Secao, TEXT("VooAutomatico"), N, A)) bVooAuto = N != 0;
+	if (GConfig->GetInt(Secao, TEXT("MostrarFPS"), N, A)) bFps = N != 0;
 	if (GConfig->GetString(Secao, TEXT("Torre"), S, A)) Torre = S;
 }
 
@@ -37,6 +38,6 @@ void FDKAjustes::Guardar() const
 	Poe(TEXT("Lutador1"), P[0]); Poe(TEXT("Lutador2"), P[1]); Poe(TEXT("Nivel"), Nivel); Poe(TEXT("NivelLuta"), NivelLuta);
 	GConfig->SetFloat(Secao, TEXT("VolGeral"), Vol[0], A); GConfig->SetFloat(Secao, TEXT("VolEfeitos"), Vol[1], A); GConfig->SetFloat(Secao, TEXT("VolVozes"), Vol[2], A); GConfig->SetFloat(Secao, TEXT("VolMusica"), Vol[3], A);
 	GConfig->SetInt(Secao, TEXT("Rounds"), Rounds, A); GConfig->SetInt(Secao, TEXT("Tempo"), Tempo, A); GConfig->SetInt(Secao, TEXT("MotionBlur"), Borrao, A); GConfig->SetInt(Secao, TEXT("TreinoKiInfinito"), bKiInfinito, A); Poe(TEXT("Musica"), Musica); Poe(TEXT("Arena"), Arena); Poe(TEXT("Esquema"), bClassico ? TEXT("classico") : TEXT("padrao")); Poe(TEXT("Torre"), Torre);
-	GConfig->SetInt(Secao, TEXT("CameraLivre"), bCamLivre, A); GConfig->SetInt(Secao, TEXT("VooAutomatico"), bVooAuto, A);
+	GConfig->SetInt(Secao, TEXT("CameraLivre"), bCamLivre, A); GConfig->SetInt(Secao, TEXT("VooAutomatico"), bVooAuto, A); GConfig->SetInt(Secao, TEXT("MostrarFPS"), bFps, A);
 	GConfig->Flush(false, A);
 }

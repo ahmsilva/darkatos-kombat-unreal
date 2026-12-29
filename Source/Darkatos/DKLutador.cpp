@@ -105,14 +105,18 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	bOssoOlhos = R.FindBoneIndex("LeftEye") != INDEX_NONE && R.FindBoneIndex("RightEye") != INDEX_NONE;
 	bOssoOlhosFAC = R.FindBoneIndex("FAC_Eye_L") != INDEX_NONE && R.FindBoneIndex("FAC_Eye_R") != INDEX_NONE; Malha->EmptyOverrideMaterials();
 	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr; bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr; bRostoAtivo = false; bPiscaPar = Modelo->FindMorphTarget(TEXT("PiscaD")) != nullptr; Malha->SetForcedLOD(0); Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = 0.f;
-	auto Peca = [&](const TCHAR* N) -> UMaterialInstanceDynamic* { const int32 i = bRosto ? Malha->GetMaterialIndex(N) : INDEX_NONE; return i == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(i); }; MatGlobo = Peca(TEXT("M_Olho")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Boris")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Lendario")); if (MatGlobo && Nome == TEXT("Raff")) MatGlobo->SetScalarParameterValue("Claro", 2.2f); /* castanho que se vê atrás dos óculos */ MatBoca = Peca(TEXT("M_Boca")); MatCabelo = nullptr;
+	auto Peca = [&](const TCHAR* N) -> UMaterialInstanceDynamic* { const int32 i = (bRosto || bRostoARKit) ? Malha->GetMaterialIndex(N) : INDEX_NONE; return i == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(i); }; MatGlobo = Peca(TEXT("M_Olho")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Boris")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Lendario")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Marcao_Olho_Studio")); if (MatGlobo && Nome == TEXT("Raff")) MatGlobo->SetScalarParameterValue("Claro", 2.2f); /* castanho que se vê atrás dos óculos */ MatBoca = Peca(TEXT("M_Boca")); MatCabelo = nullptr;
 	AtualizarQualidade();
 	Malha->EmptyMaterialSlotsOverlayMaterial(); if (Malha->GetOverlayMaterial()) Cobrir(Malha->GetOverlayMaterial());
 	if (Pasta == TEXT("/Game/Marcao_V2"))
 	{
-		// Mantem todos os 16 materiais PBR intactos e cria instancias dinamicas para o brilho/pele do 6o e 8o Portao (GateLevel 0..2)
+		// Mantem os materiais PBR de corpo/roupa/cabeca com GateLevel (0..2), preservando MatGlobo e MatCabelo (M_Cabelo_Boris)!
+		const int32 iOlhoV2 = FMath::Max(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Marcao_Olho_Studio")), iCabV2 = Malha->GetMaterialIndex("M_Cabelo_Boris"), iPeloV2 = Malha->GetMaterialIndex("M_Pelo_Boris");
 		for (int32 i = 0; i < Malha->GetNumMaterials(); i++)
+		{
+			if (i == iOlhoV2 || i == iCabV2 || i == iPeloV2) continue;
 			if (UMaterialInstanceDynamic* M = Malha->CreateDynamicMaterialInstance(i)) { M->SetScalarParameterValue("GateLevel", PortaoSuave); MatsMarcaoV2.Add(M); }
+		}
 		MatMarcao = nullptr;
 		AnimVitoriaMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_Intro_Confident.AS_Intro_Confident"));
 		AnimChuteGiratorioMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_KonohaSenpu.AS_UniMate_KonohaSenpu"));
@@ -122,7 +126,7 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 
 void ADKLutador::AtualizarQualidade()
 {
-	if (!bRosto || !Malha || Vestia.Num() > 0) return;
+	if (!(bRosto || bRostoARKit) || !Malha || Vestia.Num() > 0) return;
 	const int32 iD = Malha->GetMaterialIndex("M_Cabelo"), iS = Malha->GetMaterialIndex("M_Cabelo_Soberano"), iB = Malha->GetMaterialIndex("M_Cabelo_Boris");
 	const int32 i = iS != INDEX_NONE ? iS : iB != INDEX_NONE ? iB : iD; if (i == INDEX_NONE) return;
 	const TCHAR* BaseNome = iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris") : TEXT("M_Cabelo");
@@ -257,13 +261,13 @@ void ADKLutador::Expressao(float Dt, float Fala)
 		const float Vaper = Rosto8[Aperta] * (1.f - Vpisca);
 		const float Vabre = Rosto8[Abre], Vdentes = Rosto8[Dentes], Vfranze = Rosto8[Franze], Vergue = Rosto8[Ergue], Vsorri = Rosto8[Sorri], Vbico = Rosto8[Bico];
 		SetM("eyeBlinkLeft", Vpisca); SetM("eyeBlinkRight", Vpisca);
-		SetM("eyeSquintLeft", Vaper + 0.18f * Vsorri); SetM("eyeSquintRight", Vaper + 0.18f * Vsorri);
+		SetM("eyeSquintLeft", (Vaper + 0.14f * Vsorri) * 0.35f); SetM("eyeSquintRight", (Vaper + 0.14f * Vsorri) * 0.35f);
 		SetM("browDownLeft", Vfranze); SetM("browDownRight", Vfranze);
 		SetM("browInnerUp", Vergue);
 		SetM("browOuterUpLeft", 0.35f * Vsorri + 0.45f * Vergue); SetM("browOuterUpRight", 0.22f * Vsorri + 0.45f * Vergue);
 		SetM("jawOpen", 0.78f * Vabre + (bVence ? 0.14f * Vsorri : 0.f));
 		SetM("mouthSmileLeft", Vsorri); SetM("mouthSmileRight", 0.82f * Vsorri);
-		SetM("cheekSquintLeft", 0.52f * Vsorri + 0.22f * Vaper); SetM("cheekSquintRight", 0.45f * Vsorri + 0.22f * Vaper);
+		SetM("cheekSquintLeft", (0.52f * Vsorri + 0.22f * Vaper) * 0.28f); SetM("cheekSquintRight", (0.45f * Vsorri + 0.22f * Vaper) * 0.28f);
 		SetM("mouthFunnel", 0.62f * Vbico); SetM("mouthPucker", 0.40f * Vbico);
 		SetM("mouthUpperUpLeft", 0.48f * Vdentes + 0.22f * Vabre); SetM("mouthUpperUpRight", 0.48f * Vdentes + 0.22f * Vabre);
 		SetM("mouthLowerDownLeft", 0.44f * Vdentes + 0.32f * Vabre); SetM("mouthLowerDownRight", 0.44f * Vdentes + 0.32f * Vabre);
@@ -1480,7 +1484,18 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 			const float Corre = Mov.Andando(); const bool bCintura = L->cfg.heroi || Impoe(); // o herói descansa de punhos na cintura, e o Raff de punhos cerrados
 			Duas(Mistura(TEXT("pronta"), bCintura ? TEXT("punho") : TEXT("relaxa"), Descansa), 9.f, bCintura ? 0.3f * Descansa : 0.f); Respira((1.f - 0.5f * Corre) * (bCintura ? 1.f - 0.8f * Descansa : 1.f), 1.7f);
 			if (Mov.CruzaBracos()) Q[1].Forma.Rumo(M(TEXT("punho")), Descansa); // de braços cruzados, a esquerda se fecha embaixo do braço
-			if (Corre > 0.02f) for (auto& X : Q) X.Forma.Rumo(M(TEXT("punho")), Corre * 0.45f);
+			if (const float Ninja = Mov.CorridaNinja(); Ninja > 0.02f)
+			{
+				const FDKMao MaoNinja = Mistura(TEXT("pronta"), TEXT("punho"), 0.58f); // mão firme e natural (sem dedos abertos/borrados ou pulso torto!)
+				for (int32 l = 0; l < 2; l++)
+				{
+					Q[l].Forma.Rumo(MaoNinja, Ninja);
+					Q[l].Pressa = FMath::Lerp(Q[l].Pressa, 24.f, Ninja);
+					Q[l].Dobra = 0.f;
+					Q[l].Torce = 0.f;
+				}
+			}
+			else if (Corre > 0.02f) for (auto& X : Q) X.Forma.Rumo(M(TEXT("punho")), Corre * 0.45f);
 			NaBainha(1.f - Corre);
 			if (TPouso < 0.35f) Uma(0, Mistura(TEXT("punho"), TEXT("aberta"), bPousoForte ? 0.f : 0.7f), 24.f);
 		}

@@ -14,6 +14,7 @@ struct FDKAjustes
 	bool bClassico = false; // esquema do controle
 	int32 TreinoRival = 0, TreinoVel = 0, TreinoForca = 2; // Treino, só enquanto o jogo está aberto: o que o rival faz, a velocidade e a força dele na disputa de raios
 	bool bCamLivre = false, bVooAuto = true; // a câmera segue o rival ou é de quem joga; no ar, ele flutua ou cai quando solta o botão de subir
+	bool bFps = false; // os quadros por segundo no canto da tela (também no F3)
 	bool bKiInfinito = false; // no Treino, a barra de ki ou de concentração enche sozinha
 	FString Torre; // a subida em andamento, em uma linha
 
