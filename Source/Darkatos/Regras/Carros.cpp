@@ -59,7 +59,7 @@ void Partida::explodirCarro(Carro& c)
 {
 	c.queimado = 1; c.dano = 9; c.vidro = 1; c.falta |= Carro::CAPO | Carro::TAMPA | Carro::FRENTE | (Carro::PORTA << static_cast<int>(ale() * 3.99)) | (Carro::RODA << static_cast<int>(ale() * 3.99)); if (c.tipo == 3) c.falta &= ~(Carro::CAPO | Carro::TAMPA | Carro::PORTA * 15u); if (c.tipo == 5) c.falta &= ~(Carro::CAPO | Carro::TAMPA); amassar(c, c.pos + V(0, c.meia().y, 0), 0.4); c.vel.y += 8 * Carro::TIPOS[c.tipo].leve; c.gira += V(ale() - 0.5, 0, ale() - 0.5) * 5; c.dorme = false; c.tFumo = c.tChama = c.tSolto = 0;
 	const V p = c.pos; saida.efeito(Fx::ExplodeCarro, p, {}, "#ff7a1a", c.tipo == 3 ? 1.6 : 1, 0); saida.efeito(Fx::Marca, V(p.x, 0, p.z), {}, "#1a1410", 3, 0); saida.tocar("explosao"); saida.tocar("fogao"); tremor = std::fmax(tremor, 0.75);
-	if (const double d = D.muro.em(p.x, p.z); d < 5) { const V n = D.muro.sai(p.x, p.z); const V m = V(p.x, 1.6, p.z) - n * d; saida.efeito(Fx::Fachada, m, m + n, {}, 2.4 - d * 0.3, 1); } // o prédio ao lado sente
+	if (const double d = praca ? muro.em(p.x, p.z) : 99; d < 5) { const V n = muro.sai(p.x, p.z); const V m = V(p.x, 1.6, p.z) - n * d; baterPredio(m, n, 2.4 - d * 0.3, 1); } // o prédio ao lado sente
 	for (Carro& o : carros) if (&o != &c && o.queimado <= 0) // e os carros vizinhos são empurrados e podem pegar fogo também: um depois do outro
 	{
 		V d = o.pos - p; const double l = d.tam(), longe = 7.5 + c.meia().x * 0.5; if (l > longe) continue; d.y = 0; d.normaliza(); const double k = 1 - 0.7 * l / longe; jogarCarro(o, d * (15 * k) + V(0, 8 * k, 0), o.pos - d * o.meia().z, c.de, 0.5 + 0.9 * k);
@@ -97,9 +97,9 @@ void Partida::cairCarro(Carro& c, double dt)
 		c.dano += batida * 0.035; amassar(c, onde, batida * 0.045); saida.efeito(Fx::Faiscas, onde, {}, "#ffb45a", 1, 6 + batida); if (t - c.tSom > 0.12) { c.tSom = t; saida.tocar(batida > 9 ? "explosao" : "pouso_forte"); } saida.efeito(Fx::Po, V(onde.x, 0, onde.z), {}, "#8f8c86", 1.2, 0); tremor = std::fmax(tremor, std::fmin(0.5, batida * 0.03));
 	}
 	else if (toques && t - c.tSom > 0.09 && hipo(c.vel.x, c.vel.z) > 5) { c.tSom = t; saida.efeito(Fx::Faiscas, onde, {}, "#ffb45a", 0.7, 7); } // a lataria raspa no asfalto
-	if (const double d = D.muro.em(c.pos.x, c.pos.z); d < m.z + 0.3) // bateu num prédio
+	if (const double d = muro.em(c.pos.x, c.pos.z); d < m.z + 0.3) // bateu num prédio
 	{
-		const V n = D.muro.sai(c.pos.x, c.pos.z); c.pos.soma(n, std::fmin(0.4, m.z + 0.3 - d)); if (const double contra = -c.vel.ponto(n); contra > 0) { c.vel.soma(n, contra * 1.25); c.gira *= 0.7; if (contra > 6 && t - c.tPedra > 0.3) { c.tPedra = t; const V p = c.pos - n * m.z; c.dano += contra * 0.04; amassar(c, p, contra * 0.045); saida.tocar("explosao"); saida.efeito(Fx::Faiscas, p, {}, "#ffb45a", 1, 14); saida.efeito(Fx::Fachada, p, p + n, {}, std::fmin(2.6, 0.5 + contra * 0.09), c.queimado > 0 ? 0.6 : 0); } }
+		const V n = muro.sai(c.pos.x, c.pos.z); c.pos.soma(n, std::fmin(0.4, m.z + 0.3 - d)); if (const double contra = -c.vel.ponto(n); contra > 0) { c.vel.soma(n, contra * 1.25); c.gira *= 0.7; if (contra > 6 && t - c.tPedra > 0.3) { c.tPedra = t; const V p = c.pos - n * m.z; c.dano += contra * 0.04; amassar(c, p, contra * 0.045); saida.tocar("explosao"); saida.efeito(Fx::Faiscas, p, {}, "#ffb45a", 1, 14); baterPredio(p, n, std::fmin(2.6, 0.5 + contra * 0.09), c.queimado > 0 ? 0.6 : 0); } }
 	}
 	if (const double vel = c.vel.tam(); vel > 6) for (Carro& o : carros) if (&o != &c && o.descanso <= 0 && (o.pos - c.pos).tam2() < 60 && daCaixa(o, c.pos) < m.z + 0.2) // um carro leva o outro
 	{

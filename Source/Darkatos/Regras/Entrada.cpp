@@ -22,7 +22,7 @@ void Entrada::usarMapa(Mapa qual)
 	}
 	teclas = { { "KeyW", "frente" }, { "KeyS", "tras" }, { "KeyA", "esq" }, { "KeyD", "dir" }, { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" },
 		{ "Space", "subir" }, { "KeyC", "descer" }, { "ShiftLeft", "dash" }, { "ShiftRight", "dash" }, { "KeyJ", "soco" }, { "KeyN", "chute" }, { "KeyK", "ki" }, { "KeyL", "defesa" }, { "KeyU", "carregar" },
-		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" } };
+		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" } };
 	if (qual == Mapa::j1) { for (const char* s : { "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" }) teclas.erase(s); teclas["KeyV"] = "dash"; }
 }
 void Entrada::tecla(const std::string& qual, bool desce)
@@ -55,7 +55,7 @@ Comandos Entrada::ler()
 {
 	std::map<std::string, bool> s; for (const auto& p : k) s[p.second] = true;
 	Comandos it; it.x = (s["dir"] ? 1 : 0) - (s["esq"] ? 1 : 0); it.z = (s["frente"] ? 1 : 0) - (s["tras"] ? 1 : 0);
-	camX = camY = 0;
+	camX = (s["olhaD"] ? 1 : 0) - (s["olhaE"] ? 1 : 0); camY = 0;
 	if (pad.ligado)
 	{
 		const char* const* B = classico ? CLASSICO : PADRAO;

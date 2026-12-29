@@ -58,7 +58,7 @@ void ADKMedir::Tick(float Dt)
 	if (bEstrago && P.praca && !P.carros.empty() && FMath::Fmod(T, 1.f) < Dt)
 	{
 		const int32 N = FMath::FloorToInt32(T); dk::Carro& C = P.carros[N % P.carros.size()]; const double An = N * 2.4; P.porCarro(C, C.s); C.tipo = N % 6; C.pos = dk::V(P.a.pos.x + 9 * std::cos(An), C.meia().y, P.a.pos.z + 9 * std::sin(An)); P.jogarCarro(C, dk::V(3, 7, 2), C.pos + dk::V(1, 0, 0), nullptr, 1.6); P.explodirCarro(C);
-		for (int32 i = 0; i < 2; i++) { const dk::V De = P.a.pos + dk::V(0, 3 + 4 * i, 0), Vai(std::cos(An + i * 1.7), 0, std::sin(An + i * 1.7)); if (const double L = P.D.muro.ate(De, Vai, 160, 0); L < 160) { const dk::V M = De + Vai * (L - 0.3); P.saida.efeito(dk::Fx::Fachada, M, M + P.D.muro.sai(M.x, M.z), {}, 2.0, 0.8); } }
+		for (int32 i = 0; i < 2; i++) { const dk::V De = P.a.pos + dk::V(0, 3 + 4 * i, 0), Vai(std::cos(An + i * 1.7), 0, std::sin(An + i * 1.7)); if (const double L = P.muro.ate(De, Vai, 160, 0); L < 160) { const dk::V M = De + Vai * (L - 0.3); P.baterPredio(M, P.muro.sai(M.x, M.z), 2.0, 0.8); } }
 	}
 	const float Ciclo = FMath::Fmod(T, 3.5f);
 	if (Ciclo < 1.8f) P.travado.socoP = FMath::Fmod(T, 0.12f) < Dt; else P.travado.raioP = Ciclo - 1.8f < Dt * 2.f;

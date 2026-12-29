@@ -17,7 +17,9 @@ export function praca() {
   semente = 7;
   let s3 = 11; const ale3 = () => { s3 = (s3 * 16807) % 2147483647; return s3 / 2147483647; }; // que janela é qual: vai junto com o tipo
   const nova = () => ({ pos: [], nor: [], cor: [], tipo: [], uv: [] }), pecas = {}; let M;
-  const peca = (n) => { M = pecas[n] ??= nova(); };
+  const peca = (n) => { M = pecas[n] ??= nova(); }, predios = [];
+  /** cada prédio ao alcance da luta é uma peça, para poder desabar sozinho; o contorno e a altura dele vão para as regras. c: o meio, no chão, de onde a peça conta os lugares */
+  const predio = (P, alto) => { const c = [0, 1].map((e) => (Math.min(...P.map((p) => p[e])) + Math.max(...P.map((p) => p[e]))) / 2), n = 'SM_Predio_' + String(predios.length).padStart(2, '0'); predios.push({ nome: n, c, alto, p: P.map((p) => [...p]) }); peca(n); M.c = c; };
   const tri = (a, b, c, n, cor, t, w) => { // w: o lugar de cada ponto na peça
     const u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]), g = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...g); if (l < 1e-7) return;
     if (n && g[0] * n[0] + g[1] * n[1] + g[2] * n[2] < 0) { [b, c] = [c, b]; if (w) w = [w[0], w[2], w[1]]; g.forEach((x, i) => { g[i] = -x; }); }
@@ -82,10 +84,9 @@ export function praca() {
     if (marquise) prisma(cresce(P, 2.2), alto + 0.02, alto + 0.42, marquise, 4); };
   const teto = (P, y, cor) => { prisma(cresce(P, -4), y, y + 3.2, cor, 4); const c = meio(P); for (let i = 0; i < 4; i++) prisma(caixa(c[0] + entre(-9, 9), c[1] + entre(-9, 9), entre(2, 6), entre(2, 6), ale() * 3), y + 3, y + entre(4.5, 7.5), varia(cor, 0.3), 4); for (let i = 0; i < 3; i++) { const x = c[0] + entre(-6, 6), z = c[1] + entre(-6, 6); viga([x, y + 3, z], [x, y + entre(9, 14), z], 0.18, rgb('#a33b30')); } };
 
-  peca('SM_Praca_Predios');
   const antena = (x, y, z, h) => { for (let i = 0; i < h / 1.5; i++) { const w = 0.5 * (1 - i * 1.5 / h) + 0.08, c = rgb(i % 2 ? '#d8d5cb' : '#a32a20'); for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) viga([x + p * w, y + i * 1.5, z + q * w], [x + p * w * 0.9, y + i * 1.5 + 1.5, z + q * w * 0.9], 0.09, c, 10); viga([x - w, y + i * 1.5, z - w], [x + w, y + i * 1.5 + 1.5, z - w], 0.06, c, 10); viga([x + w, y + i * 1.5, z + w], [x - w, y + i * 1.5 + 1.5, z + w], 0.06, c, 10); } bola(x, y + h + 0.3, z, 0.25, rgb('#ff2a18'), 2, 8); };
   { // 0: Cine Theatro Brasil: a quina curva de pó de pedra, as janelas altas de vitral em arco e o letreiro sobre a marquise
-    const P = terreno('cine', 20, 46), alto = 34, pedra = rgb('#a19a8a'), claro = rgb('#b8b1a0'); loja(P, 5.4, claro); const lado = (i) => i >= 20 && !P.cega.has(i);
+    const P = terreno('cine', 20, 46), alto = 34; predio(P, 34); const pedra = rgb('#a19a8a'), claro = rgb('#b8b1a0'); loja(P, 5.4, claro); const lado = (i) => i >= 20 && !P.cega.has(i);
     for (let i = 0; i < 8; i++) parede(P, 5.4 + i * 3.4, 8.8 + i * 3.4, { vao: 3.1, pilar: 0.46, peit: 0.9, verga: 0.7, fundo: 0.3, tipo: 6, cor: pedra, vidro: rgb('#46545a') }, lado); tampa(P, 32.6, true, rgb('#55524c'), 4);
     for (const [y, h, d] of [[5.8, 0.5, 0.5], [28.6, 0.35, 0.3], [32.2, 1.8, 0.55], [34, 0.5, 0.9]]) prisma(cresce(P, d), y, y + h, claro, 6);
     const C = P, no = (t) => { const i = Math.min(19, Math.floor(t)), f = t - i; return [C[i][0] + (C[i + 1][0] - C[i][0]) * f, C[i][1] + (C[i + 1][1] - C[i][1]) * f]; }, c = meio(P);
@@ -102,7 +103,7 @@ export function praca() {
 
   /** torre de lajes que avançam: peitoril de concreto, faixa de vidro recuada e, na sede do banco, os brises */
   const torre = (j, o) => {
-    const P = terreno(j, o.lados || 16, o.larg), c = rgb(o.cor), v = rgb(o.vidro), A = 3.3, B = 7.2; loja(P, 6, c); prisma(cresce(P, 0.5), 6.4, B, varia(c, 0.1), 4);
+    const P = terreno(j, o.lados || 16, o.larg), c = rgb(o.cor), v = rgb(o.vidro), A = 3.3, B = 7.2; predio(P, B + o.n * A + 4); loja(P, 6, c); prisma(cresce(P, 0.5), 6.4, B, varia(c, 0.1), 4);
     for (let i = 0; i < o.n; i++) { const y = B + i * A, Q = cresce(P, -o.recuo); vidros(Q, y + o.peitoril - 0.05, y + A - 0.12, o.vao, v); prisma(cresce(P, o.beiral), y - 0.14, y + o.peitoril, varia(c, 0.09), o.tipo || 4);
       if (o.brises) for (let b = 1; b <= o.brises; b++) { const h = y + o.peitoril + b * (A - o.peitoril) / (o.brises + 1); prisma(cresce(P, o.beiral), h - 0.05, h + 0.07, rgb(o.brise), 4); }
       lados(Q, (a, b, n, l, q) => { if (P.cega?.has(q) || l < 5) return; const N = Math.round(l / 5.5); for (let k = 1; k < N; k++) { const p = noLado(a, b, n, k / N, 0.12); prisma(caixa(p[0], p[1], 0.34, 0.34, Math.atan2(b[1] - a[1], b[0] - a[0])), y + o.peitoril, y + A - 0.1, c, 4); } if (o.ar) for (let k = 0; k < l / 4; k++) if (ale() < o.ar) { const p = noLado(a, b, n, ale() * 0.96 + 0.02, 0.35); prisma(caixa(p[0], p[1], 0.8, 0.5, Math.atan2(b[1] - a[1], b[0] - a[0])), y + o.peitoril, y + o.peitoril + 0.55, rgb('#b0afa8'), 10); } }); }
@@ -111,7 +112,7 @@ export function praca() {
     if (o.coroa) { const [x, z] = na(6); for (let i = 0; i < 12; i++) { const g = i / 12 * 6.283; prisma(roda(x + Math.cos(g) * 5, z + Math.sin(g) * 5, 0.35, 8), alto + 1, alto + 6, c, 4); } prisma(roda(x, z, 3.6, 24), alto + 1, alto + 6, varia(c, 0.1), 4); prisma(roda(x, z, 6, 28), alto + 6, alto + 6.9, c, 4); prisma(roda(x, z, 3, 20), alto + 6.9, alto + 9, c, 4); }
   };
   /** prédio de janelas: parede cheia, com friso a cada andar; frenteCega: sem janela virada para a praça, como o Clemente de Faria */
-  const janelas = (j, o) => { const n = 14, P = terreno(j, n, o.larg), c = rgb(o.cor), A = 3.25, B = 6.2; loja(P, 5.8, c); if (o.frenteCega) for (let i = 0; i < n; i++) P.cega.add(i); for (let i = 0; i < o.n; i++) { const y = B + i * A; parede(P, y, y + A, { vao: o.vao, pilar: o.pilar, peit: 0.95, verga: 0.45, fundo: 0.35, tipo: o.tipo, cor: varia(c, 0.05), vidro: rgb(o.vidro), ar: o.ar }, (q) => !P.cega.has(q)); if (o.friso && i % o.friso === 0) prisma(cresce(P, 0.28), y - 0.12, y + 0.18, rgb(o.cal || o.cor), 4, false);
+  const janelas = (j, o) => { const n = 14, P = terreno(j, n, o.larg), c = rgb(o.cor), A = 3.25, B = 6.2; predio(P, B + o.n * A + 4); loja(P, 5.8, c); if (o.frenteCega) for (let i = 0; i < n; i++) P.cega.add(i); for (let i = 0; i < o.n; i++) { const y = B + i * A; parede(P, y, y + A, { vao: o.vao, pilar: o.pilar, peit: 0.95, verga: 0.45, fundo: 0.35, tipo: o.tipo, cor: varia(c, 0.05), vidro: rgb(o.vidro), ar: o.ar }, (q) => !P.cega.has(q)); if (o.friso && i % o.friso === 0) prisma(cresce(P, 0.28), y - 0.12, y + 0.18, rgb(o.cal || o.cor), 4, false);
       if (o.varanda) { const V = [...cresce(P, 1.25).slice(3, 12), ...cresce(P, -0.3).slice(3, 12).reverse()]; prisma(V, y - 0.14, y + 0.95, varia(c, 0.05), 6); } }
     const alto = B + o.n * A; prisma(cresce(P, 0.7), alto - 0.05, alto + 1.2, rgb(o.cal || o.cor), 4); teto(P, alto + 1.1, varia(c, 0.2)); };
   torre('cunha', { n: 24, larg: 15, lados: 12, cor: '#a58d72', topo: '#d0ab70', vidro: '#4c565a', vao: 1.9, recuo: 0.9, beiral: 0.55, peitoril: 1.0, ar: 0.12, antena: true });     // a torre em cunha, de lajes que avançam, em frente ao Pirulito
@@ -121,7 +122,7 @@ export function praca() {
   janelas('clemente', { n: 22, larg: 10, frenteCega: true, cor: '#b8a585', cal: '#d3c6aa', vidro: '#46504f', vao: 2.9, pilar: 0.42, tipo: 6, ar: 0.16, friso: 1 });
   janelas('hotel', { n: 11, larg: 20, cor: '#cfc9ba', cal: '#dcd7ca', vidro: '#4a565b', vao: 3, pilar: 0.5, tipo: 6, ar: 0.06, friso: 4, varanda: true });
   { // 4: o casarão do antigo banco: três andares de pedra rosada, pilastras, cornijas, o telhado de barro e a claraboia
-    const P = terreno('casarao', 8, 34), rosa = rgb('#b08d7c'), cal = rgb('#cdb7a6');
+    const P = terreno('casarao', 8, 34); predio(P, 22); const rosa = rgb('#b08d7c'), cal = rgb('#cdb7a6');
     for (const [y, h] of [[1.2, 4.8], [6, 5.2], [11.2, 5]]) parede(P, y, y + h, { vao: 3.4, pilar: 0.58, peit: 0.9, verga: 1.1, fundo: 0.45, tipo: 6, cor: varia(rosa, 0.05), vidro: rgb('#3c4648'), acesa: 0.4 }, (i) => !P.cega.has(i)); tampa(P, 16.2, true, cal, 4);
     for (const [y, h, d] of [[0, 1.2, 0.35], [5.7, 0.35, 0.5], [6.05, 0.25, 0.3], [11, 0.35, 0.4], [16.1, 0.4, 0.5], [16.5, 0.5, 1.05], [17, 0.9, 0.4]]) prisma(cresce(P, d), y, y + h, cal, 6);
     lados(P, (a, b, n, l, i) => { if (P.cega.has(i) || l < 1.2) return; const N = Math.max(1, Math.round(l / 3.4)), g = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let k = 0; k <= N; k++) { const q = noLado(a, b, n, k / N, 0.1); prisma(caixa(q[0], q[1], 0.62, 0.5, g), 6.3, 16.1, cal, 6); prisma(caixa(q[0], q[1], 0.85, 0.75, g), 15.4, 16.1, cal, 6); prisma(caixa(q[0], q[1], 0.8, 0.7, g), 1.2, 5.7, varia(cal, 0.1), 7); } for (let k = 0; k < N; k++) { const q = noLado(a, b, n, (k + 0.5) / N, 0.22); prisma(caixa(q[0], q[1], 2, 0.5, g), 10.1, 10.4, cal, 6); prisma(caixa(q[0], q[1], 1.9, 0.9, g), 6.5, 6.7, cal, 6); for (let z = -3; z <= 3; z++) { const r = noLado(a, b, n, (k + 0.5 + z * 0.075) / N, 0.55); prisma(roda(r[0], r[1], 0.06, 5), 6.7, 7.4, cal, 6); } const r = noLado(a, b, n, (k + 0.5) / N, 0.55); prisma(caixa(r[0], r[1], 1.9, 0.16, g), 7.4, 7.52, cal, 6); } });
@@ -135,8 +136,8 @@ export function praca() {
     const vao = entre(2.4, 3.6), pil = entre(0.25, 0.55), fita = ale() < 0.3; for (let y = 5; y < alto - 3; y += 3.3) { if (perto) { parede(P, y, y + 3.3, { vao, pilar: fita ? 0.08 : pil, peit: 1, verga: 0.4, fundo: 0.3, tipo: tp, cor: c, vidro: v, ar: 0.06, acesa: 0.2 }); } else lados(P, (a, b, n, l, i) => { if (P.cega?.has(i) || l < 2) return; const N = Math.max(1, Math.round(l / (vao * (longe > 230 ? 2.2 : 1.3)))); for (let i = 0; i < N; i++) chapa(a, b, n, (i + pil / 2) / N, (i + 1 - pil / 2) / N, y + 0.9, y + 2.8, 0.06, varia(v, 0.6), luz(0.2)); }, longe > 210); }
     const topo = perto ? 5 + Math.ceil((alto - 8) / 3.3) * 3.3 : alto; prisma(cresce(P, 0.3), topo, topo + 1.1, varia(c, 0.1), 4); prisma(cresce(P, -4), topo + 1, topo + entre(3, 5), varia(c, 0.2), 4); const m = meio(P); if (ale() < 0.35) antena(m[0], topo + 3, m[1], entre(6, 12)); };
   const chapaBaixo = (P, c) => { lados(P, (a, b, n, l, i) => { if (P.cega?.has(i)) { chapa(a, b, n, 0, 1, 0, 5, 0, c, 6); return; } const N = Math.max(1, Math.round(l / 4.5)); for (let q = 0; q < N; q++) { const ab = ale() < 0.3; chapa(a, b, n, q / N, (q + 0.94) / N, 0, 3.6, 0, ab ? rgb('#4a4640') : varia(rgb('#6f7274'), 0.5), ab ? 3 : 9); chapa(a, b, n, (q + 0.94) / N, (q + 1) / N, 0, 3.6, 0, c, 6); } chapa(a, b, n, 0, 1, 3.6, 5, 0, varia(rgb(FUNDOS[Math.floor(ale() * 8)]), 0.4), ale() < 0.25 ? 2 : 0); }); };
-  for (const q of PLANTA.predios) { if (q.nome) continue; const P = cegar(q.p.map((p) => [...p])), d = Math.min(...P.map((p) => Math.hypot(...p))); if (P.cega.size === P.length) { prisma(P, 0, q.alto, rgb('#8a857b'), 4, false); continue; } simples(P, Math.max(7, q.alto), tons[Math.floor(ale() * tons.length)], d < 120, d); }
-  for (let i = 0; i < 90; i++) { const a = ale() * 6.28319, d = entre(330, 430), q = ((a * 180 / Math.PI) % 45 + 45) % 45; if (Math.min(q, 45 - q) * d / 57 < 48) continue; simples(caixa(Math.cos(a) * d, -Math.sin(a) * d, entre(18, 30), entre(18, 30), a), entre(30, 98), tons[Math.floor(ale() * tons.length)], false, 400); }
+  for (const q of PLANTA.predios) { if (q.nome) continue; const P = cegar(q.p.map((p) => [...p])), d = Math.min(...P.map((p) => Math.hypot(...p))); if (d < 165 && P.cega.size < P.length) predio(P, Math.max(7, q.alto)); else peca('SM_Praca_Cidade'); if (P.cega.size === P.length) { prisma(P, 0, q.alto, rgb('#8a857b'), 4, false); continue; } simples(P, Math.max(7, q.alto), tons[Math.floor(ale() * tons.length)], d < 120, d); }
+  peca('SM_Praca_Cidade'); for (let i = 0; i < 90; i++) { const a = ale() * 6.28319, d = entre(330, 430), q = ((a * 180 / Math.PI) % 45 + 45) % 45; if (Math.min(q, 45 - q) * d / 57 < 48) continue; simples(caixa(Math.cos(a) * d, -Math.sin(a) * d, entre(18, 30), entre(18, 30), a), entre(30, 98), tons[Math.floor(ale() * tons.length)], false, 400); }
 
   // ---------- o chão ----------
   // tudo o que se pisa é uma peça só, com o material que abre em cratera (chao_praca.hlsl). Ele sabe o que é cada parte pela altura: 0 asfalto, 4 cm guia, 5 cm calçada, 6 cm ilha
@@ -172,7 +173,7 @@ export function praca() {
   for (let q = 0; q < 4; q++) for (let x = 46; x < 165; x += entre(9, 12)) for (const s of [-1, 1]) { const p = gira([x + entre(-1.5, 1.5), s * entre(4.5, 6.5)], q * Math.PI / 2); if (cabe(p, 2.5)) arvore(...p, entre(9, 13)); } // os quarteirões fechados são cobertos de copa
   for (const a of AV) for (let u = 60; u < 225; u += entre(11, 15)) for (const s of [-1, 1]) { const p = naAv(a, u, s * (guia(a, u, s) + 1.4)); if (ale() < 0.85 && cabe(p, 2.2)) arvore(...p, entre(8, 11)); }
   const lado = (y) => { for (const [a, l0, b, l1] of cortes) if (y <= b) return l0 + (l1 - l0) * Math.max(0, y - a) / (b - a); return 0.02; };
-  return { pecas, lado, alto: 13.57 * K };
+  return { pecas, predios, lado, alto: 13.57 * K };
 }
 
 /** a distância de cada ponto do chão até a fachada mais perto que dá para a rua, para as regras (Dados::Muro) */
@@ -184,8 +185,8 @@ function muro() {
 
 if (process.argv[1]?.endsWith('praca.mjs')) {
   const fs = await import('node:fs'), RAIZ = process.argv[2], SAI = RAIZ + '/Fonte/Praca'; fs.mkdirSync(SAI, { recursive: true });
-  const { pecas, lado, alto } = praca(); let soma = 0;
-  for (const [nome, m] of Object.entries(pecas)) { // pontos iguais viram um só; cor e tipo vão nas duas coordenadas de textura
+  const { pecas, predios, lado, alto } = praca(); let soma = 0;
+  for (const [nome, m] of Object.entries(pecas)) { if (m.c) for (let i = 0; i < m.pos.length; i += 3) { m.pos[i] -= m.c[0]; m.pos[i + 2] -= m.c[1]; } // pontos iguais viram um só; cor e tipo vão nas duas coordenadas de textura
     const mapa = new Map(), v = [], idx = new Uint32Array(m.tipo.length);
     for (let i = 0; i < m.tipo.length; i++) { const p = [0, 1, 2].map((e) => Math.fround(m.pos[i * 3 + e])), k = p.map((x) => x.toFixed(3)).join() + '|' + [0, 1, 2].map((e) => m.nor[i * 3 + e].toFixed(2) + ',' + m.cor[i * 3 + e].toFixed(4)).join() + '|' + m.tipo[i].toFixed(3) + '|' + m.uv[i * 2].toFixed(3) + ',' + m.uv[i * 2 + 1].toFixed(3); let q = mapa.get(k); if (q === undefined) { q = v.length; mapa.set(k, q); v.push(i); } idx[i] = q; }
     const n = v.length, arr = (t, f) => { const o = new Float32Array(n * t); v.forEach((i, k) => f(i).forEach((x, e) => { o[k * t + e] = x; })); return o; }, em = (a) => (i) => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]];
@@ -197,5 +198,5 @@ if (process.argv[1]?.endsWith('praca.mjs')) {
   // o que as regras precisam: o tamanho da luta, onde fica o Pirulito e a forma do que quebra
   const LADOS = 64, NIVEIS = 150, forma = (y1, raio) => { const r = []; for (let i = 0; i < LADOS; i++) for (let n = 0; n < NIVEIS; n++) r.push(+raio(i / LADOS * 2 * Math.PI, y1 * n / (NIVEIS - 1)).toFixed(3)); return { lados: LADOS, niveis: NIVEIS, y0: 0, y1: +y1.toFixed(3), centro: +y1.toFixed(3), borda: Array(LADOS).fill(+y1.toFixed(3)), raio: r }; }, reto = (a, x, z) => Math.min(x / Math.max(1e-6, Math.abs(Math.cos(a))), z / Math.max(1e-6, Math.abs(Math.sin(a))));
   const formas = [forma(alto - 0.05, (a, y) => reto(a, lado(y), lado(y)))], pedras = [{ x: C[0], z: C[1], r: 4.2, h: +alto.toFixed(2), forma: 0 }];
-  fs.writeFileSync(RAIZ + '/Content/Dados/praca.json', JSON.stringify({ _leia: 'A Praça Sete: tamanho da luta, lugar e forma do Pirulito, a única pedra; muro: distância de cada ponto do chão até o prédio mais perto, em decímetros, negativa dentro dele; cel: o passo da grade em que ele quebra. Feito por Ferramentas/arena/praca.mjs; não mexa à mão.', raioArena: ARENA, cel: 0.22, centro: C, pedras, formas, muro: muro() })); console.log(soma, 'triângulos ao todo');
+  fs.writeFileSync(RAIZ + '/Content/Dados/praca.json', JSON.stringify({ _leia: 'A Praça Sete: tamanho da luta, lugar e forma do Pirulito, a única pedra; muro: distância de cada ponto do chão até o prédio mais perto, em decímetros, negativa dentro dele; predios: os que podem desabar, cada um com o meio, a altura e o contorno; cel: o passo da grade em que ele quebra. Feito por Ferramentas/arena/praca.mjs; não mexa à mão.', raioArena: ARENA, cel: 0.22, centro: C, pedras, formas, predios: predios.map((q) => ({ x: +(q.c[0] + C[0]).toFixed(2), z: +(q.c[1] + C[1]).toFixed(2), alto: +q.alto.toFixed(1), p: q.p.flatMap((v) => [+(v[0] + C[0]).toFixed(2), +(v[1] + C[1]).toFixed(2)]) })), muro: muro() })); console.log(predios.length, 'prédios soltos'); console.log(soma, 'triângulos ao todo');
 }

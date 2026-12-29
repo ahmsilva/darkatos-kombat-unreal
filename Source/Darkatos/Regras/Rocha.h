@@ -8,7 +8,7 @@ namespace dk
 /** a forma de fábrica de uma pedra: raio por ângulo e altura (Content/Dados/formas_pedras.json). Lugares contados do pé da pedra, no meio dela */
 struct FormaPedra
 {
-	int lados = 0, niveis = 0; double y0 = 0, y1 = 0, centro = 0, rmax = 0, cel = 0.3; std::vector<float> raio, borda; // borda: altura da beira do topo; centro: a do meio; cel: o passo da grade em que ela quebra
+	int lados = 0, niveis = 0; double y0 = 0, y1 = 0, centro = 0, rmax = 0, cel = 0.3; bool inteira = false; std::vector<float> raio, borda; // inteira: o que se solta tomba numa peça só, como torre; borda: altura da beira do topo; centro: a do meio; cel: o passo da grade em que ela quebra
 	/** metros para dentro da rocha; negativo: fora */
 	double campo(const V& p) const;
 };
@@ -29,7 +29,7 @@ struct CacoPedra { GradePedra g; V meio; double volume = 0; };
 class Rocha
 {
 public:
-	explicit Rocha(const FormaPedra& f);
+	explicit Rocha(const FormaPedra& f); explicit Rocha(const GradePedra& caco); // o segundo: um pedaço que vai se partir de novo
 	double campo(const V& p) const { return g.campo(p); }
 	/** para que lado sai da rocha, na horizontal */
 	V saida(const V& p) const;
@@ -44,7 +44,7 @@ public:
 
 	GradePedra g; int versao = 1; double quente = 1; std::string cor = "#ffffff"; // quente: quanto da brasa do último golpe ainda resta
 private:
-	std::vector<int> area0; double vol = 0;
+	std::vector<int> area0; double vol = 0; bool inteira = false;
 	void contar(std::vector<int>& area);
 	void partir(std::vector<float>& solto, std::vector<CacoPedra>& sai, int n);
 	bool cortarEm(double y, double torto, std::vector<CacoPedra>& sai, int n);

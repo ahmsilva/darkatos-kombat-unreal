@@ -68,6 +68,7 @@ public:
 	/** com o cursor no volume da música, ela toca de amostra; na linha da música de fundo, só a de fundo */
 	bool ProvandoMusica() const { return bOpcoes && Focos[int32(EDKJanela::Opcoes)] == 43; }
 	bool ProvandoFundo() const { return Etapa == 2 && Focos[int32(EDKJanela::Menu)] == 203; }
+	int32 DonoDoTeclado() const; // qual jogador usa o teclado e o mouse
 private:
 	/** quem aparece no lado i da tela de escolha; Elenco() é o sorteio */
 	int32 MostraNoLado(int32 i) const { return i == 0 ? (Etapa == 0 ? Cur : P[0]) : Etapa == 1 ? Cur : P[1]; }
@@ -85,6 +86,10 @@ private:
 	void AbrirPainel(const FString& Titulo, bool bCombos);
 	void Provar(dk::Prova Qual);
 	void UsarTreino(dk::Opcoes& Op) const;
+	/** valem na hora e ficam guardados; bAvisa: diz na tela, para quem trocou no meio da luta */
+	void MudarCamera(bool bLivre, bool bAvisa); void MudarVoo(bool bAuto, bool bAvisa);
+	/** no Treino, os dois voltam para onde a luta começa */
+	void Reposicionar();
 	void FecharPainel();
 	void Continuar();
 	void SairDaLuta();
@@ -113,7 +118,7 @@ private:
 	float Rolo = 0.f, RoloQuer = 0.f, RoloMax = 0.f, Segura = 0.f; // quanto a lista já rolou, até onde vai, o fim dela, e há quanto tempo a direção está presa
 	void Rolar(float Dt); void VoltarAoAlto() { Rolo = RoloQuer = 0.f; }
 	/** o jogador mostrado joga no teclado numérico */
-	bool VendoNumerico() const; bool VendoPad() const; int32 DonoDoTeclado() const;
+	bool VendoNumerico() const; bool VendoPad() const;
 	struct FMedida { float X, W, Topo, H, K; }; FMedida Medida(EDKJanela J);
 
 	ADKModo* Modo; TSharedPtr<FDKEntrada> E; bool bPeloMouse = false, bPorPad = false;

@@ -1,4 +1,5 @@
 #include "DKTelas.h"
+#include "DKCamera.h"
 #include "Framework/Application/SlateApplication.h"
 #include "DKEfeitos.h"
 #include "DKModo.h"
@@ -75,7 +76,7 @@ void FDKTelas::MudarNivel(int32 D)
 
 dk::Opcoes FDKTelas::Pedido() const
 {
-	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
+	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.camLivre = Aj.bCamLivre; Op.semVoo = !Aj.bVooAuto; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
 	if (bLutaDaTorre) Subida.prepara(Op);
 	return Op;
 }
@@ -83,6 +84,15 @@ void FDKTelas::UsarTreino(dk::Opcoes& Op) const
 {
 	static const double Forca[] = { 0, 2, 6.3, 8.5 }, Vel[] = { 1, 0.5, 0.25 }; Op.rival = static_cast<dk::RivalTreino>(Aj.TreinoRival); Op.forcaChoque = Forca[Aj.TreinoForca]; Op.vel = Vel[Aj.TreinoVel];
 }
+void FDKTelas::MudarCamera(bool bLivre, bool bAvisa)
+{
+	Aj.bCamLivre = Modo->Luta->op.camLivre = bLivre; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bLivre ? TEXT("Câmera livre") : TEXT("Câmera no rival"); E->AvisoEm = FPlatformTime::Seconds(); }
+}
+void FDKTelas::MudarVoo(bool bAuto, bool bAvisa)
+{
+	Aj.bVooAuto = bAuto; Modo->Luta->op.semVoo = !bAuto; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bAuto ? TEXT("Voo automático ligado") : TEXT("Voo automático desligado"); E->AvisoEm = FPlatformTime::Seconds(); }
+}
+void FDKTelas::Reposicionar() { if (Modo->Luta->voltarAoLugar()) { Som(TEXT("escolhe")); for (int32 i = 0; i < 2; i++) Modo->Cams[i]->Zerar(i); } }
 /** recomeça o Treino já fazendo o que foi pedido */
 void FDKTelas::Provar(dk::Prova Qual) { UltimaProva = static_cast<int32>(Qual); bPainel = bOpcoes = false; LigarEntradas(); Modo->Comecar(); Modo->Luta->provar(Qual, LadoProva); }
 void FDKTelas::MostrarVS(const dk::Opcoes& Op) { bMenu = true; TelaTorre = 0; Etapa = 3; TempoVS = 0.f; Modo->Efeitos->Clarao = FMath::Max(Modo->Efeitos->Clarao, 0.35f); Modo->Montar(Op); }
@@ -324,6 +334,12 @@ void FDKTelas::Passo(float Dt)
 	{
 		for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (bPodePausar && !Modo->bPausado && E->Pads[i].C.ligado && (E->Desceu(i, 9) || E->Desceu(i, 12))) { int32 Q = 0; if (PadDe[1] == i) Q = 1; if (Modo->Luta->op.dois && PadDe[0] != i && PadDe[1] != i) continue; Pausar(true, Q); }
 		bool bR = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) bR |= E->Desceu(i, 8);
+		if (!Modo->bPausado && bPodePausar && !Modo->Luta->op.demo) // câmera, voo e posição: T, G e B, ou a cruz para baixo, para a esquerda e para a direita
+		{
+			bool bCam = false, bVoo = false, bLugar = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (E->Pads[i].C.ligado) { bCam |= E->Desceu(i, 13); bVoo |= E->Desceu(i, 14); bLugar |= E->Desceu(i, 15); }
+			for (const FDKTecla& T : E->Teclas) if (T.bDesce && !T.bRepete && !T.bAtalho) { bCam |= T.Codigo == "KeyT"; bVoo |= T.Codigo == "KeyG"; bLugar |= T.Codigo == "KeyB"; }
+			if (bCam) MudarCamera(!Aj.bCamLivre, true); if (bVoo) MudarVoo(!Aj.bVooAuto, true); if (bLugar && Modo->Luta->treino) Reposicionar();
+		}
 		for (const FDKTecla& T : TArray<FDKTecla>(E->Teclas)) if (T.bDesce && !T.bRepete && !T.bAtalho) { if (bPodePausar && !Modo->bPausado && (T.Codigo == "Escape" || T.Codigo == "Tab")) { Pausar(true, DonoDoTeclado()); return; } if (T.Codigo == "KeyR") bR = true; }
 		if (bR && !Modo->bPausado && Modo->Luta->treino && F == dk::Fase::luta) { LigarEntradas(); Modo->Comecar(); }
 		if (E->bPerdeuFoco && !Modo->bPausado && F == dk::Fase::luta && !Modo->Luta->op.demo) Pausar(true, 0);

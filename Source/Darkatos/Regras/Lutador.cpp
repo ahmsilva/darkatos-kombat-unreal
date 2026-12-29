@@ -45,7 +45,7 @@ void Lutador::tremor(double k) { jogo.tremor = std::fmax(jogo.tremor, k); }
 void Lutador::reset(const V& p)
 {
 	const Regras& R = jogo.R;
-	pos = p; piso = 0; tVarou = tEsmagado = -9; vel = V(); vida = vidaFantasma = cfg.vida; ki = R.kiInicial; hab = R.habInicial;
+	pos = p; piso = 0; tVarou = tEsmagado = tVidro = -9; vara = {}; vel = V(); vida = vidaFantasma = cfg.vida; ki = R.kiInicial; hab = R.habInicial;
 	janelaS = cdS = passo = cdPasso = dragao = tSeg = 0; altGuarda = 0;
 	estado = Est::livre; t = 0; golpe = nullptr; n = 0; buffer = 0; no = nullptr; cmd.clear(); zPreso = 0; segura = 0;
 	cdKi = janela = cdJanela = invul = 0; perseg = 0; maoAlt = dashing = false; tRajada = 9; brilhoHit = 0;
@@ -55,11 +55,19 @@ void Lutador::reset(const V& p)
 	tSolta = 9; concentrou = 0; concentra = false; usouEsp = avisouVida = false; fuga = nBate = 0; tTrans = cdPuxa = cdNegras = fogoNegro = tFogo = 0; nCorrente = 0; portao = 0; casca = couraca(); puxando = false; castigo = cravo = 0; cravou = naPedra = oitavo = false; stats = {}; guardar();
 }
 
+bool Lutador::gente() const { return !jogo.op.demo && (lado == 0 || jogo.op.dois); }
+bool Lutador::olhoLivre() const { return jogo.op.camLivre && gente(); }
+bool Lutador::cai() const { return jogo.op.semVoo && gente(); }
+void Lutador::virar(const V& r, double k)
+{
+	const double era = std::atan2(dir.x, dir.z), falta = std::atan2(r.x, r.z) - era, g = era + std::atan2(std::sin(falta), std::cos(falta)) * k; dir.set(std::sin(g), 0, std::cos(g));
+}
 void Lutador::mirar(double dt, double rapidez)
 {
 	d3 = alvo->pos - pos; dist = d3.tam(); if (dist == 0) dist = 0.001; temDist = true;
 	a.set(d3.x, 0, d3.z); const double h = a.tam();
-	if (h > 0.7) { a *= 1 / h; dir.rumo(a, amort(rapidez, dt)); if (dir.tam2() < 0.01) dir = a; dir.normaliza(); }
+	if (h > 0.7 && olhoLivre()) virar(a * (1 / h), amort(std::fmax(rapidez, 24.0), dt)); // com a câmera livre ele pode estar de costas
+	else if (h > 0.7) { a *= 1 / h; dir.rumo(a, amort(rapidez, dt)); if (dir.tam2() < 0.01) dir = a; dir.normaliza(); }
 	d3 *= 1 / dist;
 }
 
@@ -91,13 +99,14 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	if ((cfg.furia || cfg.chamas) && !furioso && vida < cfg.vida * R.furiaVida && !derrotado() && jogo.fase == Fase::luta && e(estado, { Est::livre, Est::defesa })) enfurecer();
 	else if (furioso && vida > cfg.vida * 0.7) furioso = false; // no Treino a vida volta a encher
 	const bool solto = e(estado, { Est::livre, Est::ataque, Est::defesa, Est::ki, Est::segurando, Est::raio, Est::percepcao, Est::bola, Est::especial, Est::metralha, Est::agarrar, Est::transformando, Est::puxar, Est::negras, Est::chidori, Est::palma, Est::volta });
-	if (solto && estado != Est::raio) mirar(dt); else { d3 = o.pos - pos; dist = d3.tam(); if (dist == 0) dist = 0.001; temDist = true; d3 *= 1 / dist; }
+	if (solto && estado != Est::raio && !(olhoLivre() && estado == Est::livre)) mirar(dt); else { d3 = o.pos - pos; dist = d3.tam(); if (dist == 0) dist = 0.001; temDist = true; d3 *= 1 / dist; }
 	if (it.defesaP && cdJanela <= 0) { janela = R.desvioJanela; cdJanela = 0.55; }
 	const bool ataca = it.socoP || it.chuteP;
 
 	switch (estado)
 	{
 	case Est::livre:
+		if (olhoLivre() && (ataca || it.kiP || it.raioP || it.esp2P || it.ultP || it.sumirP)) mirar(1, 99); // a câmera é livre, mas o golpe continua indo no rival
 		if (tecnica(it)) break;
 		if (ataca)
 		{
@@ -194,7 +203,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		break;
 	case Est::cine: return;
 	case Est::percepcao: // desvia sozinho de socos e rajadas enquanto houver ki
-		aura = 0.25; vel *= 1 - amort(10, dt); ki = std::fmax(0.0, ki - R.percepKi * dt);
+		aura = 0.25; { const double vy = vel.y; vel *= 1 - amort(10, dt); despencar(dt, vy); } ki = std::fmax(0.0, ki - R.percepKi * dt);
 		if (it.defesaP) muda(Est::defesa);
 		else if (!it.percep || ki <= 0) { muda(Est::livre); if (ataca) atacar(0, nullptr, &it); }
 		else if (ataca) atacar(0, nullptr, &it);
@@ -204,7 +213,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		const V de = bocaKi(); const double c = std::fmin(1.0, t / (cfg.esfera ? 1.25 : 0.7)), rapida = cfg.esfera ? R.esferaVel : R.bolaVel; aura = cfg.esfera ? 0.5 + 0.4 * c : 0.5; if ((cfg.fogo || cfg.chamas || cfg.esfera) && c > 0.95) tremor(0.1);
 		if (cfg.esfera) // continua vindo para cima do rival, sem pressa, enquanto a esfera cresce
 		{
-			b = dir.cruz(UP); b *= it.x; b.soma(dir, it.z); if (b.tam() > 1) b.normaliza();
+			const V f = frente(); b = f.cruz(UP); b *= it.x; b.soma(f, it.z); if (b.tam() > 1) b.normaliza();
 			b *= R.esferaAndar; b.y = ((it.subir ? 1 : 0) - (it.descer ? 1 : 0)) * R.esferaAndar; vel.rumo(b, amort(8, dt)); if ((tKi -= dt) <= 0) { tKi = 0.3; jogo.saida.tocar("ki"); }
 		}
 		else vel *= 1 - amort(8, dt);
@@ -251,11 +260,11 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (t > 0.7) muda(Est::livre);
 		break;
 	case Est::defesa:
-		vel *= 1 - amort(9, dt); altGuarda = static_cast<int>(nivelZ(it.z));
+		{ const double vy = vel.y; vel *= 1 - amort(9, dt); despencar(dt, vy); } altGuarda = static_cast<int>(nivelZ(it.z));
 		if (it.raioP && soltarRaioOuChamas()) break; if (!it.defesa && t > 0.12) muda(Est::livre);
 		break;
 	case Est::ki:
-		aura = 1; vel *= 1 - amort(8, dt); ki = std::fmin(R.ki, ki + R.kiCarga * cfg.energia * dt); emanar(0.35 + ki / R.ki * 0.65);
+		aura = 1; { const double vy = vel.y; vel *= 1 - amort(8, dt); despencar(dt, vy); } ki = std::fmin(R.ki, ki + R.kiCarga * cfg.energia * dt); emanar(0.35 + ki / R.ki * 0.65);
 		if (!cfg.usaKi) concentrar(); else if (cfg.furia) explodirKi(dt);
 		if ((tKi -= dt) <= 0) { tKi = 0.26; jogo.saida.tocar(somEnergia()); if (t > 0.3) jogo.saida.fala(lado, "ki"); }
 		if (tecnica(it)) break;
@@ -368,14 +377,14 @@ void Lutador::ascender(double dt, const Comandos& it)
 	{
 		pos.set(decolou.x, ORBITA + 3, decolou.z);
 		if (passou(R.soberAbre)) jogo.saida.tocar("ar_solta");
-		if (passou(R.soberCarga)) { jogo.saida.tocar("carga"); jogo.saida.tocar("campo_mao"); }
-		if (passou(R.soberCarga + 1)) jogo.saida.tocar("ar_suga");
+		if (passou(R.soberAbre + 0.65)) jogo.saida.fala(lado, "transforma_sol"); // contemplando o sol, em voz calma e quase em silêncio; daqui até a queda ele não abre mais a boca
+		if (passou(R.soberOlhar - 0.45)) { jogo.saida.tocar("carga"); jogo.saida.tocar("campo_mao"); } // a força só se ouve depois da fala
 		if (passou(R.soberOlhar)) jogo.saida.tocar("olhos_abre");
-		if (passou(R.soberOlhar + 0.62)) { jogo.saida.tocar("olhos_maxabre"); jogo.saida.fala(lado, "transforma_sol"); } // os olhos brilham no máximo, sem disparar
+		if (passou(R.soberOlhar + 0.62)) jogo.saida.tocar("olhos_maxabre"); // os olhos brilham no máximo, sem disparar
 		if (passou(R.soberPleno)) jogo.saida.tocar("ar_suga"); // de braços abertos, cheio de sol, até o clarão
 		if (t >= R.soberTroca && !transformado()) virarSoberano();
 		if (passou(R.soberTroca + 0.5)) jogo.saida.tocar("ar_solta"); // a capa enche de vento
-		if (t < R.soberTroca) tremor(0.12 * cargaSolar()); return;
+		return; // nada treme aqui: a energia do sol entra em silêncio
 	}
 	if (t < R.soberCai) // mergulha na direção da Terra
 	{
@@ -429,8 +438,8 @@ int Lutador::couraca() const { return cfg.couraca + (soberano() ? static_cast<in
 double Lutador::mover(double dt, const Comandos& it)
 {
 	const Regras& R = jogo.R; const double v = cfg.velocidade * (transformado() ? R.transVel : 1); double brilho = 0;
-	a = dir.cruz(UP); // direita
-	b = dir; b *= it.z; b.soma(a, it.x); const double anda = b.tam(); if (anda > 1) b *= 1 / anda;
+	const bool solta = olhoLivre(); const V f = frente(); a = f.cruz(UP); // direita
+	b = f; b *= it.z; b.soma(a, it.x); const double anda = b.tam(); if (anda > 1) b *= 1 / anda;
 	double sobe = (it.subir ? 1 : 0) - (it.descer ? 1 : 0), rap = R.andar * v;
 	if (it.dashP && cdPasso <= 0) { passo = R.passoDur; cdPasso = 0.42; invul = std::fmax(invul, 0.13); dragao = 0; } // passo: curto e de graça
 	if (dragao > 0 && (dist < 2.4 || ki <= 1 || it.defesa)) dragao = 0;
@@ -441,7 +450,8 @@ double Lutador::mover(double dt, const Comandos& it)
 		rap = (caca ? R.dragaoVel : R.dash) * v; brilho = 0.8;
 		if (caca) { b = d3; sobe = 0; }
 		if (it.dashP || it.dragaoP) { jogo.saida.tocar(it.dragaoP ? "decola" : "dash"); if (!noAr()) fx(Fx::Po, pos, 1); fx(Fx::Onda, meio(), 1.6, 0.25); }
-		if (anda < 0.1 && !sobe) b = d3; else if (!caca && it.z > 0.3) { b = d3; b *= it.z; b.soma(a, it.x).normaliza(); }
+		if (anda < 0.1 && !sobe) b = solta && !caca ? dir : d3; else if (!caca && !solta && it.z > 0.3) { b = d3; b *= it.z; b.soma(a, it.x).normaliza(); }
+		if (!caca && cai() && b.y != 0) { b.y = 0; if (b.tam2() < 0.01) b = dir; else b.normaliza(); } // corre pelo chão, sem subir atrás de quem está no ar
 		if (dist < 2.2 && b.ponto(d3) > 0.5) b *= 0.15;
 	}
 	// voo rápido sustentado: rompe a barreira do som uma vez e segue roncando (o passo curto não conta)
@@ -456,8 +466,12 @@ double Lutador::mover(double dt, const Comandos& it)
 		cdDecola = 1.5; const bool forte = tSolta < 0.7 && concentrou > 0.6; jogo.saida.tocar(forte ? "decola_forte" : "decola"); fx(Fx::Po, pos, forte ? 4 : 1.5);
 		if (forte) { tSolta = 9; tremor(0.8); fx(Fx::Onda, meio(), 6, 0.4, "#ffffff"); fx(Fx::PoRasteiro, pos, 9, 1.2, "#a98663"); fx(Fx::Pedra, pos, 1.1, 14); fx(Fx::Marca, pos, 2.6); } // logo depois de concentrar: o disparo varre o chão
 	}
-	b *= rap; if (sobe) b.y += sobe * R.voarVertical * v * (dashing ? 1.6 : 1);
-	vel.rumo(b, amort(dashing ? 9 : 11, dt));
+	if (solta) // quem anda olha para onde vai; quem atira ou caça olha para o rival
+	{
+		V r(b.x, 0, b.z); if (caca || it.ki || tRajada < 0.5) mirar(dt); else if (r.tam2() > 0.01) virar(r.normaliza(), amort(14, dt));
+	}
+	const double vy = vel.y; b *= rap; if (sobe) b.y += sobe * R.voarVertical * v * (dashing ? 1.6 : 1);
+	vel.rumo(b, amort(dashing ? 9 : 11, dt)); if (sobe <= 0 && !dashing) { const double desce = vel.y; despencar(dt, vy); if (sobe < 0) vel.y = std::fmin(vel.y, desce); } // correndo no ar ele se mantém na altura
 	a = dir.cruz(UP); mexe.set(vel.ponto(a), vel.y, vel.ponto(dir));
 	return brilho;
 }
@@ -490,6 +504,7 @@ void Lutador::largarConcentracao()
 }
 void Lutador::romper(bool anel)
 {
+	jogo.soprarVidros(meio(), 15); // o estrondo leva as janelas dos dois lados da rua
 	if (!cfg.usaKi) // sem aura para mostrar: quem aparece é o ar
 	{
 		V d = vel; if (d.tam() < 5) d = d3; d.normaliza(); jogo.saida.tocar("sonico"); tremor(0.5); fx(Fx::Barreira, meio(), 3.4, 0, "#ffffff", meio() + d); if (pos.y < 3) { fx(Fx::PoRasteiro, V(pos.x, 0, pos.z), 6, 0.9, "#a98663"); fx(Fx::Po, pos, 2); }
@@ -919,7 +934,7 @@ bool Lutador::tracarRaio(FeixeE& r, double dt, V& pt)
 	a = alvo->meio(); a -= r.orig; const double proj = a.ponto(r.dir), longe = a.soma(r.dir, -proj).tam();
 	if (proj > 0 && longe < (&r == raio.get() && r.larg > 1 ? jogo.R.soberFeixeAcerto : 1.35) && proj < max && alvo->estado != Est::caido) { max = proj; bateu = true; }
 	if (chao < max) { max = chao; bateu = false; r.solo = true; } else r.solo = false;
-	if (jogo.praca) if (const double s = jogo.D.muro.ate(r.orig, r.dir, max, 0); s < max) { max = s; bateu = false; r.solo = false; if (r.cava - dt <= 0) { const V m = r.orig + r.dir * (s - 0.3); fx(Fx::Fachada, m, 0.55 + 0.4 * std::fmin(3.0, r.larg), &r == raio.get() ? 1 : 0.7, nullptr, m + jogo.D.muro.sai(m.x, m.z)); fx(Fx::Faiscas, m, 1, 8); if (jogo.pedras.empty()) r.cava = 0.09; } } // o prédio segura o raio
+	if (jogo.praca) if (const double s = jogo.muro.ate(r.orig, r.dir, max, 0); s < max && !jogo.acimaDosPredios(r.orig + r.dir * s)) { max = s; bateu = false; r.solo = false; if (r.cava - dt <= 0) { const V m = r.orig + r.dir * (s - 0.3); jogo.baterPredio(m, jogo.muro.sai(m.x, m.z), 0.55 + 0.4 * std::fmin(3.0, r.larg), &r == raio.get() ? 1 : 0.7); fx(Fx::Faiscas, m, 1, 8); if (jogo.pedras.empty()) r.cava = 0.09; } } // o prédio segura o raio
 	r.comp = std::fmax(0.5, max);
 	if ((r.cava -= dt) <= 0) for (Pedra& p : jogo.pedras)
 	{
@@ -941,7 +956,7 @@ void Lutador::atualizarLaser(double dt, const Comandos& it)
 {
 	const Regras& R = jogo.R; const std::shared_ptr<FeixeE> r = laser; Lutador& o = *alvo; const bool s = soberano(); const char* cr = cfg.corRaio.c_str(); if (!r) { muda(Est::livre); return; }
 	// anda e voa devagar enquanto atira
-	b = dir.cruz(UP); b *= it.x; b.soma(dir, it.z); if (b.tam() > 1) b.normaliza();
+	const V f = frente(); b = f.cruz(UP); b *= it.x; b.soma(f, it.z); if (b.tam() > 1) b.normaliza();
 	b *= R.laserAndar; b.y = ((it.subir ? 1 : 0) - (it.descer ? 1 : 0)) * R.laserAndar; vel.rumo(b, amort(8, dt));
 	r->t += dt; r->orig = bocaKi(); a = o.meio(); a -= r->orig; a.normaliza(); const double ang = r->dir.angulo(a); if (ang > 0.001) r->dir.rumo(a, std::fmin(1.0, (r->t < 0.12 ? 9 : R.laserGiro * (s ? 1.6 : 1)) * dt / ang)).normaliza();
 	dir.set(r->dir.x, 0, r->dir.z); if (dir.tam2() < 0.01) dir.set(0, 0, 1);
@@ -1002,7 +1017,7 @@ void Lutador::levarPalma(double dt)
 	const V onde = p->orig + p->dir * p->frente; V l(p->dir.z, 0, -p->dir.x); if (l.tam2() < 0.01) l = V(1, 0, 0); l.normaliza();
 	if (const int n_ = static_cast<int>(p->frente / 3.2); n_ != p->po && onde.y - p->frente * 0.4 < 1.2) // a onda se abre: quando a beirada de baixo encosta na terra, o chão levanta atrás dela
 	{
-		p->po = n_; for (const double q : { -0.42, 0.0, 0.42 }) { V c = onde + l * (q * p->frente); if (hipo(c.x, c.z) > R.raioArena + 6 || (jogo.praca && jogo.D.muro.em(c.x, c.z) < 0)) { if (jogo.praca && p->frente < 60) if (const V a = c - p->dir * 3.2; jogo.D.muro.em(a.x, a.z) >= 0) { const V n = jogo.D.muro.sai(a.x, a.z), m = V(a.x, std::fmax(1.8, onde.y), a.z) - n * jogo.D.muro.em(a.x, a.z); fx(Fx::Fachada, m, 2.4, 0, nullptr, m + n); } continue; } /* a onda chega num prédio */ c.y = 0; fx(Fx::Po, c, 1.4 + p->frente * 0.05); fx(Fx::Pedra, c, 0.55, 3); }
+		p->po = n_; for (const double q : { -0.42, 0.0, 0.42 }) { V c = onde + l * (q * p->frente); if (hipo(c.x, c.z) > R.raioArena + 6 || (jogo.praca && jogo.muro.em(c.x, c.z) < 0)) { if (jogo.praca && p->frente < 60) if (const V a = c - p->dir * 3.2; jogo.muro.em(a.x, a.z) >= 0) { const V n = jogo.muro.sai(a.x, a.z), m = V(a.x, std::fmax(1.8, onde.y), a.z) - n * jogo.muro.em(a.x, a.z); jogo.baterPredio(m, n, 2.4, 0); } continue; } /* a onda chega num prédio */ c.y = 0; fx(Fx::Po, c, 1.4 + p->frente * 0.05); fx(Fx::Pedra, c, 0.55, 3); }
 	}
 	V vai = o.meio() - p->orig; const double d = vai.tam();
 	if (!p->pegou && d < R.soberPalmaAlcance && d <= p->frente + 0.7 && d > p->frente - 5 && (d < 1.5 || p->dir.angulo(vai) < R.soberPalmaAngulo * (d < 5 ? 1.5 : 1)))
@@ -1357,6 +1372,40 @@ void Lutador::voarLonge(double dt, const Comandos& it)
 	if (derrotado()) return;
 	if ((t > 0.75 && (it.dashP || it.subir || it.defesaP || it.dash)) || t > 1.5) { vel *= 0.2; invul = 0.3; muda(Est::livre); alvo->perseg = 0; fx(Fx::Onda, meio(), 2, 0.3); jogo.saida.tocar("dash"); }
 }
+/** encostou na fachada; n aponta para fora dela. Conforme a força: escorrega, estoura vidros, abre um rombo e volta, ou atravessa o prédio */
+void Lutador::baterNoPredio(const V& n)
+{
+	const double contra = -vel.ponto(n); if (contra <= 0) return; const double v = hipo(vel.x, vel.z); const bool parede = jogo.muro.em(pos.x, pos.z) < 1, jogado = estado == Est::arremessado, voando = dashing && passo <= 0 && !jogado;
+	if (parede && !jogo.cena && jogo.fase == Fase::luta && ((voando && rompeu && contra > 20) || (jogado && contra > 27)) && jogo.t - tVarou > 0.35) { entrarNoPredio(n, v); if (vara.ativo) return; }
+	const bool forte = parede && ((jogado && contra > 12) || (voando && contra > 15)); vel.soma(n, contra * (forte ? 1.3 : 1));
+	if (forte && jogo.t - tVarou > 0.5)
+	{
+		tVarou = jogo.t; const V m = meio() - n * 0.6; jogo.baterPredio(m, n, std::fmin(2.4, 0.9 + contra * 0.035), 0); jogo.saida.efeito(Fx::Onda, m, {}, "#cfc8ba", 3, 0.3); jogo.saida.tocar("explosao"); tremor(0.4); jogo.congelar(0.05);
+		if (jogado && jogo.fase == Fase::luta && !derrotado()) { vida = std::fmax(1.0, vida - 25); tCombo = 1.1; }
+	}
+	else if (parede && voando && v > 24 && jogo.t - tVidro > 0.3) { tVidro = jogo.t; const V m = meio() - n * 0.6; if (!jogo.acimaDosPredios(m)) { jogo.saida.efeito(Fx::Vidros, m, m + n, {}, 2.5 + v * 0.04, 0); jogo.saida.tocar("gelo"); } } // raspou na fachada
+}
+/** entra pela parede: dali até a rua do outro lado ele vai em linha reta e ninguém o segura */
+void Lutador::entrarNoPredio(const V& n, double v)
+{
+	V d(vel.x, 0, vel.z); d.normaliza(); const V m = meio() - n * 0.6; const double total = jogo.atravessa(pos, d); const bool passa = total > 0; tVarou = jogo.t;
+	if (!jogo.acimaDosPredios(m)) { jogo.baterPredio(m, n, passa ? 3 : 3.3, 0); jogo.saida.efeito(Fx::Onda, m, {}, "#cfc8ba", 6, 0.35); jogo.saida.efeito(Fx::PoRasteiro, V(m.x, 0, m.z), {}, "#8f8c86", 7, 1.2); for (const char* s : { "explosao", "punho_forte", "gelo" }) jogo.saida.tocar(s); tremor(0.9); jogo.congelar(0.07); }
+	if (estado == Est::arremessado && !derrotado()) { vida = std::fmax(1.0, vida - 35); tCombo = 1.1; }
+	if (!passa) { vel.soma(n, -vel.ponto(n) * 1.4); tVoo = 0; return; } // o quarteirão não tem saída por ali: o rombo fica e ele volta
+	vara = {}; vara.ativo = true; vara.de = pos; vara.dir = d; vara.total = total; vara.vel = std::fmin(58.0, std::fmax(46.0, v));
+}
+void Lutador::seguirNoPredio()
+{
+	const double dt = Partida::PASSO, antes = vara.feito; const V la = vara.de + vara.dir * vara.feito; if (hipo(pos.x - la.x, pos.z - la.z) > 4 || jogo.cena) { vara.ativo = false; return; } // foi levado para outro lugar
+	vara.feito += vara.vel * dt; const V p = vara.de + vara.dir * vara.feito; pos.x = p.x; pos.z = p.z; pos.y = std::fmax(pos.y, 0.4); vel.x = vara.dir.x * vara.vel; vel.z = vara.dir.z * vara.vel; vel.y = std::fmax(-2.0, std::fmin(2.0, vel.y)); invul = std::fmax(invul, 0.15); tVarou = jogo.t;
+	const bool alto = jogo.acimaDosPredios(meio());
+	if (!alto && std::floor(antes / 5.5) != std::floor(vara.feito / 5.5)) // cada parede de dentro que ele leva junto
+	{
+		const V m = meio(); jogo.saida.lascas(m, 14, 1.4, 9); jogo.saida.poeira(m, vara.dir * 6 + V(0, 1, 0), "#a9a49a", 2.6, 1.6, 1.8, 0.7); jogo.saida.tocar("punho_forte"); tremor(0.6);
+	}
+	if (vara.feito < vara.total) return;
+	vara.ativo = false; if (alto) return; const V m = meio() - vara.dir * 1.4; jogo.baterPredio(m, vara.dir, 3.2, 0); jogo.saida.efeito(Fx::Onda, m, {}, "#ffffff", 7, 0.4); jogo.saida.efeito(Fx::PoRasteiro, V(m.x, 0, m.z) + vara.dir * 2, {}, "#8f8c86", 8, 1.3); jogo.saida.lascas(m, 26, 1.8, 13); for (const char* s : { "explosao", "gelo" }) jogo.saida.tocar(s); tremor(1); // e sai do outro lado com meia parede
+}
 bool Lutador::cravar(Pedra& q, const V& d)
 {
 	const Regras& R = jogo.R; V r(d.x, 0, d.z); if (r.tam2() < 0.05) return false; r.normaliza(); // caindo quase reto não há parede
@@ -1375,14 +1424,11 @@ void Lutador::limites()
 	if (p.y < piso) { p.y = piso; if (vel.y < 0 && estado != Est::arremessado) vel.y = 0; }
 	else if (pisava && antes > 0 && vel.y < 0.01 && p.y - piso < 0.6 && estado != Est::arremessado) p.y = piso; // andando no alto da pedra, o pé acompanha o relevo
 	if (p.y > R.teto) { p.y = R.teto; vel.y = std::fmin(0.0, vel.y); }
+	if (vara.ativo) { seguirNoPredio(); if (vara.ativo) return; }
 	const V era = p; jogo.dentro(p);
-	if (V n(p.x - era.x, 0, p.z - era.z); jogo.praca && n.tam2() > 1e-8) // bateu num prédio: arremessado, racha a fachada e volta; andando, só escorrega nela
+	if (V n(p.x - era.x, 0, p.z - era.z); jogo.praca && n.tam2() > 1e-8) // bateu num prédio
 	{
-		n.normaliza(); if (const double contra = -vel.ponto(n); contra > 0)
-		{
-			const bool forte = estado == Est::arremessado && contra > 12 && jogo.D.muro.em(p.x, p.z) < 1; vel.soma(n, contra * (forte ? 1.3 : 1));
-			if (forte && jogo.t - tVarou > 0.5) { tVarou = jogo.t; const V m = meio() - n * 0.6; fx(Fx::Fachada, m, std::fmin(2.4, 0.9 + contra * 0.035), 0, nullptr, m + n); jogo.saida.efeito(Fx::Onda, m, {}, "#cfc8ba", 3, 0.3); jogo.saida.tocar("explosao"); tremor(0.4); jogo.congelar(0.05); if (jogo.fase == Fase::luta && !derrotado()) { vida = std::fmax(1.0, vida - 25); tCombo = 1.1; } }
-		}
+		baterNoPredio(n.normaliza());
 	}
 	if (estado == Est::preso || estado == Est::agarrando || e(estado, { Est::trovao, Est::chidori }) || (alvo && e(alvo->estado, { Est::trovao, Est::chidori }))) return;
 	if (estado != Est::arremessado)

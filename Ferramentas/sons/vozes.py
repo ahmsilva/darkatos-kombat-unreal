@@ -28,7 +28,7 @@ GRITO = np.array([-32, -22, -22, -18, -18, -20, -16, -16, -13, -9, -9, -10, -11,
 FORCA_EQ, SOBE, DESCE = 0.75, 10.0, 7.0  # quanto do caminho até o desenho, e o máximo de dB para cima e para baixo
 
 # volume de cada tipo de fala, em dB percebidos (ponderação K, só onde há voz); o primeiro que casar vale
-VOLUME = [(r'angustia|especial_grito', -11.5), (r'transforma|vinganca|especial|raio_fogo|palma', -12.5), (r'ataque|tiro|defesa|esquiva', -15.5), (r'dano$|dano_\d', -15.5), (r'dano|forte|gelo|ki', -14.5), (r'', -13.5)]
+VOLUME = [(r'transforma_sol', -14.0), (r'angustia|especial_grito', -11.5), (r'transforma|vinganca|especial|raio_fogo|palma', -12.5), (r'ataque|tiro|defesa|esquiva', -15.5), (r'dano$|dano_\d', -15.5), (r'dano|forte|gelo|ki', -14.5), (r'', -13.5)]
 # repetições (segundos, ganho) somadas à voz seca, cada vez mais escuras. O grito do Sem Escolha ecoa no mapa vazio
 ECO = {'dedos_angustia': [(0.09, 0.26), (0.21, 0.24), (0.42, 0.22), (0.70, 0.15), (1.05, 0.09)]}
 

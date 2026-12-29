@@ -556,6 +556,8 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Onda: Onda(P, Cor, Tam, FMath::Max(Outro, 0.05f)); break;
 	case dk::Fx::Explosao: Explodir(P, Cor, Tam); if (bRacha) Destrocos->Estouro(P, Tam); break;
 	case dk::Fx::ExplodeCarro: ExplodirCarro(P, Tam); break;
+	case dk::Fx::Vidros: if (bRacha) Destrocos->Vidros(P, Ate - P, Tam); break;
+	case dk::Fx::Desaba: if (bRacha) Destrocos->Desabar(FMath::RoundToInt32(Tam)); break;
 	case dk::Fx::Fachada: if (bRacha) Destrocos->Fachada(P, Ate - P, Tam, Outro); break;
 	case dk::Fx::Po: Po(P, Tam); break;
 	case dk::Fx::Pedra: Pedra(P, FMath::RoundToInt32(Outro), Tam, 9); break;

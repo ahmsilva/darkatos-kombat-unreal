@@ -32,7 +32,7 @@ const Lenta LENTAS[] = {
 	{ Cena::olhar_, true, 1, 0.25, FIM, 0.7 }, { Cena::olhar_, true, 2, 0.37, 1, 0.5 }, // os olhos se abrem; o fogo pega
 	{ Cena::tengai, false, 0, -1, 0.5, 0.55 }, { Cena::tengai, false, 5, 0.6, 1, 0.45 }, { Cena::tengai, false, 7, 0.4, 1.4, 0.4 }, { Cena::tengai, true, 0, 0.4, 1.6, 0.38 }, // a pedra nas mãos do rival; a pedra no planeta
 	{ Cena::purgatorio, false, 0, -1, 0.55, 0.5 }, { Cena::purgatorio, false, 1, 1.0, 1.6, 0.6 }, { Cena::purgatorio, false, 3, 1.25, 1.75, 0.55 }, { Cena::purgatorio, false, 5, 0.56, 1.05, 0.28 }, { Cena::purgatorio, false, 6, 0.55, 1.3, 0.4 }, { Cena::purgatorio, true, 0, 1.0, 1.5, 0.45 }, { Cena::purgatorio, true, 0, 4.45, 5.3, 0.38 }, // o corte que abre, o brilho na lâmina, o fogo se soltando, o corte que atravessa e as explosões
-	{ Cena::pescoco, false, Cena::pEmpurra, -1, 0.5, 0.55 }, { Cena::pescoco, false, Cena::pQuebra, 0.3, 0.6, 0.35 }, // o soco que abre e o pescoço quebrando
+	{ Cena::pescoco, false, Cena::pEmpurra, -1, 0.5, 0.55 }, // o soco que abre. A quebra do pescoço vai em velocidade normal: ela tem de ser um tranco seco
 	{ Cena::meteoro, false, 0, -1, 0.55, 0.55 }, { Cena::meteoro, false, 1, 0.3, 0.72, 0.45 }, { Cena::meteoro, false, 2, 1.28, 1.55, 0.35 }, { Cena::meteoro, false, 4, 0.9, 1.12, 0.4 }, { Cena::meteoro, false, 4, 3.15, FIM, 0.5 }, { Cena::meteoro, false, 5, 1.5, 2, 0.5 }, { Cena::meteoro, false, 6, 0.98, 1.75, 0.4 }, // ergue, solta, arremessa, acerta, estoura e cai
 	{ Cena::meteoro, true, Cena::fSai, 1.88, 2.3, 0.45 }, { Cena::meteoro, true, Cena::fLua, 3.28, 3.95, 0.4 }, { Cena::meteoro, true, Cena::fChao, 1.48, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fGira, 3.25, 3.7, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 1.38, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 3.58, 4.4, 0.38 }, { Cena::meteoro, true, Cena::fSol, 4.05, 4.5, 0.5 },
 	{ Cena::dragao, false, 1, 0.42, 1.05, 0.45 }, { Cena::dragao, false, 4, 0.95, 1.75, 0.55 }, { Cena::dragao, false, 5, 0.78, FIM, 0.30 }, { Cena::dragao, false, 6, 0.04, 0.85, 0.42 }, // abertura do 8º Portão, rugido do Dragão, impacto do chute final e destruição da arena
@@ -71,7 +71,7 @@ Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 	for (Lutador* q : { &a, &v }) { q->pararRaio(); q->sopro.reset(); q->palma.reset(); q->muda(Est::cine); q->vel = V(); q->dashing = false; q->congelouAgora = false; }
 	// no Final Flash a fala termina em "Final..." bem na hora do "FLASH!", então começa mais tarde conforme a duração da gravação
 	vozEm = 0; if (qual == flash) vozEm = std::fmax(0.0, durasDeVerdade(flash, 4) - jogo.saida.duracaoFala(a.lado, "especial_acerto") - 0.08); if (qual == aco) batidaEm = durasDeVerdade(aco, 6) + 0.65; // e o que a imagem fica parada nos golpes
-	if (qual == pescoco) batidaEm = durasDeVerdade(pescoco, pQuebra) + 0.87; // o estalo, já com a câmera lenta e o que a imagem fica parada no soco
+	if (qual == pescoco) batidaEm = durasDeVerdade(pescoco, pQuebra) + Cena::ESTALA + 0.14; // o estalo e o que a imagem fica parada no soco
 	if (qual == purgatorio) { vozEm = durasDeVerdade(purgatorio, 5); batidaEm = durasDeVerdade(purgatorio, 6) + 0.55; }
 	if (qual == tempestade) vozEm = jogo.saida.restaFala(a.lado) + 0.12;
 	if (qual == dragao)
@@ -115,7 +115,7 @@ void Cena::encara(double longe_)
 {
 	if (jogo.praca) // na praça, para a rua que tem mais chão pela frente
 	{
-		jogo.dentro(a.pos); const Dados::Muro& M = jogo.D.muro; double melhor = M.ate(a.pos, dir, longe_, 2); if (melhor >= longe_) return; const V era = dir;
+		jogo.dentro(a.pos); const Dados::Muro& M = jogo.muro; double melhor = M.ate(a.pos, dir, longe_, 2); if (melhor >= longe_) return; const V era = dir;
 		for (int i = 1; i < 24; i++) { const double g = i * 0.2617994; const V d(era.x * std::cos(g) - era.z * std::sin(g), 0, era.x * std::sin(g) + era.z * std::cos(g)); if (const double q = M.ate(a.pos, d, longe_, 2); q > melhor + 1) { melhor = q; dir = d; } }
 		viraLado(); v.pos = soma(a.pos, dir, 1.05); return;
 	}
@@ -1061,7 +1061,7 @@ void Cena::passoPescoco(double k, double dt)
 		const double solta = suave(lim((2.6 - t) / 0.4)); const V c = soma(soma(ate, lado, 0.05 * std::sin(t * 6.1) * solta), dir, 0.04 * std::sin(t * 9.3) * solta); v.pos = c; a.pos = soma(c, dir, ENCOSTA); a.aura = 0.15; tremor(0.05 + 0.14 * k);
 		if (t >= 0.45 && !berrou) { berrou = true; jogo.saida.fala(v.lado, "dano_forte"); }
 		if ((tick -= dt) <= 0 && t < 2.1) { tick = 0.42; dano(12); po(c, 0.5); tocar("passo"); }
-		if (t >= 1.9 && !som) { som = true; jogo.saida.abafar(1.15); } // o som some antes do estalo
+		if (t >= 1.9 && !som) { som = true; jogo.saida.abafar(0.92); } // o som some antes do estalo, e volta para a cartilagem
 		const int nn = t < 1.25 ? 0 : 1; const bool troca = nn != ang; ang = nn;
 		if (!nn) naFrente(c, mix(2.7, 2.2, lim(t / 1.25)), 0.75, 1.4, 1.38, 42, 14, troca);
 		else { const double s = lim((t - 1.25) / 1.35); naFrente(c, mix(1.35, 1.1, s), mix(-1.15, -0.8, s), 1.58, 1.55, 36, 14, troca); } // de perto, do outro lado
@@ -1069,8 +1069,8 @@ void Cena::passoPescoco(double k, double dt)
 	}
 	case pQuebra: case pEstrondo: // a torção; o estalo solta uma onda sonora que passa pela câmera e corre até a beira do mapa, sem quebrar nada; quando a poeira abre, ele olha para as próprias mãos
 	{
-		constexpr double DEPOIS = 1.45, CORTE = 0.13; const V c = ate; const double u = doEstalo(); v.pos = c; a.aura = 0; a.pos = soma(c, dir, i == pQuebra ? ENCOSTA : mix(ENCOSTA, 1.45, suave(lim((t - 0.3) / 0.95))));
-		if (u >= -0.07 && !som) { som = true; tocar("pescoco"); } // os 0,2 s de cartilagem estalando antes da quebra, na câmera lenta: a quebra cai no estalo
+		constexpr double DEPOIS = 1.45, CORTE = 0.2; const V c = ate; const double u = doEstalo(); v.pos = c; a.aura = 0; a.pos = soma(c, dir, i == pQuebra ? ENCOSTA : mix(ENCOSTA, 1.45, suave(lim((t - 0.3) / 0.95))));
+		if (u >= -0.2 && !som) { som = true; tocar("pescoco"); } // os 0,2 s de cartilagem estalando antes da quebra: a quebra cai no estalo. A cabeça vira em dois ou três quadros e já chega torcida no estalo, onde a imagem para (cena_pescoco, em movimentos.json, e ADKLutador::MataLeao)
 		if (bateu && !foi) { foi = true; for (const char* s : { "estrondo", "sonico" }) tocar(s); } // só quando a imagem volta a andar: primeiro se ouve o osso, depois a onda
 		if (u >= 0 && i == pQuebra && !bateu)
 		{

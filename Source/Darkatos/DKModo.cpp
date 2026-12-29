@@ -28,6 +28,8 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SViewport.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/GameUserSettings.h"
@@ -203,6 +205,14 @@ void ADKModo::LerComandos()
 	}
 }
 
+void ADKModo::GirarComMouse()
+{
+	FSlateApplication& S = FSlateApplication::Get(); UGameViewportClient* V = GetWorld()->GetGameViewport(); const TSharedPtr<SViewport> Tela = V ? V->GetGameViewportWidget() : nullptr;
+	const bool bAgora = Tela && bPronto && !bPausado && !Telas->NoMenu() && !Telas->bFim && Luta->op.camLivre && !Luta->op.demo && !Entrada->bSoTeste && !Entrada->bPerdeuFoco && S.IsActive() && Telas->bTeclado[Telas->DonoDoTeclado()]; if (!bAgora) { bGirava = false; return; }
+	const FVector2f Meio = Tela->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2f(0.5f, 0.5f)); const FVector2D M(FMath::RoundToDouble(Meio.X), FMath::RoundToDouble(Meio.Y)), Anda = S.GetCursorPos() - M;
+	if (bGirava && !Luta->cena) Cams[Telas->DonoDoTeclado()]->Rato += Anda; if (!Anda.IsNearlyZero()) S.SetCursorPos(M); bGirava = true; // preso no meio, ele nunca encosta na beirada da tela
+}
+
 void ADKModo::Atalhos()
 {
 	for (const FDKTecla& T : TArray<FDKTecla>(Entrada->Teclas)) if (T.bDesce && !T.bRepete && !T.bAtalho)
@@ -237,7 +247,8 @@ void ADKModo::Tick(float Dt)
 	const bool bMenu = Telas->NoMenu(), bRato = bMenu || bPausado || Telas->bFim; if (PC->bShowMouseCursor != bRato) PC->bShowMouseCursor = bRato;
 	if (V) V->bDisableWorldRendering = bMenu && bPronto;
 	if (bMenu) { Dividir(false); Telas->Palco(FMath::Min(Real, 0.1f)); Efeitos->Clarao *= FMath::Exp(-FMath::Min(Real, 0.05f) * 5.f); Som->Reger(*this); Som->Tick(Real); }
-	else { if (bLutando && !bPausado) LerComandos(); Lutar(bPausado || !bPronto ? 0.f : FMath::Min(Dt, 0.1f), Real); if (Luta->fase == dk::Fase::fim && !Telas->bFim) { if (Luta->treino && !FDKAjustes::Teste()) { Comecar(); Luta->provar(dk::Prova::volta, 0); } else Telas->Encerrar(); } } // no Treino, depois do Ultimate a luta recomeça sozinha
+	GirarComMouse();
+	if (!bMenu) { if (bLutando && !bPausado) LerComandos(); Lutar(bPausado || !bPronto ? 0.f : FMath::Min(Dt, 0.1f), Real); if (Luta->fase == dk::Fase::fim && !Telas->bFim) { if (Luta->treino && !FDKAjustes::Teste()) { Comecar(); Luta->provar(dk::Prova::volta, 0); } else Telas->Encerrar(); } } // no Treino, depois do Ultimate a luta recomeça sozinha
 	if (const float V2 = Luta->treino && !Telas->NoMenu() ? static_cast<float>(Luta->op.vel) : 1.f; V2 != UGameplayStatics::GetGlobalTimeDilation(this)) UGameplayStatics::SetGlobalTimeDilation(this, V2); // câmera lenta do Treino
 	Entrada->Fechar();
 }
