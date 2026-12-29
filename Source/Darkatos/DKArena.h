@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Regras/Regras.h"
 #include "DKArena.generated.h"
 
 class UDecalComponent;
@@ -18,7 +19,7 @@ class ADKEfeitos;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
-namespace dk { struct Carro; class Cena; class Partida; struct V; }
+class UProceduralMeshComponent;
 struct FDKOrbita;
 struct FDKVisao;
 
@@ -64,8 +65,10 @@ public:
 	void Abalar(const FVector& Onde, float Forca);
 	/** levanta uma nuvem de pó com volume, que as luzes atravessam (Ferramentas/materiais/nevoa_praca.hlsl); Forca de 0 a 1 */
 	void Poeirar(const FVector& Onde, float Forca);
-	/** o material dos prédios, para DKDestrocos abrir rombos nele (Ferramentas/materiais/praca.hlsl) */
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPredios;
+	/** o material de cada prédio que pode desabar, na ordem de Dados::predios, para DKDestrocos abrir rombos nele (Ferramentas/materiais/praca.hlsl) */
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsPredio;
+	/** em metros: quanto falta até a parede em pé mais perto, para que lado ela olha e a altura do entulho dos prédios que caíram */
+	float Parede(float X, float Y) const { return float(Muro.em(X, Y)); } FVector3f SaiDaParede(float X, float Y) const { const dk::V N = Muro.sai(X, Y); return FVector3f(N.x, N.z, 0); } float Monte(float X, float Y) const;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos; // o fogo das peças de carro que voam; DKModo preenche
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
@@ -93,7 +96,11 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ChaoPraca;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cidade;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PedrasPraca;
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes; TArray<float> ForcaPoste, Pisca; float TApagao = 0.f; bool bApagao = false; // Pisca: segundos em que cada poste ainda falha
+	/** os prédios soltos e o entulho de cada um. O estado vem das regras (Regras/Predios.cpp): aqui eles só racham, tombam, afundam e dão lugar ao monte */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Predios; UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Montes;
+	struct FPredioVisto { float Ruina = 0.f, Queda = -1.f, Subiu = 0.f; }; TArray<FPredioVisto> Vistos; dk::Dados::Muro Muro; int32 MuroVisto = -1;
+	void MostrarPredios(const dk::Partida& P, bool bAqui); void FazerMonte(int32 i);
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes; TArray<float> ForcaPoste, Pisca; float TApagao = 0.f, Apagao = 0.f; bool bApagao = false; // Pisca: segundos em que cada poste ainda falha
 	/** a luz que os quatro postes do meio jogam para baixo, com sombra e feixe na névoa, e os faróis dos carros mais perto: só da qualidade alta para cima (Aparecer) */
 	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Fachos;
 	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Farois;

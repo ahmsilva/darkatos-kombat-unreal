@@ -115,7 +115,7 @@ void Cena::encara(double longe_)
 {
 	if (jogo.praca) // na praça, para a rua que tem mais chão pela frente
 	{
-		jogo.dentro(a.pos); const Dados::Muro& M = jogo.D.muro; double melhor = M.ate(a.pos, dir, longe_, 2); if (melhor >= longe_) return; const V era = dir;
+		jogo.dentro(a.pos); const Dados::Muro& M = jogo.muro; double melhor = M.ate(a.pos, dir, longe_, 2); if (melhor >= longe_) return; const V era = dir;
 		for (int i = 1; i < 24; i++) { const double g = i * 0.2617994; const V d(era.x * std::cos(g) - era.z * std::sin(g), 0, era.x * std::sin(g) + era.z * std::cos(g)); if (const double q = M.ate(a.pos, d, longe_, 2); q > melhor + 1) { melhor = q; dir = d; } }
 		viraLado(); v.pos = soma(a.pos, dir, 1.05); return;
 	}

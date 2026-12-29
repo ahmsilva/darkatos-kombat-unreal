@@ -73,6 +73,8 @@ public:
 private:
 	void LerComandos();
 	void Atalhos();
+	/** com a câmera livre, o mouse some e gira a câmera de quem joga no teclado */
+	void GirarComMouse(); bool bGirava = false;
 	void Lutar(float Dt, float Real);
 	void Focar(FDKCamera& C, class UCameraComponent& Olho, float Real, bool bEspaco);
 	/** o desfoque de movimento desta câmera, na intensidade escolhida nas opções; bParado: tomada sem borrão nenhum */

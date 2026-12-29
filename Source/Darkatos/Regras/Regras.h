@@ -145,6 +145,16 @@ class Rocha; struct FormaPedra; struct CacoPedra;
 /** forma: a de fábrica; rocha: o volume, que só existe depois do primeiro golpe */
 struct Pedra { double x = 0, z = 0, r = 0, h = 0; bool viva = true; const FormaPedra* forma = nullptr; std::shared_ptr<Rocha> rocha; };
 
+/** um prédio da praça que pode desabar, visto de cima. Lugares em metros */
+struct Predio
+{
+	static constexpr double BEIRA = 2.5; // quanto o entulho passa da parede
+	double x = 0, z = 0, alto = 10, raio = 1; std::vector<V> p; // o meio, a altura, até onde vai e o contorno
+	double fora(double px, double pz) const; // metros até a parede; negativo: dentro
+	double aguenta() const; double dura() const; // quanto dano na base e quantos segundos leva para cair
+	double monte(double px, double pz) const; // a altura do entulho que sobra
+};
+
 struct Dados
 {
 	Regras R;
@@ -156,7 +166,7 @@ struct Dados
 	/** a Praça Sete: as mesmas regras na praça, nas avenidas e nos quarteirões fechados, com o Pirulito (a pedra 0) no lugar das pedras. Sem o arquivo, só existe a ilha */
 	/** os prédios da praça vistos de cima: quantos metros cada ponto do chão está para fora deles; negativo, dentro. Vem da planta oficial (Ferramentas/arena/praca_planta.json) */
 	struct Muro { double x0 = 0, z0 = 0, passo = 1; int n = 0; std::vector<float> d; double em(double x, double z) const; V sai(double x, double z) const; double ate(const V& de, const V& dir, double max, double folga) const; };
-	Muro muro;
+	Muro muro; std::vector<Predio> predios;
 	Regras RPraca; std::vector<Pedra> pedrasPraca; std::vector<FormaPedra> formasPraca; bool temPraca = false;
 	bool lerPraca(const std::string& texto); // depois de ler()
 	bool naPraca(const std::string& arena) const { return temPraca && arena == "praca"; }
@@ -223,6 +233,8 @@ enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura
 	Suga,        // o ar em volta é puxado para dentro; tamanho = de que distância
 	Quadro,      // a tela vira tinta preta e branca por um instante, saindo de `onde`: só para os momentos de grande força; tamanho = 1 nos que decidem a luta, 0 nos golpes
 	Barreira,    // quebra da barreira do som: disco de vapor atravessado no caminho; `ate` = um ponto adiante, tamanho = raio
+	Vidros,      // o estrondo de quem passa voando estoura as janelas; `onde` = na parede, `ate` = um ponto para fora dela, tamanho = até onde
+	Desaba,      // um prédio perdeu a base; `onde` = o pé dele, `ate` = para que lado tomba, tamanho = qual deles, outro = altura
 	Fachada,     // um prédio da Praça Sete levou pancada: abre um rombo e chovem pedaços; `onde` = na parede, `ate` = um ponto para fora dela, tamanho = raio do rombo, outro = quanto ficou em brasa, de 0 a 1
 	ExplodeCarro // o tanque de um carro estoura; tamanho = 1 num carro, 1,6 no ônibus
 };
@@ -318,6 +330,11 @@ public:
 	V solDaCena() const { return V(rumoSol.x * 0.982, -0.19, rumoSol.z * 0.982); }
 	/** trocou de lugar de uma vez, sem caminho entre um passo e o outro */
 	bool pulou() const { return (pos - posAntes).tam() >= (estado == Est::transformando && cfg.soberano ? 12.0 : 1.8); }
+	/** quem este lutador obedece é uma pessoa (e não o computador) */
+	bool gente() const;
+	bool olhoLivre() const; bool cai() const;
+	double olho = 0; // para onde a câmera deste jogador aponta, em radianos: com ela livre, frente é a frente da câmera (FDKCamera)
+	V frente() const { return olhoLivre() ? V(std::sin(olho), 0, std::cos(olho)) : dir; }
 	/** na Volta ao Mundo ele some da arena: para as regras continua parado onde estava, sem poder ser tocado, e voo diz quão longe dali a imagem o mostra. noPlaneta: o trecho em que se vê a Terra, com o tempo parado para o rival */
 	bool ausente() const { return estado == Est::volta && golpeT && golpeT->fase >= 1 && golpeT->fase <= 3; }
 	bool noPlaneta() const { return estado == Est::volta && golpeT && golpeT->fase == 2; }
@@ -349,6 +366,7 @@ public:
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	double castigo = 0; // quanto este combo já bateu nele: cada golpe pesa 1, e rajada e raio, que acertam muitas vezes, bem menos. Ver abate
 	double cravo = 0; bool cravou = false, naPedra = false, oitavo = false; // cravo: preso na pedra em que bateu, acima de zero; cravou: já foi uma vez neste combo, a próxima ele vara; naPedra: morreu nela e escorregou até sentar; oitavo: já ganhou neste round o especial do 8º Portão
+	struct { bool ativo = false; V de, dir; double feito = 0, total = 0, vel = 0; } vara; double tVidro = -9; // vara: está atravessando um prédio, em linha reta; tVidro: quando estourou janelas pela última vez
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0, toque = 0; // toque: quantos dos vários toques do golpe já saíram
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false; // toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
@@ -364,11 +382,16 @@ public:
 
 private:
 	void mirar(double dt, double rapidez = 14);
+	/** gira o corpo para r (na horizontal, tamanho 1), sem travar quando está de costas; k: de 0 a 1, quanto do que falta */
+	void virar(const V& r, double k);
+	/** sem o voo automático, nada o segura no ar; vy: a velocidade para cima que ele trazia */
+	void despencar(double dt, double vy) { if (cai() && noAr()) vel.y = std::fmax(-26.0, vy - 30 * dt); }
 	double mover(double dt, const Comandos& it);
 	/** a forma acabou: volta ao corpo de sempre */
 	void destransformar();
 	/** losangos novos; transformado ele não junta, senão emendaria uma forma na outra. No 6º Portão junta, que é o caminho para o 8º */
 	void ganharHab(double q);
+	void baterNoPredio(const V& n); void entrarNoPredio(const V& n, double v); void seguirNoPredio();
 	/** bateu de costas na pedra: abre uma cratera e fica cravado nela. Devolve false se a pedra não aguentou */
 	bool cravar(Pedra& q, const V& d);
 	void emanar(double f);
@@ -465,6 +488,7 @@ struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal", arena 
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
 	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
 	RivalTreino rival = RivalTreino::parado; double forcaChoque = 6.3, vel = 1; // Treino: o que o rival faz, quantas vezes por segundo ele aperta na disputa de raios e a velocidade do jogo
+	bool camLivre = false, semVoo = false; // escolhas de quem joga: a câmera não segue o rival e o andar vale para onde ela aponta; só fica no ar segurando subir
 	bool chefe = false;          // o segundo lutador é o vilão da torre: o Raff
 	bool troca = false;          // golpes ao mesmo tempo viram choque de socos; a comparação com o original não tem
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
@@ -553,10 +577,21 @@ public:
 	/** alguém atravessa a pedra com o corpo */
 	void varar(Pedra& q, const V& p, const V& dir, double raio, double vel);
 	void quebrar(Pedra& p);
+	/** os prédios da praça: o que cada um já apanhou e, depois que perde a base, há quanto tempo cai. Voltam inteiros a cada round */
+	struct PredioVivo { double dano = 0, tCai = -1; bool caiu = false; V lado; }; std::vector<PredioVivo> predios;
+	Dados::Muro muro; int muroVersao = 0; // as paredes de agora: as de fábrica sem as dos prédios que caíram
+	void restaurarPredios(); void passoPredios(double dt); void derrubarPredio(int i); void abrirMuro(int i);
+	int predioEm(const V& p, double folga) const; bool acimaDosPredios(const V& p) const;
+	/** pancada na parede: abre o rombo e conta para a queda */
+	void baterPredio(const V& onde, const V& paraFora, double raio, double calor);
+	void soprarVidros(const V& onde, double raio);
+	double monteEm(double x, double z) const; double subiuMonte(int i) const; // o entulho dos que caíram
+	/** quantos metros de prédio há de um lado ao outro; ajeita dir para a saída mais perto; 0: não dá para sair */
+	double atravessa(const V& de, V& dir) const;
 	/** um pedaço de pedra caindo pega alguém; onde: o meio do pedaço, volume em metros cúbicos. Devolve se bateu */
 	bool esmagar(Lutador& o, const V& onde, const V& vel, double volume);
 	/** pedaços que acabaram de se soltar; quem desenha leva embora */
-	struct Queda { std::shared_ptr<CacoPedra> caco; std::shared_ptr<Rocha> de; V pe, vel; std::string cor; };
+	struct Queda { std::shared_ptr<CacoPedra> caco; std::shared_ptr<Rocha> de; V pe, vel, tomba; std::string cor; }; // tomba: a torre cai inteira para esse lado e só se parte no chão
 	std::vector<Queda> quedas;
 	/** os carros da praça; na ilha e no mapa destruído, nenhum. Nas cenas ficam parados e fora da imagem */
 	static constexpr int CARROS = 20; std::vector<Carro> carros; double tSinal = 0;
@@ -569,6 +604,8 @@ public:
 	void dentro(V& p, double r = 0) const; // r = 0: o tamanho da arena
 	void combo(Lutador* quem, const std::string& nome);
 	/** no Treino: logo depois de comecar(), pula a entrada e faz a prova; lado: quem ataca */
+	/** no Treino: os dois voltam para onde a luta começa, sem mexer no cenário, no ki nem na transformação. Falso: no meio de uma cena, não dá */
+	bool voltarAoLugar();
 	void provar(Prova p, int lado) { prova = p; ladoProva = lado; }
 	void mudarRival(RivalTreino r);
 	/** o round que decide a luta (1 a 1 na melhor de 3, 2 a 2 na de 5) ou a luta de um round só: é onde o ataque especial e o Ultimate aparecem */

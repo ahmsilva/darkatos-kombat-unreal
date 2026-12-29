@@ -40,9 +40,12 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Soberano: Volta ao Mundo, uma volta na Terra que termina num soco, por 30 de ki | K, num toque | Y, num toque |
 | Soberano: Fúria de Aço, o Ultimate dele | P | RT + B |
 | Pular a cena da transformação | L | RB |
-| Olhar em volta | – | Analógico direito |
+| Girar a câmera; com ela livre, o mouse também gira | Q / E | Analógico direito |
+| Câmera livre ou presa no rival (também em Opções) | T | Direcional para baixo |
+| Ligar e desligar o voo automático (também em Opções); desligado, só fica no ar segurando subir ou correndo | G | Direcional para a esquerda |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
 | Recomeçar o Treino | R | View |
+| Treino: os dois voltam à posição, sem recomeçar | B | Direcional para a direita |
 | Testes do Treino: Ultimate, clash, transformação, o que o rival faz e câmera lenta | Esc | Menu |
 | Nos menus: andar, escolher, voltar | Setas, Enter, Esc | Direcional, A, B |
 | Dificuldade, na tela de escolha | Q / E | LB / RB |

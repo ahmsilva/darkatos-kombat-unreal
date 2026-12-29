@@ -66,9 +66,10 @@ void GradePedra::malha(MalhaPedra& m) const
 	}
 }
 
+Rocha::Rocha(const GradePedra& caco) : g(caco) { contar(area0); }
 Rocha::Rocha(const FormaPedra& forma)
 {
-	const double R = forma.rmax + 0.6, topo = std::fmax(forma.centro, *std::max_element(forma.borda.begin(), forma.borda.end())); g.o = V(-R, -0.9, -R); g.cel = forma.cel;
+	inteira = forma.inteira; 	const double R = forma.rmax + 0.6, topo = std::fmax(forma.centro, *std::max_element(forma.borda.begin(), forma.borda.end())); g.o = V(-R, -0.9, -R); g.cel = forma.cel;
 	const int n = static_cast<int>(std::ceil(2 * R / g.cel)) + 1; g.abre(n, static_cast<int>(std::ceil((topo + 1.8) / g.cel)) + 1, n);
 	for (int y = 0; y < g.ny; y++) for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) g.f[g.em(x, y, z)] = static_cast<float>(std::fmax(-1.5, std::fmin(1.5, forma.campo(g.lugar(x, y, z)))));
 	contar(area0);
@@ -149,7 +150,7 @@ void Rocha::partir(std::vector<float>& solto, std::vector<CacoPedra>& sai, int n
 		std::vector<size_t> eu{ ini }; grupo[ini] = G; for (size_t i = 0; i < eu.size(); i++) for (const size_t v : { eu[i] + dx, eu[i] - dx, eu[i] + dz, eu[i] - dz, eu[i] + dy, eu[i] - dy }) if (v < solto.size() && solto[v] > 0 && grupo[v] < 0) { grupo[v] = G; eu.push_back(v); }
 		const double volume = eu.size() * cel3; const int eue = G++; if (volume < 0.12) continue; // farelo: vira só poeira
 		auto onde = [&](size_t c) { return V(g.o.x + (c % g.nx) * g.cel, g.o.y + (c / dy) * g.cel, g.o.z + ((c % dy) / g.nx) * g.cel); };
-		const int N = n ? n : std::max(1, std::min(7, static_cast<int>(std::lround(std::cbrt(volume) * 1.1)))); std::vector<V> sem;
+		const int N = n ? n : inteira ? 1 : std::max(1, std::min(7, static_cast<int>(std::lround(std::cbrt(volume) * 1.1)))); std::vector<V> sem;
 		for (int i = 0; i < N; i++) { V melhor; double longe = -1; for (int k = 0; k < 6; k++) { const V p = onde(eu[static_cast<size_t>(sorteio(0, 0.9999) * eu.size())]); double d = 1e9; for (const V& s : sem) d = std::fmin(d, (s - p).tam()); if (sem.empty()) d = sorteio(0, 1); if (d > longe) { longe = d; melhor = p; } } sem.push_back(melhor); }
 		int mi[3] = { g.nx, g.ny, g.nz }, ma[3] = { 0, 0, 0 }; for (const size_t c : eu) { const int p[3] = { static_cast<int>(c % g.nx), static_cast<int>(c / dy), static_cast<int>((c % dy) / g.nx) }; for (int k = 0; k < 3; k++) { mi[k] = std::min(mi[k], p[k]); ma[k] = std::max(ma[k], p[k]); } }
 		for (int i = 0; i < N; i++)

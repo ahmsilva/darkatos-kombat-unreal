@@ -9,7 +9,8 @@ struct FDKCamera
 	void Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao, bool bDividida);
 	void Soltar() { bPronta = false; }
 	/** round novo: esquece para onde olhava, senão a câmera começa de lado e gira até o rival */
-	void Zerar(int32 Quem) { bPronta = bClose = false; Falando = -1; Pressa = Embalo = Inclina = 0; bCorria = false; Vento = FVector::ZeroVector; Yaw = Quem ? 0.0 : UE_PI; GiroOlho = Alto = GiroPedra = QuerGiro = 0; Livre = 1; }
+	void Zerar(int32 Quem) { bPronta = bClose = false; Falando = -1; Pressa = Embalo = Inclina = 0; bCorria = false; Vento = FVector::ZeroVector; Yaw = Quem ? 0.0 : UE_PI; GiroOlho = Alto = GiroPedra = QuerGiro = TMexeu = 0; Livre = 1; Sobe = 0.2; Rato = FVector2D::ZeroVector; }
+	FVector2D Rato = FVector2D::ZeroVector; // quanto o mouse andou desde o último quadro, em pixels: gira a câmera livre
 	double TTremor = 0;
 	double Foco = 0, Borrao = 0; // o anel de foco desta câmera, em cm, e o quanto o fundo borra (ADKModo::Focar)
 	FVector Lugar = FVector::ZeroVector; FRotator Giro = FRotator::ZeroRotator; float Abertura = 80.f;
@@ -17,5 +18,6 @@ struct FDKCamera
 	FVector Vento = FVector::ZeroVector; // a velocidade dele nos eixos desta câmera (direita, cima, frente), em m/s, já pesada por Pressa: é por ela que o fundo borra (ADKModo::Borrar)
 	bool bCortou = false; // a imagem pulou: nada de rastro entre o quadro velho e o novo
 private:
+	double Sobe = 0.2, TMexeu = 0; // câmera livre: quanto ela olha de cima, em radianos, e há quanto tempo ninguém mexe nela
 	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58, Rola = 0; int32 Falando = -1; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false; int32 Plano = 0, Choque = 0; double GiroPedra = 0, QuerGiro = 0, Livre = 1; double Embalo = 0, Inclina = 0; bool bCorria = false; // Embalo: o tranco da arrancada, que passa logo; Inclina: graus que a câmera deita na curva. GiroPedra: quanto a câmera deu a volta para uma pedra não tapar o lutador; Livre: até onde ela pode recuar; Choque: de que lado filma a disputa de raios. Plano: qual tomada da transformação está no ar; 0 é nenhuma
 };

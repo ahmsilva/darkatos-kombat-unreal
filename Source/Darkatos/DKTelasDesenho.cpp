@@ -325,7 +325,9 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(TEXT("Andar"), FString(), TEXT("W A S D"), TEXT("↑ ← ↓ →"), TEXT("LS"));
 	Um(TEXT("Passo rápido"), TEXT("Segure para correr"), bDoisNoTeclado ? TEXT("Shift ou V") : TEXT("Shift"), TEXT("Num_0"), TEXT("A"), Energia);
 	Um(TEXT("Subir e descer"), FString(), TEXT("Espaço e C"), TEXT("Num_+ e Num_Enter"), So + TEXT(" e ") + Ds);
-	Um(TEXT("Câmera"), FString(), FString(), FString(), TEXT("RS"));
+	Um(TEXT("Girar a câmera"), TEXT("Com ela livre, o mouse também gira"), TEXT("Q e E"), FString(), TEXT("RS"));
+	Um(TEXT("Câmera livre ou no rival"), FString(), TEXT("T"), FString(), TEXT("CRUZ↓"));
+	Um(TEXT("Voo automático"), TEXT("Desligado, só fica no ar segurando subir ou correndo"), TEXT("G"), FString(), TEXT("CRUZ←"));
 	Titulo(TEXT("Ataque"));
 	Um(TEXT("Soco"), TEXT("Segure para o golpe esmagador"), TEXT("J"), TEXT("Num_1"), TEXT("X"));
 	Um(TEXT("Chute"), TEXT("Segure para o golpe esmagador"), TEXT("N"), TEXT("Num_2"), TEXT("B"));
@@ -350,7 +352,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(TEXT("Choque de socos"), TEXT("Quando os dois atacam ao mesmo tempo"), TEXT("o da tela"), TEXT("o da tela"), TEXT("o da tela"));
 	Titulo(TEXT("Jogo"));
 	Um(TEXT("Pausar"), FString(), TEXT("Esc ou Tab"), TEXT("Esc ou Tab"), TEXT("☰ ou CRUZ"));
-	if (bMenu || Modo->Luta->treino) Um(TEXT("Recomeçar o Treino"), FString(), TEXT("R"), FString(), TEXT("⧉"));
+	if (bMenu || Modo->Luta->treino) { Um(TEXT("Recomeçar o Treino"), FString(), TEXT("R"), FString(), TEXT("⧉")); Um(TEXT("Voltar à posição"), TEXT("Só no Treino: os dois, sem recomeçar"), TEXT("B"), FString(), TEXT("CRUZ→")); }
 	return Y - Ini;
 }
 /** título, conteúdo e botões de uma janela clara; devolve a altura inteira */
@@ -366,7 +368,9 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 		for (int32 i = 0; i < 4; i++) { if (P) { P->Texto(N[i], X, Y + 21, A); P->Texto(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Aj.Vol[i] * 100)), X + Wi, Y + 21, V); } FDKItem I; I.Id = 40 + i; I.X = X + 144; I.Y = Y + 7; I.W = Wi - 214; I.H = 28; I.Estilo = EDKEstilo::Barra; I.Lado = [this, i](int32 d) { MexerVolume(i, Aj.Vol[i] + d * 0.05f); }; I.Ok = [] {}; if (L) L->Add(I); Y += 42; }
 		Y += 4; if (P) P->Texto(TEXT("Imagem"), X, Y + 19, A); static const TCHAR* Q[] = { TEXT("Baixa"), TEXT("Média"), TEXT("Alta"), TEXT("Épica") }; float Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(50 + i, Xq, Q[i], DKQualidade::Atual() == i, [this, i] { if (DKQualidade::Atual() != i) Modo->MudarQualidade(i); }) + 10; Y += 48;
 		if (P) P->Texto(TEXT("Motion blur"), X, Y + 19, A); static const TCHAR* Bq[] = { TEXT("Desligado"), TEXT("Baixo"), TEXT("Médio"), TEXT("Alto") }; Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(56 + i, Xq, Bq[i], Aj.Borrao == i, [this, i] { Aj.Borrao = i; Aj.Guardar(); }) + 10; Y += 48; // ADKModo::Borrar
-		if (P) P->Texto(TEXT("Ki no treino"), X, Y + 19, A); auto Infinito = [this](bool b) { Aj.bKiInfinito = b; Aj.Guardar(); Modo->Luta->op.kiInfinito = b; }; Xq = X + 144; Xq += Miudo(54, Xq, TEXT("Gasta"), !Aj.bKiInfinito, [Infinito] { Infinito(false); }) + 10; Miudo(55, Xq, TEXT("Infinito"), Aj.bKiInfinito, [Infinito] { Infinito(true); }); Y += 38; // vale também para a concentração
+		if (P) P->Texto(TEXT("Ki no treino"), X, Y + 19, A); auto Infinito = [this](bool b) { Aj.bKiInfinito = b; Aj.Guardar(); Modo->Luta->op.kiInfinito = b; }; Xq = X + 144; Xq += Miudo(54, Xq, TEXT("Gasta"), !Aj.bKiInfinito, [Infinito] { Infinito(false); }) + 10; Miudo(55, Xq, TEXT("Infinito"), Aj.bKiInfinito, [Infinito] { Infinito(true); }); Y += 48; // vale também para a concentração
+		if (P) P->Texto(TEXT("Câmera"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(62, Xq, TEXT("Segue o rival"), !Aj.bCamLivre, [this] { MudarCamera(false, false); }) + 10; Miudo(63, Xq, TEXT("Livre"), Aj.bCamLivre, [this] { MudarCamera(true, false); }); Y += 48;
+		if (P) P->Texto(TEXT("Voo automático"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(64, Xq, TEXT("Ligado"), Aj.bVooAuto, [this] { MudarVoo(true, false); }) + 10; Miudo(65, Xq, TEXT("Desligado"), !Aj.bVooAuto, [this] { MudarVoo(false, false); }); Y += 38;
 		Fila({ { 46, TEXT("Pronto"), false, [this] { bOpcoes = false; } }, { 47, TEXT("Tela cheia"), true, [this] { Modo->TelaCheia(); } } }, 20);
 	}
 	else if (J == EDKJanela::Fim)
@@ -396,6 +400,7 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 			Linha(TEXT("O rival")); Escolhe(110, Aj.TreinoRival, { TEXT("Fica parado"), TEXT("Só defende"), TEXT("Solta raios"), TEXT("Luta") });
 			Linha(TEXT("Rival no clash")); Escolhe(120, Aj.TreinoForca, { TEXT("Não aperta"), TEXT("Fraco"), TEXT("Normal"), TEXT("Forte") });
 			Linha(TEXT("Velocidade")); Escolhe(130, Aj.TreinoVel, { TEXT("Normal"), TEXT("Metade"), TEXT("Bem lenta") });
+			Linha(TEXT("Posição")); Miudo(145, x2, TEXT("Voltar os dois ao começo"), false, [this] { Continuar(); Reposicionar(); }); Y += 48;
 			Linha(TEXT("Ki")); for (int32 i = 0; i < 2; i++) x2 += Miudo(140 + i, x2, i ? TEXT("Infinito") : TEXT("Gasta"), Aj.bKiInfinito == (i == 1), [this, i] { Aj.bKiInfinito = i == 1; Aj.Guardar(); Modo->Luta->op.kiInfinito = i == 1; }) + 10; Y += 38;
 		}
 		else

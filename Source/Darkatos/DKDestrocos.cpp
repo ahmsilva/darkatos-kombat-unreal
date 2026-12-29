@@ -18,8 +18,9 @@ namespace
 	const V3 Meias[] = { V3(1.11f, 0.58f, 0.39f), V3(1.05f, 0.80f, 0.54f), V3(0.70f, 1.02f, 0.32f) }; // metade do tamanho de SM_Bloco1 a 3
 	const FLinearColor& Po() { static const FLinearColor C = DK::Cor("#9c978e"); return C; } // concreto moído
 	constexpr float Peso = 17.f;
-	float Parede(const V3& P) { const dk::Dados* D = DK::Dados(); return D ? float(D->muro.em(P.X, P.Y)) : 99.f; }
-	V3 Sai(const V3& P) { const dk::Dados* D = DK::Dados(); if (!D) return V3(1, 0, 0); const dk::V N = D->muro.sai(P.X, P.Y); return V3(N.x, N.z, 0); }
+	/** o prédio de fábrica mais perto de P, a até 3 m; -1: nenhum */
+	int32 QualPredio(const V3& P) { const dk::Dados* D = DK::Dados(); double Perto = 3; int32 Q = -1; if (D) for (int32 i = 0; i < static_cast<int32>(D->predios.size()); i++) { const dk::Predio& E = D->predios[i]; if (FMath::Square(P.X - E.x) + FMath::Square(P.Y - E.z) > FMath::Square(E.raio + Perto)) continue; if (const double L = E.fora(P.X, P.Y); L < Perto) { Perto = L; Q = i; } } return Q; }
+	V3 PeDo(int32 i) { const dk::Dados* D = DK::Dados(); return D && i >= 0 ? V3(D->predios[i].x, D->predios[i].z, 0) : V3::ZeroVector; }
 }
 
 ADKDestrocos::ADKDestrocos()
@@ -53,15 +54,16 @@ int32 ADKDestrocos::Novo(const V3& P, float E, int32 Tipo, float Calor)
 void ADKDestrocos::Fachada(const V3& Onde, const V3& Fora, float Raio, float Calor)
 {
 	if (!Arena || !Arena->NaPraca() || !Efeitos) return; V3 N = V3(Fora.X, Fora.Y, 0).GetSafeNormal(1e-4f, V3(1, 0, 0)); const FTeto& Lim = Teto();
-	V3 P = Onde; if (const float D = Parede(P); D < 3.f) P -= N * D; P.Z = FMath::Max(P.Z, 0.6f); const V3 Boca = P + N * 0.5f;
+	V3 P = Onde; if (const float D = Arena->Parede(P.X, P.Y); D < 3.f) P -= N * D; P.Z = FMath::Max(P.Z, 0.6f); const V3 Boca = P + N * 0.5f;
 	const float Forte = FMath::Min(1.f, Folego); Folego = FMath::Max(0.12f, Folego - 0.45f); // raio seguido: cada quadro solta menos que o primeiro
 	/* o rombo: cresce o que já estava ali ou abre outro */
-	if (Raio >= 0.5f)
+	const int32 Dono = QualPredio(P); const V3 Pl = P - PeDo(Dono);
+	if (Raio >= 0.5f && Dono >= 0)
 	{
-		FRombo* A = nullptr; for (FRombo& Q : Rombos) if (V3::Dist(Q.P, P) < Q.R + Raio * 0.35f) { A = &Q; break; }
-		if (A) { const float Era = A->R; A->R = FMath::Min(3.6f, FMath::Sqrt(Era * Era + Raio * Raio * 0.22f)); A->P = FMath::Lerp(A->P, P, FMath::Min(0.35f, Raio / (Era + Raio) * 0.5f)); }
-		else { if (Rombos.Num() >= Lim.Rombos) Rombos.RemoveAt(0); FRombo& Q = Rombos.AddDefaulted_GetRef(); Q.P = P; Q.Fora = N; Q.R = Raio; A = &Q; }
-		A->Calor = FMath::Max(A->Calor, Calor); A->Cai = FMath::Max(A->Cai, 0.8f + Raio * 0.7f); A->Idade = 0.f; PorRombos();
+		FRombo* A = nullptr; for (FRombo& Q : Rombos) if (Q.Predio == Dono && !Q.bVidro && V3::Dist(Q.P, Pl) < Q.R + Raio * 0.35f) { A = &Q; break; }
+		if (A) { const float Era = A->R; A->R = FMath::Min(3.6f, FMath::Sqrt(Era * Era + Raio * Raio * 0.22f)); A->P = FMath::Lerp(A->P, Pl, FMath::Min(0.35f, Raio / (Era + Raio) * 0.5f)); }
+		else { A = NovoRombo(Dono, false); A->P = Pl; A->Fora = N; A->R = Raio; }
+		A->Calor = FMath::Max(A->Calor, Calor); A->Cai = FMath::Max(A->Cai, 0.8f + Raio * 0.7f); A->Idade = 0.f; PorRombos(Dono);
 	}
 	/* o que sai voando: blocos, cacos, vidro e pó */
 	const int32 Quantos = FMath::CeilToInt32((1.5f + Raio * Raio * 2.4f) * Lim.Solta * Forte); const V3 Lado(-N.Y, N.X, 0);
@@ -80,9 +82,68 @@ void ADKDestrocos::Fachada(const V3& Onde, const V3& Fora, float Raio, float Cal
 	if (Raio > 0.9f && Forte > 0.5f) { Efeitos->Entorta(Boca, Raio * 1.6f, 0.5f); if (P.Z < 9.f) Efeitos->PoRasteiro(V3(Boca.X, Boca.Y, 0) + N, Po(), 1.6f + Raio * 1.6f, 1.5f); Arena->Poeirar(FVector(Boca + N * 1.5f) * 100, 0.35f + Raio * 0.25f); Arena->Abalar(FVector(P) * 100, Raio * 0.5f); }
 }
 
+/** abre lugar para mais um rombo no prédio: quando não cabe, sai a janela quebrada mais antiga e, sem nenhuma, o rombo mais antigo */
+ADKDestrocos::FRombo* ADKDestrocos::NovoRombo(int32 Predio, bool bVidro)
+{
+	int32 Tem = 0, Velho = -1, VelhoVidro = -1; for (int32 i = 0; i < Rombos.Num(); i++) if (Rombos[i].Predio == Predio) { Tem++; if (Velho < 0) Velho = i; if (VelhoVidro < 0 && Rombos[i].bVidro) VelhoVidro = i; }
+	if (Tem >= Teto().Rombos) Rombos.RemoveAt(VelhoVidro >= 0 ? VelhoVidro : Velho); FRombo& Q = Rombos.AddDefaulted_GetRef(); Q.Predio = Predio; Q.bVidro = bVidro; return &Q;
+}
+
+void ADKDestrocos::Vidros(const V3& Onde, const V3& Fora, float Raio)
+{
+	if (!Arena || !Arena->NaPraca() || !Efeitos) return; const V3 N = V3(Fora.X, Fora.Y, 0).GetSafeNormal(1e-4f, V3(1, 0, 0)), Lado(-N.Y, N.X, 0); V3 P = Onde; if (const float D = Arena->Parede(P.X, P.Y); D < 3.f) P -= N * D; const int32 Dono = QualPredio(P); if (Dono < 0) return; const V3 Pl = P - PeDo(Dono);
+	FRombo* A = nullptr; for (FRombo& Q : Rombos) if (Q.Predio == Dono && Q.bVidro && V3::Dist(Q.P, Pl) < Q.R * 0.7f && V3::DotProduct(Q.Fora, N) > 0.7f) { A = &Q; break; }
+	if (A) A->R = FMath::Min(18.f, FMath::Sqrt(A->R * A->R + Raio * Raio * 0.35f)); else
+	{
+		int32 Buracos = 0; for (const FRombo& Q : Rombos) Buracos += Q.Predio == Dono && !Q.bVidro; if (Buracos < Teto().Rombos) { A = NovoRombo(Dono, true); A->P = Pl; A->Fora = N; A->R = Raio; } // janela quebrada não toma o lugar de um rombo
+	}
+	PorRombos(Dono); const float Solta = Teto().Solta; const int32 Quantos = FMath::RoundToInt32(FMath::Min(70.f, 8 + 6 * Raio) * Solta);
+	for (int32 i = 0; i < Quantos; i++) { const float G = Ale(0, UE_TWO_PI), R = Raio * FMath::Sqrt(FMath::FRand()); V3 O = P + N * 0.4f + Lado * FMath::Cos(G) * R + V3(0, 0, FMath::Sin(G) * R); O.Z = FMath::Max(O.Z, 0.5f); Efeitos->Caco(O, N * Ale(1.5f, 7.f) + Solto() * 1.8f, Ale(0.04f, 0.13f), Ale(2.5f, 5.f)); }
+	for (int32 i = 0, M = FMath::CeilToInt32(Raio * 0.35f * Solta); i < M; i++) { ADKEfeitos::FFilmeOp O; O.Tam = Ale(1.f, 2.f); O.Cresce = 2.f; O.Vida = Ale(0.8f, 1.5f); O.Freio = 1.6f; O.Alfa = 0.3f; O.Vel = N * Ale(1, 3); Efeitos->Filme(ADKEfeitos::Nuvem, P + N + Lado * Ale(-0.7f, 0.7f) * Raio + V3(0, 0, Ale(-0.4f, 0.7f) * Raio), Po(), O); }
+	Arena->Abalar(FVector(P) * 100, 0.3f);
+}
+
+void ADKDestrocos::Desabar(int32 i)
+{
+	const dk::Dados* D = DK::Dados(); if (!Arena || !Arena->NaPraca() || !Efeitos || !D || i < 0 || i >= static_cast<int32>(D->predios.size())) return; const dk::Predio& E = D->predios[i]; FQueda Q; Q.i = i; Q.Dura = E.dura(); Quedas.Add(Q);
+	Arena->Abalar(FVector(PeDo(i)) * 100, 2.f); Arena->Poeirar(FVector(PeDo(i)) * 100 + FVector(0, 0, 300), 1.f);
+}
+
+void ADKDestrocos::Descer(FQueda& Q, float Dt, bool bVe)
+{
+	const dk::Predio& E = DK::Dados()->predios[Q.i]; Q.T += Dt; const float K = Q.T / Q.Dura, Solta = Teto().Solta, Resta = FMath::Max(3.f, float(E.alto) * (1 - K * K)), Tam = FMath::Clamp(float(E.raio) / 24.f, 0.55f, 1.5f); const int32 N = E.p.size(); if (!bVe) return;
+	double Volta = 0; for (int32 k = 0; k < N; k++) Volta += (E.p[(k + 1) % N] - E.p[k]).tam();
+	auto Beira = [&](V3& P, V3& Fora) // um ponto qualquer da fachada, em todo o contorno
+	{
+		double S = FMath::FRand() * Volta; for (int32 k = 0; k < N; k++)
+		{
+			const dk::V &A = E.p[k], &B = E.p[(k + 1) % N]; const double L = (B - A).tam(); if (S > L && k + 1 < N) { S -= L; continue; } const double U = L > 1e-6 ? FMath::Min(1.0, S / L) : 0; P = V3(A.x + (B.x - A.x) * U, A.z + (B.z - A.z) * U, 0); Fora = V3(B.z - A.z, -(B.x - A.x), 0).GetSafeNormal(1e-5f, V3(1, 0, 0)); if (E.fora(P.X + Fora.X * 0.4f, P.Y + Fora.Y * 0.4f) < 0) Fora = -Fora; return;
+		}
+	};
+	V3 P, F; if (K < 1.f)
+	{
+		for (Q.Bloco += Dt * 34 * Solta * Tam * (0.4f + K); Q.Bloco >= 1.f; Q.Bloco -= 1.f) // pedaços da fachada e os vidros dela
+		{
+			Beira(P, F); P.Z = Resta * FMath::Sqrt(FMath::FRand()); const float T = Ale(0.25f, 1.05f); FBloco& B = Blocos[Novo(P + F * (T + 0.5f), T, FMath::FRand() < 0.3f ? 2 : 0, 0.f)]; B.V = F * Ale(2.f, 8.f) + Solto() * 1.5f - V3(0, 0, Ale(0, 6)); B.W = Solto() * (4.f / (0.4f + T * 2)); B.Rastro = T > 0.5f ? 1.f : 0.f;
+			for (int32 k = 0; k < 3; k++) { Beira(P, F); P.Z = Resta * FMath::FRand(); Efeitos->Caco(P + F * 0.5f, F * Ale(1, 6) + Solto() * 2, Ale(0.05f, 0.14f), Ale(2.f, 4.f)); }
+		}
+	}
+	if (K < 1.25f) for (Q.Po += Dt * 26 * FMath::Min(1.f, Solta) * Tam * FMath::Min(1.f, Q.T * 1.5f); Q.Po >= 1.f; Q.Po -= 1.f) // a nuvem que corre pela rua e a que sobe pela parede
+	{
+		Beira(P, F); const bool bAlta = FMath::FRand() < 0.35f && K < 0.9f; P.Z = bAlta ? Resta * Ale(0.2f, 0.95f) : Ale(0.5f, 4.f); ADKEfeitos::FFilmeOp O; O.Tam = Ale(3.f, 6.f) * Tam; O.Cresce = 2.6f; O.Vida = Ale(2.6f, 5.f); O.Freio = 0.9f; O.Sobe = bAlta ? -0.8f : 0.35f; O.Alfa = 0.8f; O.Gira = Ale(-0.15f, 0.15f); O.Vel = F * Ale(4.f, bAlta ? 7.f : 15.f) + V3(0, 0, Ale(0, 2)); Efeitos->Filme(ADKEfeitos::Nuvem, P + F * 1.2f, Po(), O);
+	}
+	if ((Q.Ar -= Dt) <= 0.f && K < 1.2f) { Q.Ar = 0.35f; Beira(P, F); Arena->Poeirar(FVector(P + F * 4 + V3(0, 0, 4)) * 100, 1.f); Arena->Abalar(FVector(P) * 100, 1.2f); }
+	if (K < 0.95f || Q.bFim) return; Q.bFim = true; // assentou: os blocos maiores ficam em cima do entulho
+	const V3 Pe = PeDo(Q.i); Efeitos->PoRasteiro(V3(Pe.X, Pe.Y, 0.3f), Po(), float(E.raio) + 9.f, 2.6f); Efeitos->Fumaceira(V3(Pe.X, Pe.Y, 1.5f), Po(), FMath::Min(9.f, float(E.raio) * 0.35f), 6.f);
+	for (int32 k = 0, M = FMath::RoundToInt32(30 * Solta * Tam); k < M; k++)
+	{
+		const float G = Ale(0, UE_TWO_PI), R = float(E.raio) * FMath::Sqrt(FMath::FRand()); P = Pe + V3(FMath::Cos(G) * R, FMath::Sin(G) * R, 0); if (E.fora(P.X, P.Y) > 1.0) continue; const float T = Ale(0.5f, 1.35f); FBloco& B = Blocos[Novo(P, T, FMath::FRand() < 0.25f ? 2 : 0, 0.f)]; B.P.Z = float(E.monte(P.X, P.Y)) + T * 0.12f; B.bDorme = true;
+	}
+}
+
 void ADKDestrocos::Cratera(const V3& P, float Raio, float Calor)
 {
-	if (!Arena || !Arena->NaPraca() || !Efeitos || Raio < 0.6f || P.Z > 1.5f || Parede(P) < Raio * 0.6f) return; const FTeto& Lim = Teto(); Raio = FMath::Min(Raio, 3.2f); const V3 C(P.X, P.Y, 0);
+	if (!Arena || !Arena->NaPraca() || !Efeitos || Raio < 0.6f || P.Z > 1.5f || Arena->Parede(P.X, P.Y) < Raio * 0.6f) return; const FTeto& Lim = Teto(); Raio = FMath::Min(Raio, 3.2f); const V3 C(P.X, P.Y, 0);
 	for (int32 i = 0, N = FMath::CeilToInt32((1.f + Raio * 2.2f) * Lim.Solta); i < N; i++) // asfalto arrancado
 	{
 		const float An = Ale(0, UE_TWO_PI), E = FMath::Min(0.6f, 0.10f + Raio * 0.15f * FMath::Pow(FMath::FRand(), 1.5f)); const V3 D(FMath::Cos(An), FMath::Sin(An), 0); FBloco& B = Blocos[Novo(C + D * Raio * Ale(0.1f, 0.6f) + V3(0, 0, E + 0.15f), E, 1, Calor * Ale(0.f, 0.7f))]; B.F.Z = 0.55f;
@@ -102,7 +163,7 @@ void ADKDestrocos::Cratera(const V3& P, float Raio, float Calor)
 
 void ADKDestrocos::Estouro(const V3& P, float R)
 {
-	if (!Arena || !Arena->NaPraca() || R < 2.f) return; if (const float D = Parede(P); D > -1.f && D < R * 1.3f) { const V3 N = Sai(P); Fachada(P - N * FMath::Max(D, 0.f), N, FMath::Clamp((R - D * 0.6f) * 0.62f, 0.6f, 3.f), 0.8f); }
+	if (!Arena || !Arena->NaPraca() || R < 2.f) return; if (const float D = Arena->Parede(P.X, P.Y); D > -1.f && D < R * 1.3f) { const V3 N = Arena->SaiDaParede(P.X, P.Y); Fachada(P - N * FMath::Max(D, 0.f), N, FMath::Clamp((R - D * 0.6f) * 0.62f, 0.6f, 3.f), 0.8f); }
 	if (P.Z < R * 0.8f) Cratera(P, R * 0.45f, 0.7f);
 }
 
@@ -110,45 +171,47 @@ void ADKDestrocos::Estouro(const V3& P, float R)
 void ADKDestrocos::Cair(FBloco& B, int32 Forma, float Dt)
 {
 	B.V.Z -= Peso * Dt; B.P += B.V * Dt; if (const float G = B.W.Size(); G > 1e-3f) B.Q = (FQuat4f(B.W / G, G * Dt) * B.Q).GetNormalized();
-	const V3 M = Meias[Forma] * B.F * B.E * 0.88f; const float InvI = 1.f / (0.4f * M.SizeSquared() * 0.75f + 1e-4f); float Fundo = 0, Batida = 0; int32 Toques = 0;
+	const float Solo = (Efeitos ? FMath::Min(0.f, Efeitos->Chao(B.P)) : 0.f) + (Arena ? Arena->Monte(B.P.X, B.P.Y) : 0.f); const V3 M = Meias[Forma] * B.F * B.E * 0.88f; const float InvI = 1.f / (0.4f * M.SizeSquared() * 0.75f + 1e-4f); float Fundo = 0, Batida = 0; int32 Toques = 0;
 	for (int32 k = 0; k < 8; k++)
 	{
-		const V3 R = B.Q.RotateVector(V3(k & 1 ? M.X : -M.X, k & 2 ? M.Y : -M.Y, k & 4 ? M.Z : -M.Z)); const float F = -(B.P.Z + R.Z) + (Efeitos ? FMath::Min(0.f, Efeitos->Chao(B.P)) : 0.f); if (F <= 0) continue; Toques++; Fundo = FMath::Max(Fundo, F);
+		const V3 R = B.Q.RotateVector(V3(k & 1 ? M.X : -M.X, k & 2 ? M.Y : -M.Y, k & 4 ? M.Z : -M.Z)); const float F = Solo - (B.P.Z + R.Z); if (F <= 0) continue; Toques++; Fundo = FMath::Max(Fundo, F);
 		const V3 Vp = B.V + V3::CrossProduct(B.W, R); if (Vp.Z >= 0) continue; Batida = FMath::Max(Batida, -Vp.Z); const V3 Rn = V3::CrossProduct(R, V3(0, 0, 1)); const float J = -(1 + (Vp.Z < -2.f ? 0.22f : 0.f)) * Vp.Z / (1 + Rn.SizeSquared() * InvI); V3 I(0, 0, J);
 		if (const V3 Vt(Vp.X, Vp.Y, 0); Vt.SizeSquared() > 1e-5f) { const float S = Vt.Size(); const V3 T = Vt / S, Rt = V3::CrossProduct(R, T); I -= T * FMath::Min(0.62f * J, S / (1 + Rt.SizeSquared() * InvI)); }
 		B.V += I; B.W += V3::CrossProduct(R, I) * InvI;
 	}
 	if (Toques) { B.P.Z += FMath::Min(Fundo * 0.6f, 0.2f); const float K = FMath::Exp(-Dt * 2.f); B.W *= K; B.V.X *= K; B.V.Y *= K; } B.W = B.W.GetClampedToMaxSize(14.f);
-	if (const float D = Parede(B.P); D < M.GetMin()) { const V3 N = Sai(B.P); B.P += N * FMath::Min(0.25f, M.GetMin() - D); if (const float C = V3::DotProduct(B.V, N); C < 0) B.V -= N * C * 1.3f; }
+	if (const float D = Arena ? Arena->Parede(B.P.X, B.P.Y) : 99.f; D < M.GetMin()) { const V3 N = Arena->SaiDaParede(B.P.X, B.P.Y); B.P += N * FMath::Min(0.25f, M.GetMin() - D); if (const float C = V3::DotProduct(B.V, N); C < 0) B.V -= N * C * 1.3f; }
 	if (Batida > 3.f && Efeitos)
 	{
-		const float F = FMath::Min(1.f, Batida / 12.f); if (B.E > 0.22f) { Efeitos->Pedra(V3(B.P.X, B.P.Y, 0.1f), 1 + FMath::RoundToInt32(3 * F * B.E), B.E * 0.5f, 2 + 3 * F); Efeitos->Po(V3(B.P.X, B.P.Y, 0), B.E * F * 1.6f); }
+		const float F = FMath::Min(1.f, Batida / 12.f); if (B.E > 0.22f) { Efeitos->Pedra(V3(B.P.X, B.P.Y, Solo + 0.1f), 1 + FMath::RoundToInt32(3 * F * B.E), B.E * 0.5f, 2 + 3 * F); Efeitos->Po(V3(B.P.X, B.P.Y, Solo), B.E * F * 1.6f); }
 		if (Sossego <= 0.f && Som && B.E > 0.25f) { Sossego = 0.12f; Som->Tocar(B.E > 0.5f ? TEXT("pouso_forte") : TEXT("pouso")); }
 	}
 	B.Parado = Toques && B.V.Size() < 0.5f && B.W.Size() < 0.9f ? B.Parado + Dt : 0.f; if (B.Parado > 0.35f || (B.Idade > 7.f && Toques)) B.bDorme = true;
 }
 
-/** os rombos no material dos prédios: o raio em centímetros e, na parte quebrada, o calor */
-void ADKDestrocos::PorRombos()
+/** os rombos no material do prédio: o raio em centímetros e, na parte quebrada, o calor; negativo: só os vidros caíram */
+void ADKDestrocos::PorRombos(int32 Predio)
 {
-	UMaterialInstanceDynamic* M = Arena ? Arena->MatPredios : nullptr; if (!M) return; M->SetScalarParameterValue("Feridas", Rombos.Num()); static const TArray<FName> Nomes = [] { TArray<FName> A; for (int32 i = 0; i < MaxRombos; i++) A.Add(*FString::Printf(TEXT("Ferida%d"), i)); return A; }();
-	for (int32 i = 0; i < Rombos.Num(); i++) { const FRombo& Q = Rombos[i]; M->SetVectorParameterValue(Nomes[i], FLinearColor(Q.P.X, Q.P.Z, Q.P.Y, FMath::FloorToFloat(Q.R * 100) + FMath::Clamp(Q.Calor, 0.f, 0.95f))); } // altura no meio, como em praca.hlsl
+	UMaterialInstanceDynamic* M = Arena && Arena->MatsPredio.IsValidIndex(Predio) ? Arena->MatsPredio[Predio].Get() : nullptr; if (!M) return; int32 Tem = 0; static const TArray<FName> Nomes = [] { TArray<FName> A; for (int32 i = 0; i < MaxRombos; i++) A.Add(*FString::Printf(TEXT("Ferida%d"), i)); return A; }();
+	for (const FRombo& Q : Rombos) if (Q.Predio == Predio && Tem < MaxRombos) M->SetVectorParameterValue(Nomes[Tem++], FLinearColor(Q.P.X, Q.P.Z, Q.P.Y, Q.bVidro ? -FMath::FloorToFloat(Q.R * 100) : FMath::FloorToFloat(Q.R * 100) + FMath::Clamp(Q.Calor, 0.f, 0.95f)));
+	M->SetScalarParameterValue("Feridas", Tem); // altura no meio, como em praca.hlsl
 }
 
 void ADKDestrocos::Andar(float Dt, bool bVe)
 {
 	if (bAquece) { bAquece = false; Limpar(); } // os blocos do preparo não ficam para a luta
-	Folego = FMath::Min(1.f, Folego + Dt * 1.6f); Sossego -= Dt; bool bAlgum = false, bEsfria = false;
+	Folego = FMath::Min(1.f, Folego + Dt * 1.6f); Sossego -= Dt; bool bAlgum = false; TArray<int32, TInlineAllocator<8>> Esfriam;
+	for (int32 i = Quedas.Num() - 1; i >= 0; i--) { Descer(Quedas[i], Dt, bVe); if (Quedas[i].T > Quedas[i].Dura * 1.3f + 0.5f) { const int32 Qual = Quedas[i].i; Rombos.RemoveAll([Qual](const FRombo& R) { return R.Predio == Qual; }); PorRombos(Qual); Quedas.RemoveAt(i); } }
 	for (FRombo& Q : Rombos)
 	{
-		Q.Idade += Dt; if (Q.Calor > 0.f) { Q.Calor = Q.Calor < 0.03f ? 0.f : Q.Calor * FMath::Exp(-Dt * 0.35f); bEsfria = true; }
+		Q.Idade += Dt; if (Q.Calor > 0.f) { Q.Calor = Q.Calor < 0.03f ? 0.f : Q.Calor * FMath::Exp(-Dt * 0.35f); Esfriam.AddUnique(Q.Predio); }
 		if (Q.Cai <= 0.f || !Efeitos || !bVe) continue; Q.Cai -= Dt; Q.Sobra += Dt * (4 + 5 * Q.R) * FMath::Min(1.f, Teto().Solta) * FMath::Min(1.f, Q.Cai); const V3 L(-Q.Fora.Y, Q.Fora.X, 0);
 		while (Q.Sobra >= 1.f) // ainda escorre: pó e pedrinhas pela beirada
 		{
-			Q.Sobra -= 1.f; const V3 B = Q.P + Q.Fora * 0.35f + L * Ale(-0.8f, 0.8f) * Q.R + V3(0, 0, Ale(-0.6f, 0.4f) * Q.R); FDKPontoOp O; O.G = 3.f; O.Cresce = 1.6f; O.Alfa = 0.42f; O.Freio = 0.8f; Efeitos->Poeira(B, Q.Fora * Ale(0.1f, 0.9f), Po(), Ale(0.4f, 0.9f), Ale(1.f, 1.9f), O); if (FMath::FRand() < 0.3f) Efeitos->Pedra(B, 1, 0.1f, 1.f);
+			Q.Sobra -= 1.f; const V3 B = PeDo(Q.Predio) + Q.P + Q.Fora * 0.35f + L * Ale(-0.8f, 0.8f) * Q.R + V3(0, 0, Ale(-0.6f, 0.4f) * Q.R); FDKPontoOp O; O.G = 3.f; O.Cresce = 1.6f; O.Alfa = 0.42f; O.Freio = 0.8f; Efeitos->Poeira(B, Q.Fora * Ale(0.1f, 0.9f), Po(), Ale(0.4f, 0.9f), Ale(1.f, 1.9f), O); if (FMath::FRand() < 0.3f) Efeitos->Pedra(B, 1, 0.1f, 1.f);
 		}
 	}
-	if ((bBrasa || bEsfria) && GFrameCounter % 6 == 0) { PorRombos(); bBrasa = bEsfria; } // o calor muda devagar: não precisa ser todo quadro
+	if (GFrameCounter % 6 == 0) for (const int32 i : Esfriam) PorRombos(i); // o calor muda devagar: não precisa ser todo quadro
 	for (int32 i = 0; i < MaxBlocos; i++)
 	{
 		FBloco& B = Blocos[i]; if (!B.bVivo) continue; bAlgum = true; if (B.bDorme || Dt <= 0.f) continue; B.Idade += Dt; const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 75.f), 1, 4); for (int32 k = 0; k < Passos && !B.bDorme; k++) Cair(B, i % 3, Dt / Passos); B.bMudou = true;
@@ -165,7 +228,7 @@ void ADKDestrocos::Andar(float Dt, bool bVe)
 
 void ADKDestrocos::Limpar()
 {
-	Rombos.Reset(); Covas.Reset(); for (FBloco& B : Blocos) if (B.bVivo) { B.bVivo = false; B.bMudou = true; } Vez = 0; Folego = 1.f; PorRombos();
+	TArray<int32> Feridos; for (const FRombo& Q : Rombos) Feridos.AddUnique(Q.Predio); Rombos.Reset(); Quedas.Reset(); Covas.Reset(); for (const int32 i : Feridos) PorRombos(i); for (FBloco& B : Blocos) if (B.bVivo) { B.bVivo = false; B.bMudou = true; } Vez = 0; Folego = 1.f;
 }
 
 void ADKDestrocos::Aquecer(const FVector& Olho, const FVector& Frente)

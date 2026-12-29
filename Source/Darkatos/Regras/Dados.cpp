@@ -95,11 +95,12 @@ double Dados::Muro::ate(const V& de, const V& dir, double max, double folga) con
 bool Dados::lerPraca(const std::string& texto)
 {
 	Json j; if (!abrir(texto, j) || j["pedras"].lista.empty() || j.n("raioArena") < 20) return false; std::vector<FormaPedra> novas; std::vector<Pedra> as;
-	for (const Json& p : j["formas"].lista) { FormaPedra f; if (!lerForma(p, static_cast<int>(p.n("lados")), static_cast<int>(p.n("niveis")), f)) return false; if (j.tem("cel")) f.cel = j.n("cel"); novas.push_back(std::move(f)); }
+	for (const Json& p : j["formas"].lista) { FormaPedra f; if (!lerForma(p, static_cast<int>(p.n("lados")), static_cast<int>(p.n("niveis")), f)) return false; f.inteira = true; if (j.tem("cel")) f.cel = j.n("cel"); novas.push_back(std::move(f)); }
 	formasPraca = std::move(novas);
 	for (const Json& p : j["pedras"].lista) { const size_t k = static_cast<size_t>(p.n("forma")); if (k >= formasPraca.size()) return false; as.push_back({ p.n("x"), p.n("z"), p.n("r"), p.n("h"), true }); as.back().forma = &formasPraca[k]; }
 	pedrasPraca = std::move(as); RPraca = R; RPraca.raioArena = j.n("raioArena");
 	const Json& m = j["muro"]; muro = {}; muro.x0 = m.n("x0"); muro.z0 = m.n("z0"); muro.passo = std::fmax(0.1, m.n("passo", 1)); muro.n = static_cast<int>(m.n("n")); for (const Json& x : m["d"].lista) muro.d.push_back(static_cast<float>(x.num * 0.1)); if (muro.n < 2 || muro.d.size() != static_cast<size_t>(muro.n) * muro.n) muro = {}; // em decímetros
+	predios.clear(); for (const Json& q : j["predios"].lista) { Predio e; e.x = q.n("x"); e.z = q.n("z"); e.alto = std::fmax(4.0, q.n("alto")); const auto& L = q["p"].lista; for (size_t i = 0; i + 1 < L.size(); i += 2) { e.p.push_back(V(L[i].num, 0, L[i + 1].num)); e.raio = std::fmax(e.raio, hipo(L[i].num - e.x, L[i + 1].num - e.z)); } if (e.p.size() < 3) return false; predios.push_back(std::move(e)); }
 	return temPraca = true;
 }
 
