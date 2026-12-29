@@ -370,7 +370,8 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 		if (P) P->Texto(TEXT("Motion blur"), X, Y + 19, A); static const TCHAR* Bq[] = { TEXT("Desligado"), TEXT("Baixo"), TEXT("Médio"), TEXT("Alto") }; Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(56 + i, Xq, Bq[i], Aj.Borrao == i, [this, i] { Aj.Borrao = i; Aj.Guardar(); }) + 10; Y += 48; // ADKModo::Borrar
 		if (P) P->Texto(TEXT("Ki no treino"), X, Y + 19, A); auto Infinito = [this](bool b) { Aj.bKiInfinito = b; Aj.Guardar(); Modo->Luta->op.kiInfinito = b; }; Xq = X + 144; Xq += Miudo(54, Xq, TEXT("Gasta"), !Aj.bKiInfinito, [Infinito] { Infinito(false); }) + 10; Miudo(55, Xq, TEXT("Infinito"), Aj.bKiInfinito, [Infinito] { Infinito(true); }); Y += 48; // vale também para a concentração
 		if (P) P->Texto(TEXT("Câmera"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(62, Xq, TEXT("Segue o rival"), !Aj.bCamLivre, [this] { MudarCamera(false, false); }) + 10; Miudo(63, Xq, TEXT("Livre"), Aj.bCamLivre, [this] { MudarCamera(true, false); }); Y += 48;
-		if (P) P->Texto(TEXT("Voo automático"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(64, Xq, TEXT("Ligado"), Aj.bVooAuto, [this] { MudarVoo(true, false); }) + 10; Miudo(65, Xq, TEXT("Desligado"), !Aj.bVooAuto, [this] { MudarVoo(false, false); }); Y += 38;
+		if (P) P->Texto(TEXT("Voo automático"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(64, Xq, TEXT("Ligado"), Aj.bVooAuto, [this] { MudarVoo(true, false); }) + 10; Miudo(65, Xq, TEXT("Desligado"), !Aj.bVooAuto, [this] { MudarVoo(false, false); }); Y += 48;
+		if (P) P->Texto(TEXT("Mostrar FPS"), X, Y + 19, A); auto Fps = [this](bool b) { Aj.bFps = b; Aj.Guardar(); }; Xq = X + 144; Xq += Miudo(66, Xq, TEXT("Ligado"), Aj.bFps, [Fps] { Fps(true); }) + 10; Miudo(67, Xq, TEXT("Desligado"), !Aj.bFps, [Fps] { Fps(false); }); Y += 38;
 		Fila({ { 46, TEXT("Pronto"), false, [this] { bOpcoes = false; } }, { 47, TEXT("Tela cheia"), true, [this] { Modo->TelaCheia(); } } }, 20);
 	}
 	else if (J == EDKJanela::Fim)
@@ -455,5 +456,5 @@ void FDKTelas::Desenha(FDKPincel& Pi)
 	}
 	if (bPainel) DesenhaJanela(Pi, EDKJanela::Painel); if (bFim) DesenhaJanela(Pi, EDKJanela::Fim); if (!bMenu && Modo->bPausado) Placar.Cena(Pi, *Modo); if (bOpcoes) DesenhaJanela(Pi, EDKJanela::Opcoes);
 	if (const float R = 3.f - float(FPlatformTime::Seconds() - E->AvisoEm); R > 0 && !E->Aviso.IsEmpty()) { const float Op = FMath::Min(1.f, R * 3), W = Pi.Mede(E->Aviso, Letra(EDKFonte::RajdhaniForte, 24, Branco)) + 56, X = Pi.Larg / 2 - W / 2, Alto = bMenu || Modo->bPausado ? 24 : 150; Lasca(Pi, X, Alto, W, 48, Noite.Com(0.92f * Op)); Lasca(Pi, X, Alto, 5, 48, Brasa.Com(Op)); Pi.Texto(E->Aviso, Pi.Larg / 2, Alto + 24, Letra(EDKFonte::RajdhaniForte, 24, Branco.Com(Op), 0.5f)); }
-	if (Modo->bMostraQuadros) { FDKLetra L = Letra(EDKFonte::RajdhaniForte, 24, "#99ff99", 0.5f, 4); Pi.Texto(FString::Printf(TEXT("%.0f quadros por segundo"), Modo->Quadros), Pi.Larg / 2, 118, L); }
+	if (Aj.bFps) { const int32 N = FMath::RoundToInt(Modo->Quadros); Pi.Texto(FString::Printf(TEXT("%d FPS"), N), 20, 13, Letra(EDKFonte::RajdhaniForte, 20, N >= 50 ? "#99ff99" : N >= 30 ? "#ffd866" : "#ff7a6b", 0.f, 4)); } // no canto, acima do retrato: verde, amarelo abaixo de 50 e vermelho abaixo de 30
 }

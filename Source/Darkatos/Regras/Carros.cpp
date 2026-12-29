@@ -31,7 +31,7 @@ void Partida::porCarro(Carro& c, double s)
 void Partida::porCarros()
 {
 	carros.clear(); if (!praca || lava.ativo) return; carros.resize(CARROS); tSinal = ale() * 20;
-	for (int i = 0; i < CARROS; i++) { Carro& c = carros[i]; c.via = i % 4; c.pista = i / 4 % 2; porCarro(c, -LONGE + (i / 8) * 150 + 25 * ale() + (i / 4 % 2) * 60); }
+	for (int i = 0; i < CARROS; i++) { Carro& c = carros[i]; c.via = i % 4; c.pista = i / 4 % 2; porCarro(c, i / 8 == 1 ? -LINHA - 34 + 22 * ale() : -LONGE + (i / 8) * 150 + 25 * ale() + (i / 4 % 2) * 60); } // ninguém começa dentro da praça
 }
 Carro* Partida::carroEm(const V& p, double folga) { if (!cena) for (Carro& c : carros) if ((p - c.pos).tam2() < 60 && daCaixa(c, p) < folga) return &c; return nullptr; }
 
@@ -111,7 +111,7 @@ void Partida::cairCarro(Carro& c, double dt)
 
 void Partida::passoCarros(double dt)
 {
-	if (carros.empty()) return; tSinal += dt; const double ciclo = std::fmod(tSinal, 26); const bool verde[2] = { ciclo < 10.5, ciclo >= 13 && ciclo < 23.5 }; // no intervalo os dois ficam vermelhos, para o cruzamento esvaziar
+	if (carros.empty()) return; tSinal += dt; const double ciclo = std::fmod(tSinal, 26); const bool conversa = fase == Fase::intro || fase == Fase::fim, verde[2] = { !conversa && ciclo < 10.5, !conversa && ciclo >= 13 && ciclo < 23.5 }; // na conversa de entrada e na vitória fica tudo vermelho, para nenhum carro passar por cima de quem fala; // no intervalo os dois ficam vermelhos, para o cruzamento esvaziar
 	for (Carro& c : carros)
 	{
 		c.descanso -= dt; if (c.solto) { cairCarro(c, dt); continue; }
@@ -119,7 +119,10 @@ void Partida::passoCarros(double dt)
 		if (!verde[c.via % 2] && c.s + m.x < -LINHA + 0.5) livre = -LINHA - c.s - m.x + 1.5;
 		auto na = [&](const V& p, double largo, double meio, double conta) { const V d = p - c.pos; const double f = d.ponto(e), a = std::fabs(d.ponto(lado)); if (f > 0 && f < 30 && a < m.z + largo) livre = std::fmin(livre, f - m.x - meio - conta + 1.5); };
 		if (c.presa < 5) for (const Carro& o : carros) if (&o != &c && o.pos.y < 3) { const V x = giraV(o.q, V(1, 0, 0)); const double ao = std::fabs(x.ponto(e)); na(o.pos, 0.35 + o.meia().z * ao + o.meia().x * (1 - ao), o.meia().x * ao + o.meia().z * (1 - ao), 2); }
-		for (const Lutador* q : l) if (q->pos.y < 2.2 && c.s > -LINHA - 6) na(q->pos, 0.7, 0.4, 2.2);
+		for (const Lutador* q : l) if (q->pos.y < 2.2 && c.s > -LINHA - 6) // conta pela faixa, que faz curva dentro da praça
+			{
+				const V d = q->pos - V(D.pedrasPraca[0].x, 0, D.pedrasPraca[0].z); const double s = d.ponto(reto), falta = s - c.s; if (falta > 0 && falta < 30 && std::fabs(d.ponto(fora0) - daPista(c.via, c.pista, s)) < m.z + 0.9) livre = std::fmin(livre, falta - m.x - 1.1);
+			}
 		const double quer = std::fmin(SEGUE * (c.tipo == 3 ? 0.8 : 1), std::sqrt(2 * 7 * std::fmax(0.0, livre - 1.5))); const double antes = c.v; c.v = std::fmax(0.0, quer > c.v ? std::fmin(quer, c.v + 4 * dt) : std::fmax(quer, c.v - FREIA * dt)); c.freia = c.v < antes - 1e-4 || c.v < 0.2;
 		c.presa = c.v < 0.2 && std::fabs(c.s) < LINHA ? c.presa + dt : std::fmax(0.0, c.presa - dt * 3); // travou no cruzamento: depois de um tempo os motoristas se acertam
 		c.s += c.v * dt; c.roda += c.v * dt; c.vel = e * c.v; c.pos = V(D.pedrasPraca[0].x, c.pos.y, D.pedrasPraca[0].z) + reto * c.s + fora0 * daPista(c.via, c.pista, c.s); if (c.s > LONGE) { bool cabe = true; for (const Carro& o : carros) if (&o != &c && !o.solto && o.via == c.via && o.s < -LONGE + 16) cabe = false; if (cabe) porCarro(c, -LONGE); }
