@@ -41,7 +41,7 @@ public:
 	virtual void AddReferencedObjects(FReferenceCollector& C) override;
 	virtual FString GetReferencerName() const override { return TEXT("FDKTintas"); }
 	TSharedPtr<const FCompositeFont> Fontes[4];
-	TSharedPtr<FSlateBrush> Tinta, Riscos;
+	TSharedPtr<FSlateBrush> Tinta;
 	/** pincel para um material próprio (fotos, céu) */
 	TSharedPtr<FSlateBrush> Para(UMaterialInterface* M);
 private:
@@ -89,7 +89,6 @@ public:
 	void Brilho(float X, float Y, float W, float H, float Espalha, float Borra, const FDKCor& C);
 	/** a parte Uv do material, na caixa */
 	void Foto(UMaterialInterface* M, float X, float Y, float W, float H, const FBox2f& Uv = FBox2f(FVector2f(0, 0), FVector2f(1, 1)), float Claro = 1.f, float Alfa = 1.f);
-	void Riscos(float X, float Y, float W, float H, float Alfa);
 
 	/** escreve com o meio da linha em Yc; devolve a largura. Símbolos que as letras não têm saem como desenho */
 	float Texto(const FString& S, float X, float Yc, const FDKLetra& L);

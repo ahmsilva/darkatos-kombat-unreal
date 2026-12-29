@@ -46,7 +46,7 @@ for (const g of grupos) {
 
 /* ---------- a gola: linhas do pano que andam com a pele ---------- */
 // só a linha do pescoço fica presa, da clavícula à nuca; dali o pano já sai solto por cima dos ombros
-const COL = modelada?.colunas ?? 25, PRESAS = modelada?.presas ?? 2, LINHAS = modelada?.linhas ?? 30, FOLGA = 1.3; // centímetros acima da pele
+const COL = modelada?.colunas ?? 25, PRESAS = modelada?.presas ?? 2, LINHAS = modelada?.linhas ?? 36, FOLGA = 1.3; // centímetros acima da pele
 const tris = []; for (let t = 0; t < I.length; t += 3) if (!/Head|ForeArm|Hand/.test(dono[I[t]]) && P[I[t]][2] > 100) tris.push([I[t], I[t + 1], I[t + 2]]);
 const vet = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** a pele de fora: vem de longe, no rumo -d, e para no primeiro triângulo. Procurar só o mais perto pegava as abas viradas para dentro que sobram na malha, e a gola saía embolada */
@@ -103,7 +103,7 @@ const presos = lugar.map((p, i) => [p.map((v) => red(v, 2)), normais[i].map((v) 
 const linha = (L) => L.map((v) => JSON.stringify(v)).join(',\n');
 fs.writeFileSync(path.join(raiz, `Content/Dados/capa${modelada ? '_' + QUEM.toLowerCase() : ''}.json`), `{
 "_leia": "Feito por Ferramentas/animar/capa.mjs a partir de SK_${QUEM}.glb. Em centímetros, na pose de repouso: X é a esquerda do lutador, Y a frente, Z para cima. bolas: [osso, x, y, z, raio]; elos: bolas ligadas por um cone que o pano não atravessa; gola: linha por linha, [lugar, para fora da pele, [osso, peso]...]; ombros: as linhas seguintes, soltas, no lugar em que descansam por cima dos ombros; pele: igual à gola, para o ponto do corpo que está embaixo de cada um; costas: pontos da pele das costas, de onde o pano não passa; presas: quantas linhas a gola tem; linhas: todas as do pano; comprimento, barra e bacia: da última linha presa até a barra, largura embaixo e até o quadril${modelada ? '; malha: a capa modelada, em cima da grade' : ''}.",
-"colunas": ${COL}, "presas": ${PRESAS},${modelada ? ` "linhas": ${modelada.linhas}, "comprimento": ${red(modelada.comprimento, 1)}, "barra": ${red(modelada.barra, 1)}, "bacia": ${red(modelada.bacia, 1)}, "folgaGola": 0.2, "malha": "capa_${QUEM.toLowerCase()}.malha",` : ` "linhas": ${LINHAS}, "comprimento": 121, "barra": 96, "bacia": 52, "folgaGola": 1.3,`}
+"colunas": ${COL}, "presas": ${PRESAS},${modelada ? ` "linhas": ${modelada.linhas}, "comprimento": ${red(modelada.comprimento, 1)}, "barra": ${red(modelada.barra, 1)}, "bacia": ${red(modelada.bacia, 1)}, "folgaGola": 0.2, "malha": "capa_${QUEM.toLowerCase()}.malha",` : ` "linhas": ${LINHAS}, "comprimento": 147, "barra": 102, "bacia": 52, "folgaGola": 1.3,`}
 "bolas": [
 ${linha(saida)}
 ],

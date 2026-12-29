@@ -73,11 +73,14 @@ private:
 	void Atalhos();
 	void Lutar(float Dt, float Real);
 	void Focar(FDKCamera& C, class UCameraComponent& Olho, float Real, bool bEspaco);
+	/** o desfoque de movimento desta câmera, na intensidade escolhida nas opções; bParado: tomada sem borrão nenhum */
+	void Borrar(int32 i, float Proporcao, bool bParado);
 	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
 	float Breu = 0.f; // quanto a transformação escurece o céu
 	float Quieto = 0.f; EDepois Depois = EDepois::Menu; bool bRetratou = false;
 	int32 RoundVisto = -1;
 	UPROPERTY() TObjectPtr<ACameraActor> Olhos[2];
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Velozes[2]; // o fundo que borra na velocidade, um por câmera
 	UPROPERTY() TArray<TObjectPtr<UObject>> Guardados; // animações e sons já na memória: nada engasga no meio da luta
 };

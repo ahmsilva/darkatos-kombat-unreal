@@ -53,8 +53,14 @@ void ADKBoneco::EnsombrarLutador(const AActor* Quem, USkeletalMeshComponent* M, 
 void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha)
 {
 	UMaterialInterface* M = bLiga ? DK::Material(TEXT("M_Sombra")) : nullptr;
+	if (const int32 i = FMath::Max(Malha->GetMaterialIndex("M_Cabelo"), Malha->GetMaterialIndex("M_Cabelo_Soberano")); i != INDEX_NONE) // o cabelo de fitas escurece no próprio material
+	{
+		Malha->SetOverlayMaterial(bLiga ? DK::Material(TEXT("M_Nada")) : nullptr, true, i); UMaterialInstanceDynamic* Mc = Cast<UMaterialInstanceDynamic>(Malha->GetMaterial(i)); if (!Mc && bLiga) Mc = Malha->CreateDynamicMaterialInstance(i); if (Mc) Mc->SetScalarParameterValue("Sombra", bLiga ? 1.f : 0.f);
+	}
 	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : Capa->Mario() ? TEXT("M_Capa_Mario") : TEXT("M_Capa")));
 }
+
+void ADKBoneco::LuzDosOlhos(float Quanto) { if (MatGlobo) MatGlobo->SetScalarParameterValue("Luz", bSombra ? 0.f : Quanto); }
 
 void ADKBoneco::EspadaNaMao(bool bSim)
 {
@@ -68,7 +74,8 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	const FString Id = DK::Texto(F.modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1); Pasta = TEXT("/Game/") + Nome; Quem = DK::Texto(F.id) + TEXT("_") + Id; Altura = F.altura; bSombra = !F.sombra.empty(); TempoVivo = 0.f;
 	if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome))) Malha->SetSkeletalMeshAsset(M);
 	Malha->EmptyOverrideMaterials(); MatPele = nullptr;
-	if (UMaterialInterface* Mp = DK::Material(*(TEXT("M_") + Nome))) MatPele = Malha->CreateDynamicMaterialInstance(0, Mp);
+	if (UMaterialInterface* Mp = DK::Material(*(TEXT("M_") + Nome))) MatPele = Malha->CreateDynamicMaterialInstance(FMath::Max(0, Malha->GetMaterialIndex(*(TEXT("M_") + Nome))), Mp); Malha->ClearMorphTargets(); bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre"));
+	const int32 iGlobo = bRosto ? Malha->GetMaterialIndex("M_Olho") : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
 	if (MatPele && Nome == TEXT("Boris")) { MatPele->SetScalarParameterValue("Poder", 1.f); MatPele->SetScalarParameterValue("FechaD", 0.f); MatPele->SetScalarParameterValue("FechaE", 0.f); MatPele->SetScalarParameterValue("Sangue", 0.f); }
 	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
@@ -106,6 +113,11 @@ void ADKBoneco::Mostrar(float Dt)
 {
 	TempoVivo += Dt;
 	if (Capa->IsVisible()) Capa->Atualizar(Malha, Dt);
+	if (bRosto) // no menu ele encara a tela: sobrancelha um pouco baixa, pisca de vez em quando
+	{
+		const float Ciclo = FMath::Fmod(TempoVivo + 1.3f, 3.7f), Bate = Ciclo < 0.18f ? FMath::Sin(Ciclo / 0.18f * UE_PI) : 0.f;
+		Malha->SetMorphTarget("Pisca", Bate); Malha->SetMorphTarget("Franze", 0.32f + 0.08f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("Aperta", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("Sorri", 0.14f + 0.08f * FMath::Sin(TempoVivo * 0.43f));
+	}
 	if (MatPele)
 	{
 		// Vento suave oscilando Norte/Sul + respiração visual
@@ -181,6 +193,7 @@ void ADKPalco::Tirar(ADKBoneco* B, UTextureRenderTarget2D* Alvo, const FTiro& T)
 	Sol->SetVisibility(true); Sol->SetIntensity(T.Sol); Sol->SetLightColor(T.CorSol, false); Sol->SetWorldRotation((T.SolAlvo - T.SolDe).Rotation());
 	Contraluz->SetVisibility(T.ForcaContra > 0.f); Contraluz->SetIntensity(T.ForcaContra); Contraluz->SetLightColor(T.CorContra, false); Contraluz->SetWorldLocation(T.Contra);
 	if (Arena) Arena->LuzDoPalco(T.Ceu);
+	B->LuzDosOlhos(T.Sol * 0.055f);
 	Camera->ShowOnlyComponents.Reset(); for (UPrimitiveComponent* P : B->Pecas()) Camera->ShowOnlyComponents.Add(P);
 	const double t = FMath::Tan(FMath::DegreesToRadians(T.Fov / 2.0)), L = T.X0 * t, R = T.X1 * t;
 	Camera->CustomProjectionMatrix = FMatrix(FPlane(2 / (R - L), 0, 0, 0), FPlane(0, 1 / t, 0, 0), FPlane(-(R + L) / (R - L), 0, 0, 1), FPlane(0, 0, 5, 0));

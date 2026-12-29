@@ -70,7 +70,7 @@ FDKTintas::FDKTintas()
 		if (Fontes[i] && IFileManager::Get().FileExists(*R)) { const TSharedRef<FCompositeFont> C = MakeShared<FCompositeFont>(*Fontes[i]); C->FallbackTypeface.Typeface.AppendFont(TEXT("Reserva"), R, EFontHinting::None, EFontLoadingPolicy::LazyLoad); Fontes[i] = C; }
 	}
 	UE_LOG(LogTemp, Display, TEXT("Darkatos: letras das telas: %s"), bFontes ? TEXT("as quatro abertas") : TEXT("faltou alguma, usando a do Unreal"));
-	Tinta = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Tinta.M_Tinta"))); Riscos = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Riscos.M_Riscos")));
+	Tinta = Para(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materiais/M_Tinta.M_Tinta")));
 }
 TSharedPtr<FSlateBrush> FDKTintas::Para(UMaterialInterface* M)
 {
@@ -242,12 +242,6 @@ void FDKPincel::Foto(UMaterialInterface* M, float X, float Y, float W, float H, 
 {
 	const TSharedPtr<FSlateBrush> B = FDKTintas::Pega().Para(M); if (!B) return; Despeja(); Agora = B.Get(); const int32 I = Vert.Num(); const FPonto T = Pilha.Last();
 	for (int32 i = 0; i < 4; i++) Ponto(FVector2f(X + W * (i & 1), Y + H * (i >> 1)), FDKCor(i & 1 ? Uv.Max.X : Uv.Min.X, i >> 1 ? Uv.Max.Y : Uv.Min.Y, Claro, Alfa));
-	Tri(I, I + 1, I + 2); Tri(I + 1, I + 3, I + 2); Despeja();
-}
-void FDKPincel::Riscos(float X, float Y, float W, float H, float Alfa)
-{
-	Despeja(); Agora = FDKTintas::Pega().Riscos.Get(); const float P = W / FMath::Max(1.f, H); const int32 I = Vert.Num(); // os cantos fazem 0,7 do meio em cada direção
-	for (int32 i = 0; i < 4; i++) { Ponto(FVector2f(X + W * (i & 1), Y + H * (i >> 1)), FDKCor(float(i & 1), float(i >> 1), Alfa, 1.f)); Vert.Last().TexCoords[3] = P; }
 	Tri(I, I + 1, I + 2); Tri(I + 1, I + 3, I + 2); Despeja();
 }
 

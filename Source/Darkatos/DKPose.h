@@ -38,7 +38,7 @@ struct FDKPose
 };
 
 /** onde o punho tem de chegar, no espaço do modelo; o braço se vira. Peso 0: vale a pose */
-struct FDKAlvo { FVector Punho = FVector::ZeroVector; float Peso = 0.f; };
+struct FDKAlvo { FVector Punho = FVector::ZeroVector; float Peso = 0.f; FVector Polo = FVector::ZeroVector; /* para onde o cotovelo aponta; zero deixa o da pose */ FQuat Mao = FQuat::Identity; bool bMao = false; /* com bMao, o giro da mão no espaço do modelo; sem, ela segue o antebraço */ };
 
 /** passa a FDKPose para os ossos de um modelo. Os nossos esqueletos têm os nomes do Mixamo e estão com os braços em A na pose de repouso */
 class FDKEsqueleto

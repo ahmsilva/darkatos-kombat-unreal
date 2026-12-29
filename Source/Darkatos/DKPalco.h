@@ -40,12 +40,15 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGlobo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	FString Pasta;
 	float TempoVivo = 0.f;
-	bool bEspadaNaMao = false;
+	bool bEspadaNaMao = false, bRosto = false; // bRosto: tem o rosto novo, com expressões
 public:
 	void EspadaNaMao(bool bSim);
+	/** um fio de luz nos olhos do rosto novo: do lado da sombra eles sumiam */
+	void LuzDosOlhos(float Quanto);
 };
 
 /** Palco dos menus, longe da arena: fotografa os lutadores com luz própria, para as telas desenharem por cima do fundo. Traduzido de src/vitrine.js e de retratar() em src/main.js. */

@@ -21,6 +21,7 @@ void FDKAjustes::Abrir()
 	for (int32 i = 0; i < 4; i++) if (GConfig->GetFloat(Secao, V[i], F, A) && F >= 0.f && F <= 1.f) Vol[i] = F;
 	if (GConfig->GetInt(Secao, TEXT("Rounds"), N, A) && DKOpcao::Existe(DKOpcao::Rounds, N)) Rounds = N;
 	if (GConfig->GetInt(Secao, TEXT("Tempo"), N, A) && DKOpcao::Existe(DKOpcao::Tempo, N)) Tempo = N;
+	if (GConfig->GetInt(Secao, TEXT("MotionBlur"), N, A) && N >= 0 && N <= 3) Borrao = N;
 	if (GConfig->GetString(Secao, TEXT("Musica"), S, A)) Musica = S;
 	if (GConfig->GetString(Secao, TEXT("Esquema"), S, A)) bClassico = S == TEXT("classico");
 	if (GConfig->GetInt(Secao, TEXT("TreinoKiInfinito"), N, A)) bKiInfinito = N != 0;
@@ -32,6 +33,6 @@ void FDKAjustes::Guardar() const
 	const FString A = Arquivo(); auto Poe = [&A](const TCHAR* K, const FString& V) { GConfig->SetString(Secao, K, *V, A); };
 	Poe(TEXT("Lutador1"), P[0]); Poe(TEXT("Lutador2"), P[1]); Poe(TEXT("Nivel"), Nivel); Poe(TEXT("NivelLuta"), NivelLuta);
 	GConfig->SetFloat(Secao, TEXT("VolGeral"), Vol[0], A); GConfig->SetFloat(Secao, TEXT("VolEfeitos"), Vol[1], A); GConfig->SetFloat(Secao, TEXT("VolVozes"), Vol[2], A); GConfig->SetFloat(Secao, TEXT("VolMusica"), Vol[3], A);
-	GConfig->SetInt(Secao, TEXT("Rounds"), Rounds, A); GConfig->SetInt(Secao, TEXT("Tempo"), Tempo, A); GConfig->SetInt(Secao, TEXT("TreinoKiInfinito"), bKiInfinito, A); Poe(TEXT("Musica"), Musica); Poe(TEXT("Esquema"), bClassico ? TEXT("classico") : TEXT("padrao")); Poe(TEXT("Torre"), Torre);
+	GConfig->SetInt(Secao, TEXT("Rounds"), Rounds, A); GConfig->SetInt(Secao, TEXT("Tempo"), Tempo, A); GConfig->SetInt(Secao, TEXT("MotionBlur"), Borrao, A); GConfig->SetInt(Secao, TEXT("TreinoKiInfinito"), bKiInfinito, A); Poe(TEXT("Musica"), Musica); Poe(TEXT("Esquema"), bClassico ? TEXT("classico") : TEXT("padrao")); Poe(TEXT("Torre"), Torre);
 	GConfig->Flush(false, A);
 }

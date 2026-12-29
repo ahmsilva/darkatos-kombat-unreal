@@ -4,8 +4,8 @@ float dRaw = saturate(Dano);
 float d = dRaw < 0.39 ? K.sv(0.26, 0.39, dRaw) * 0.05 : dRaw < 0.71 ? lerp(0.28, 0.56, (dRaw - 0.39) / 0.32) : lerp(0.76, 1.00, (dRaw - 0.71) / 0.29);
 float c = saturate(Corte) * K.sv(0.18, 0.42, dRaw);
 
-// o tecido (pano.hlsl). A capa tem 96 x 121 cm; nas imagens o verde do relevo aponta para cima e aqui a altura do pano cresce para baixo
-Tecido.ler(tPn, tPnSampler, tPa, tPaSampler, tPg, tPgSampler, UV * float2(96.0, 121.0));
+// o tecido (pano.hlsl). A capa tem 102 x 147 cm; nas imagens o verde do relevo aponta para cima e aqui a altura do pano cresce para baixo
+Tecido.ler(tPn, tPnSampler, tPa, tPaSampler, tPg, tPgSampler, UV * float2(102.0, 147.0));
 float3 cor = Tecido.noite() * (0.86 + 0.14 * (1.0 - UV.y * 0.4));
 float asp = Tecido.asp;
 Relevo = normalize(float3(Tecido.rel.x, -Tecido.rel.y, 1)); Oclusao = Tecido.oc; Espelho = 0.22 * Tecido.oc; // pano quase não espelha: com o brilho comum o céu a deixava azul e lisa

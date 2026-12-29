@@ -1563,7 +1563,7 @@ void Cena::passoDragao(double k, double dt)
 		escurece(0.88); a.aura = 1.0; brasa.forca = 0.75 + 0.25 * lim((t - ABRE) * 3.0);
 		if (t >= ABRE && !foi)
 		{
-			foi = true; a.portao = 2; a.tTrans = 1; // troca ao vivo para SK_Lee8 (8º Portão real!)
+			foi = true; a.portao = 2; a.oitavo = true; a.tTrans = jogo.R.transDura; // troca ao vivo para SK_Lee8 (8º Portão real!)
 			clarao(0.95); jogo.tremor = 1.2; jogo.congelar(0.08);
 			tocar("barreira_forte"); tocar("fogao"); tocar("explosao"); fala("vinganca");
 			jogo.saida.aviso(a.lado, "8º PORTÃO: PORTÃO DA MORTE!");

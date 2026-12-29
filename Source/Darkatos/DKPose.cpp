@@ -128,12 +128,17 @@ void FDKEsqueleto::Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo)
 	if (Alvo.Peso <= 0.001f) return;
 	const int32 B = Lado ? BracoE : BracoD; FVector* L = C.L; FQuat* G = C.G; const FVector D0 = L[B + 1] - L[B], D1 = L[B + 2] - L[B + 1]; const double U = D0.Size(), A = D1.Size();
 	FVector Vai = Alvo.Punho - L[B]; const double Longe = FMath::Clamp(Vai.Size(), FMath::Abs(U - A) + 3.0, (U + A) * 0.998); Vai = Vai.GetSafeNormal(KINDA_SMALL_NUMBER, -Ez);
-	FVector Lado_ = D0 - Vai * FVector::DotProduct(D0, Vai); if (Lado_.SizeSquared() < 1.0) Lado_ = -Ez - Vai * FVector::DotProduct(-Ez, Vai); Lado_ = Lado_.GetSafeNormal(KINDA_SMALL_NUMBER, Ey);
+	const FVector Aponta = Alvo.Polo.IsNearlyZero() ? D0 : Alvo.Polo.GetSafeNormal() * U; FVector Lado_ = Aponta - Vai * FVector::DotProduct(Aponta, Vai); if (Lado_.SizeSquared() < 1.0) Lado_ = -Ez - Vai * FVector::DotProduct(-Ez, Vai); Lado_ = Lado_.GetSafeNormal(KINDA_SMALL_NUMBER, Ey);
 	const double Cos = FMath::Clamp((U * U + Longe * Longe - A * A) / (2.0 * U * Longe), -1.0, 1.0); const FVector Cotovelo_ = Vai * (U * Cos) + Lado_ * (U * FMath::Sqrt(1.0 - Cos * Cos));
 	const FVector N0 = FMath::Lerp(D0 / U, Cotovelo_ / U, static_cast<double>(Alvo.Peso)).GetSafeNormal(), N1 = FMath::Lerp(D1 / A, (Vai * Longe - Cotovelo_).GetSafeNormal(), static_cast<double>(Alvo.Peso)).GetSafeNormal();
 	const FQuat Q0 = FQuat::FindBetweenNormals(D0 / U, N0), Q1 = FQuat::FindBetweenNormals(D1 / A, N1);
 	G[B] = Q0 * G[B]; G[B + 1] = Q1 * G[B + 1]; G[B + 2] = Q1 * G[B + 2]; L[B + 1] = L[B] + N0 * U; L[B + 2] = L[B + 1] + N1 * A;
 	if (!Lado) { G[EspadaMao] = Q1 * G[EspadaMao]; L[EspadaMao] = L[MaoD]; }
+	if (Alvo.bMao) // o antebraço leva boa parte da volta da mão, como em gente: toda no pulso, a pele torce feito papel de bala
+	{
+		FQuat R = Alvo.Mao * G[B + 2].Inverse(); if (R.W < 0.0) R = FQuat(-R.X, -R.Y, -R.Z, -R.W); const double Volta = 2.0 * FMath::Atan2(R.X * N1.X + R.Y * N1.Y + R.Z * N1.Z, R.W);
+		G[B + 1] = FQuat(N1, Volta * 0.7 * Alvo.Peso) * G[B + 1]; G[B + 2] = FQuat::Slerp(G[B + 2], Alvo.Mao, Alvo.Peso).GetNormalized();
+	}
 }
 
 void FDKEsqueleto::Juntar(FCorpo& C, float Peso) const

@@ -21,14 +21,14 @@ public:
 	static bool Transformando(const dk::Partida& P);
 	/** Dt: tempo de verdade; parado enquanto o jogo está pausado */
 	void Passo(const ADKModo& M, float Dt);
-	/** linhas de velocidade, divisória e clarão: por baixo de tudo */
+	/** a divisória das duas telas: por baixo de tudo */
 	void Fundo(FDKPincel& P, const ADKModo& M) const;
 	void Desenha(FDKPincel& P, const ADKModo& M) const;
 	/** faixas pretas, legenda e cartão do final: por cima das janelas */
 	void Cena(FDKPincel& P, const ADKModo& M) const;
 	int32 Combo[2] = { 0, 0 };
 private:
-	float VeCombo[2] = { 0, 0 }, Corre[2] = { 0, 0 }, Faixa = 0.f, TCartao = 0.f; int32 CartaoVisto = 0;
+	float VeCombo[2] = { 0, 0 }, Faixa = 0.f, TCartao = 0.f; int32 CartaoVisto = 0;
 	void Painel(FDKPincel& P, const ADKModo& M, int32 i) const;
 	void Alvo(FDKPincel& P, const ADKModo& M, int32 i) const;
 	void Dica(FDKPincel& P, const ADKModo& M) const;

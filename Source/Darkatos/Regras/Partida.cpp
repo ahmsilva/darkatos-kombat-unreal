@@ -52,7 +52,7 @@ void Partida::iniciarProva()
 {
 	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); anunciou = true; fase = Fase::luta; tFase = tProva = 0; a.muda(Est::livre); b.muda(Est::livre);
 	Lutador &x = *l[ladoProva], &o = *x.alvo; a.ki = b.ki = R.ki; a.hab = b.hab = R.habMax;
-	if (prova == Prova::ultimateTrans || prova == Prova::especialTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao || prova == Prova::mundo) x.tTrans = 1;
+	if (prova == Prova::ultimateTrans || prova == Prova::especialTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao || prova == Prova::mundo) x.tTrans = R.transDura;
 	if (prova == Prova::ultimate || prova == Prova::ultimateTrans) { provaFinal = true; o.vida = o.vidaFantasma = 120; } // tão pouca vida que o especial sempre decide
 	if (prova == Prova::chamas || prova == Prova::puxao) { a.pos.z = 4; b.pos.z = -4; a.guardar(); b.guardar(); }
 }

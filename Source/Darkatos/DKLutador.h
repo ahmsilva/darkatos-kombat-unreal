@@ -86,6 +86,10 @@ private:
 	void FeixeSoberano(const FVector3f& Meio, const FVector3f& Fim, float Grosso, float Tempo, float DtLuta);
 	/** veste o modelo de outro corpo sem mudar de lutador: a pose, as molas e a luta seguem de onde estavam */
 	void VestirCorpo(const FString& Nome);
+	/** as formas do rosto (13_rosto.py), os olhos e as rugas; só em quem tem o rosto novo */
+	void Expressao(float Dt, float Fala);
+	/** gelo ou sombra por cima do corpo; o cabelo de fitas (cabelo.py) fica de fora e se cobre no próprio material */
+	void Cobrir(UMaterialInterface* M);
 	/** vira o Soberano, com a capa dele, ou volta ao corpo de sempre */
 	void Trocar(bool bSoberano);
 	/** a capa certa para quem ele é agora: a da sombra do chefão, a do Soberano ou a de sempre */
@@ -104,6 +108,9 @@ private:
 	void UsarEspada(float DtLuta);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
+	/** voando ou correndo depressa rente ao chão, o ar que ele empurra abre a poeira para os dois lados */
+	void Rasante(const FVector3f& Pes, float DtLuta);
+	FVector3f RasoAntes = FVector3f::ZeroVector; // onde ele estava no quadro passado: a poeira nasce no caminho inteiro, não aos montes
 	UAnimSequence* Anim(const FString& Nome);
 
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;
@@ -134,6 +141,8 @@ private:
 	FVector3f VentoAgora = FVector3f(0.85f, 0.32f, 0.12f); float VentoForca = 0.25f; // vento e turbulência das roupas (M_Boris e M_Raff)
 	float DanoVisual = 0.f, QueimadoVisual = 0.f, CorteVisual = 0.f; // quanto a capa já se gastou na luta (0..1)
 	float BocaAgora = 0.f, RaivaAgora = 0.f, DorAgora = 0.f; // lip-sync sincronizado com a fala + expressões faciais (0..1)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGlobo; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBoca; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCabelo; // o globo do olho e a boca por dentro, no rosto novo
+	bool bRosto = false; float Rosto8[8] = {}, TPisca = 9.f, EsperaPisca = 2.f, TMira = 0.f, TRosto = 0.f; FVector2f Mira = FVector2f::ZeroVector, MiraSolta = FVector2f::ZeroVector; // Rosto8: quanto há agora de cada forma, na ordem de FORMAS
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float SolAgora = 0.f, TSol = 9.f; // quanto a aura solar está acesa e há quanto tempo ele pousou da transformação
@@ -150,7 +159,7 @@ private:
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
-	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo"), Captura; float PousoForca = 1.f; bool bCostas = false; // Captura: a de reacoes.json que toca nesta dor
+	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo"), Captura, Morte; bool bMorteE = false; /* Morte: a pose de mortos.json em que ele ficou; bMorteE: espelhada */ float PousoForca = 1.f; bool bCostas = false; // Captura: a de reacoes.json que toca nesta dor
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;
 	const void* GolpeVisto = nullptr;
 	// agarrado: quanto o corpo saiu do lugar das regras para ficar na mão do outro, em centímetros; Massa: o peso que pende da mão, a partir de quem segura

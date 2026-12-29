@@ -288,7 +288,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(Ou(Raio, TEXT("Raio especial")), Tipo(Raio, TEXT("Raio especial")), TEXT("I"), TEXT("Num_6"), M + TEXT("Y"), TEXT("3 barras"));
 	Um(Ou(Hab, TEXT("Habilidade")), Tipo(Hab, TEXT("Habilidade")), TEXT("O"), TEXT("Num_7"), M + TEXT("X"), TEXT("1 estoque"));
 	Um(Ou(Esp, TEXT("Ataque especial")), F && F->soberano ? TEXT("Uma vez por round. Transformado, vira Fúria de Aço") : TEXT("Uma vez por round. No golpe que fecha a luta, vira Ultimate"), TEXT("P"), TEXT("Num_9"), M + TEXT("B"), TEXT("5 barras"));
-	if (!F || !F->transforma.empty()) Um(F ? DK::Texto(F->transforma) : FString(TEXT("Transformação")), F ? TEXT("Transformação, sem estar apanhando") : TEXT("Só alguns lutadores, sem estar apanhando"), TEXT("F"), TEXT("Num_,"), TEXT("aperte R3"), TEXT("3 estoques"));
+	if (!F || !F->transforma.empty()) Um(F ? DK::Texto(F->transforma) : FString(TEXT("Transformação")), F ? TEXT("Transformação por até 25 s, sem estar apanhando") : TEXT("Só alguns lutadores, sem estar apanhando"), TEXT("F"), TEXT("Num_,"), TEXT("aperte R3"), TEXT("3 estoques"));
 	Titulo(TEXT("Avançado"));
 	Um(TEXT("Dragon Dash"), TEXT("Voa até o rival"), TEXT("U mais Shift"), TEXT("Num_5 mais Num_0"), M + TEXT("A"), Energia);
 	Um(TEXT("Z Burst Dash"), TEXT("Surge atrás do rival"), TEXT("U mais Shift Shift"), TEXT("Num_5 mais Num_0 Num_0"), M + TEXT("A A"), TEXT("1 barra"));
@@ -311,6 +311,7 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 		Tit(TEXT("Opções"), 18); static const TCHAR* N[] = { TEXT("Volume geral"), TEXT("Efeitos"), TEXT("Vozes"), TEXT("Música") }; const FDKLetra A = Letra(EDKFonte::Rajdhani, 20, Osso), V = Letra(EDKFonte::RajdhaniForte, 20, Osso, 1);
 		for (int32 i = 0; i < 4; i++) { if (P) { P->Texto(N[i], X, Y + 21, A); P->Texto(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Aj.Vol[i] * 100)), X + Wi, Y + 21, V); } FDKItem I; I.Id = 40 + i; I.X = X + 144; I.Y = Y + 7; I.W = Wi - 214; I.H = 28; I.Estilo = EDKEstilo::Barra; I.Lado = [this, i](int32 d) { MexerVolume(i, Aj.Vol[i] + d * 0.05f); }; I.Ok = [] {}; if (L) L->Add(I); Y += 42; }
 		Y += 4; if (P) P->Texto(TEXT("Imagem"), X, Y + 19, A); static const TCHAR* Q[] = { TEXT("Baixa"), TEXT("Média"), TEXT("Alta"), TEXT("Épica") }; float Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(50 + i, Xq, Q[i], DKQualidade::Atual() == i, [this, i] { if (DKQualidade::Atual() != i) Modo->MudarQualidade(i); }) + 10; Y += 48;
+		if (P) P->Texto(TEXT("Motion blur"), X, Y + 19, A); static const TCHAR* Bq[] = { TEXT("Desligado"), TEXT("Baixo"), TEXT("Médio"), TEXT("Alto") }; Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(56 + i, Xq, Bq[i], Aj.Borrao == i, [this, i] { Aj.Borrao = i; Aj.Guardar(); }) + 10; Y += 48; // ADKModo::Borrar
 		if (P) P->Texto(TEXT("Ki no treino"), X, Y + 19, A); auto Infinito = [this](bool b) { Aj.bKiInfinito = b; Aj.Guardar(); Modo->Luta->op.kiInfinito = b; }; Xq = X + 144; Xq += Miudo(54, Xq, TEXT("Gasta"), !Aj.bKiInfinito, [Infinito] { Infinito(false); }) + 10; Miudo(55, Xq, TEXT("Infinito"), Aj.bKiInfinito, [Infinito] { Infinito(true); }); Y += 38; // vale também para a concentração
 		Fila({ { 46, TEXT("Pronto"), false, [this] { bOpcoes = false; } }, { 47, TEXT("Tela cheia"), true, [this] { Modo->TelaCheia(); } } }, 20);
 	}

@@ -115,6 +115,12 @@ void FDKAcervo::Ler()
 	const TSharedPtr<FJsonObject> J = Json(TEXT("movimentos.json")), A = Json(TEXT("passadas.json")); const dk::Dados* D = DK::Dados(); if (!J || !A || !D) { Faltando++; return; }
 	Poses.Reserve(1024); // Pose() devolve referência: a tabela não pode mudar de lugar
 	const TSharedPtr<FJsonObject> Tudo = J->GetObjectField(TEXT("poses"));
+	if (const TSharedPtr<FJsonObject> Mo = Json(TEXT("mortos.json"))) // os corpos sem vida entram como poses comuns; em que queda cada um serve fica junto das dores: morto_costas, morto_lado, morto_brucos, morto_pedra
+	{
+		for (const auto& Par : Mo->GetObjectField(TEXT("poses"))->Values) Tudo->SetObjectField(FString(Par.Key), Par.Value->AsObject());
+		for (const auto& Par : Mo->GetObjectField(TEXT("usos"))->Values) { TArray<FString>& L = QuaisDores.Add(TEXT("morto_") + FString(Par.Key)); for (const TSharedPtr<FJsonValue>& N : Par.Value->AsArray()) L.Add(N->AsString()); }
+	}
+	else Faltando++;
 	struct FCampo { const TCHAR* Nome; int32 Onde[6]; int32 N; int32 Pisa; };
 	static const FCampo Campos[] = {
 		{ TEXT("t"), { TroncoFrente, TroncoGira, TroncoLado }, 3, -1 }, { TEXT("c"), { CabecaFrente, CabecaGira, CabecaLado }, 3, -1 },

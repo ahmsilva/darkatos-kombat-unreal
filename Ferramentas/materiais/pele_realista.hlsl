@@ -23,6 +23,7 @@ struct FDKRosto
 
 		float ehPele = saturate(cabeca * (1.0 - ehCabelo) * (1.0 - ehBarba));
 
+#ifndef ROSTO_NOVO
 		// 1. Pele humana natural (fosca/aveludada, ZERO brilho de óleo, ZERO emissivo artificial)
 		float2 uvPele = float2(antes.x * 4.5 + antes.y * 2.2, antes.z * 4.8);
 		float poro = K.rn(uvPele * 2.6) * 0.6 + K.rn(uvPele * 6.2 + 7.3) * 0.4;
@@ -36,6 +37,7 @@ struct FDKRosto
 		float aoQueixo = K.sv(147.0, 149.8, antes.z) * (1.0 - K.sv(150.2, 152.2, antes.z)) * (1.0 - K.sv(3.0, 5.5, abs(antes.x))) * K.sv(3.5, 6.0, antes.y);
 		cor *= 1.0 - saturate(aoSobr * 0.16 + aoNariz * 0.18 + aoQueixo * 0.16) * ehPele;
 
+#endif
 		// 2. Cabelo real (fios finos densos + profundidade de mechas + raiz na testa + aspereza seca natural 0.70..0.84)
 		float angCab = atan2(antes.y, antes.x);
 		float fio1 = K.rn(float2(angCab * 42.0 + antes.x * 6.0, antes.z * 2.6));
@@ -44,15 +46,19 @@ struct FDKRosto
 		float mecha = K.rn(float2(angCab * 14.0, antes.z * 0.9 + 1.3));
 		float linhaTesta = K.sv(162.0, 165.0, antes.z) * (1.0 - K.sv(165.5, 168.0, antes.z)) * K.sv(4.0, 6.8, antes.y);
 		cor *= lerp(1.0, (0.72 + 0.44 * fioFino) * (0.86 + 0.24 * mecha) * (1.0 - 0.26 * linhaTesta), ehCabelo);
+#ifndef ROSTO_NOVO
 		cor *= 1.0 - 0.14 * linhaTesta * ehPele;
+#endif
 		aspereza = lerp(aspereza, lerp(0.84, 0.70, fioFino), ehCabelo);
 
+#ifndef ROSTO_NOVO
 		// 3. Barba e bigode reais (fios curtos direcionais + textura de folículos + aspereza seca natural 0.80..0.90)
 		float fioBarba1 = K.rn(float2(antes.x * 26.0 + antes.y * 12.0, antes.z * 9.5));
 		float fioBarba2 = K.rn(float2(antes.x * 54.0 - antes.y * 18.0, antes.z * 18.0 + 3.4));
 		float peloBarba = fioBarba1 * 0.55 + fioBarba2 * 0.45;
 		cor *= lerp(1.0, 0.74 + 0.42 * peloBarba, ehBarba);
 		aspereza = lerp(aspereza, lerp(0.90, 0.80, peloBarba), ehBarba);
+#endif
 
 		return cor;
 	}

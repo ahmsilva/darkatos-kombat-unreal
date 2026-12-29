@@ -1,6 +1,6 @@
 {
 "_leia": "Feito por Ferramentas/animar/capa.mjs a partir de SK_Dedos.glb. Em centímetros, na pose de repouso: X é a esquerda do lutador, Y a frente, Z para cima. bolas: [osso, x, y, z, raio]; elos: bolas ligadas por um cone que o pano não atravessa; gola: linha por linha, [lugar, para fora da pele, [osso, peso]...]; ombros: as linhas seguintes, soltas, no lugar em que descansam por cima dos ombros; pele: igual à gola, para o ponto do corpo que está embaixo de cada um; costas: pontos da pele das costas, de onde o pano não passa; presas: quantas linhas a gola tem; linhas: todas as do pano; comprimento, barra e bacia: da última linha presa até a barra, largura embaixo e até o quadril.",
-"colunas": 25, "presas": 2, "linhas": 30, "comprimento": 121, "barra": 96, "bacia": 52, "folgaGola": 1.3,
+"colunas": 25, "presas": 2, "linhas": 36, "comprimento": 147, "barra": 102, "bacia": 52, "folgaGola": 1.3,
 "bolas": [
 ["LeftShoulder",13.17,-6.51,139.89,10.21],
 ["RightShoulder",-13.17,-6.51,139.89,10.21],

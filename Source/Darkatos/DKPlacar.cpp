@@ -33,7 +33,7 @@ namespace
 	}
 }
 
-void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = Corre[0] = Corre[1] = 0.f; Duelo = {}; Luva = {}; }
+void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = 0.f; Duelo = {}; Luva = {}; }
 
 bool FDKPlacar::Transformando(const dk::Partida& P) { return P.a.estado == dk::Est::transformando || P.b.estado == dk::Est::transformando || P.a.noPlaneta() || P.b.noPlaneta(); }
 
@@ -43,7 +43,7 @@ void FDKPlacar::Passo(const ADKModo& M, float Dt)
 	for (int32 i = 0; i < 2; i++)
 	{
 		const int32 N = P.l[i]->alvo->comboTomado; if (N >= 2) Combo[i] = N;
-		VeCombo[i] = FMath::Clamp(VeCombo[i] + (N >= 2 ? Dt : -Dt) / 0.25f, 0.f, 1.f); Corre[i] = FMath::Clamp(Corre[i] + (P.l[i]->dashing && !P.cena && (i == 0 || M.bDividida) ? Dt : -Dt) / 0.15f, 0.f, 1.f);
+		VeCombo[i] = FMath::Clamp(VeCombo[i] + (N >= 2 ? Dt : -Dt) / 0.25f, 0.f, 1.f);
 	}
 	const auto& H = P.choque; if (H.ativo && !Duelo.bNoAr) Duelo = {}; if (!H.ativo && Duelo.bNoAr) Duelo.Fim = 0.f; Duelo.bNoAr = H.ativo; Duelo.T += Dt; Duelo.Fim += H.ativo ? 0.f : Dt;
 	for (int32 i = 0; i < 2; i++) { Duelo.Pulso[i] += Dt; if (H.ativo && H.apertos[i] != Duelo.Visto[i]) { Duelo.Visto[i] = H.apertos[i]; Duelo.Pulso[i] = 0.f; } }
@@ -56,7 +56,6 @@ void FDKPlacar::Passo(const ADKModo& M, float Dt)
 
 void FDKPlacar::Fundo(FDKPincel& P, const ADKModo& M) const
 {
-	for (int32 i = 0; i < 2; i++) if (Corre[i] > 0.f) { const float W = M.bDividida ? P.Larg / 2 : P.Larg; P.Riscos(i * W * (M.bDividida ? 1 : 0), 0, W, P.Alt, 0.75f * DKCurva::Suave(Corre[i])); }
 	if (M.bDividida) P.Ret(P.Larg / 2 - 3, 128, 6, P.Alt - 128, Tinta);
 }
 
@@ -114,6 +113,11 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	{
 		const bool bT = Q.transformado(), bS = Q.soberano(); const float n = FMath::Clamp(float(Q.hab) - k, 0.f, 1.f), Xh = X(110 + 24 * k, 15), Yh = 109.5f; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bS ? "#ff3a24" : bT ? "#ff3a50" : "#e8b85c");
 		P.Roda(45, Xh + 7.5f, Yh + 7.5f); P.Ret(Xh, Yh, 15, 15, Tinta); P.Ret(Xh + 2, Yh + 2, 11, 11, b ? bS ? FDKCor("#ff9c86") : bT ? FDKCor("#ffb0a8") : Sol : Vazio); if (!b && n > 0.f) P.Ret(Xh + 2, Yh + 2, 11 * n, 11, bS ? "#ff3a24" : bT ? "#ff3a50" : "#c98a24"); P.Volta();
+	}
+	if (Q.transformado()) // quanto a forma ainda dura; nos últimos 5 segundos pisca
+	{
+		const float Wf = 24 * int32(R.habMax) - 9, Resta = FMath::Clamp(float(Q.tTrans / R.transDura), 0.f, 1.f), Wr = (Wf - 2) * Resta; const bool bPisca = Q.tTrans < 5 && FMath::Fmod(Q.tTrans, 0.5) < 0.2;
+		P.Ret(X(110, Wf), 131, Wf, 6, Tinta); if (Wr > 0.f) P.Ret(X(111, Wr), 132, Wr, 4, bPisca ? FDKCor("#ffffff") : Q.soberano() ? FDKCor("#ff3a24") : FDKCor("#ff3a50"));
 	}
 	float De = 110 + 24 * int32(R.habMax) + 6; const float Ym = 117.f;
 	if (Q.cfg.olhos)

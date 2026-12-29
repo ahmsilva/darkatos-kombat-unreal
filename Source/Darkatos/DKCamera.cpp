@@ -9,7 +9,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	const dk::Lutador &a = *P.l[Quem], &b = *P.l[1 - Quem]; const dk::V A = Onde(a), B = Onde(b); const dk::Entrada& E = P.entradas[Quem];
 	if (bCena && !P.cena) { bCena = false; Soltar(); }
 	const dk::Lutador* Tr = P.cena || P.fase != dk::Fase::luta ? nullptr : a.estado == dk::Est::transformando && a.corpo ? &a : b.estado == dk::Est::transformando && b.corpo ? &b : nullptr; const bool bPlaneta = !P.cena && (a.noPlaneta() || b.noPlaneta()); if (!Tr && !bPlaneta && Plano) { Plano = 0; Soltar(); }
-	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta, bNele = false; double qRola = 0; dk::V Alvo; // Alvo: quem a câmera não pode perder atrás de uma pedra
+	dk::V qPos, qOlha; double fov = bDividida ? 64 : 58, k = 9; bool corte = !bPronta, bNele = false; double qRola = 0, QuerPressa = 0; dk::V Alvo; // Alvo: quem a câmera não pode perder atrás de uma pedra
 	if (P.cena && !P.cena->final && P.cena->relogio <= 0.0 && bPronta) { qPos = Pos; qOlha = Olha; fov = Fov; Alvo.set(A.x, A.y + 1.45, A.z); bNele = true; } // o golpe que abre a cena para a imagem antes de ela dizer onde filma: até lá, a câmera espera
 	else if (P.cena) // a cena diz onde a câmera fica
 	{
@@ -102,7 +102,9 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		qPos.set(A.x - fx * atras - fz * ld, FMath::Max(0.35, A.y + 2.15 - inc * 4.2 + Alto), A.z - fz * atras + fx * ld);
 		const double m = FMath::Min(dist, 16.0) * 0.5 / dist; qOlha.set(A.x + dx * m, A.y + 1.15 + dy * m, A.z + dz * m);
 		if (a.chao() > 0) qPos.y = FMath::Max(qPos.y, a.chao() + 0.9); // no alto de uma pedra, a câmera não desce para dentro dela
-		if (a.dashing) fov = bDividida ? 73 : 68;
+		if (a.dashing && !P.troca.ativo && !P.choque.ativo) QuerPressa = FMath::SmoothStep(15.0, 38.0, a.vel.tam()) * (a.passo > 0 ? 0.45 : 1.0); // o passo curto só dá um cheiro
+		if (QuerPressa > 0.5 && !bCorria) { bCorria = true; Embalo = 1; } else if (QuerPressa < 0.2) bCorria = false;
+		fov += (bDividida ? 9 : 12) * Pressa + 5 * Embalo + (a.rompeu ? 3 * Pressa : 0); // a lente abre com a velocidade, passa do ponto na arrancada e abre mais um pouco quando ele rompe a barreira do som
 		if (a.vel.tam2() > 400 || a.estado == dk::Est::volta) k = 20;
 		if (a.raio && a.raio->fogo) { const double g = a.raio->larg > 1 ? 1.9 : 1; qPos.x -= (fx * 1.4 + fz * 1.1) * g; qPos.z -= (fz * 1.4 - fx * 1.1) * g; qPos.y += 0.5 * g; fov = g > 1 ? 70 : 64; } // o feixe do Soberano é largo demais para a câmera de sempre
 		Alvo.set(A.x, A.y + 1.45, A.z); bNele = true;
@@ -143,8 +145,14 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	if (bPedras && bSolta) { const double Ate = P.livreAte(Alvo, Pos, 0.3); Livre = corte ? Ate : FMath::Min(Ate, Livre + (Ate - Livre) * (1 - exp(-Dt * 4.0))); C = Alvo + (Pos - Alvo) * Livre; } else Livre = 1; // chega para a frente da pedra na hora e recua devagar
 	if (Quem == 0) P.camera = C; TTremor += Dt; const double t = P.tremor * 0.35;
 	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;
+	Pressa = corte && QuerPressa <= 0 ? 0 : Pressa + (QuerPressa - Pressa) * (1 - exp(-Dt * (QuerPressa > Pressa ? 9.0 : 5.0))); Embalo *= exp(-Dt * 4.0); if (P.cena) Pressa = Embalo = 0;
+	if (const double v = Pressa * (a.rompeu ? 0.022 : 0.009); v > 0.0005) { C.x += (sin(TTremor * 41 + 1) + sin(TTremor * 67)) * 0.5 * v; C.y += (sin(TTremor * 53 + 3) + sin(TTremor * 79 + 2)) * 0.5 * v; } // o vento batendo em quem filma
 	if (P.gelo > 0.1 && !P.cena) fov -= 7; // nos golpes fortes a câmera entra no impacto
 	Fov += (fov - Fov) * (corte ? 1 : 1 - exp(-Dt * 7.0));
 	Lugar = DK::Lugar(C); Giro = (DK::Lugar(Olha) - Lugar).Rotation(); Giro.Roll = -Rola;
+	const FVector Corre = DK::Dir(a.vel) * Pressa; const double QuerDeita = FMath::Clamp(FVector::DotProduct(Corre, FRotationMatrix(Giro).GetUnitAxis(EAxis::Y)) / 40.0, -1.0, 1.0) * 4.0; // deita para o lado da curva, como quem filma de um avião
+	Inclina = P.cena || corte ? 0 : Inclina + (QuerDeita - Inclina) * (1 - exp(-Dt * 5.0)); Giro.Roll += Inclina;
+	const FRotationMatrix Eixos(Giro); const FVector QuerVento(FVector::DotProduct(Corre, Eixos.GetUnitAxis(EAxis::Y)), FVector::DotProduct(Corre, Eixos.GetUnitAxis(EAxis::Z)), FVector::DotProduct(Corre, Eixos.GetUnitAxis(EAxis::X)));
+	Vento = Pressa <= 0 ? FVector::ZeroVector : Vento + (QuerVento - Vento) * (corte ? 1 : 1 - exp(-Dt * 14.0));
 	Abertura = FMath::RadiansToDegrees(2.0 * std::atan(std::tan(FMath::DegreesToRadians(Fov) / 2) * Proporcao)); // lá a abertura é medida na vertical
 }

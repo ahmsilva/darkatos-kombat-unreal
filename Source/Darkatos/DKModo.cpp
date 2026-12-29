@@ -31,6 +31,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Widgets/SLeafWidget.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -115,6 +116,7 @@ void ADKModo::StartPlay()
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
 	for (TObjectPtr<ACameraActor>& O : Olhos) { O = GetWorld()->SpawnActor<ACameraActor>(); O->GetCameraComponent()->SetConstraintAspectRatio(false); }
+	if (UMaterialInterface* M = DK::Material(TEXT("M_Velocidade"))) for (int32 i = 0; i < 2; i++) Velozes[i] = UMaterialInstanceDynamic::Create(M, this); else UE_LOG(LogTemp, Error, TEXT("Falta M_Velocidade: rode importar.py velocidade"));
 	for (TSharedPtr<FDKCamera>& C : Cams) C = MakeShared<FDKCamera>(); Visao = MakeShared<FDKVisao>(); Liga = MakeShared<FLiga>(this);
 	Palco = GetWorld()->SpawnActor<ADKPalco>(); Palco->Arena = Arena;
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) { Q->Efeitos = Efeitos; Q->Som = Som; Q->Malha->AddTickPrerequisiteActor(this); } // primeiro as regras, depois a animação do mesmo quadro
@@ -266,6 +268,20 @@ void ADKModo::Focar(FDKCamera& C, UCameraComponent& Olho, float Real, bool bEspa
 	S.DepthOfFieldFstop = static_cast<float>(FMath::Clamp(0.5 * F * F / ((C.Foco - F) * Sensor * Aperta * FMath::Max(C.Borrao, 1e-5)), 0.3, 4000.0)); // a abertura que dá esse borrão no fundo, pela conta do motor (DiaphragmDOFUtils.cpp)
 }
 
+void ADKModo::Borrar(int32 i, float Proporcao, bool bParado)
+{
+	struct FNivel { float Sempre, Corre, MaxSempre, MaxCorre, Fundo; }; // quanto o motor borra parado e na velocidade, até que tamanho (% da largura) e o quanto o fundo distante borra
+	static const FNivel Niveis[] = { { 0.f, 0.f, 0.f, 0.f, 0.f }, { 0.25f, 0.42f, 3.f, 5.f, 0.5f }, { 0.42f, 0.72f, 4.f, 8.f, 1.f }, { 0.60f, 1.f, 5.f, 12.f, 1.7f } };
+	const FNivel& Q = Niveis[FMath::Clamp(Telas ? Telas->Aj.Borrao : 2, 0, 3)]; const FDKCamera& C = *Cams[i]; const float K = static_cast<float>(C.Pressa); UCameraComponent& Olho = *Olhos[i]->GetCameraComponent(); FPostProcessSettings& S = Olho.PostProcessSettings;
+	S.bOverride_MotionBlurAmount = S.bOverride_MotionBlurMax = true; S.MotionBlurAmount = FMath::Lerp(Q.Sempre, Q.Corre, K); S.MotionBlurMax = bParado ? 0.f : FMath::Lerp(Q.MaxSempre, Q.MaxCorre, K);
+	UMaterialInstanceDynamic* const M = Velozes[i]; if (!M) return;
+	const bool bUsa = !bParado && Q.Fundo > 0.f && K > 0.01f; Olho.AddOrUpdateBlendable(M, bUsa || !bPronto ? 1.f : 0.f); // no preparo ele já passa pela placa de vídeo, sem borrar, para a primeira arrancada não engasgar
+	const FVector V = bUsa ? C.Vento * (100.0 * 0.023 * Q.Fundo) : FVector::ZeroVector; M->SetVectorParameterValue("Vel", FLinearColor(V.X * 0.6, V.Y * 0.8, V.Z)); // 0,023 s de obturador; de lado menos, porque ali a câmera gira atrás do rival e o motor já borra
+	const FRotationMatrix Eixos(C.Giro); const FVector D = DK::Lugar(Luta->l[1 - i]->pos) + FVector(0, 0, 90) - C.Lugar; const double Fundo = FVector::DotProduct(D, Eixos.GetUnitAxis(EAxis::X)), Meia = FMath::Tan(FMath::DegreesToRadians(C.Abertura * 0.5)); FLinearColor Alvo(-9.f, -9.f, 0.01f);
+	if (Fundo > 50.0) Alvo = FLinearColor(0.5 + 0.5 * FVector::DotProduct(D, Eixos.GetUnitAxis(EAxis::Y)) / (Fundo * Meia), 0.5 - 0.5 * FVector::DotProduct(D, Eixos.GetUnitAxis(EAxis::Z)) * Proporcao / (Fundo * Meia), FMath::Clamp(65.0 * Proporcao / (Fundo * Meia), 0.03, 0.3)); // o rival fica nítido no meio do borrão
+	M->SetVectorParameterValue("Alvo", Alvo);
+}
+
 /** um quadro da luta; Dt zero só mostra o que está parado */
 void ADKModo::Lutar(float Dt, float Real)
 {
@@ -291,7 +307,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	for (int32 i = 0; i < N; i++)
 	{
 		FDKCamera& C = *Cams[i]; if (i) C.TTremor = Cams[0]->TTremor - Dt; C.Atualizar(*Luta, i, Dt, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, bDividida); UCameraComponent* Olho = Olhos[i]->GetCameraComponent();
-		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Olho->PostProcessSettings.bOverride_MotionBlurMax = Luta->cena != nullptr || Ascende || bPlaneta; Olho->PostProcessSettings.MotionBlurMax = 0.f; // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
+		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Borrar(i, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, Luta->cena != nullptr || Ascende || bPlaneta); // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
 		APlayerController* PC = UGameplayStatics::GetPlayerController(this, i); if (C.bCortou && PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 		Focar(C, *Olho, Real, bPlaneta || (Ascende && Ascende->naOrbita()));
 		Vistas[i] = { C.Lugar, DK::Lugar(Luta->fase == dk::Fase::ko && Luta->vencedor ? Luta->vencedor->alvo->pos : Luta->l[i]->pos) };

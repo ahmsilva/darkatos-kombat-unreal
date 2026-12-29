@@ -9,6 +9,9 @@ cp Content/Dados/maos.json "$T/maos.json"
 for p in 1_malha dedos/2_capa dedos/3_reduz 4_uv 5_assa dedos/6_esqueleto dedos/7_pesos dedos/8_texturas; do echo "== $p"; "$B" -b --factory-startup -P $A/$p.py -- "$T" | grep -E 'LOG|rror' || true; done
 "$B" -b --factory-startup -P $A/9_junta.py -- "$T" "$T/SK_velho.glb" "$T/SK_Dedos.glb" | grep -E 'LOG|rror'
 "$(dirname "$B")"/5.3/python/bin/python.exe $A/dedos/12_ombros.py "$T/SK_Dedos.glb" # o escudo anda com o peito, não com os ombros
-chmod u+w Fonte/Modelos/SK_Dedos.glb; cp "$T/SK_Dedos.glb" Fonte/Modelos/SK_Dedos.glb
+# o rosto: a pele de perto, os olhos, a boca e as expressões
+"$B" -b --factory-startup -P $A/dedos/14_pele.py -- "$T/SK_Dedos.glb" "$PWD/Fonte/Arena" | grep -E 'LOG|rror'
+"$(dirname "$B")"/5.3/python/bin/python.exe $A/dedos/13_rosto.py "$T/SK_Dedos.glb" "$T/SK_Dedos_rosto.glb"
+chmod u+w Fonte/Modelos/SK_Dedos.glb; cp "$T/SK_Dedos_rosto.glb" Fonte/Modelos/SK_Dedos.glb
 "$B" -b --factory-startup -P $A/dedos/10_olhos.py -- "$PWD/Fonte/Arena/T_Olhos.png" | grep -E 'LOG|rror'
 node Ferramentas/animar/capa.mjs

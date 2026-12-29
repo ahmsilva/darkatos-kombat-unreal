@@ -1,6 +1,7 @@
 // O acabamento do corpo dos lutadores, por cima da pele e da roupa de cada um: poros e fios de perto, rugosidade viva, sombra nas frestas e quanto a luz entra na pele.
 // Antes dela rodam olhos.hlsl e, no lugar marcado, desgaste.hlsl (quem junta é acabamento(), em importar.py).
 // Cor e Asp vêm da conta de cada lutador; Nb = o relevo do modelo; Antes = o ponto no modelo em repouso, em cm; Mede = quantos cm de corpo a imagem inteira cobre; tP e tF vêm de Ferramentas/arena/detalhe.py.
+//ROSTO_COR
 float rg = Cor.r / (Cor.g + 0.001), gb = Cor.g / (Cor.b + 0.001);
 float pele = K.sv(0.05, 0.14, Cor.r) * K.sv(1.18, 1.38, rg) * (1 - K.sv(2.5, 3.6, rg)) * K.sv(1.08, 1.30, gb) * (1 - K.sv(2.6, 3.8, gb)); // pela cor: nem cabelo, nem pano, nem metal passam
 pele = lerp(pele, K.sv(0.06, 0.20, Cor.r) * K.sv(1.6, 2.4, rg) * K.sv(171, 167, Antes.z), Rubra); // a pele em brasa do oitavo portão
@@ -13,6 +14,7 @@ pano *= 1 - furo; pele = peleTotal;
 float2 miudo = ((p.xy * 2 - 1) * 0.62 * pele + (f.xy * 2 - 1) * 0.70 * pano) * perto * (1 - 0.6 * sg) + marca;
 Relevo = normalize(float3(Nb.xy * Forte * (1 - 0.6 * furo) + miudo, max(Nb.z, 0.25)));
 Relevo = normalize(lerp(Relevo, float3(nOlho, 1), molhado));
+//ROSTO_RELEVO
 float fresta = lerp(1, lerp(1, p.b, pele * 0.34) * lerp(1, f.b, pano * 0.42), perto);
 Oclusao = saturate(Orm.r * lerp(1, fresta, 0.8)) * lerp(1, sombraOlho, molhado);
 Metal = saturate(Orm.b * Metalico) * (1 - pele) * (1 - cabeca) * (1 - furo) * (1 - sg);
@@ -20,6 +22,7 @@ Aspereza = saturate(Asp + pele * ((0.5 - p.b) * 0.16 * perto + (largo - 0.5) * 0
 Aspereza = lerp(Aspereza, min(Aspereza, 0.42), Metal);
 Aspereza = lerp(Aspereza, 0.90, terra); Aspereza = lerp(Aspereza, 0.62, furo * (1 - pele));
 Aspereza = max(Aspereza - 0.15 * min(suor, 1) * (0.7 + 0.6 * largo) - 0.22 * max(suor - 1, 0), 0.16); Aspereza = lerp(lerp(Aspereza, asperezaSangue, sg), 0.07, molhado);
+//ROSTO_FIM
 Passa = max(pele * 0.9 * (1 - 0.5 * sg), molhado * 0.2); // a pele espalha a luz por dentro (SSP_Pele); o resto, não
 float3 sangue = lerp(float3(0.965, 1.025, 1.03), float3(1.045, 0.965, 0.955), largo); // a cor da pele varia com o sangue embaixo dela
 return Cor * lerp(1, sangue, pele) * lerp(1, fresta, 0.45) * (1 + pano * (largo - 0.5) * 0.10);

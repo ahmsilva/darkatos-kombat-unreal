@@ -106,8 +106,8 @@ BAIXO = {  # o que aparece quando a roupa rasga: o tom da pele, medido na imagem
     'Mario': ('be826b', '121012'), 'Lee': ('b27048', '164a32'), 'Lee6': ('cd633c', '134631'), 'Lee8': ('e62e16', '0f2417')}
 
 
-def acabamento(m, no, fotos, nome):
-    """a última camada do corpo de todo lutador (materiais/acabamento.hlsl): relevo com poros e fios, rugosidade, frestas e a pele que espalha a luz. Junta os olhos dos closes (olhos.hlsl) e o desgaste da luta (desgaste.hlsl)"""
+def acabamento(m, no, fotos, nome, rosto=False):
+    """a última camada do corpo de todo lutador (materiais/acabamento.hlsl): relevo com poros e fios, rugosidade, frestas e a pele que espalha a luz. Junta os olhos dos closes (olhos.hlsl) e o desgaste da luta (desgaste.hlsl). rosto: a cabeça já tem a pele nova e olhos de verdade (animar/corpo/dedos/13_rosto.py e 14_pele.py)"""
     quem = nome[2:]
     dano = 'T_Dano_' + {'Rosto_Soberano': 'Dedos', 'Lee6': 'Lee', 'Lee8': 'Lee'}.get(quem, quem)  # a cabeça do Soberano é a do Dedos, e os portões têm a malha do Lee
     for a in ('T_Detalhe_Pele_N', 'T_Detalhe_Pano_N', dano):
@@ -124,11 +124,15 @@ def acabamento(m, no, fotos, nome):
             le[a] = f.read() + '\n'
     def vetor(tipo, n, v):
         return f'const {tipo} {n} = {tipo}({", ".join(f"{float(q):.5f}" for q in v)});\n'
-    direito, esquerdo, palpebras, raio, desenha, iris = OLHOS.get(quem, ((0,) * 4, (0,) * 4, (0,) * 4, 0, 0, (0,) * 3))
+    direito, esquerdo, palpebras, raio, desenha, iris = OLHOS.get('' if rosto else quem, ((0,) * 4, (0,) * 4, (0,) * 4, 0, 0, (0,) * 3))
     fixos = vetor('float4', 'OlhoD', direito) + vetor('float4', 'OlhoE', esquerdo) + vetor('float4', 'OlhoV', palpebras) + vetor('float2', 'OlhoI', (raio, desenha)) + vetor('float3', 'IrisCor', iris)
     for n, h in zip(('PeleBase', 'Forro'), BAIXO[quem]):
         fixos += vetor('float3', n, [((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)])
     texto = le['comum'] + fixos + le['olhos'] + le['acabamento'].replace('//DESGASTE', le['desgaste'])
+    if rosto:
+        for marca in ('rosto_cor', 'rosto_relevo', 'rosto_fim'):
+            with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', marca + '.hlsl'), encoding='utf-8') as f:
+                texto = texto.replace('//' + marca.upper() + '\n', f.read())
     crua = foto(m, fotos['Cor'], 2400)
     da_cor = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObject, -200, 1700)
     da_cor.set_editor_property('texture', fotos['Cor'])
@@ -144,6 +148,22 @@ def acabamento(m, no, fotos, nome):
              ('Dano', parametro(m, 'Dano', 0.0, 2700), ''), ('Queimado', parametro(m, 'Queimado', 0.0, 2800), ''), ('Corte', parametro(m, 'Corte', 0.0, 2900), '')]
     for n, v in (('Mede', MEDE[nome]), ('Forte', FORTE.get(nome, 1.35)), ('Rubra', nome == 'M_Lee8'), ('Metalico', 0.85 if nome == 'M_Raff' else 0)):  # só o modelo do Raff traz o mapa do que é metal
         ligas.append((n, constante(m, float(v)), ''))
+    if rosto:
+        def canal(k, y, so=''):
+            c = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -400, y)
+            c.set_editor_property('coordinate_index', k)
+            if not so:
+                return c
+            q = MEL.create_material_expression(m, unreal.MaterialExpressionComponentMask, -200, y)
+            q.set_editor_property('r', so == 'r')
+            q.set_editor_property('g', so == 'g')
+            MEL.connect_material_expressions(c, '', q, '')
+            return q
+        cor_nova = imagem('T_Rosto_Dedos')
+        cor_nova.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        ligas += [('URosto', canal(3, 3000), ''), ('PesoRosto', canal(2, 3100, 'g'), ''), ('tRc', cor_nova, ''), ('tRd', imagem('T_Rosto_Dedos_D'), ''), ('tRr', imagem('T_Rosto_Dedos_R'), ''),
+                  ('Raiva', parametro(m, 'Raiva', 0.0, 3200), ''), ('Dor', parametro(m, 'Dor', 0.0, 3300), ''), ('Pena', parametro(m, 'Pena', 0.0, 3400), ''), ('Calor', parametro(m, 'Calor', 0.0, 3500), ''), ('tO', imagem('T_Olhos'), ''), ('U1', canal(1, 3600), ''), ('PesoCalor', canal(2, 3700, 'r'), ''),
+                  ('Grisalho', constante(m, 1.0 if quem == 'Rosto_Soberano' else 0.0), '')]
     ini, fora = [], []
     for n, _, _ in ligas:
         i = unreal.CustomInput()
@@ -546,14 +566,38 @@ def fotos_de(quem):
     return fotos
 
 
-def pele_com_calor(nome, olhos, fotos):
+def pele_com_calor(nome, olhos, fotos, rosto=True):
     """pele/cabelo realista, trajes técnicos, desgaste de batalha, lip-sync/expressões e a visão de calor em volta dos olhos"""
-    m, no = hlsl(nome, ['dano_corpo', 'pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, has_pixel_animation=True)
-    acabamento(m, no, fotos, nome)
+    m, no = hlsl(nome, ['dano_corpo', 'pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, antes='#define ROSTO_NOVO 1' if rosto else '', used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
+    acabamento(m, no, fotos, nome, rosto)
     ligar_rosto_wpo(m, nome)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/' + nome)
     return m
+
+
+def pecas_do_rosto():
+    """o que o rosto novo do Dedos tem além da pele: M_Olho, M_Boca e M_Pelo (e M_Pelo_Soberano, grisalho). Quem mexe nos números é ADKLutador::Expressao"""
+    for a in ('T_Rosto_Dedos', 'T_Rosto_Dedos_D', 'T_Rosto_Dedos_R'):
+        if mais_nova(a):
+            textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    asp, ocl, esp = ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR)
+    corpo = dict(liga=PROP.MP_BASE_COLOR, uvs=2, used_with_skeletal_mesh=True, used_with_morph_targets=True)
+    hlsl('M_Olho', ['olho_vivo'], ['T'], [asp, ocl, ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, Calor=0.0, Luz=0.0), dict(Mira=(0, 0, 0, 0)), has_pixel_animation=True, **corpo)
+    hlsl('M_Boca', ['boca'], [], [asp, ocl, esp], [], dict(Abre=0.0), extra={'Antes': em_repouso}, two_sided=True, **corpo)
+    for nome, grisalho in (('M_Pelo', 0.0), ('M_Pelo_Soberano', 1.0)):
+        hlsl(nome, ['pelo'], [], [asp, ocl, esp], [], dict(Grisalho=grisalho), two_sided=True, **corpo)
+    fio = unreal.MaterialShadingModel.MSM_HAIR
+    for nome, grisalho in (('M_Cabelo', 0.0), ('M_Cabelo_Soberano', 1.0)):
+        hlsl(nome, ['cabelo'], ['Pixel'], [asp, ocl, esp, ('Espalha', 1, PROP.MP_METALLIC), ('Relevo', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(Grisalho=grisalho, Cobre=0.0, Sombra=0.0), extra={'Antes': em_repouso}, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=fio, has_pixel_animation=True, **corpo)
+    # a geada e a sombra cobrem o corpo inteiro com outro material; nas fitas do cabelo isso mostraria o retângulo delas, então ali vai este, que não desenha nada
+    hlsl('M_Nada', ['nada'], [], [('Alfa', 1, PROP.MP_OPACITY)], used_with_skeletal_mesh=True, used_with_morph_targets=True, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    for nome in ('M_Geada', 'M_Sombra', 'M_Desintegra'):  # cobrem o corpo todo: precisam acompanhar as expressões
+        m = E.load_asset('/Game/Materiais/' + nome)
+        if m and not m.get_editor_property('used_with_morph_targets'):
+            m.set_editor_property('used_with_morph_targets', True)
+            MEL.recompile_material(m)
+            E.save_asset('/Game/Materiais/' + nome)
 
 
 def pele_do_dedos(quem='Dedos'):
@@ -565,7 +609,8 @@ def pele_do_dedos(quem='Dedos'):
         return
     if {'pele', 'dedos'} & set(partes) or not E.does_asset_exist('/Game/Arena/T_Olhos'):
         textura(os.path.join(FONTE, 'Arena', 'T_Olhos.png'))
-    m = pele_com_calor('M_' + quem, 'T_Olhos', fotos)
+    pecas_do_rosto()
+    m = pele_com_calor('M_' + quem, 'T_Olhos', fotos, quem == 'Dedos')  # o corpo do Soberano não tem cabeça: ela é outra peça
     if quem == 'Soberano':
         do_dedos = fotos_de('Dedos')
         if {'pele', 'soberano'} & set(partes) or not E.does_asset_exist('/Game/Arena/T_Rosto_Soberano'):
@@ -576,8 +621,13 @@ def pele_do_dedos(quem='Dedos'):
             return
         rosto = pele_com_calor('M_Rosto_Soberano', 'T_Olhos', {**do_dedos, 'Cor': cor})
     pecas = []
+    formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
+    unreal.log(f'IMPORTAR: {quem} com as expressões {formas} e as peças {[str(p.get_editor_property("material_slot_name")) for p in corpo.get_editor_property("materials")]}')
+    if len(formas) < 8:
+        erros.append(f'{quem}: faltam expressões no modelo')
     for p in corpo.get_editor_property('materials'):  # cada peça vem como cópia: muda e devolve a lista inteira
-        p.set_editor_property('material_interface', rosto if rosto and 'Rosto' in str(p.get_editor_property('material_slot_name')) else m)
+        slot = str(p.get_editor_property('material_slot_name'))
+        p.set_editor_property('material_interface', E.load_asset('/Game/Materiais/' + slot) if slot in ('M_Olho', 'M_Boca', 'M_Pelo', 'M_Pelo_Soberano', 'M_Cabelo', 'M_Cabelo_Soberano') else rosto if rosto and 'Rosto' in slot else m)
         pecas.append(p)
     corpo.set_editor_property('materials', pecas)
     vestiu = [p.get_editor_property('material_interface') for p in corpo.get_editor_property('materials')]
@@ -673,7 +723,7 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Ceu_HDR', 'T_Chao_Altura', 'T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.startswith('T_Dano_') or nome.endswith(('_N', '_ARM', '_E'))))
+    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Ceu_HDR', 'T_Chao_Altura', 'T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.startswith('T_Dano_') or nome.endswith(('_N', '_ARM', '_E')) or nome in ('T_Rosto_Dedos_D', 'T_Rosto_Dedos_R')))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_HDR_COMPRESSED if nome == 'T_Ceu_HDR' else unreal.TextureCompressionSettings.TC_BC7)
     astro = nome in ('T_Planeta', 'T_Planeta_Cor', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda', 'T_Saturno', 'T_Saturno_Anel', 'T_Galaxia')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome in ('T_Ceu', 'T_Ceu_HDR')
@@ -1285,6 +1335,7 @@ def materiais_dos_efeitos(so_raios=False):
         m, _ = hlsl(nome, arquivos, prof, [], [N], uvs=8, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT2, liga=PROP.MP_REFRACTION, refraction_method=unreal.RefractionMode.RM_2D_OFFSET, disable_depth_test=True, **luz)
         MEL.connect_material_property(constante(m, 0.0), '', PROP.MP_OPACITY)
     material_da_imagem()
+    material_da_velocidade()
     materiais_do_gelo()
 
 
@@ -1292,6 +1343,12 @@ def material_da_imagem():
     """a lente, o filme e a correção de cor da imagem final. Lente: 0 desliga vinheta, borda colorida e grão; Nitidez: 0 desliga"""
     hlsl('M_Imagem', ['imagem'], ['Pixel'], [], [], dict(Forca=1.0, Lente=1.0, Exposicao=1.10, Nitidez=0.8), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER,
                  extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Clarao': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT2)})
+
+
+def material_da_velocidade():
+    """o fundo que borra quando se voa depressa; quem mexe nos números é ADKModo::Borrar. Longe: a partir de quantos cm; Limite: o maior borrão, em alturas de tela"""
+    hlsl('M_Velocidade', ['velocidade'], ['Pixel'], [], [], dict(Longe=1400.0, Limite=0.16), dict(Vel=(0, 0, 0, 0), Alvo=(-9, -9, 0.01, 0)), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_BLOOM,
+         extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Perto': cena_pronta(unreal.SceneTextureId.PPI_SCENE_DEPTH)})  # Perto não entra na conta: só avisa o motor de que ela lê a distância
 
 
 def repouso(face):
@@ -1319,7 +1376,7 @@ def materiais_do_gelo():
     vidro = dict(liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING, tangent_space_normal=False)
     F, G = ('tF', 'T_Geada'), ('tG', 'T_Gelo')
     hlsl('M_Bloco_Gelo', ['gelo'], ['Lugar', 'Centro', 'Face', 'Olhar'], cobre + gasto + brilho + relevo + [('Quebra', 1, PROP.MP_REFRACTION)], [G, ('tGn', 'T_Gelo_N'), F], dict(Nasce=1.0), refraction_method=unreal.RefractionMode.RM_INDEX_OF_REFRACTION, **vidro)
-    hlsl('M_Geada', ['geada'], ['Lugar', 'Face', 'Olhar'], cobre + gasto + brilho + relevo, [F], dict(Cobre=0.0), extra={'Rep': repouso(False), 'RepFace': repouso(True)}, used_with_skeletal_mesh=True, **vidro)
+    hlsl('M_Geada', ['geada'], ['Lugar', 'Face', 'Olhar'], cobre + gasto + brilho + relevo, [F], dict(Cobre=0.0), extra={'Rep': repouso(False), 'RepFace': repouso(True)}, used_with_morph_targets=True, used_with_skeletal_mesh=True, **vidro)
     capa_com_geada()
     hlsl('M_Geada_Chao', ['geada_chao'], ['Lugar'], cobre + gasto, [F, ('tR', 'T_Ruido_Chao')], dict(Cobre=0.0, Molha=0.0, Raio=0.0, Avanca=0.0), dict(Boca=(0, 0, 0, 0), Rumo=(1, 0, 0, 0)), liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL)
     hlsl('M_Caco', ['caco'], ['Face', 'Olhar'], gasto + brilho, [G], uvs=3, extra={'Quem': por_peca(2)}, liga=COR, used_with_instanced_static_meshes=True)
@@ -1410,7 +1467,7 @@ def materiais_do_raio():
     """o Ultimate do Dedos: o corpo do rival se desfazendo"""
     recorte = dict(blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     mascara = [('Mascara', 1, PROP.MP_OPACITY_MASK)]
-    hlsl('M_Desintegra', ['espaco', 'desintegra'], ['Face', 'Olhar'], mascara, [], dict(some=0.0), extra={'Rep': repouso(False)}, used_with_skeletal_mesh=True, **recorte)
+    hlsl('M_Desintegra', ['espaco', 'desintegra'], ['Face', 'Olhar'], mascara, [], dict(some=0.0), extra={'Rep': repouso(False)}, used_with_morph_targets=True, used_with_skeletal_mesh=True, **recorte)
 
 
 def materiais_do_sol(fim=''):
@@ -1436,12 +1493,11 @@ def materiais_das_telas():
     if not E.does_asset_exist('/Game/Arena/T_Menu_Fundo'):
         textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     hlsl('M_Tinta', ['tinta'], [], cobre, uvs=2, **tela)
-    hlsl('M_Riscos', ['riscos'], [], cobre, uvs=2, **tela)
     hlsl('M_Noite', ['noite'], [], cobre, [], dict(Tempo=0.0, Asp=1.78, Raio=0.0, Meio=0.71, Frente=0.0), dict(Cor=(0.1, 0.1, 0.8, 1)), uvs=2, **tela)
     hlsl('M_Palco', ['palco'], [], cobre, [], dict(Cinza=0.0), uvs=2, extra={'Foto': foto}, **tela)
     # o chefão da torre: por cima do corpo de qualquer lutador, e um pano só dele
     fogo = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
-    m, _ = hlsl('M_Sombra', ['sombra'], ['Face', 'Olhar'], cobre, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, used_with_skeletal_mesh=True, **fogo)
+    m, _ = hlsl('M_Sombra', ['sombra'], ['Face', 'Olhar'], cobre, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, used_with_morph_targets=True, used_with_skeletal_mesh=True, **fogo)
     hlsl('M_Capa_Sombra', ['sombra'], ['Face', 'Olhar'], [('Alfa', 1, PROP.MP_AMBIENT_OCCLUSION)], **fogo)
 
 
@@ -1618,9 +1674,9 @@ for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Mario', 'Lee', 'Le
 for p in partes:
     if p.startswith('clipe='):
         clipe(*p[6:].split('/'))
-if {'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
+if {'dedos', 'pele_dedos', 'pele', 'materiais', 'efeitos'} & set(partes):  # pele_dedos: só as peles dele e do Soberano, sem reimportar os modelos
     pele_do_dedos()
-if {'soberano', 'dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
+if {'soberano', 'dedos', 'pele_dedos', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_dedos('Soberano')
 if {'soberano', 'capa', 'materiais', 'efeitos'} & set(partes):
     capa_do_soberano()
@@ -1664,6 +1720,8 @@ if 'cenario' in partes:  # chão, pedras, mar, céu, névoa, capim, árvores, ma
     material_do_filme()
 if 'imagem' in partes:  # só a lente, o filme e a correção de cor
     material_da_imagem()
+if 'velocidade' in partes:  # só o borrão do fundo no voo rápido
+    material_da_velocidade()
 if 'musicas' in partes:
     # tocadas do disco, aos poucos: são onze minutos de som
     todas = sorted(glob.glob(os.path.join(FONTE, 'Musicas', '*.ogg')))

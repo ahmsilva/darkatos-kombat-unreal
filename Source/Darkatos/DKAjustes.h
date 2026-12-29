@@ -9,6 +9,7 @@ struct FDKAjustes
 	float Vol[4] = { 0.7f, 1.f, 1.f, 0.7f }; // geral, efeitos, vozes, música
 	int32 Rounds = 3, Tempo = 99; // tempo 0: sem limite
 	FString Musica = TEXT("sorteio"); // música de fundo: sorteio, o nome de uma ou vazio
+	int32 Borrao = 2; // desfoque de movimento: 0 desligado, 1 baixo, 2 médio, 3 alto
 	bool bClassico = false; // esquema do controle
 	int32 TreinoRival = 0, TreinoVel = 0, TreinoForca = 2; // Treino, só enquanto o jogo está aberto: o que o rival faz, a velocidade e a força dele na disputa de raios
 	bool bKiInfinito = false; // no Treino, a barra de ki ou de concentração enche sozinha

@@ -54,8 +54,8 @@ struct V
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(chidoriVel) R(chidoriAlcance) R(chidoriDano) R(chidoriGira) R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
-	R(transPrep) R(transRaio) R(transCusto) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
-	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(puxaTonto) R(puxaDescanso) \
+	R(transPrep) R(transRaio) R(transCusto) R(transDura) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
+	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(comboLivre) R(comboCai) R(comboMin) R(pedraDano) R(pedraPreso) R(pedraVara) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
 	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
@@ -298,6 +298,8 @@ public:
 	bool ausente() const { return estado == Est::volta && golpeT && golpeT->fase >= 1 && golpeT->fase <= 3; }
 	bool noPlaneta() const { return estado == Est::volta && golpeT && golpeT->fase == 2; }
 	int couraca() const;
+	/** quanto do dano ainda entra neste combo: os primeiros golpes inteiros, depois cada vez menos, até comboMin */
+	double abate() const;
 	bool podeTransformar() const;
 	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
 	bool temHabilidade() const;
@@ -318,9 +320,11 @@ public:
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
 	double ergueu = 0, tGelo = 0; V decolou, rumoSol{ 0, 0, 1 }; // de que altura e de onde ele saiu na transformação do Soberano, e para onde olhava; e quanto dura o gelo em que está preso
-	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0, portao = 0; // transformação: acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica e a Volta ao Mundo) e golpes seguidos que acertaram; portao: 0=base, 1=6º Portão, 2=8º Portão
+	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0, portao = 0; // transformação: quantos segundos a forma ainda dura, e acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica e a Volta ao Mundo) e golpes seguidos que acertaram; portao: 0=base, 1=6º Portão, 2=8º Portão
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
+	double castigo = 0; // quanto este combo já bateu nele: cada golpe pesa 1, e rajada e raio, que acertam muitas vezes, bem menos. Ver abate
+	double cravo = 0; bool cravou = false, naPedra = false, oitavo = false; // cravo: preso na pedra em que bateu, acima de zero; cravou: já foi uma vez neste combo, a próxima ele vara; naPedra: morreu nela e escorregou até sentar; oitavo: já ganhou neste round o especial do 8º Portão
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0;
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false; // toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
@@ -337,6 +341,12 @@ public:
 private:
 	void mirar(double dt, double rapidez = 14);
 	double mover(double dt, const Comandos& it);
+	/** a forma acabou: volta ao corpo de sempre */
+	void destransformar();
+	/** losangos novos; transformado ele não junta, senão emendaria uma forma na outra. No 6º Portão junta, que é o caminho para o 8º */
+	void ganharHab(double q);
+	/** bateu de costas na pedra: abre uma cratera e fica cravado nela. Devolve false se a pedra não aguentou */
+	bool cravar(Pedra& q, const V& d);
 	void emanar(double f);
 	void concentrar();
 	void largarConcentracao();

@@ -10,9 +10,10 @@ cp Content/Dados/maos.json "$T/maos.json"
 for p in 1_malha dedos/2_capa dedos/3_reduz 4_uv 5_assa dedos/6_esqueleto dedos/7_pesos dedos/8_texturas; do passo $p "$T"; done
 passo 9_junta "$T" "$T/SK_velho.glb" "$T/SK_corpo.glb"
 # a cabeça é a do Dedos, com os lados do cabelo e o bigode grisalhos
-passo dedos/11_cabeca "$T/SK_corpo.glb" Fonte/Modelos/SK_Dedos.glb "$T/SK_Soberano.glb" "$PWD/Fonte/Arena/T_Rosto_Soberano.png"
+passo dedos/11_cabeca "$T/SK_corpo.glb" "${DK_DEDOS:?diga em DK_DEDOS onde está o SK_Dedos.glb de antes de 13_rosto.py: gerar_dedos.sh o deixa na pasta de trabalho}" "$T/SK_Soberano.glb" "$PWD/Fonte/Arena/T_Rosto_Soberano.png"
 "$(dirname "$B")"/5.3/python/bin/python.exe $A/dedos/12_ombros.py "$T/SK_Soberano.glb" # o escudo anda com o peito, não com os ombros
-[ ! -f Fonte/Modelos/SK_Soberano.glb ] || chmod u+w Fonte/Modelos/SK_Soberano.glb; cp "$T/SK_Soberano.glb" Fonte/Modelos/SK_Soberano.glb
+"$(dirname "$B")"/5.3/python/bin/python.exe $A/dedos/13_rosto.py "$T/SK_Soberano.glb" "$DK_DEDOS" "$T/SK_Soberano_rosto.glb" # olhos, boca e expressões
+[ ! -f Fonte/Modelos/SK_Soberano.glb ] || chmod u+w Fonte/Modelos/SK_Soberano.glb; cp "$T/SK_Soberano_rosto.glb" Fonte/Modelos/SK_Soberano.glb
 # a capa, que 2_capa deixou em <pasta>/capa
 passo dedos/3_capa "$T/capa"; DK_PECA=capa passo 4_uv "$T/capa"; passo 5_assa "$T/capa"
 passo dedos/9_capa "$T/capa" "$PWD/Content/Dados/capa_soberano.malha" "$PWD/Fonte/Arena"

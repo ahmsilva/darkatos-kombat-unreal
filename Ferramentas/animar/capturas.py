@@ -2,6 +2,7 @@
 Uso, com um projeto vazio que tenha em Content/Characters/Mannequins as pastas Meshes e Anims de Templates/TemplateResources/High/Characters e o plugin MoverExamples ligado:
   UnrealEditor-Cmd.exe <projeto> -run=pythonscript -script="<este arquivo> <saida.json>" -unattended
 Com "gasp" depois da saída, tira só os movimentos do Game Animation Sample (Fab, grátis): copie para o mesmo projeto, nos mesmos caminhos, a pasta Characters/UEFN_Mannequin/Meshes e, de Characters/UEFN_Mannequin/Animations, as pastas Ragdoll e Run.
+Com "mortos" depois da saída, tira só os corpos caídos e sentados do pacote Dead Bodies Poses, do nikoff (Fab): roda neste projeto mesmo, com a pasta Content/DeadBodies_Poses_nikoff. O resultado vai para mortos.mjs.
 """
 import json
 import sys
@@ -21,6 +22,8 @@ GASP = '/Game/Characters/UEFN_Mannequin/Animations/'
 if 'gasp' in sys.argv[2:]:
     QUAIS = {'Levanta': GASP + 'Ragdoll/M_ragdoll_getup_stand_B', 'Voa_Mole': GASP + 'Ragdoll/M_ragdoll_flail_legsFirst'}
     QUAIS |= {f'Freia_{d}_{p}': f'{GASP}Run/M_Neutral_Run_Stop_{d}_{p}foot' for d in ('F', 'B', 'LL', 'RR') for p in 'LR'}
+if 'mortos' in sys.argv[2:]:
+    QUAIS = {f'{j}_{i:02d}': f'/Game/DeadBodies_Poses_nikoff/Animations/AS_DeadBody_Pose_{j}_{i:02d}' for j, n in (('Lie', 21), ('Sit', 9)) for i in range(1, n + 1)}
 OSSOS = ['root', 'pelvis', 'spine_01', 'spine_03', 'spine_05', 'neck_01', 'head'] + [f'{o}_{l}' for l in 'rl' for o in ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot', 'ball')]
 X = unreal.AnimPoseExtensions
 MUNDO = unreal.AnimPoseSpaces.WORLD
