@@ -37,8 +37,18 @@ c += corSol * (pow(frente, 380.0) * 2.6 + pow(frente, 48.0) * 0.22) * (1 - 0.6 *
 if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * smoothstep(0.99980, 0.99992, mu); // o disco do sol; a luz do céu não o conta, porque o sol já é uma luz à parte
 if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo da cidade por baixo. Quem mede a luz recebe um céu mais claro do que se vê, para os lutadores não sumirem
 {
-	float3 e = lerp(float3(0.115, 0.066, 0.050), float3(0.006, 0.008, 0.022), pow(saturate(y), 0.42)), g = floor(v * 190); float s1 = K.hh(g.xy + g.z * 7.3), brilha = (1 - K.sv(0.05, 0.20, length(frac(v * 190) - 0.5))) * step(0.9965, s1) * K.sv(0.12, 0.5, y) * (1 - saturate(nuvem.g * 1.6));
-	e = lerp(e, lerp(float3(0.088, 0.052, 0.048), float3(0.030, 0.026, 0.040), K.sv(0.05, 0.8, y)) * (0.55 + 0.6 * ilum), saturate(nuvem.g) * some * 0.85) + brilha * 0.35 * frac(s1 * 9973);
+	// o clarão da cidade no horizonte, mais forte para o lado do centro; a lua cheia onde a luz dela nasce; e, no alto, as estrelas e um resto de Via Láctea
+	float limpo = 1 - saturate(nuvem.g * 1.6), alto = K.sv(0.12, 0.5, y), lado = K.rn(float2(u * 11, 3)) * 0.6 + K.rn(float2(u * 29, 7)) * 0.4; float3 e = lerp(float3(0.115, 0.066, 0.050) * (0.72 + 0.6 * lado), float3(0.0045, 0.0065, 0.020), pow(saturate(y), 0.40)), estrela = 0;
+	for (int i = 0; i < 2; i++)
+	{
+		float N = i ? 310 : 150; float3 g = floor(v * N), f = frac(v * N) - 0.5; float s = K.hh(g.xy + g.z * 7.3), s2 = frac(s * 9973), s3 = frac(s * 331.7); if (s < (i ? 0.986 : 0.9935)) continue; f -= (float3(s2, s3, frac(s * 77.1)) - 0.5) * 0.6; // cada uma num canto da casa, para não formar grade
+		float forca = 0.03 + 0.9 * pow(s2, 7) * (i ? 0.35 : 1); estrela += (1 - K.sv(0.04, 0.17 + 0.10 * s2, length(f))) * forca * lerp(float3(0.62, 0.78, 1.25), float3(1.25, 0.92, 0.62), s3) * (0.82 + 0.18 * sin(T * (2 + 5 * s3) + s * 900)); // poucas fortes, muitas fracas, azuis e alaranjadas, e cintilam
+	}
+	float faixa = dot(v, normalize(float3(0.52, 0.50, -0.69))); float3 vl = v * 5; float po = K.rn(vl.xy * 1.3 + vl.z) * 0.55 + K.rn(vl.yz * 3.1 + 5) * 0.30 + K.rn(vl.zx * 7.3 + 9) * 0.15; e += (estrela + float3(0.017, 0.017, 0.024) * exp(-faixa * faixa * 26) * K.sv(0.30, 0.75, po)) * alto * limpo;
+	float ang = acos(clamp(mu, -1, 1)), lua = 1 - smoothstep(0.0208, 0.0222, ang); float2 pl = float2(dot(v, normalize(cross(solDir, float3(0, 1, 0)))), v.y - solDir.y) * 46; float mares = K.sv(0.38, 0.66, K.rn(pl * 1.5 + 2.3) * 0.65 + K.rn(pl * 4.1 + 7) * 0.35), crat = K.rn(pl * 9);
+	e += float3(0.78, 0.86, 1) * (exp(-ang * 26) * 0.30 + exp(-ang * 7) * 0.055) * (0.45 + 0.55 * limpo); // o halo dela na umidade
+	e = lerp(e, float3(1, 0.97, 0.90) * (3.4 - 1.7 * mares + 0.5 * crat) * sqrt(saturate(1 - ang * ang * 1700)), lua * (1 - 0.85 * saturate(nuvem.g * 1.2)));
+	e = lerp(e, lerp(float3(0.088, 0.052, 0.048), float3(0.030, 0.026, 0.040), K.sv(0.05, 0.8, y)) * (0.55 + 0.6 * ilum) + float3(0.70, 0.82, 1) * (0.030 * ilum + 0.45 * exp(-ang * 9) * (0.35 + 0.65 * nuvem.b)), saturate(nuvem.g) * some * 0.85); // por cima, o prateado da lua
 	c = lerp(c, View.RenderingReflectionCaptureMask < 0.5 ? e : lerp(float3(0.50, 0.40, 0.34), float3(0.24, 0.27, 0.42), K.sv(0, 0.7, y)), Noite);
 }
 if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o céu manda continua a de dia, só mais fraca, como no original

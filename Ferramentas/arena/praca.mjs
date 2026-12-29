@@ -2,8 +2,7 @@
 // O lugar e o contorno das calçadas, das ilhas e dos prédios, e a altura deles, vêm da planta oficial da Prefeitura (praca_planta.json); as fachadas são desenhadas aqui.
 // Uso: node praca.mjs <pasta do projeto>: grava os modelos em Fonte/Praca (não vão para o Git) e Content/Dados/praca.json; depois, importar.py praca.
 // x e z no chão, y para cima. Cada ponto leva cor, tipo e um lugar na peça (U2). Tipos: 0 fosco, 1 janela apagada, 2 luz, 3 janela acesa (a parte quebrada diz qual), 4 concreto, 5 placas, 6 reboco, 7 granito, 8 piso, 9 porta de aço, 10 metal. Nas janelas, U2 vai de 0 a 1 dentro do vão.
-// Os carros (carro.mjs) saem junto.
-import { carros } from './carro.mjs';
+// Os carros vêm de carros_reais.py.
 import { readFileSync } from 'node:fs';
 const PLANTA = JSON.parse(readFileSync(new URL('./praca_planta.json', import.meta.url)));
 export const ARENA = 150, C = [-8, -24]; // até onde vai a luta, contado do meio do mapa; onde fica o Pirulito
@@ -185,7 +184,7 @@ function muro() {
 
 if (process.argv[1]?.endsWith('praca.mjs')) {
   const fs = await import('node:fs'), RAIZ = process.argv[2], SAI = RAIZ + '/Fonte/Praca'; fs.mkdirSync(SAI, { recursive: true });
-  const { pecas, lado, alto } = praca(); Object.assign(pecas, carros()); let soma = 0;
+  const { pecas, lado, alto } = praca(); let soma = 0;
   for (const [nome, m] of Object.entries(pecas)) { // pontos iguais viram um só; cor e tipo vão nas duas coordenadas de textura
     const mapa = new Map(), v = [], idx = new Uint32Array(m.tipo.length);
     for (let i = 0; i < m.tipo.length; i++) { const p = [0, 1, 2].map((e) => Math.fround(m.pos[i * 3 + e])), k = p.map((x) => x.toFixed(3)).join() + '|' + [0, 1, 2].map((e) => m.nor[i * 3 + e].toFixed(2) + ',' + m.cor[i * 3 + e].toFixed(4)).join() + '|' + m.tipo[i].toFixed(3) + '|' + m.uv[i * 2].toFixed(3) + ',' + m.uv[i * 2 + 1].toFixed(3); let q = mapa.get(k); if (q === undefined) { q = v.length; mapa.set(k, q); v.push(i); } idx[i] = q; }

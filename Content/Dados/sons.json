@@ -271,6 +271,27 @@
     "prio": 4,
     "espera": 0
    },
+   "transforma_ira": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0,
+    "de": "transforma",
+    "quais": [1, 2]
+   },
+   "transforma_sol": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0,
+    "de": "ki",
+    "quais": [3]
+   },
+   "transforma_pouso": {
+    "chance": 1,
+    "prio": 4,
+    "espera": 0,
+    "de": "transforma",
+    "quais": [3, 4]
+   },
    "palma": {
     "chance": 1,
     "prio": 3,

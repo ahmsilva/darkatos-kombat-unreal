@@ -11,6 +11,10 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPlanarReflectionComponent;
 class UPointLightComponent;
+class USpotLightComponent;
+class UStaticMesh;
+class UTexture;
+class ADKEfeitos;
 class UPostProcessComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
@@ -56,6 +60,13 @@ public:
 	/** a pedra i já quebrada, no lugar da de fábrica; nula: inteira. Some e aparece junto com ela */
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> Trocas;
 	int32 Faltando = 0; // peças do cenário que não vieram, para o teste automático
+	/** as luzes da rua e dos prédios perto da pancada piscam; Forca de 0 a 2 */
+	void Abalar(const FVector& Onde, float Forca);
+	/** levanta uma nuvem de pó com volume, que as luzes atravessam (Ferramentas/materiais/nevoa_praca.hlsl); Forca de 0 a 1 */
+	void Poeirar(const FVector& Onde, float Forca);
+	/** o material dos prédios, para DKDestrocos abrir rombos nele (Ferramentas/materiais/praca.hlsl) */
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPredios;
+	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos; // o fogo das peças de carro que voam; DKModo preenche
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Chao;
@@ -82,19 +93,27 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ChaoPraca;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cidade;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PedrasPraca;
-	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes; TArray<float> ForcaPoste, Pisca; float TApagao = 0.f; bool bApagao = false; // Pisca: segundos em que cada poste ainda falha
+	/** a luz que os quatro postes do meio jogam para baixo, com sombra e feixe na névoa, e os faróis dos carros mais perto: só da qualidade alta para cima (Aparecer) */
+	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Fachos;
+	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Farois;
+	void Falhar(float Dt); void AcenderFarois(const dk::Partida& P, const FVector& Foco, bool bAqui); void PorBruma(); FVector LugarDaBruma() const;
+	FVector4f Poeiras[4] = { FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0) }; bool bPoeira = false;
 	/** um por carro das regras (Regras/Carros.cpp); a forma muda quando entra outro no lugar */
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> ModelosCarro; UPROPERTY() TArray<TObjectPtr<UTexture>> FotosCarro; // os seis veículos ficam na memória: carregar no meio da luta engasga
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Carros; TArray<int32> QualCarro;
 	/** uma porta, um capô, um para-choque ou uma roda que se soltou: o mesmo modelo do carro, com o material desenhando só aquela peça */
-	struct FPecaSolta { FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector, Gira = FVector::ZeroVector, Meio = FVector::ZeroVector; FQuat Rot = FQuat::Identity; FVector Chapa = FVector::UpVector; float T = -1.f, Baixo = 5.f; };
+	struct FPecaSolta { FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector, Gira = FVector::ZeroVector, Meio = FVector::ZeroVector; FQuat Rot = FQuat::Identity; FVector Chapa = FVector::UpVector; float T = -1.f, Baixo = 5.f; bool bFogo = false; };
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PecasCarro; TArray<FPecaSolta> Soltas; TArray<uint32> FaltaVista; int32 VezPeca = 0; double TPecas = 0.0;
 	void Vestir(UMaterialInstanceDynamic* M, const dk::Carro& Q) const; void Soltar(const dk::Carro& Q, int32 Peca); void VoarPecas(const dk::Partida& P, bool bAqui);
-	void MostrarCarros(const dk::Partida& P);
+	void MostrarCarros(const dk::Partida& P, const FVector& Foco);
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoPraca;
 	bool bPraca = false, bPalco = false, bAberta = true; // bPalco: os menus estão com a luz; bAberta: falso quando a cratera de uma cena toma o lugar de tudo
 	void Aparecer();
 	TArray<int32> SomePedra, SomePedaco; // a tomada em que cada um saiu da frente da câmera (FDKVisao::Some)
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma; // a que está à mostra: uma das duas de baixo
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BrumaIlha;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BrumaPraca;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
 	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marcas;

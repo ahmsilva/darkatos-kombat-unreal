@@ -21,6 +21,7 @@
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "TextureResource.h"
 
 namespace
 {
@@ -55,7 +56,7 @@ void ADKBoneco::EnsombrarLutador(const AActor* Quem, USkeletalMeshComponent* M, 
 void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Capa, UStaticMeshComponent* Espada, UStaticMeshComponent* Bainha)
 {
 	UMaterialInterface* M = bLiga ? DK::Material(TEXT("M_Sombra")) : nullptr;
-	if (const int32 i = FMath::Max(Malha->GetMaterialIndex("M_Cabelo"), Malha->GetMaterialIndex("M_Cabelo_Soberano")); i != INDEX_NONE) // o cabelo de fitas escurece no próprio material
+	if (const int32 i = FMath::Max3(Malha->GetMaterialIndex("M_Cabelo"), Malha->GetMaterialIndex("M_Cabelo_Soberano"), Malha->GetMaterialIndex("M_Cabelo_Boris")); i != INDEX_NONE) // o cabelo de fitas escurece no próprio material
 	{
 		Malha->SetOverlayMaterial(bLiga ? DK::Material(TEXT("M_Nada")) : nullptr, true, i); UMaterialInstanceDynamic* Mc = Cast<UMaterialInstanceDynamic>(Malha->GetMaterial(i)); if (!Mc && bLiga) Mc = Malha->CreateDynamicMaterialInstance(i); if (Mc) Mc->SetScalarParameterValue("Sombra", bLiga ? 1.f : 0.f);
 	}
@@ -65,6 +66,23 @@ void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Ca
 }
 
 void ADKBoneco::LuzDosOlhos(float Quanto) { if (MatGlobo) MatGlobo->SetScalarParameterValue("Luz", bSombra ? 0.f : Quanto); }
+
+void ADKBoneco::AtualizarQualidade()
+{
+	if (!Malha) return;
+	if (!bRosto) { Malha->SetForcedLOD(0); return; }
+	const int32 iD = Malha->GetMaterialIndex("M_Cabelo"), iS = Malha->GetMaterialIndex("M_Cabelo_Soberano"), iB = Malha->GetMaterialIndex("M_Cabelo_Boris");
+	if (const int32 i = iS != INDEX_NONE ? iS : iB != INDEX_NONE ? iB : iD; i != INDEX_NONE)
+	{
+		const TCHAR* BaseNome = iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris") : TEXT("M_Cabelo");
+		const TCHAR* Nome = DKQualidade::CabeloLeve()
+			? (iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano_Leve") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris_Leve") : TEXT("M_Cabelo_Leve"))
+			: BaseNome;
+		UMaterialInterface* Base = DK::Material(Nome); if (!Base) Base = DK::Material(BaseNome);
+		if (Base) if (UMaterialInstanceDynamic* Mc = Malha->CreateDynamicMaterialInstance(i, Base)) Mc->SetScalarParameterValue("Sombra", bSombra ? 1.f : 0.f);
+	}
+	Malha->SetForcedLOD(1); // nos retratos/menu (1 ou 2 bonecos sem arena), garante LOD0 para manter cílios, bigode e olhos lisos mesmo com LODBias=1; PCs fracos ainda usam M_Cabelo*_Leve
+}
 
 void ADKBoneco::EspadaNaMao(bool bSim)
 {
@@ -90,8 +108,8 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	Malha->ClearMorphTargets();
 	bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre")) != nullptr;
 	bRostoARKit = !bRosto && Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("jawOpen")) != nullptr && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr;
-	const int32 iGlobo = bRosto ? Malha->GetMaterialIndex("M_Olho") : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
-	if (MatPele && Nome == TEXT("Boris")) { MatPele->SetScalarParameterValue("Poder", 1.f); MatPele->SetScalarParameterValue("FechaD", 0.f); MatPele->SetScalarParameterValue("FechaE", 0.f); MatPele->SetScalarParameterValue("Sangue", 0.f); }
+	const int32 iGlobo = bRosto ? FMath::Max(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Olho_Boris")) : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
+	if (Nome == TEXT("Boris")) for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx) { Mx->SetScalarParameterValue("Poder", 1.f); Mx->SetScalarParameterValue("FechaD", 0.f); Mx->SetScalarParameterValue("FechaE", 0.f); Mx->SetScalarParameterValue("Sangue", 0.f); }
 	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
 	Bainha->EmptyOverrideMaterials(); Espada->EmptyOverrideMaterials(); Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada")));
@@ -111,6 +129,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 		}
 	}
 	EspadaNaMao(Nome == TEXT("Mario")); // ele nunca a guarda antes de vencer
+	AtualizarQualidade();
 	Ensombrar(bSombra, Malha, Capa, Espada, Bainha);
 #if WITH_EDITOR
 	for (const UPrimitiveComponent* P : Pecas()) for (int32 i = 0; i < P->GetNumMaterials(); i++) if (UMaterialInterface* M = P->GetMaterial(i)) M->EnsureIsComplete(); // o retrato é uma foto só: tirada antes de o material compilar, o lutador ficava cinza para sempre
@@ -136,10 +155,11 @@ void ADKBoneco::Mostrar(float Dt)
 {
 	TempoVivo += Dt;
 	if (Capa->IsVisible()) Capa->Atualizar(Malha, Dt);
+	float BateMenu = 0.f;
 	if (bRosto) // no menu ele encara a tela: sobrancelha um pouco baixa, pisca de vez em quando
 	{
-		const float Ciclo = FMath::Fmod(TempoVivo + 1.3f, 3.7f), Bate = Ciclo < 0.18f ? FMath::Sin(Ciclo / 0.18f * UE_PI) : 0.f;
-		Malha->SetMorphTarget("Pisca", Bate); Malha->SetMorphTarget("Franze", 0.32f + 0.08f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("Aperta", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("Sorri", 0.14f + 0.08f * FMath::Sin(TempoVivo * 0.43f));
+		const float Ciclo = FMath::Fmod(TempoVivo + 1.3f, 3.7f); BateMenu = Ciclo < 0.18f ? FMath::Sin(Ciclo / 0.18f * UE_PI) : 0.f;
+		Malha->SetMorphTarget("Pisca", BateMenu); Malha->SetMorphTarget("Franze", 0.32f + 0.08f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("Aperta", 0.18f * (1.f - BateMenu)); Malha->SetMorphTarget("Sorri", 0.14f + 0.08f * FMath::Sin(TempoVivo * 0.43f));
 	}
 	else if (bRostoARKit) // novo Marcao no menu/selecao: olhar vivo, piscada natural e sorriso confiante sutil!
 	{
@@ -159,12 +179,15 @@ void ADKBoneco::Mostrar(float Dt)
 		MatPele->SetVectorParameterValue("Vento", FLinearColor(0.32f * Curva, 0.18f * Curva, 0.04f, 1.f));
 		if (Quem.Contains(TEXT("boris")))
 		{
-			// Sharingan + Rinnegan acesos + piscada natural a cada ~4.2s
+			// Sharingan + Rinnegan acesos + piscada natural (no rosto novo, em sincronia com as pálpebras 3D)
 			const float Ciclo = FMath::Fmod(TempoVivo, 4.2f);
-			const float Pisca = Ciclo < 0.16f ? FMath::Sin((Ciclo / 0.16f) * UE_PI) : 0.f;
-			MatPele->SetScalarParameterValue("Poder", 1.f);
-			MatPele->SetScalarParameterValue("FechaD", Pisca);
-			MatPele->SetScalarParameterValue("FechaE", Pisca);
+			const float Pisca = bRosto ? BateMenu : (Ciclo < 0.16f ? FMath::Sin((Ciclo / 0.16f) * UE_PI) : 0.f);
+			for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx)
+			{
+				Mx->SetScalarParameterValue("Poder", 1.f);
+				Mx->SetScalarParameterValue("FechaD", Pisca);
+				Mx->SetScalarParameterValue("FechaE", Pisca);
+			}
 			MatPele->SetScalarParameterValue("VentoF", 0.22f);
 			if (MatAco) MatAco->SetScalarParameterValue("Forca", 2.8f + 1.4f * (0.5f + 0.5f * FMath::Sin(TempoVivo * 11.f)));
 		}
@@ -239,6 +262,7 @@ void ADKPalco::Fechar()
 	for (ADKBoneco* B : Bonecos) B->SetActorHiddenInGame(false);
 	Acordar(false);
 }
+void ADKPalco::AtualizarQualidade() { for (ADKBoneco* B : Bonecos) if (B) B->AtualizarQualidade(); }
 void ADKPalco::Acordar(bool bSim) { for (ADKBoneco* B : Bonecos) if (B && B->Malha->IsComponentTickEnabled() != bSim) B->Malha->SetComponentTickEnabled(bSim); }
 
 /* ===== retratos ===== */

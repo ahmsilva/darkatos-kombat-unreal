@@ -47,6 +47,8 @@ int32 DKQualidade::Faltam()
 int32 DKQualidade::Atual() { return Escolhido; }
 bool DKQualidade::Leve() { static const bool b = [] { int32 V = -1; return FParse::Value(FCommandLine::Get(), TEXT("DKLeve="), V) ? V != 0 : bool(GRHIDeviceIsIntegrated); }(); return b; }
 bool DKQualidade::Espelha() { return Escolhido > (Leve() ? 2 : 0); }
+bool DKQualidade::CabeloLeve() { return Escolhido == 0 || (Leve() && Escolhido < 2); }
+float DKQualidade::AlcanceRosto() { return CabeloLeve() ? 550.f : Escolhido == 1 ? 850.f : 1300.f; }
 void DKQualidade::Conferir()
 {
 	if (AlturaTela() == AlturaVista || FDKAjustes::Teste()) return; AlturaVista = AlturaTela();
@@ -69,6 +71,7 @@ void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 		if (!FDKAjustes::Teste()) Poe(TEXT("t.MaxFPS"), 60); // o processador e a placa dividem o mesmo calor: quadro que a tela não mostra só esquenta
 	}
 	Poe(TEXT("r.AntiAliasingMethod"), Leve() || Escolhido == 0 ? 2 : 4); // o TSR sozinho levava 16 dos 43 ms da baixa; o TAA faz o mesmo papel por uma fração
+	Poe(TEXT("r.SkeletalMeshLODBias"), CabeloLeve() ? 1 : 0); // na baixa e em placa integrada (baixa/média), começa no LOD1 para cortar metade do cabelo/rosto e tirar pelos subpixel
 	G->SetResolutionScaleValueEx(Escala(Escolhido, Leve() ? AlturaVista : G->GetScreenResolution().Y));
 	G->ApplyNonResolutionSettings();
 	if (!bGuardar) return;

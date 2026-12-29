@@ -11,6 +11,7 @@
 #include "DKMedir.h"
 #include "DKPalco.h"
 #include "DKPedras.h"
+#include "DKDestrocos.h"
 #include "DKPincel.h"
 #include "DKPonte.h"
 #include "DKQualidade.h"
@@ -112,6 +113,7 @@ void ADKModo::StartPlay()
 	Cena = GetWorld()->SpawnActor<ADKCena>(); Cena->Efeitos = Efeitos;
 	Ruina = GetWorld()->SpawnActor<ADKRuina>(); Ruina->Preparar(Arena); Cena->Faltando += Ruina->Faltando; Efeitos->Piso = [R = TWeakObjectPtr<ADKRuina>(Ruina)](float X, float Y) { const ADKRuina* Q = R.Get(); return Q ? Q->Piso(X, Y) : 0.f; }; // pedras e fagulhas caem dentro do buraco
 	Pedras = GetWorld()->SpawnActor<ADKPedras>(); Pedras->Arena = Arena; Pedras->Efeitos = Efeitos; Pedras->Som = Som;
+	Destrocos = GetWorld()->SpawnActor<ADKDestrocos>(); Destrocos->Arena = Arena; Destrocos->Efeitos = Efeitos; Destrocos->Som = Som; Efeitos->Destrocos = Destrocos; Arena->Efeitos = Efeitos; Cena->Faltando += Destrocos->Faltando;
 	Arvores = GetWorld()->SpawnActor<ADKArvores>(); Arvores->Arena = Arena; Arvores->Efeitos = Efeitos; Arvores->Som = Som;
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
@@ -156,7 +158,7 @@ void ADKModo::Comecar()
 
 void ADKModo::Montar(const dk::Opcoes& Op)
 {
-	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Pedras->Limpar(); if (Arvores) Arvores->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
+	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Pedras->Limpar(); Destrocos->Limpar(); if (Arvores) Arvores->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
 	Luta = MakeShared<dk::Partida>(*DK::Dados(), Op, Jogador->Corpo(), Rival->Corpo(), *Liga, false);
 	Arena->Escolher(Luta->praca); Ruina->Asfalto(Luta->praca); if (Arvores) Arvores->Montar(*Luta);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
@@ -174,7 +176,7 @@ void ADKModo::Escalar(const FString& Eu, const FString& Outro)
 void ADKModo::MudarNivel(const FString& Qual) { if (DK::Dados()->nivel(DK::Simples(Qual))) { Luta->op.nivel = DK::Simples(Qual); Comecar(); } }
 
 void ADKModo::Preparar(EDepois Entao) { bPronto = false; TempoPreparo = Quieto = 0.f; MaisFaltam = 0; Depois = Entao; if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->bDisableWorldRendering = false; }
-void ADKModo::MudarQualidade(int32 Nivel) { DKQualidade::Usar(Nivel, !FDKAjustes::Teste()); Preparar(EDepois::Continua); }
+void ADKModo::MudarQualidade(int32 Nivel) { DKQualidade::Usar(Nivel, !FDKAjustes::Teste()); if (Jogador) Jogador->AtualizarQualidade(); if (Rival) Rival->AtualizarQualidade(); if (Palco) Palco->AtualizarQualidade(); Preparar(EDepois::Continua); }
 /** na tela cheia o jogo desenha sempre no tamanho do monitor. O tamanho guardado pode ser o da janela (TelaCheia), e com ele a imagem abria em 1080p esticada num monitor 2K */
 void ADKModo::AcertarTela()
 {
@@ -289,7 +291,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	const double Antes = Luta->gelo, Ritmo = Luta->cena ? Luta->cena->ritmo() : 1.0; // a câmera lenta das cenas
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) Luta->quadro(Dt);
-	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Pedras->Limpar(); if (Arvores) Arvores->Montar(*Luta); Arena->Reiniciar(); Ruina->Limpar(); } }
+	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Pedras->Limpar(); Destrocos->Limpar(); if (Arvores) Arvores->Montar(*Luta); Arena->Reiniciar(); Ruina->Limpar(); } }
 	if (Dt > 0.f && Luta->gelo > FMath::Max(Antes, 0.0) + 0.02) for (int32 i = 0; i < 2; i++) // o impacto vibra no controle de quem bateu e, mais forte, no de quem apanhou
 	{
 		if (Luta->op.demo || (i == 1 && !Luta->op.dois)) continue;
@@ -332,6 +334,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->estado == dk::Est::transformando ? (Q->cfg.soberano ? (Q->t < Luta->R.soberCai ? 0.75f : 0.4f) : 1.f) : Q->soberano() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
 	Pedras->Mostrar(*Luta, DtFx, *Visao); if (!bPronto) Pedras->Aquecer(C0.Lugar, C0.Giro.Vector());
+	Destrocos->Andar(DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora); if (!bPronto) Destrocos->Aquecer(C0.Lugar, C0.Giro.Vector());
 	if (Arvores) Arvores->Mostrar(*Luta, DtFx, *Visao);
 	bool bChuva = Luta->cena && Luta->cena->qual == dk::Cena::tempestade; for (const dk::Lutador* Q : Luta->l) bChuva |= !Q->cfg.transforma.empty() && !Q->cfg.soberano && !Q->cfg.portoes && (Q->estado == dk::Est::transformando || Q->transformado()); // só a tempestade do Boris molha
 	Arena->Molhar(bChuva, FMath::Min(Dt, 0.1f)); Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N), *Visao); Som->Reger(*this); Som->Tick(Real);

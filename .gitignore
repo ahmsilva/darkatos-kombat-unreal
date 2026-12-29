@@ -19,3 +19,6 @@ Content/__ExternalObjects__/
 
 # Os modelos da Praça Sete saem de Ferramentas/arena/praca.mjs
 Fonte/Praca/
+
+# Tem a chave da ElevenLabs
+.mcp.json

@@ -1,5 +1,7 @@
 #include "DKEfeitos.h"
 #include "DKArena.h"
+#include "DKDestrocos.h"
+#include "DKQualidade.h"
 #include "DKPacotes.h"
 #include "DKPonte.h"
 #include "DKVento.h"
@@ -30,10 +32,13 @@ namespace
 	bool DeFogo(const FLinearColor& C) { return C.R > 0.6f && C.G > 0.08f && C.G < C.R * 0.75f && C.B < C.R * 0.4f; }
 	/** cor de lava ou de energia, que ilumina o que está em volta; as outras são cor de terra */
 	bool Acesa(const FLinearColor& C) { return Escura(C) || FMath::Max3(C.R, C.G, C.B) > 0.75f; }
-	const FLinearColor& TerraClara() { static const FLinearColor C = Hex("#a98663"); return C; }
-	const FLinearColor& TerraFunda() { static const FLinearColor C = Hex("#6b4d36"); return C; }
+	bool bCidade = false; // na Praça Sete não há terra: o que levanta é pó de concreto e de asfalto
+	const FLinearColor& TerraClara() { static const FLinearColor C = Hex("#a98663"), D = Hex("#99948b"); return bCidade ? D : C; }
+	const FLinearColor& TerraFunda() { static const FLinearColor C = Hex("#6b4d36"), D = Hex("#5f5c57"); return bCidade ? D : C; }
 	const FLinearColor& Fuligem() { static const FLinearColor C = Hex("#38302b"); return C; }
 	const FLinearColor VaporClaro(0.8f, 0.87f, 0.94f), VaporFundo(0.55f, 0.67f, 0.79f), CristalCor(0.8f, 0.93f, 1.f); // o ar gelado e o brilho dos cristais
+	/** a cor de terra que as regras pedem, em cinza quando a luta é na cidade */
+	FLinearColor DoLugar(const FLinearColor& C) { if (!bCidade || Acesa(C) || C.R <= C.B * 1.15f) return C; const float L = C.R * 0.35f + C.G * 0.5f + C.B * 0.15f; return FLinearColor(L * 1.05f, L, L * 0.93f); }
 	/** o mesmo que Quantas, com sorteio em vez de guardar o resto */
 	int32 Vezes(float PorSegundo, float Dt) { const float N = PorSegundo * Dt; return FMath::Min(FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), 40); }
 	/** um ponto sorteado num disco deitado */
@@ -241,9 +246,32 @@ void ADKEfeitos::Explodir(const V3& P, FLinearColor Cor, float R)
 	if (P.Z < R && R >= 3.f) { FFilmeOp T; T.Tam = R * 2.4f; T.Cresce = 1.5f; T.Vida = Vida * 1.3f; T.Vel = V3(0, 0, R * 0.7f); T.Freio = 1.2f; T.Alfa = 0.85f; T.Luz = Cor; T.Acende = 1.4f; Filme(Terra, V3(P.X, P.Y, P.Z + R * 0.5f), TerraFunda(), T); } // as grandes levantam o chão
 }
 
+void ADKEfeitos::ExplodirCarro(const V3& P, float F)
+{
+	const FLinearColor& Fogo_ = CorFogo(); const int32 Q = DKQualidade::Atual(); const float R = 1.9f * F, Chao_ = Chao(P); const V3 Pe(P.X, P.Y, Chao_);
+	Explodir(P, Fogo_, R); Onda(P, CorFogoClaro(), 7.f * F, 0.34f); Entorta(P, 5.f * F, 0.9f);
+	for (int32 i = 0, N = Q ? 4 : 2; i < N; i++) // o combustível que pega depois: bolas que sobem, viram e escurecem
+	{
+		FFilmeOp O; O.Tam = R * Ale(1.7f, 2.5f); O.Cresce = 1.7f; O.Vida = Ale(1.1f, 1.7f); O.Espera = 0.10f + 0.11f * i; O.Vel = V3(Ale(-1.2f, 1.2f), Ale(-1.2f, 1.2f), Ale(4.f, 6.5f) * F); O.Freio = 1.1f; O.Gira = Ale(-0.3f, 0.3f); O.Brilho = 1.05f; Filme(i % 2 ? Estouro : Explosao, P + Disco(R * 0.5f) + V3(0, 0, 0.4f + 0.5f * i), Fogo_, O);
+	}
+	for (int32 i = 0, N = Q ? 5 : 2; i < N; i++) // a fumaça preta que engole a bola de fogo e sobe, acesa por baixo
+	{
+		FFilmeOp O; O.Tam = R * Ale(1.6f, 2.3f); O.Cresce = 2.5f; O.Vida = Ale(3.2f, 5.f); O.Espera = 0.30f + 0.16f * i; O.Vel = V3(Ale(0.1f, 0.9f), Ale(-0.4f, 0.4f), Ale(3.2f, 5.f)); O.Freio = 0.45f; O.Gira = Ale(-0.12f, 0.12f); O.Alfa = 0.92f; O.Luz = Fogo_; O.Acende = 1.8f - 0.3f * i; Filme(Nuvem, P + Disco(R * 0.4f) + V3(0, 0, 0.6f + 0.6f * i), Hex("#1b1917"), O);
+	}
+	Fumaceira(P + V3(0, 0, 0.5f), Fogo_, 0.95f * F, Q ? 6.f : 3.f); PoRasteiro(Pe, TerraClara(), 6.f * F, 1.1f); Brasas(P, Fogo_, 1.6f * F, Q ? 34 : 14); Labareda(P, 0.9f * F, V3::ZeroVector, Q ? 14 : 6);
+	FFagulhaOp O; O.Vida = 1.3f; O.Larg = 0.022f; O.Brilho = 14; Chuva(P, CorFogoClaro(), Q ? 70 : 30, 15.f, O); Pedra(P, Q ? 16 : 7, 0.7f * F, 11.f, V3(5.f, 1.1f, 0.12f)); // estilhaços em brasa
+	for (int32 i = 0, N = Q ? 34 : 12; i < N; i++) Caco(P + V3(Ale(-1, 1), Ale(-1, 1), Ale(0, 0.7f)) * F, V3(Ale(-1, 1), Ale(-1, 1), Ale(0.2f, 1.1f)) * Ale(4.f, 11.f), Ale(0.025f, 0.07f), Ale(2.f, 4.5f));
+	Pisca(P + V3(0, 0, 2.2f), Fogo_, 150.f * F, 34.f, 1.1f); if (Arena) { Arena->Poeirar(FVector(P) * 100, 0.55f * F); Arena->Abalar(FVector(P) * 100, 0.9f * F); } if (Destrocos) Destrocos->Cratera(Pe, 1.05f * F, 0.9f);
+}
+
+void ADKEfeitos::VestirPedras()
+{
+	bPedraDaPraca = bCidade; UMaterialInterface* M = DK::Material(bCidade ? TEXT("M_Lasca_Praca") : TEXT("M_Lasca")); if (M) for (TArray<TObjectPtr<UInstancedStaticMeshComponent>>* Q : { &Rochas, &Grandes }) for (UInstancedStaticMeshComponent* C : *Q) C->SetMaterial(0, M);
+}
+
 void ADKEfeitos::Po(const V3& P, float F)
 {
-	static const FLinearColor Cor = Hex("#b0906b"); FPontoOp O; O.Freio = 3; O.Cresce = 1.4f; O.Alfa = 0.55f;
+	static const FLinearColor DaIlha = Hex("#b0906b"), DaPraca = Hex("#a19c93"); const FLinearColor Cor = bCidade ? DaPraca : DaIlha; FPontoOp O; O.Freio = 3; O.Cresce = 1.4f; O.Alfa = 0.55f;
 	for (int32 i = 0; i < 5 + F * 5; i++) { const float A = Ale(0, UE_TWO_PI), V = Ale(1.5f, 4 + F * 2.6f), S = FMath::Sin(A), C = FMath::Cos(A); Poeira(V3(P.X + C * 0.3f, P.Y + S * 0.3f, 0.25f), V3(C * V, S * V, Ale(0.3f, 1.1f + F * 0.6f)), Cor, Ale(0.45f, 0.75f + F * 0.28f), Ale(0.6f, 1.1f + F * 0.12f), O); }
 }
 
@@ -260,7 +288,7 @@ void ADKEfeitos::Pedra(const V3& P, int32 N, float Esp, float Forca, const V3& C
 
 void ADKEfeitos::Dados(const FLasca& D, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, int32 i)
 {
-	const float N[6] = { D.E, static_cast<float>(i), 0.f, D.Calor.X, D.Calor.Y, D.Calor.Z }; Onde[i % 3]->SetCustomData(i / 3, MakeArrayView(N, 6), false);
+	const float N[6] = { D.E, static_cast<float>(i), bCidade ? static_cast<float>(i % 7 == 0 ? 2 : i % 2) : 0.f, D.Calor.X, D.Calor.Y, D.Calor.Z }; Onde[i % 3]->SetCustomData(i / 3, MakeArrayView(N, 6), false);
 }
 
 void ADKEfeitos::Labareda(const V3& P, float Raio, const V3& Vel, int32 N) { Labareda(P, Raio, Vel, N, CorFogo(), true); }
@@ -521,17 +549,19 @@ void ADKEfeitos::AndaFontes(float Dt)
 /* ---------- o que as regras pedem ---------- */
 void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarAte, const FLinearColor& Cor, float Tam, float Outro)
 {
-	const V3 P = Metros(Lugar), Ate = Metros(LugarAte);
+	const V3 P = Metros(Lugar), Ate = Metros(LugarAte); const bool bRacha = Destrocos && Arena && Arena->NaPraca();
 	switch (Qual)
 	{
 	case dk::Fx::Impacto: Impacto(P, Cor, Tam); break;
 	case dk::Fx::Onda: Onda(P, Cor, Tam, FMath::Max(Outro, 0.05f)); break;
-	case dk::Fx::Explosao: Explodir(P, Cor, Tam); break;
+	case dk::Fx::Explosao: Explodir(P, Cor, Tam); if (bRacha) Destrocos->Estouro(P, Tam); break;
+	case dk::Fx::ExplodeCarro: ExplodirCarro(P, Tam); break;
+	case dk::Fx::Fachada: if (bRacha) Destrocos->Fachada(P, Ate - P, Tam, Outro); break;
 	case dk::Fx::Po: Po(P, Tam); break;
 	case dk::Fx::Pedra: Pedra(P, FMath::RoundToInt32(Outro), Tam, 9); break;
 	case dk::Fx::Quebrar: // Lugar = meio da pedra, Tam = raio, Outro = altura
 	{
-		static const FLinearColor Claro = Hex("#a98663"), Escuro = Hex("#8d6b4d");
+		const FLinearColor Claro = TerraClara(), Escuro = DoLugar(Hex("#8d6b4d"));
 		// os pedaços maiores são da própria pedra e caem em DKPedras
 		for (float z = 0.8f; z < Outro; z += 1.7f)
 		{
@@ -549,14 +579,14 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::FogoGolpe: if (Escura(Cor)) EstouraNegro(P, Tam); else if (Tam > 2.f) { Explodir(P, CorFogoClaro(), Tam); Labareda(P, 1.3f, V3::ZeroVector, 18); } else Labareda(P, Tam, V3::ZeroVector, Outro >= 1.f ? FMath::RoundToInt32(Outro) : 18); break; // Outro: quantas línguas
 	case dk::Fx::Congela: Congelar(P, Ate - P); break;
 	case dk::Fx::GeloQuebra: QuebrarGelo(P); break;
-	case dk::Fx::Marca: if (Arena) { static const FLinearColor Terra = Hex("#6e4a2c"), Queimado = Hex("#2a1a12"); Arena->Marcar(Lugar, Tam, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? Queimado : Terra); } break;
+	case dk::Fx::Marca: if (Arena) { static const FLinearColor Terra = Hex("#6e4a2c"), Queimado = Hex("#2a1a12"); Arena->Marcar(Lugar, Tam, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? Queimado : Terra); } if (bRacha && Tam >= 2.2f) Destrocos->Cratera(P, Tam * 0.55f, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? 0.5f : 0.f); break;
 	case dk::Fx::Emana: break; // carregando, nada se solta do corpo: nem fumaça nem faísca
 	case dk::Fx::Geiser: Geiser(P, Cor, Tam, Outro); break;
 	case dk::Fx::Lava: Lava(P, Cor, Tam, Outro); break;
-	case dk::Fx::Detritos: Detritos(P, Ate, Cor, Tam, FMath::RoundToInt32(Outro)); break;
+	case dk::Fx::Detritos: Detritos(P, Ate, DoLugar(Cor), Tam, FMath::RoundToInt32(Outro)); break;
 	case dk::Fx::Brasas: Brasas(P, Cor, Tam, FMath::RoundToInt32(Outro)); break;
-	case dk::Fx::Fumaceira: Fumaceira(P, Cor, Tam, Outro); break;
-	case dk::Fx::PoRasteiro: PoRasteiro(P, Cor, Tam, Outro); break;
+	case dk::Fx::Fumaceira: Fumaceira(P, DoLugar(Cor), Tam, Outro); break;
+	case dk::Fx::PoRasteiro: PoRasteiro(P, DoLugar(Cor), Tam, Outro); break;
 	case dk::Fx::Suga: Sugar(P, Tam); break;
 	case dk::Fx::Barreira: Barreira(P, Ate - P, Tam); break;
 	case dk::Fx::Clarao: { float& C = TQuadro > 0.f ? ClaraoDepois : Clarao; C = FMath::Max(C, Tam); break; }
@@ -648,7 +678,7 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 /* ---------- quadro a quadro ---------- */
 void ADKEfeitos::AndaLascas(TArray<FLasca>& Quais, TArray<TObjectPtr<UInstancedStaticMeshComponent>>& Onde, bool& bTinha, float Dt)
 {
-	static const FLinearColor Claro = Hex("#a98663"), Rasto = Hex("#b39372"); const bool bGrande = &Quais == &Blocos; const int32 Max = Quais.Num(); bool bHa = false;
+	const FLinearColor Claro = TerraClara(), Rasto = DoLugar(Hex("#b39372")); const bool bGrande = &Quais == &Blocos; const int32 Max = Quais.Num(); bool bHa = false;
 	for (int32 i = 0; i < Max; i++)
 	{
 		FLasca& D = Quais[i];
@@ -730,6 +760,7 @@ float ADKEfeitos::Sobra(const V3& P, float Tam) const
 void ADKEfeitos::Atualizar(float Dt)
 {
 	if (TQuadro > 0.f && Dt > 0.f && !bQuadro) if ((TQuadro -= GetWorld()->GetDeltaSeconds()) <= 0.f) { Clarao = FMath::Max(Clarao, ClaraoDepois); ClaraoDepois = 0.f; }
+	bCidade = Arena && Arena->NaPraca(); if (bCidade != bPedraDaPraca) VestirPedras();
 	Relogio += Dt; Pacotes->Passo(Dt); if (bQuadro) { bQuadro = false; Pacotes->Quadro(OndeQuadro, Olho); } AndaFontes(Dt); AndaLascas(Lascas, Rochas, bHaLascas, Dt); AndaLascas(Blocos, Grandes, bHaBlocos, Dt); AndaLascas(Cacos, Gelos, bHaCacos, Dt); AndaGeada(Dt); Clareia(Dt);
 	TArray<FDKPeca> F, L, TO; F.Reserve(Filmes.Num() + 256); L = MoveTemp(Agora); Agora.Reset();
 	for (int32 i = Pontos.Num() - 1; i >= 0; i--)

@@ -101,11 +101,16 @@ int letras(const std::string& s) { int n = 0; for (const char c : s) n += (c & 0
 Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte)
 {
 	static const struct { const char *quem, *rival, *evento, *texto; } L[] = {
-		{ "dedos", "marcao", "entrada", "Última chance, Marcão. Vai pra casa." },
-		{ "dedos", "boris", "entrada_boris", "Cuidado, Boris. Essa espada vai ficar cega." },
-		{ "dedos", "dedos", "entrada_dedos", "Bela roupa. Agora devolve." },
-		{ "dedos", "raff", "entrada_raff", "Calma, Raff. Ninguém precisa se machucar hoje." },
-		{ "dedos", "mario", "entrada_mario", "Guarda essa espada, Mario. Eu não queimo." },
+		{ "dedos", "marcao", "entrada", "Última chance, Marcão. Vá para casa." },
+		{ "dedos", "marcao", "entrada_1", "Tanto treino, Marcão. Pra isso?" },
+		{ "dedos", "boris", "entrada_boris", "Eu sei que dói, Boris. Mas isso não trará ninguém de volta." },
+		{ "dedos", "boris", "entrada_boris_1", "Essa raiva vai te matar antes de mim." },
+		{ "dedos", "dedos", "entrada_dedos", "Se você sou eu, já sabe que não precisa." },
+		{ "dedos", "dedos", "entrada_dedos_1", "Um de nós dois se esqueceu por que usa a capa." },
+		{ "dedos", "raff", "entrada_raff", "Calma, Raff. Olhe pra mim. Respire." },
+		{ "dedos", "raff", "entrada_raff_1", "Eu sei como é ter medo de sua própria força." },
+		{ "dedos", "mario", "entrada_mario", "Eu respeito você, Mario Ayala. Por isso não vou pegar leve." },
+		{ "dedos", "mario", "entrada_mario_1", "Guarda a espada, Mario. O sol me fortalece." },
 		{ "marcao", "dedos", "entrada", "Hoje eu arranco essa capa e faço de pano de chão." },
 		{ "marcao", "boris", "entrada_boris", "Trouxe a espadinha, Boris? Pra lutar ou fazer churrasco?" },
 		{ "marcao", "marcao", "entrada_marcao", "Marcão só tem um. Some daqui, imitação barata!" },
@@ -480,6 +485,7 @@ void Partida::simular(double dt)
 				V d = p.vel; d.normaliza(); if (p.bola) { estoura(); jogarCarro(*carro, d * (18 + 8 * p.bola) + V(0, 9, 0), p.pos - V(0, 0.3, 0), p.de, 0.9 + 0.5 * p.bola); } else { jogarCarro(*carro, d * 6 + V(0, 2.5, 0), p.pos, p.de, 0.25); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); } fim = true;
 			}
 			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1 || (praca && D.muro.em(p.pos.x, p.pos.z) < 0.1)) { if (p.bola) estoura();
+				if (praca && !rocha && p.pos.y > 0.3 && D.muro.em(p.pos.x, p.pos.z) < 0.4) { const V n = D.muro.sai(p.pos.x, p.pos.z); saida.efeito(Fx::Fachada, p.pos, p.pos + n, {}, p.bola ? 1.0 + 1.1 * p.bola : p.fogo ? 1.3 : 0.4, p.bola || p.fogo ? 0.9 : 0.3); }
 				if (rocha) { const std::string brasa = p.negro ? "#c2200a" : cor; V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, brasa); else ferir(*rocha, pe, pe + d * 0.2, (p.larg > 1 ? 0.95 : p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, brasa); } // o ki comum tira uma lasca; a bola, um rombo
 				if (!p.negro) saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); else if (!p.bola) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
 				if (const V d = o.meio() - p.pos; p.esfera && !p.desviado && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega

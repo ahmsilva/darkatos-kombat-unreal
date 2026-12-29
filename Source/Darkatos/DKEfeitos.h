@@ -5,6 +5,7 @@
 #include "DKEfeitos.generated.h"
 
 class ADKArena;
+class ADKDestrocos;
 class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
@@ -57,6 +58,8 @@ public:
 	void Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
 	void Impacto(const V3& P, const FLinearColor& Cor, float Forca);
 	void Explodir(const V3& P, FLinearColor Cor, float R);
+	/** o tanque de um carro estoura, em camadas: clarão, bola de fogo, a segunda explosão que sobe, estilhaços, vidro, onda de pó e a coluna preta; F = 1 num carro, mais no ônibus */
+	void ExplodirCarro(const V3& P, float F);
 	void Po(const V3& P, float F);
 	/** Calor = cor vezes força do que ainda arde nas frestas; zero = pedra fria */
 	void Pedra(const V3& P, int32 N, float Esp, float Forca, const V3& Calor = V3::ZeroVector);
@@ -126,6 +129,7 @@ public:
 	float Clarao = 0.f; // brilho branco na tela inteira
 	FVector Olho = FVector::ZeroVector; // a câmera deste quadro, em centímetros; DKModo avisa antes de Atualizar
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
+	UPROPERTY() TObjectPtr<ADKDestrocos> Destrocos; // o que racha de verdade na Praça Sete
 	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
 	void Livrar(const V3& De, const V3& Ate) { bLivra = true; LivraDe = De; LivraAte = Ate; }
 	/** a regra das cenas, só nos quadros em que uma lasca no ar tamparia o lutador; nula: aparecem todas. DKModo avisa antes de Atualizar */
@@ -133,6 +137,7 @@ public:
 	int32 Vivos() const { return Pontos.Num() + Filmes.Num() + Fagulhas.Num(); }
 	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
 private:
+	bool bPedraDaPraca = false; void VestirPedras(); // na praça as lascas são de concreto, asfalto e tijolo
 	bool bLivra = false; V3 LivraDe = V3::ZeroVector, LivraAte = V3::ZeroVector;
 	/** quanto sobra de uma nuvem de largura Tam em P: 0 na frente do lutador, 1 fora do caminho ou atrás dele */
 	float Sobra(const V3& P, float Tam) const;

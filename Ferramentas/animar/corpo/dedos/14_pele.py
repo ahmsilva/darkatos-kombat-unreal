@@ -1,8 +1,8 @@
-# pinta a pele do rosto do Dedos, visto de frente numa janela de 22 cm: 186 pontos por centímetro, sete vezes o que a foto do corpo dava. Rode no Blender:
+# pinta a pele do rosto do Dedos, visto de frente numa janela de 22 cm: 93 pontos por centímetro (2K) em cor/poros e 1K nas rugas dinâmicas. Rode no Blender:
 #   blender -b --factory-startup -P 14_pele.py -- SK_Dedos.glb pasta_de_saida     SK_Dedos.glb: como estava antes de 13_rosto.py
 # T_Rosto_Dedos: cor, e em A quanto ela cobre a foto do corpo. T_Rosto_Dedos_D: inclinação do relevo (x, z), aspereza e onde há pelo. T_Rosto_Dedos_R: as rugas de franzir a testa (x, z) e as de erguer (x, z), que o material acende com a expressão
 import json,struct,sys,zlib,numpy as np
-ARG=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]; ENTRA,PASTA=ARG[:2]; N=4096; M=1024; LADO=.22; rng=np.random.default_rng(11); f4=np.float32
+ARG=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]; ENTRA,PASTA=ARG[:2]; N=2048; M=1024; LADO=.22; rng=np.random.default_rng(11); f4=np.float32
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 b=open(ENTRA,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; G=json.loads(b[20:20+n]); B=b[28+n:]
 def ler(i): a=G['accessors'][i]; v=G['bufferViews'][a['bufferView']]; c={'SCALAR':1,'VEC2':2,'VEC3':3}[a['type']]; return np.frombuffer(B,{5126:'<f4',5125:'<u4'}[a['componentType']],a['count']*c,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,c)
@@ -55,11 +55,11 @@ PN=N/LADO; mm=PN/1000 # pontos por milímetro
 def pinga(dens,sx,sy): # dens: quantos por cm2, em M. Cada um é uma manchinha de altura 1, com tamanho sorteado
     d=grande(dens)*(100/PN)**2; r=rng.random((N,N),dtype=f4); a=np.where(r<d,.55+.45*rng.random((N,N),dtype=f4),0).astype(f4); return np.clip(borra(a,sx,sy)*(2*np.pi*sx*sy),0,1.4)
 t_=1-np.maximum(lab,cab); nariz=g2(0,1.612,.018,.016); mac=g2(.030,1.618,.022,.018); testa=g2(0,1.69,.05,.02)
-poro=pinga((55+110*nariz+70*mac+25*testa)*t_*(1-.6*barba),.085*mm,.10*mm); poro2=pinga((160+90*mac)*t_,.045*mm,.05*mm)
-branco=rng.standard_normal((N,N),dtype=f4); norma=lambda a:a/a.std(); malha=norma(borra(branco,.10*mm,.05*mm)-borra(branco,.30*mm,.22*mm)); onda=norma(borra(branco[::-1],1.1*mm)-borra(branco[::-1],3.5*mm)); mancha=norma(borra(branco[:,::-1],2.6*mm)-borra(branco[:,::-1],9*mm))
+poro=pinga((55+110*nariz+70*mac+25*testa)*t_*(1-.6*barba),.085*mm,.10*mm); poro2=pinga((160+90*mac)*t_,.055*mm,.06*mm)
+branco=rng.standard_normal((N,N),dtype=f4); norma=lambda a:a/a.std(); malha=norma(borra(branco,.10*mm,.06*mm)-borra(branco,.30*mm,.22*mm)); onda=norma(borra(branco[::-1],1.1*mm)-borra(branco[::-1],3.5*mm)); mancha=norma(borra(branco[:,::-1],2.6*mm)-borra(branco[:,::-1],9*mm))
 LB=grande(lab); BA=grande(barba); PL=grande(pelo); gx=((np.arange(N)+.5)/N*LADO-LADO/2).astype(f4)[None]; gz=(1.74-(np.arange(N)+.5)/N*LADO).astype(f4)[:,None]
 sulco=norma(borra(rng.standard_normal((N,N),dtype=f4),.16*mm,2.2*mm)); sulco=np.minimum(sulco,0)*LB
-toco=pinga(72*barba*(1-lab)*(1-.8*pelo),.040*mm,.17*mm); sarda=pinga(1.1*t_*(mac+.4*testa+.1),.38*mm,.36*mm)
+toco=pinga(72*barba*(1-lab)*(1-.8*pelo),.055*mm,.17*mm); sarda=pinga(1.1*t_*(mac+.4*testa+.1),.38*mm,.36*mm)
 h=-.050*poro-.018*poro2+.0045*malha*(1-LB)+.012*onda*(1-LB)+.034*sulco+.030*toco # altura em mm
 def ruga(cx,cz,dx,dz,larg,fundo): # um risco de (cx,cz) andando (dx,dz), em metros, dos dois lados do rosto, com curva
     c=np.hypot(dx,dz); u=(dx/c,dz/c); a=(ax-cx)*u[0]+(z-cz)*u[1]; b=-(ax-cx)*u[1]+(z-cz)*u[0]; e=np.exp(-(b/larg)**2)*ss(-.1*c,.2*c,a)*(1-ss(.7*c,1.1*c,a)); return (-fundo*e).astype(f4)
@@ -67,13 +67,13 @@ fixas=ruga(.024,1.607,.012,-.020,.0011,.16)+ruga(.052,1.6455,.010,.003,.0004,.05
 for k,zz in enumerate((1.683,1.691,1.699)): fixas+=(-.045*np.exp(-((z-zz-.0012*np.cos(x*70+k))/.0006)**2)*(1-ss(.018,.042,ax))).astype(f4)
 for o in OLHO: arc=np.clip(1-((x-o[0])/(o[1]-o[0])*2-1)**2,0,None)**.72; fixas+=(-.22*np.exp(-((z-(o[2]+o[3]*arc)-.0046)/.0006)**2)*ss(0,.35,arc)).astype(f4)
 h+=grande(borra(fixas,.00022*pm)); INC=.9 # inclinação máxima que cabe na imagem
-incl=lambda h:(np.clip((np.roll(h,-1,1)-np.roll(h,1,1))/2*mm/INC*.5+.5,0,1),np.clip((np.roll(h,1,0)-np.roll(h,-1,0))/2*mm/INC*.5+.5,0,1)) # x cresce para a direita da imagem e z para cima
+incl=lambda h,esc=mm:(np.clip((np.roll(h,-1,1)-np.roll(h,1,1))/2*esc/INC*.5+.5,0,1),np.clip((np.roll(h,1,0)-np.roll(h,-1,0))/2*esc/INC*.5+.5,0,1)) # x cresce para a direita da imagem e z para cima
 C=grande(base); C*=(1-.13*poro-.05*poro2+.008*malha*(1-LB)+.009*onda+.05*sulco)[...,None]; C*=1+(mancha*.012)[...,None]*np.array([.25,-1,-1],f4); C*=1-sarda[...,None]*np.array([.10,.17,.20],f4); C=C*(1-.60*np.clip(toco,0,1)[...,None])+np.array([.17,.13,.11],f4)*.60*np.clip(toco,0,1)[...,None]
 asp=.56-.13*nariz-.07*testa-.05*mac+.05*barba-.20*lab; A_=np.clip(grande(asp)+.10*poro+.012*malha+.03*onda+.10*PL,.2,.95)
 fz=ruga(.0050,1.6590,.0022,.017,.0012,.62)+ruga(.0105,1.6620,.0035,.012,.0010,.30)-(.40*np.exp(-((z-1.6545+.05*ax)/.0011)**2)*(1-ss(.006,.012,ax))).astype(f4)+ruga(.0125,1.622,.007,.006,.0008,.32)+ruga(.023,1.611,.014,-.026,.0015,.75)+ruga(.050,1.6475,.012,.006,.0006,.24)+ruga(.050,1.6445,.013,.000,.0006,.26)+ruga(.050,1.6415,.012,-.005,.0006,.22)+ruga(.020,1.637,.022,-.005,.0007,.22)
 er=np.zeros_like(x)
 for k,zz in enumerate((1.6775,1.6845,1.6915,1.6985)): er-=.55*np.exp(-((z-zz-.0014*np.cos(x*62+k*1.3)-.10*ax*(ax<.05))/.0010)**2)*(1-ss(.026,.052,ax))
-fz,er=grande(borra(fz,.00025*pm)),grande(borra(er,.00025*pm))
+fz,er=borra(fz,.00025*pm),borra(er,.00025*pm) # rugas já nascem macias em 1024: salvar nativo evita 16x de memória desperdiçada
 def png(nome,cs):
     a=np.stack([(np.clip(c,0,1)*255+.5).astype(np.uint8) for c in cs],-1); A,L,c=a.shape; d=a.copy(); d[:,1:]-=a[:,:-1]; r=np.concatenate([np.ones((A,1),np.uint8),d.reshape(A,-1)],1).tobytes(); k=lambda t,q:struct.pack('>I',len(q))+t+q+struct.pack('>I',zlib.crc32(t+q)); open(f'{PASTA}/{nome}.png','wb').write(b'\x89PNG\r\n\x1a\n'+k(b'IHDR',struct.pack('>IIBBBBB',L,A,8,6 if c==4 else 2,0,0,0))+k(b'IDAT',zlib.compress(r,4))+k(b'IEND',b'')); print('LOG',nome)
-png('T_Rosto_Dedos',[C[...,0],C[...,1],C[...,2],grande(cobre)]); png('T_Rosto_Dedos_D',[*incl(h),A_,PL]); png('T_Rosto_Dedos_R',[*incl(fz),*incl(er)])
+png('T_Rosto_Dedos',[C[...,0],C[...,1],C[...,2],grande(cobre)]); png('T_Rosto_Dedos_D',[*incl(h),A_,PL]); png('T_Rosto_Dedos_R',[*incl(fz,pm/1000),*incl(er,pm/1000)])

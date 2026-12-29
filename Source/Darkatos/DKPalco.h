@@ -49,6 +49,8 @@ public:
 	void EspadaNaMao(bool bSim);
 	/** um fio de luz nos olhos do rosto novo: do lado da sombra eles sumiam */
 	void LuzDosOlhos(float Quanto);
+	/** troca cabelo completo/leve e LOD conforme a qualidade gráfica */
+	void AtualizarQualidade();
 };
 
 /** Palco dos menus, longe da arena: fotografa os lutadores com luz própria, para as telas desenharem por cima do fundo. Traduzido de src/vitrine.js e de retratar() em src/main.js. */
@@ -82,6 +84,8 @@ public:
 	void Bustos(float Dt, float Larg, const FBusto (&B)[2]);
 	/** sai do menu: apaga as luzes e devolve o céu à arena */
 	void Fechar();
+	/** atualiza os materiais dos bonecos quando a qualidade gráfica muda */
+	void AtualizarQualidade();
 
 	/* o que as telas desenham, em pontos da folha de 1080 */
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fotos[2];

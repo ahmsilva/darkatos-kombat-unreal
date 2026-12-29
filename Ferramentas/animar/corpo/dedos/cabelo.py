@@ -59,23 +59,23 @@ def faz(P,I,claro,rng):
         i=np.arange(passos-1)*2; f=np.concatenate([np.stack([i,i+1,i+3],1),np.stack([i,i+3,i+2],1)]); tri=(f[None]+np.arange(n)[:,None,None]*passos*2).reshape(-1,3)
         u0=np.stack([np.tile([0.,1.],(n,passos,1)),np.repeat(np.tile(k,(n,1))[...,None],2,2)],-1).reshape(-1,2); sorte=np.repeat(rng.random(n),passos*2); al=np.repeat(np.clip(fora_[:,None]*(.55+.45*k[None]),0,1).ravel(),2); saida.append((v.reshape(-1,3),tri,u0,np.stack([sorte,al],1),nv.reshape(-1,3),np.repeat(raiz,passos*2,0)))
     # 1. raspado dos lados e da nuca: fitas curtas, deitadas, em telhado
-    n=3300; r=semeia(n,lambda q:(1-topo(q))**1.5+.02); alt=ss(1.60,1.73,r[:,2]); k=np.linspace(0,1,4)
-    fitas(r,(.010+.014*alt)*rng.uniform(.8,1.2,n),rng.uniform(.0075,.0110,n),4,(.0002+(.0012+.0026*alt)[:,None]*np.sin(k*2.0)[None])*rng.uniform(.6,1.2,n)[:,None],rng.uniform(.0002,.0007,n),rng.uniform(.3,.7,n),rng.uniform(0,6.28,n),rng.normal(0,.16,n),np.zeros(n),np.zeros(n),0,rng.uniform(.35,1,n),jeito=rng.normal(0,.13,(n,3)))
-    # 2. topo: cachos fechados. Cada mecha são cinco fitas que giram juntas, como uma mola, e se fecham na ponta
-    M=540; R=semeia(M,lambda q:topo(q)**1.2); frente=ss(-.045,-.085,R[:,1]); cam=rng.random(M); passos=21; k=np.linspace(0,1,passos)
+    n=1800; r=semeia(n,lambda q:(1-topo(q))**1.5+.02); alt=ss(1.60,1.73,r[:,2]); k=np.linspace(0,1,3)
+    fitas(r,(.010+.014*alt)*rng.uniform(.8,1.2,n),rng.uniform(.0092,.0135,n),3,(.0002+(.0012+.0026*alt)[:,None]*np.sin(k*2.0)[None])*rng.uniform(.6,1.2,n)[:,None],rng.uniform(.0002,.0007,n),rng.uniform(.3,.7,n),rng.uniform(0,6.28,n),rng.normal(0,.16,n),np.zeros(n),np.zeros(n),0,rng.uniform(.35,1,n),jeito=rng.normal(0,.13,(n,3)))
+    # 2. topo: cachos fechados. Cada mecha são três fitas mais cheias que giram juntas, como uma mola, e se fecham na ponta
+    M=380; R=semeia(M,lambda q:topo(q)**1.2); frente=ss(-.045,-.085,R[:,1]); cam=rng.random(M); passos=13; k=np.linspace(0,1,passos)
     onda=rng.uniform(.0040,.0062,M); b=dict(comp=rng.uniform(.024,.036,M),onda=onda,volta=rng.uniform(1.7,2.6,M),fase=rng.uniform(0,6.28,M),jeito=rng.normal(0,.24,(M,3)))
     ergue=(onda*.62+.0008+.0040*cam+.0050*frente)[:,None]*ss(-.05,.30,k)[None]*(1-.25*ss(.6,1,k))[None]+(rng.random(M)<.20)[:,None]*(.004*k**3)[None]
-    for j in range(5): fitas(R+rng.normal(0,.0014,(M,3)),b['comp']*rng.uniform(.84,1.05,M),rng.uniform(.0036,.0056,M),passos,ergue,b['onda'],b['volta'],b['fase']+rng.normal(0,.24,M),rng.normal(0,.40,M),rng.normal(0,.0019,M),rng.normal(0,.0011,M),.55,.25+.75*cam*rng.uniform(.7,1,M),jeito=b['jeito'],afina=.30)
+    for j in range(3): fitas(R+rng.normal(0,.0014,(M,3)),b['comp']*rng.uniform(.84,1.05,M),rng.uniform(.0048,.0072,M),passos,ergue,b['onda'],b['volta'],b['fase']+rng.normal(0,.24,M),rng.normal(0,.40,M),rng.normal(0,.0019,M),rng.normal(0,.0011,M),.55,.25+.75*cam*rng.uniform(.7,1,M),jeito=b['jeito'],afina=.30)
     # 3. a frente: poucos cachos que caem na testa, do lado esquerdo dele
-    M=8; R=semeia(M,lambda q:ss(-.060,-.080,q[:,1])*topo(q)*(1-ss(1.722,1.738,q[:,2]))*np.exp(-((q[:,0]-.022)/.016)**2)+1e-9); k=np.linspace(0,1,21)
+    M=8; R=semeia(M,lambda q:ss(-.060,-.080,q[:,1])*topo(q)*(1-ss(1.722,1.738,q[:,2]))*np.exp(-((q[:,0]-.022)/.016)**2)+1e-9); k=np.linspace(0,1,13)
     b=dict(comp=rng.uniform(.024,.036,M),onda=rng.uniform(.0044,.0062,M),volta=rng.uniform(1.6,2.3,M),fase=rng.uniform(0,6.28,M),jeito=np.stack([rng.normal(.35,.35,M),np.full(M,-2.4),rng.uniform(-3.4,-2.0,M)],1))
-    for j in range(6): fitas(R+rng.normal(0,.0010,(M,3)),b['comp']*rng.uniform(.84,1.05,M),rng.uniform(.0034,.0052,M),21,(.0045*np.sin(np.clip(k*2.6,0,3.14))+.0035)[None]*np.ones((M,1)),b['onda'],b['volta'],b['fase']+rng.normal(0,.16,M),rng.normal(0,.5,M),rng.normal(0,.0020,M),rng.normal(0,.0010,M),.55,rng.uniform(.6,1,M),jeito=b['jeito'],afina=.25)
+    for j in range(4): fitas(R+rng.normal(0,.0010,(M,3)),b['comp']*rng.uniform(.84,1.05,M),rng.uniform(.0042,.0064,M),13,(.0045*np.sin(np.clip(k*2.6,0,3.14))+.0035)[None]*np.ones((M,1)),b['onda'],b['volta'],b['fase']+rng.normal(0,.16,M),rng.normal(0,.5,M),rng.normal(0,.0020,M),rng.normal(0,.0010,M),.55,rng.uniform(.6,1,M),jeito=b['jeito'],afina=.25)
     # a linha da testa: fios finos que nascem um pouco abaixo do fundo e sobem, para a beira não ficar recortada
-    n=420; r=semeia(n,lambda q:ss(-.030,-.050,q[:,1])*(1-ss(1.722,1.734,q[:,2]))+1e-6)+np.stack([rng.normal(0,.002,n),np.zeros(n),-rng.uniform(.0005,.0050,n)],1); k=np.linspace(0,1,6)
-    fitas(r,rng.uniform(.012,.022,n),rng.uniform(.0040,.0070,n),6,(.0003+.0026*np.sin(k*2.2))[None]*rng.uniform(.6,1.3,n)[:,None],rng.uniform(.0006,.0022,n),rng.uniform(.5,1.3,n),rng.uniform(0,6.28,n),rng.normal(0,.25,n),np.zeros(n),np.zeros(n),0,rng.uniform(.5,1,n),jeito=rng.normal(0,.28,(n,3)))
-    # 4. fios soltos, que quebram a silhueta
-    n=900; r=semeia(n,lambda q:.25+topo(q)); t=topo(r); k=np.linspace(0,1,7)
-    fitas(r,(.012+.026*t)*rng.uniform(.6,1.2,n),np.full(n,.00022),7,((.0015+.0060*t)*rng.uniform(.5,1.5,n))[:,None]*ss(-.1,.6,k)[None]+(rng.random(n)*t)[:,None]*(.006*k**2)[None],.0045*t*rng.random(n)+.0003,rng.uniform(1.0,2.6,n),rng.uniform(0,6.28,n),np.zeros(n),np.zeros(n),np.zeros(n),0,np.ones(n),jeito=rng.normal(0,.35,(n,3)),afina=.3)
+    n=260; r=semeia(n,lambda q:ss(-.030,-.050,q[:,1])*(1-ss(1.722,1.734,q[:,2]))+1e-6)+np.stack([rng.normal(0,.002,n),np.zeros(n),-rng.uniform(.0005,.0050,n)],1); k=np.linspace(0,1,4)
+    fitas(r,rng.uniform(.012,.022,n),rng.uniform(.0052,.0085,n),4,(.0003+.0026*np.sin(k*2.2))[None]*rng.uniform(.6,1.3,n)[:,None],rng.uniform(.0006,.0022,n),rng.uniform(.5,1.3,n),rng.uniform(0,6.28,n),rng.normal(0,.25,n),np.zeros(n),np.zeros(n),0,rng.uniform(.5,1,n),jeito=rng.normal(0,.28,(n,3)))
+    # 4. fios soltos, que quebram a silhueta (largura mínima legível para não gerar quad overshading)
+    n=340; r=semeia(n,lambda q:.25+topo(q)); t=topo(r); k=np.linspace(0,1,5)
+    fitas(r,(.012+.026*t)*rng.uniform(.6,1.2,n),np.full(n,.00038),5,((.0015+.0060*t)*rng.uniform(.5,1.5,n))[:,None]*ss(-.1,.6,k)[None]+(rng.random(n)*t)[:,None]*(.006*k**2)[None],.0045*t*rng.random(n)+.0003,rng.uniform(1.0,2.6,n),rng.uniform(0,6.28,n),np.zeros(n),np.zeros(n),np.zeros(n),0,np.ones(n),jeito=rng.normal(0,.35,(n,3)),afina=.3)
     v,tri,u0,u1,nn,rz=[],[],[],[],[],[]; tot=0
     for a in saida: v.append(a[0]); tri.append(a[1]+tot); u0.append(a[2]); u1.append(a[3]); nn.append(a[4]); rz.append(a[5]); tot+=len(a[0])
     return fundo,cab,velho,dict(p=np.concatenate(v),i=np.concatenate(tri),u=np.concatenate(u0),v=np.concatenate(u1),n=np.concatenate(nn),raiz=np.concatenate(rz))

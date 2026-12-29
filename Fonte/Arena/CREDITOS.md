@@ -26,4 +26,11 @@ Os arquivos `fx_` são filmes: cada quadro da imagem é um instante. Vermelho e 
 Os arquivos `_n` são os mapas de relevo. Tudo foi reduzido e convertido para webp.
 - `T_Praca_*_ARM` e `T_Granito*` (os materiais da Praça Sete): Poly Haven, itens asphalt_04, concrete_wall_008, concrete_tile_facade, grey_plaster_02, granite_tile_02 e granite_wall, licença CC0, juntados por `Ferramentas/arena/praca_texturas.sh`. `T_Praca_Folha`: fotos de pedaços da copa do modelo jacaranda_tree, também da Poly Haven, CC0. https://polyhaven.com
 - `Ferramentas/arena/praca_planta.json` (contorno e altura dos prédios, calçadas e canteiros em volta da Praça Sete): Prefeitura de Belo Horizonte, BHMap / IDE-BHGEO, camadas EDIFICACAO, MEIO_FIO_QUADRA e CANTEIRO_CENTRAL, girado e ampliado 1,25 vez. https://bhmap.pbh.gov.br
-- Os prédios, a rua e os carros da Praça Sete são nossos, feitos por `Ferramentas/arena/praca.mjs` e `carro.mjs`.
+- Os prédios e a rua da Praça Sete são nossos, feitos por `Ferramentas/arena/praca.mjs`.
+- Os veículos da Praça Sete (`Fonte/Carros`) vêm do Sketchfab, licença CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Foram reduzidos, separados em peças, repintados e ganharam uma textura só, por `Ferramentas/arena/carros_reais.py`:
+  - Carro 0: "(FREE) 1995 Fiat Punto GT", de Lionsharp Studios. https://sketchfab.com/3d-models/48db6facb4b64e99b60f36b8c01185e1
+  - Carro 1: "Renault Logan 2004", de Denis Petrushin. https://sketchfab.com/3d-models/e4f9463f6e004b90bb977d12f6375b9c
+  - Carro 2: "Renault Duster", de ANDREO12. https://sketchfab.com/3d-models/a253d913f99d4611860e8dd955c476d7
+  - Carro 3: "Generic Town Bus", de own.guest. https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd
+  - Carro 4: "Fiat Uno 2001", de B.M.A. https://sketchfab.com/3d-models/cf685e42e7b54f348f6d5c145f1175dc
+  - Carro 5: "Volkswagen Kombi Micro Bus", de winterborn. https://sketchfab.com/3d-models/d34fd744db1c4f84ad40c854ddbff9e9
