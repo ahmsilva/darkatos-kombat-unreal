@@ -52,6 +52,10 @@ void ADKTeste::MontarNovos(TFunction<void(double, double)> Perto, TFunction<bool
 	Passos.Add({ TEXT("Combo_C"), 2.8f, { 0.3f, 0.7f, 1.1f, 1.5f }, [=] { Perto(2.4, 0); }, [Seq](dk::Comandos& C, bool b) { Seq("ccccccccccccccc", C, b); }, [=, this] { return Junta(MaxSeguidos >= 3, FString::Printf(TEXT("%d golpes, %s"), MaxSeguidos, *Vistos)); } });
 	Passos.Add({ TEXT("Combo_No_Ar"), 2.4f, { 0.3f, 0.7f, 1.1f }, [=] { Perto(2.4, 9); }, [Seq](dk::Comandos& C, bool b) { Seq("sssssssssssssss", C, b); }, [=, this] { return Junta(MaxSeguidos >= 3, FString::Printf(TEXT("%d golpes, %s"), MaxSeguidos, *Vistos)); } });
 	Passos.Add({ TEXT("Dash_No_Chao"), 1.2f, { 0.3f, 0.6f }, [=] { Perto(60, 0); J->ki = 100; }, [this](dk::Comandos& C, bool) { C.dash = true; C.dashP = bPrimeiro; C.z = 1; }, [=, this] { return Junta(MaxVel > 30, FString::Printf(TEXT("velocidade %.0f m/s"), MaxVel)); } });
+	if (bMarcao)
+	{
+		Passos.Add({ TEXT("Corrida_Ninja"), 1.5f, { 0.25f, 0.45f, 0.65f, 0.85f, 1.05f }, [=] { Perto(34, 0); }, [](dk::Comandos& C, bool) { C.z = 1; }, [=, this] { return Junta(MaxVel > 5, FString::Printf(TEXT("vel %.1f m/s"), MaxVel)); } });
+	}
 	Passos.Add({ TEXT("Rajadas"), 1.6f, { 0.32f, 0.6f }, [=] { Perto(14, 0); J->ki = 100; }, [](dk::Comandos& C, bool b) { C.kiP = b; }, [=] { return Junta(Tirou() > 20, Dano(TEXT("rajadas"))); } });
 	if (bMarcao)
 	{
@@ -133,7 +137,14 @@ void ADKTeste::Tick(float Dt)
 		{
 			if (Montado < 0) { FParse::Value(FCommandLine::Get(), TEXT("DKGrupo="), Grupo); if (Grupo > 0 || FParse::Param(FCommandLine::Get(), TEXT("DKSoUm"))) UltimoGrupo = Grupo; }
 			Montado = Grupo; static const TCHAR* Dupla[][2] = { { TEXT("dedos"), TEXT("dedos") }, { TEXT("marcao"), TEXT("boris") }, { TEXT("boris"), TEXT("marcao") }, { TEXT("dedos"), TEXT("marcao") } };
-			Grupo = FMath::Clamp(Grupo, 0, 3); Modo->Luta->op.demo = false; Modo->Escalar(Dupla[Grupo][0], Dupla[Grupo][1]); return;
+			Grupo = FMath::Clamp(Grupo, 0, 3); Modo->Luta->op.demo = false;
+			FString ParCli;
+			if (FParse::Value(FCommandLine::Get(), TEXT("DKPar="), ParCli))
+			{
+				TArray<FString> Ids; ParCli.ParseIntoArray(Ids, TEXT("+"));
+				if (Ids.Num() >= 2) { Modo->Escalar(Ids[0], Ids[1]); return; }
+			}
+			Modo->Escalar(Dupla[Grupo][0], Dupla[Grupo][1]); return;
 		}
 		if ((Espera -= Dt) > 0.f) return; // espera as texturas aparecerem
 		Passos.Reset(); if (Grupo == 3) MontarMenus(); else Montar();
@@ -143,7 +154,8 @@ void ADKTeste::Tick(float Dt)
 		FString So; // -DKPasso=Combo+Raio roda só esses
 		if (FParse::Value(FCommandLine::Get(), TEXT("DKPasso="), So)) { TArray<FString> Nomes; So.ParseIntoArray(Nomes, TEXT("+")); Passos.RemoveAll([&Nomes](const FPasso& X) { return !Nomes.Contains(X.Nome); }); }
 		if (Grupo == 3) { Atual = 0; if (FParse::Param(FCommandLine::Get(), TEXT("DKGravar"))) { Relogio = 0; Modo->Som->Gravar(true); } return; }
-		P.op.nivel = "treino"; P.op.kiInfinito = true; Modo->Comecar(); P.fase = dk::Fase::luta;
+		FString NivelCli = TEXT("treino"); FParse::Value(FCommandLine::Get(), TEXT("DKNivel="), NivelCli);
+		P.op.nivel = DK::Simples(NivelCli); P.op.kiInfinito = (NivelCli == TEXT("treino")); Modo->Comecar(); P.fase = dk::Fase::luta;
 	}
 	else if (Grupo == 3) { if (!PassoMenus(Dt)) return; if (FParse::Param(FCommandLine::Get(), TEXT("DKGravar"))) Modo->Som->Gravar(false); Atual = Passos.Num(); }
 	else

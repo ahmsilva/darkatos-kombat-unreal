@@ -83,8 +83,10 @@ public:
 	FDKPose Chao(const FDKPose& Parado, float Cruzados = 0.f) const;
 	/** da guarda (0) para o descanso (1) */
 	FDKPose Descanso(float K) const;
-	bool CruzaBracos() const { return Quem == TEXT("marcao"); }
+	bool CruzaBracos() const { return Quem == TEXT("marcao") || Quem == TEXT("lee"); }
 	float Andando() const { return Anda; }
+	/** quanto Marcão está em corrida ninja para frente (0 a 1), para abrir as mãos em lâmina */
+	float CorridaNinja() const;
 	/** para as mãos: quanto do voo é rápido e quanto é turbo, de 0 a 1, e a velocidade já sem trancos */
 	float Rapido() const { return Cruza; } float NoTurbo() const { return Turbo; } const FVector& VelDoVoo() const { return VelMacia; }
 	/** ruído de gente viva: respiração e balanço */
