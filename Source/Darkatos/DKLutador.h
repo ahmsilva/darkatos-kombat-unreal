@@ -129,6 +129,13 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMarcao; // pele/rosto do Marcão (M_Marcao)
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsMarcaoV2; // 16 materiais PBR do novo SK_Marcao_Final (GateLevel 0..2)
 	UPROPERTY() TObjectPtr<UAnimSequence> AnimVitoriaMarcao; // AS_Intro_Confident (polegar no peito) do novo SK_Marcao_Final
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimChuteGiratorioMarcao; // AS_UniMate_KonohaSenpu (60 FPS UniMate + Blender 4.5 + ARKit Lip-Sync)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimGuardaMarcao; // AS_UniMate_GuardaViva (60 FPS loop de guarda baixa Taijutsu)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimSocoDiretoMarcao; // AS_UniMate_SocoDireto (60 FPS jab/direto rapido)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimSocoGanchoMarcao; // AS_UniMate_SocoGancho (60 FPS gancho/costas pesado)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimChuteAltoMarcao; // AS_UniMate_ChuteAlto (60 FPS chute alto Taijutsu)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimCarregaKiMarcao; // AS_UniMate_CarregaKi (60 FPS carga de Ki/Chakra base larga)
+	UPROPERTY() TObjectPtr<UAnimSequence> AnimEsquivaMarcao; // AS_UniMate_SaltoEsquiva (60 FPS passo lateral / esquiva ninja)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatSoberano; // corpo do Soberano (M_Soberano) quando bForma está ativa
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gelo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGelo;

@@ -58,7 +58,9 @@ public:
 	void Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const;
 private:
 	int32 Indice[Quantos], Pai[Quantos];
+	int32 IndArmTwist[2] = { INDEX_NONE, INDEX_NONE }, IndForeArmTwist[2] = { INDEX_NONE, INDEX_NONE }; // ossos opcionais de torcao do deltoide/antebraco (SK_Marcao_Final)
 	FTransform Ref[Quantos]; // no espaço do modelo
+	FQuat RefArmTwist[2] = { FQuat::Identity, FQuat::Identity }, RefForeArmTwist[2] = { FQuat::Identity, FQuat::Identity };
 	FQuat Alinha[Quantos]; // leva o osso da pose de repouso para "reto para baixo"
 	FQuat RefRaiz = FQuat::Identity; FVector RefRaizPos = FVector::ZeroVector;
 	bool bValido = false;

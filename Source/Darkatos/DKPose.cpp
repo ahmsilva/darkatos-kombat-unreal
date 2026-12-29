@@ -51,6 +51,14 @@ void FDKEsqueleto::Ler(const USkeletalMesh* Modelo)
 		Ref[i] = NoModelo(Indice[i]);
 	}
 	const int32 Raiz = R.GetParentIndex(Indice[Quadril]); const FTransform TR = Raiz == INDEX_NONE ? FTransform::Identity : NoModelo(Raiz); RefRaiz = TR.GetRotation(); RefRaizPos = TR.GetLocation();
+	static const FName NArmTw[2] = { "RightArmTwist", "LeftArmTwist" }, NForeTw[2] = { "RightForeArmTwist", "LeftForeArmTwist" };
+	for (int32 l = 0; l < 2; l++)
+	{
+		IndArmTwist[l] = R.FindBoneIndex(NArmTw[l]);
+		RefArmTwist[l] = IndArmTwist[l] != INDEX_NONE ? NoModelo(IndArmTwist[l]).GetRotation() : FQuat::Identity;
+		IndForeArmTwist[l] = R.FindBoneIndex(NForeTw[l]);
+		RefForeArmTwist[l] = IndForeArmTwist[l] != INDEX_NONE ? NoModelo(IndForeArmTwist[l]).GetRotation() : FQuat::Identity;
+	}
 	for (int32 l = 0; l < 2; l++)
 	{
 		const int32 B = l ? BracoE : BracoD, C = l ? CoxaE : CoxaD;
@@ -173,5 +181,30 @@ void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, F
 		const FQuat Meu = G[i] * Ref[i].GetRotation(), Dele = i ? G[Pai[i]] * Ref[Pai[i]].GetRotation() : RefRaiz;
 		Saida[C].SetRotation((Dele.Inverse() * Meu).GetNormalized());
 		if (!i) Saida[C].SetTranslation(RefRaiz.UnrotateVector(L[0] - RefRaizPos));
+	}
+	// Ossos opcionais de torcao anatomica (deltoide superior + pronacao do antebraco em SK_Marcao_Final)
+	for (int32 l = 0; l < 2; l++)
+	{
+		const int32 V = l * PorLado, B = l ? BracoE : BracoD; const float S = l ? 1.f : -1.f;
+		if (IndArmTwist[l] != INDEX_NONE)
+		{
+			const FCompactPoseBoneIndex C = Ossos.MakeCompactPoseIndex(FMeshPoseBoneIndex(IndArmTwist[l]));
+			if (C != INDEX_NONE)
+			{
+				const FQuat GTw = (G[B] * Alinha[B].Inverse() * Gz(-S * P[V + BracoTorce] * 0.62f) * Alinha[B]).GetNormalized();
+				const FQuat Meu = GTw * RefArmTwist[l], Dele = G[B] * Ref[B].GetRotation();
+				Saida[C].SetRotation((Dele.Inverse() * Meu).GetNormalized());
+			}
+		}
+		if (IndForeArmTwist[l] != INDEX_NONE)
+		{
+			const FCompactPoseBoneIndex C = Ossos.MakeCompactPoseIndex(FMeshPoseBoneIndex(IndForeArmTwist[l]));
+			if (C != INDEX_NONE)
+			{
+				const FQuat GTw = (G[B + 1] * Alinha[B + 1].Inverse() * Gz(S * P[V + MaoTorce] * 0.35f) * Alinha[B + 1]).GetNormalized();
+				const FQuat Meu = GTw * RefForeArmTwist[l], Dele = G[B + 1] * Ref[B + 1].GetRotation();
+				Saida[C].SetRotation((Dele.Inverse() * Meu).GetNormalized());
+			}
+		}
 	}
 }
