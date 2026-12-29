@@ -19,6 +19,8 @@ class ADKRuina : public AActor
 public:
 	ADKRuina();
 	virtual void BeginPlay() override;
+	/** o topo das placas arrancadas é o chão de cada arena */
+	void Asfalto(bool bSim); UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TopoIlha; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TopoPraca;
 	/** acha no cenário os materiais que sabem abrir buraco: o chão e o capim */
 	void Preparar(ADKArena* Arena);
 	/** C nula: a luta voltou e fica só a marca no chão. Entre: quanto falta para o próximo passo das regras */

@@ -16,3 +16,6 @@ Content/FreeAnimationLibrary/
 Content/DeadBodies_Poses_nikoff/
 Content/__ExternalActors__/
 Content/__ExternalObjects__/
+
+# Os modelos da Praça Sete saem de Ferramentas/arena/praca.mjs
+Fonte/Praca/

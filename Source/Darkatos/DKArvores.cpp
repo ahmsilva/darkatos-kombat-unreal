@@ -364,6 +364,7 @@ void ADKArvores::ConstruirTora(UProceduralMeshComponent* C, float Comp, float Ra
 void ADKArvores::Montar(const dk::Partida& P)
 {
 	Limpar();
+	if (P.praca) return; // coqueiro, só na ilha
 	GarantirMateriais();
 
 	FRandomStream Rng(71923);

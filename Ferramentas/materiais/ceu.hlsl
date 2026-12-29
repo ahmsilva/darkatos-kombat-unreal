@@ -35,6 +35,12 @@ c += (corSol * 0.10 + 0.05) * nuvem.b * (1 - nuvem.g) * some;
 c = lerp(c, corNuvem, saturate(nuvem.g) * some);
 c += corSol * (pow(frente, 380.0) * 2.6 + pow(frente, 48.0) * 0.22) * (1 - 0.6 * nuvem.g); // o clarão em volta do sol
 if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * smoothstep(0.99980, 0.99992, mu); // o disco do sol; a luz do céu não o conta, porque o sol já é uma luz à parte
+if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo da cidade por baixo. Quem mede a luz recebe um céu mais claro do que se vê, para os lutadores não sumirem
+{
+	float3 e = lerp(float3(0.115, 0.066, 0.050), float3(0.006, 0.008, 0.022), pow(saturate(y), 0.42)), g = floor(v * 190); float s1 = K.hh(g.xy + g.z * 7.3), brilha = (1 - K.sv(0.05, 0.20, length(frac(v * 190) - 0.5))) * step(0.9965, s1) * K.sv(0.12, 0.5, y) * (1 - saturate(nuvem.g * 1.6));
+	e = lerp(e, lerp(float3(0.088, 0.052, 0.048), float3(0.030, 0.026, 0.040), K.sv(0.05, 0.8, y)) * (0.55 + 0.6 * ilum), saturate(nuvem.g) * some * 0.85) + brilha * 0.35 * frac(s1 * 9973);
+	c = lerp(c, View.RenderingReflectionCaptureMask < 0.5 ? e : lerp(float3(0.50, 0.40, 0.34), float3(0.24, 0.27, 0.42), K.sv(0, 0.7, y)), Noite);
+}
 if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o céu manda continua a de dia, só mais fraca, como no original
 {
 	float g = 1.6 / (length(v.xz) / (y + 0.15) + 0.35) + T * 0.35; float2 e = float2(cos(g) * p.x + sin(g) * p.y, -sin(g) * p.x + cos(g) * p.y) * 1.3;

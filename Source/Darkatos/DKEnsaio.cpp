@@ -36,6 +36,9 @@ void ADKEnsaio::Montar()
 	Trechos.Add({ TEXT("Sobe_Desce"), 0.2f, 2.8f, 18, 75, 420, Perto(40, 9), [this](Comandos& C) { if (T > 0.3f && T < 2.5f) { C.dash = true; C.dashP = T < 0.32f; C.subir = T < 1.2f; C.descer = T >= 1.35f; } } });
 	Trechos.Add({ TEXT("Pousa"), 0.3f, 1.8f, 18, 70, 380, Perto(20, 7), [this](Comandos& C) { if (T > 0.3f) C.descer = true; } });
 	Trechos.Add({ TEXT("Perseguicao"), 0.1f, 1.3f, 12, 80, 460, Perto(120, 6), [this](Comandos& C) { if (T > 0.15f && T < 0.17f) C.dragaoP = true; } });
+	/* a Praça Sete: -DKArena=praca -DKEnsaio=Praca -DKVista=x,y,z,ax,ay,az;...: uma foto parada de cada lugar, em metros, olhando para a */
+	Trechos.Add({ TEXT("Praca"), 2.0f, 2.f + 1.5f * 5, 6, 90, 400, Perto(9, 0), nullptr });
+	Trechos.Add({ TEXT("Praca_Carros"), 0.4f, 6.4f, 6, 90, 400, [=] { Perto(9, 0)(); P->porCarros(); for (int32 i = 0; i < 4; i++) { dk::Carro& C = P->carros[i * 4 + 3]; P->porCarro(C, 34 + i * 9); C.tipo = i; C.pos.y = C.meia().y; P->jogarCarro(C, dk::V(i % 2 ? 7 : -7, 6 + i, 4), C.pos + dk::V(i % 2 ? -1 : 1, 0.1, -0.7), nullptr, 0.6 + 0.6 * i); } }, nullptr });
 	/* chão */
 	Trechos.Add({ TEXT("Guarda"), 0.6f, 2.8f, 6, 40, 300, Perto(5, 0), nullptr });
 	Trechos.Add({ TEXT("Repouso"), 2.2f, 4.2f, 6, 20, 300, Perto(16, 0), nullptr });
@@ -115,6 +118,10 @@ void ADKEnsaio::Tick(float Dt)
 			float Longe = 62.f, Gira = 0.f; FParse::Value(FCommandLine::Get(), TEXT("DKLonge="), Longe); FParse::Value(FCommandLine::Get(), TEXT("DKGira="), Gira);
 			const FVector O = Q->Osso(*Osso) + Anda, Fora = FRotator(0.f, Olhar + (Osso.StartsWith(TEXT("Left")) ? -70.f : 70.f) + Gira, 0.f).Vector(), Onde = O + Fora * Longe + FVector(0, 0, Longe * 0.25f);
 			Camera->SetActorLocationAndRotation(Onde, (O - Onde).Rotation());
+		}
+		if (FString Vista; FParse::Value(FCommandLine::Get(), TEXT("DKVista="), Vista, false)) // câmera parada, um lugar por foto
+		{
+			TArray<FString> Ls, Ns; Vista.ParseIntoArray(Ls, TEXT(";")); if (Ls.Num()) { Ls[FMath::Min(Foto, X.Fotos - 1) % Ls.Num()].ParseIntoArray(Ns, TEXT(",")); if (Ns.Num() == 6) { double V[6]; for (int32 i = 0; i < 6; i++) V[i] = FCString::Atod(*Ns[i]) * 100; const FVector Oi(V[0], V[1], V[2]), Ai(V[3], V[4], V[5]); Camera->SetActorLocationAndRotation(Oi, (Ai - Oi).Rotation()); } }
 		}
 		const float Hora = FMath::Lerp(X.De, X.Ate, Foto / FMath::Max(1.f, X.Fotos - 1.f));
 		if (float Gira = 0.f; FParse::Value(FCommandLine::Get(), TEXT("DKRecorte="), Gira)) // só o lutador, sem fundo, com a câmera a tantos graus da frente dele

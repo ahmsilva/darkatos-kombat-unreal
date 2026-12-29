@@ -24,6 +24,7 @@ const dk::Dados* DK::Dados()
 	const std::string Erro = Novo->ler(T[0], T[1], T[2]);
 	if (!Erro.empty()) { UE_LOG(LogTemp, Error, TEXT("Dados da luta: %s"), *Texto(Erro)); return nullptr; }
 	if (FString S; !FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Dados/formas_pedras.json"))) || !Novo->lerFormas(Simples(S))) UE_LOG(LogTemp, Error, TEXT("Sem a forma das pedras: elas vão quebrar inteiras"));
+	if (FString S; !FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Dados/praca.json"))) || !Novo->lerPraca(Simples(S))) UE_LOG(LogTemp, Error, TEXT("Sem Dados/praca.json: a Praça Sete fica de fora"));
 	D = MoveTemp(Novo);
 	return D.Get();
 }

@@ -113,6 +113,12 @@ void Cena::quadro(double k, double dt) { if (qual == pescoco) passoPescoco(k, dt
 /** vira para o lado com mais chão pela frente */
 void Cena::encara(double longe_)
 {
+	if (jogo.praca) // na praça, para a rua que tem mais chão pela frente
+	{
+		jogo.dentro(a.pos); const Dados::Muro& M = jogo.D.muro; double melhor = M.ate(a.pos, dir, longe_, 2); if (melhor >= longe_) return; const V era = dir;
+		for (int i = 1; i < 24; i++) { const double g = i * 0.2617994; const V d(era.x * std::cos(g) - era.z * std::sin(g), 0, era.x * std::sin(g) + era.z * std::cos(g)); if (const double q = M.ate(a.pos, d, longe_, 2); q > melhor + 1) { melhor = q; dir = d; } }
+		viraLado(); v.pos = soma(a.pos, dir, 1.05); return;
+	}
 	if (no(soma(a.pos, dir, longe_), 0).tam() <= 82) return;
 	dir.set(-a.pos.x, 0, -a.pos.z); if (dir.tam2() < (longe_ == 100 ? 400 : 200)) dir.set(jogo.ale() - 0.5, 0, 1);
 	dir.normaliza(); viraLado(); v.pos = soma(a.pos, dir, 1.05);
@@ -144,7 +150,7 @@ std::vector<Cena::Alvo> Cena::pedrasNoCaminho(const V& o, std::initializer_list<
 {
 	std::vector<Pedra*> us; for (Pedra& q : jogo.pedras) us.push_back(&q);
 	std::stable_sort(us.begin(), us.end(), [](const Pedra* x, const Pedra* y) { return x->r > y->r; }); std::vector<Alvo> l; size_t k = 2;
-	for (const double d : dist) { if (k >= us.size()) break; Pedra* q = us[k++]; const V p = soma(o, dir, d); q->x = p.x; q->z = p.z; q->viva = true; q->rocha.reset(); q->h = jogo.D.pedras[q - jogo.pedras.data()].h; l.push_back({ q, d }); }
+	for (const double d : dist) { if (k >= us.size()) break; Pedra* q = us[k++]; const V p = soma(o, dir, d); q->x = p.x; q->z = p.z; q->viva = true; q->rocha.reset(); q->h = jogo.deFabrica()[q - jogo.pedras.data()].h; l.push_back({ q, d }); }
 	return l;
 }
 void Cena::quebrarPerto(double raio) { for (Pedra& p : jogo.pedras) if (p.viva && hipo(p.x - v.pos.x, p.z - v.pos.z) < raio) jogo.quebrar(p); }

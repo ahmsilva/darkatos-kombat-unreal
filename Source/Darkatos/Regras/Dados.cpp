@@ -70,16 +70,37 @@ Golpe golpe(const std::string& id, const Json& j)
 
 Dados::Dados() = default;
 Dados::~Dados() = default;
+namespace
+{
+bool lerForma(const Json& p, int lados, int niveis, FormaPedra& f)
+{
+	f.lados = lados; f.niveis = niveis; f.y0 = p.n("y0"); f.y1 = p.n("y1"); f.centro = p.n("centro"); for (const Json& x : p["borda"].lista) f.borda.push_back(static_cast<float>(x.num)); for (const Json& x : p["raio"].lista) { f.raio.push_back(static_cast<float>(x.num)); f.rmax = std::fmax(f.rmax, x.num); }
+	return lados >= 3 && niveis >= 2 && f.borda.size() == static_cast<size_t>(lados) && f.raio.size() == static_cast<size_t>(lados) * niveis;
+}
+}
 bool Dados::lerFormas(const std::string& texto)
 {
 	Json j; if (!abrir(texto, j) || j["pedras"].lista.size() != pedras.size()) return false;
 	const int lados = static_cast<int>(j.n("lados")), niveis = static_cast<int>(j.n("niveis")); std::vector<FormaPedra> novas;
-	for (const Json& p : j["pedras"].lista)
-	{
-		FormaPedra f; f.lados = lados; f.niveis = niveis; f.y0 = p.n("y0"); f.y1 = p.n("y1"); f.centro = p.n("centro"); for (const Json& x : p["borda"].lista) f.borda.push_back(static_cast<float>(x.num)); for (const Json& x : p["raio"].lista) { f.raio.push_back(static_cast<float>(x.num)); f.rmax = std::fmax(f.rmax, x.num); }
-		if (lados < 3 || niveis < 2 || f.borda.size() != static_cast<size_t>(lados) || f.raio.size() != static_cast<size_t>(lados) * niveis) return false; novas.push_back(std::move(f));
-	}
+	for (const Json& p : j["pedras"].lista) { FormaPedra f; if (!lerForma(p, lados, niveis, f)) return false; novas.push_back(std::move(f)); }
 	formas = std::move(novas); for (size_t i = 0; i < pedras.size(); i++) pedras[i].forma = &formas[i]; return true;
+}
+double Dados::Muro::em(double x, double z) const
+{
+	if (!n) return 99; const double u = std::fmin(n - 1.001, std::fmax(0.0, (x - x0) / passo)), v = std::fmin(n - 1.001, std::fmax(0.0, (z - z0) / passo)); const int i = static_cast<int>(u), k = static_cast<int>(v); const double a = u - i, b = v - k; const float* p = &d[static_cast<size_t>(k) * n + i];
+	return (p[0] * (1 - a) + p[1] * a) * (1 - b) + (p[n] * (1 - a) + p[n + 1] * a) * b;
+}
+V Dados::Muro::sai(double x, double z) const { V g(em(x + 0.8, z) - em(x - 0.8, z), 0, em(x, z + 0.8) - em(x, z - 0.8)); if (g.tam2() < 1e-9) g = V(-x, 0, -z); if (g.tam2() < 1e-9) g = V(1, 0, 0); g.normaliza(); return g; }
+double Dados::Muro::ate(const V& de, const V& dir, double max, double folga) const { if (!n) return max; const double h = std::fmax(1e-6, std::sqrt(dir.x * dir.x + dir.z * dir.z)); for (double s = 0; s < max;) { const double f = em(de.x + dir.x * s, de.z + dir.z * s) - folga; if (f <= 0) return s; s += std::fmax(0.2, f / h * 0.8); } return max; }
+bool Dados::lerPraca(const std::string& texto)
+{
+	Json j; if (!abrir(texto, j) || j["pedras"].lista.empty() || j.n("raioArena") < 20) return false; std::vector<FormaPedra> novas; std::vector<Pedra> as;
+	for (const Json& p : j["formas"].lista) { FormaPedra f; if (!lerForma(p, static_cast<int>(p.n("lados")), static_cast<int>(p.n("niveis")), f)) return false; if (j.tem("cel")) f.cel = j.n("cel"); novas.push_back(std::move(f)); }
+	formasPraca = std::move(novas);
+	for (const Json& p : j["pedras"].lista) { const size_t k = static_cast<size_t>(p.n("forma")); if (k >= formasPraca.size()) return false; as.push_back({ p.n("x"), p.n("z"), p.n("r"), p.n("h"), true }); as.back().forma = &formasPraca[k]; }
+	pedrasPraca = std::move(as); RPraca = R; RPraca.raioArena = j.n("raioArena");
+	const Json& m = j["muro"]; muro = {}; muro.x0 = m.n("x0"); muro.z0 = m.n("z0"); muro.passo = std::fmax(0.1, m.n("passo", 1)); muro.n = static_cast<int>(m.n("n")); for (const Json& x : m["d"].lista) muro.d.push_back(static_cast<float>(x.num * 0.1)); if (muro.n < 2 || muro.d.size() != static_cast<size_t>(muro.n) * muro.n) muro = {}; // em decímetros
+	return temPraca = true;
 }
 
 std::string Dados::ler(const std::string& regras, const std::string& golpesJson, const std::string& personagens)

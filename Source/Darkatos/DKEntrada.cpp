@@ -226,7 +226,7 @@ void FDKEntrada::Ler(float Dt, bool bTodos, const bool (&Usados)[MaxPads])
 		P.C = N;
 		if (N.ligado != bTinha)
 		{
-			bMudouPads = true; Aviso = P.Nome + (N.ligado ? TEXT(" conectado") : TEXT(" desconectado")); AvisoEm = FPlatformTime::Seconds();
+			bMudouPads = true; if (!N.ligado) { Cairam |= 1 << i; bCaiuEmUso |= bControle && PadUsado == i; } Aviso = P.Nome + (N.ligado ? TEXT(" conectado") : TEXT(" desconectado")); AvisoEm = FPlatformTime::Seconds();
 			if (N.ligado && (bTodos || Usados[i]) && (PadUsado == i || !Pads[PadUsado].C.ligado)) { PadUsado = i; bControle = bMudouAparelho = true; } // ligou o controle: as telas já mostram os botões dele
 		}
 		if (!N.ligado || !(bTodos || Usados[i])) continue;
@@ -236,7 +236,7 @@ void FDKEntrada::Ler(float Dt, bool bTodos, const bool (&Usados)[MaxPads])
 	if (bControle && !Ligados()) { bControle = false; bMudouAparelho = true; }
 }
 
-void FDKEntrada::Fechar() { Teclas.Reset(); bMouseMexeu = bClicou = bSoltou = bMudouAparelho = bPerdeuFoco = bMudouPads = false; Roda = 0.f; }
+void FDKEntrada::Fechar() { Teclas.Reset(); Cairam = 0; bCaiuEmUso = false; bMouseMexeu = bClicou = bSoltou = bMudouAparelho = bPerdeuFoco = bMudouPads = false; Roda = 0.f; }
 
 EDKAcao FDKEntrada::AcaoDoControle()
 {

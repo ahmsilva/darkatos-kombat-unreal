@@ -53,7 +53,7 @@ public:
 	int32 TelaTorre = 0; // 1 escolher a torre, 2 a subida
 	dk::Subida Subida; dk::Subida Ofertas[3]; // Ofertas: as três torres da tela de escolha, já com os rivais sorteados
 	int32 P[2] = { 0, 1 }; FString Controles = TEXT("tt"); bool bControlesNaMao = false;
-	int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
+	int32 CaiuDe = -1; /* o controle deste jogador desligou e a pausa ainda não abriu */ int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
 	bool bAbaTreino = false; int32 LadoProva = 0, UltimaProva = 0; // a aba de testes, só na pausa do Treino
 	bool bAbaCombos = false; int32 CombosDe = 0, VerPad = -1; // VerPad: -1 o aparelho em uso, 0 teclado, 1 controle, 2 o teclado numérico do jogador 2 (só no menu)
 	bool MarcaPS() const; // as telas mostram os botões do PlayStation

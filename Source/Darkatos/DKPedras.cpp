@@ -29,8 +29,9 @@ void ADKPedras::Vestir(UProceduralMeshComponent* C, const dk::GradePedra& G, con
 		const dk::V &p = M.pos[i], &n = M.nor[i]; P.Add(DK::Lugar(p)); F.Add(DK::Dir(n)); U0.Add(FVector2D(p.x + Base.X, p.y + Base.Y)); U1.Add(FVector2D(p.z + Base.Z, n.x)); U2.Add(FVector2D(n.y, n.z)); K.Add(FLinearColor(M.corte[i], FMath::Clamp(M.calor[i], 0.f, 1.f), M.queima[i], 1.f));
 	}
 	for (const int32 i : M.tri) T.Add(i);
+	const bool bPraca = Arena && Arena->NaPraca(); if (UMaterialInterface* M = DK::Material(bPraca ? TEXT("M_Pedra_Quebrada_Praca") : TEXT("M_Pedra_Quebrada")); M && (!C->GetMaterial(0) || C->GetMaterial(0)->GetMaterial() != M->GetMaterial())) C->SetMaterial(0, UMaterialInstanceDynamic::Create(M, this)); // na praça é granito
 	C->ClearAllMeshSections(); if (N) C->CreateMeshSection_LinearColor(0, P, T, F, U0, U1, U2, TArray<FVector2D>(), K, TArray<FProcMeshTangent>(), false);
-	if (UMaterialInstanceDynamic* X = Cast<UMaterialInstanceDynamic>(C->GetMaterial(0))) { X->SetVectorParameterValue("Origem", FLinearColor(Origem.X, Origem.Y, Origem.Z)); X->SetVectorParameterValue("Cor", Cor); X->SetScalarParameterValue("Esfria", 1.f); }
+	if (UMaterialInstanceDynamic* X = Cast<UMaterialInstanceDynamic>(C->GetMaterial(0))) { X->SetVectorParameterValue("Origem", FLinearColor(Origem.X, Origem.Y, Origem.Z)); X->SetVectorParameterValue("Cor", Cor); X->SetScalarParameterValue("Esfria", 1.f); if (bPraca) X->SetScalarParameterValue("Granito", 1.f); }
 	if (!Apoios || !N) return;
 	for (int32 a = -1; a <= 1; a++) for (int32 b = -1; b <= 1; b++) for (int32 c = -1; c <= 1; c++) if (a || b || c) // as pontas que tocam o chão, em metros
 	{
@@ -69,7 +70,7 @@ void ADKPedras::Cair(FCaco& C, float Dt)
 	if (Batida > 3.5 && Efeitos) // levanta poeira e solta lascas conforme o tamanho e a força
 	{
 		const FVector3f Q(Onde); const float F = FMath::Clamp(static_cast<float>(Batida) / 10.f, 0.3f, 1.2f), Gd = FMath::Min(2.4f, C.Raio); Efeitos->Pedra(Q, FMath::RoundToInt32(2 + 4 * Gd * F), Gd * 0.5f, 2.5f + 3.f * F);
-		if (Onde.Z < 0.5 && !C.bBateu) { static const FLinearColor Terra = DK::Cor("#a98663"); Efeitos->Po(Q, 0.6f + Gd * F); if (C.Volume > 5.f) { Efeitos->PoRasteiro(Q, Terra, 1.5f + Gd * 1.6f, 1.f); if (Arena) Arena->Marcar(Onde * 100, Gd * 0.9f, DK::Cor("#6e4a2c")); } }
+		if (Onde.Z < 0.5 && !C.bBateu) { const FLinearColor Terra = DK::Cor(Arena && Arena->NaPraca() ? "#8f8c86" : "#a98663"); Efeitos->Po(Q, 0.6f + Gd * F); if (C.Volume > 5.f) { Efeitos->PoRasteiro(Q, Terra, 1.5f + Gd * 1.6f, 1.f); if (Arena) Arena->Marcar(Onde * 100, Gd * 0.9f, DK::Cor("#6e4a2c")); } }
 		if (Sossego <= 0.f && Som) { Sossego = 0.09f; Som->Tocar(C.Volume > 10.f && !C.bBateu ? TEXT("explosao") : C.Volume > 1.5f ? TEXT("pouso_forte") : TEXT("pouso")); }
 		C.bBateu |= Onde.Z < 0.5;
 	}

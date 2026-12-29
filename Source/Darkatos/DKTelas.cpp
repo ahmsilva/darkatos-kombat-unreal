@@ -75,7 +75,7 @@ void FDKTelas::MudarNivel(int32 D)
 
 dk::Opcoes FDKTelas::Pedido() const
 {
-	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.conversa = Op.troca = true; UsarTreino(Op);
+	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
 	if (bLutaDaTorre) Subida.prepara(Op);
 	return Op;
 }
@@ -108,12 +108,14 @@ int32 FDKTelas::DonoDoTeclado() const { return bTeclado[0] || !bTeclado[1] ? 0 :
 /** um controle ligou ou caiu */
 void FDKTelas::PadsMudaram()
 {
-	if (bMenu) { ListarControles(); return; } if (!Modo->Luta->op.dois || bFim) return;
+	if (bMenu) { ListarControles(); return; } if (bFim || Modo->Luta->op.demo) return;
+	if (!E->Cairam) CaiuDe = -1; // ligou de novo antes de a pausa abrir
+	if (!Modo->Luta->op.dois) { if (E->bCaiuEmUso) CaiuDe = 0; return; }
 	for (int32 i = 0; i < 2; i++) if (PadDe[i] >= 0 && !E->Pads[PadDe[i]].C.ligado)
 	{
+		if (E->Cairam & (1 << PadDe[i])) CaiuDe = i;
 		int32 Novo = -1; for (int32 k = 0; k < FDKEntrada::MaxPads; k++) if (E->Pads[k].C.ligado && k != PadDe[1 - i]) Novo = k;
-		if (Novo >= 0) { PadDe[i] = Novo; continue; }
-		const dk::Fase F = Modo->Luta->fase; if (!Modo->bPausado && (F == dk::Fase::luta || F == dk::Fase::intro)) Pausar(true, i, true);
+		if (Novo >= 0) PadDe[i] = Novo; // outro controle ligado assume, mas a luta espera do mesmo jeito
 	}
 }
 void FDKTelas::ComecarLuta() { bMenu = bFim = bPainel = bOpcoes = false; TelaTorre = 0; Etapa = 3; LigarEntradas(); Modo->Comecar(); }
@@ -199,7 +201,7 @@ void FDKTelas::OpcoesDaLuta(TArray<FDKItem>& L)
 	}
 	Poe(201, DKOpcao::Mostra(DKOpcao::Rounds, Aj.Rounds), [this](int32 d) { Aj.Rounds = DKOpcao::Vizinho(DKOpcao::Rounds, Aj.Rounds, d); Aj.Guardar(); }); Y += D;
 	Poe(202, DKOpcao::Mostra(DKOpcao::Tempo, Aj.Tempo), [this](int32 d) { Aj.Tempo = DKOpcao::Vizinho(DKOpcao::Tempo, Aj.Tempo, d); Aj.Guardar(); }); Y += D;
-	Poe(203, TEXT("Sem música"), [](int32) {}); Y += D; // só há músicas dos lutadores: nenhuma para o fundo
+	Poe(203, Aj.Arena == TEXT("praca") ? TEXT("Praça Sete") : TEXT("Ilha"), [this](int32) { Aj.Arena = Aj.Arena == TEXT("praca") ? TEXT("ilha") : TEXT("praca"); Aj.Guardar(); }); Y += D;
 	FDKItem I; I.Id = 210; I.X = X; I.Y = Y + 6; I.W = 456; I.H = 54; I.Estilo = EDKEstilo::Comecar; I.Texto = TEXT("Começar a luta"); I.Ok = [this] { MostrarVS(Pedido()); }; L.Add(I);
 }
 void FDKTelas::Rodape(TArray<FDKItem>& L)
@@ -316,6 +318,7 @@ void FDKTelas::Passo(float Dt)
 	if (E->bMudouPads) PadsMudaram(); if (E->bMudouAparelho && !(Modo->bPausado && Modo->Luta->op.dois)) VerPad = -1;
 	if (const EDKJanela J = Janela(); J != Vista) { TVista = J < Vista && J <= EDKJanela::Fim ? 0.f : 9.f; Vista = J; SobreAntes = -1; } TVista += Dt;
 	const dk::Fase F = Modo->Luta->fase; const bool bLutando = !bMenu && !bFim, bPodePausar = bLutando && (F == dk::Fase::luta || F == dk::Fase::intro);
+	if (!bLutando || Modo->bPausado) CaiuDe = -1; else if (CaiuDe >= 0 && bPodePausar) { const int32 Q = CaiuDe; CaiuDe = -1; Pausar(true, Q, true); return; } // se caiu entre um round e outro, pausa quando o próximo começar
 	/* pausa e recomeço, direto da luta */
 	if (bLutando && !Modo->bPausado)
 	{
