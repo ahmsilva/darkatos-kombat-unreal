@@ -28,4 +28,5 @@ agora = lerp(agora, agora * exp(-max(funda, 0) * float3(0.24, 0.30, 0.40)) * 0.7
 float aoBase = lerp(saturate(aG.x * 1.5 - 0.42), saturate(aT.x * 1.15 + 0.32), mt);
 Oclusao = lerp(saturate(aoBase * (0.88 + 0.20 * fbm)), 1, poca * 0.8); // frestas ricas sem escurecer o chão inteiro
 #undef RF
+Dano.pinta(agora, Normal, Aspereza, Espelho, Oclusao, ct * 0.62, tD, tDSampler, q, DanoOnde);
 return agora;

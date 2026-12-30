@@ -46,6 +46,9 @@ class FDKEsqueleto
 public:
 	void Ler(const USkeletalMesh* Modelo);
 	bool Valido() const { return bValido; }
+	/** o comprimento da perna esticada e a altura do encaixe da coxa acima do tornozelo, em cm do modelo */
+	float Perna() const { return static_cast<float>((Ref[PernaD].GetLocation() - Ref[CoxaD].GetLocation()).Size() + (Ref[PeD].GetLocation() - Ref[PernaD].GetLocation()).Size()); }
+	float Anca() const { return static_cast<float>(Ref[CoxaD].GetLocation().Z - Ref[PeD].GetLocation().Z); }
 	enum EOsso { Quadril, Coluna, Coluna1, Coluna2, Pescoco, Cabeca, OmbroD, BracoD, AnteD, MaoD, CoxaD, PernaD, PeD, DedoD, OmbroE, BracoE, AnteE, MaoE, CoxaE, PernaE, PeE, DedoE, EspadaMao, Quantos };
 	struct FCorpo { FQuat G[Quantos]; FVector L[Quantos]; }; // giro a partir do repouso e lugar de cada osso, no espaço do modelo
 	/** onde fica cada osso nesta pose. Piso: altura do chão no espaço do modelo; o corpo sobe o que for preciso para não atravessar, a não ser que bSemChao */

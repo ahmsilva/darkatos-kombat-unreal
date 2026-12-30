@@ -48,7 +48,7 @@ struct V
 
 /* ---------- números, lidos de Content/Dados ---------- */
 #define DK_REGRAS(R) \
-	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(voarVertical) R(dash) R(dashKi) \
+	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(passeio) R(voarVertical) R(dash) R(dashKi) \
 	R(rajadaDano) R(rajadaKi) R(rajadaVel) R(raioKi) R(raioCarga) R(raioDur) R(raioDano) R(raioVel) \
 	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
 	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(defesaPassa) R(lavaDano) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
@@ -188,7 +188,7 @@ struct Comandos
 {
 	double x = 0, z = 0, zs = 0, forca = 0;
 	bool temZs = false; // direção no instante do aperto, mesmo que já tenha soltado
-	bool subir = false, descer = false, carregar = false;
+	bool subir = false, descer = false, carregar = false, andar = false; // andar: no passo, sem correr
 	bool soco = false, chute = false, ki = false, defesa = false, dash = false, raio = false, esp2 = false, percep = false, vinga = false, dragao = false, sumir = false, ult = false;
 	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false;
 	double dirAtaque() const { return temZs ? zs : z; }
@@ -238,7 +238,8 @@ enum class Fx { Raiao /* raio de tempestade de `onde` a `ate`; tamanho = largura
 	Vidros,      // o estrondo de quem passa voando estoura as janelas; `onde` = na parede, `ate` = um ponto para fora dela, tamanho = até onde
 	Desaba,      // um prédio perdeu a base; `onde` = o pé dele, `ate` = para que lado tomba, tamanho = qual deles, outro = altura
 	Fachada,     // um prédio da Praça Sete levou pancada: abre um rombo e chovem pedaços; `onde` = na parede, `ate` = um ponto para fora dela, tamanho = raio do rombo, outro = quanto ficou em brasa, de 0 a 1
-	ExplodeCarro // o tanque de um carro estoura; tamanho = 1 num carro, 1,6 no ônibus
+	ExplodeCarro, // o tanque de um carro estoura; tamanho = 1 num carro, 1,6 no ônibus
+	Voz          // uma frente da onda sonora de um grito; `onde` = a boca, `ate` = para onde ele grita, tamanho = raio final, outro = segundos
 };
 struct Saida
 {
@@ -257,6 +258,7 @@ struct Saida
 	virtual double duracaoExata(int /*quem*/, const char* /*evento*/) { return 0; }
 	virtual void falaExata(int /*quem*/, const char* /*evento*/) {}
 	virtual void calar() {}
+	virtual void calarUm(int /*quem*/) {} // só este para de falar, sem estalo
 	virtual void abafar(double /*segundos*/) {}
 	virtual void brilho(const V& /*onde*/, const V& /*vel*/, const std::string& /*cor*/, double /*tam*/, double /*vida*/) {}
 	virtual void poeira(const V& /*onde*/, const V& /*vel*/, const char* /*cor*/, double /*tam*/, double /*vida*/, double /*cresce*/, double /*alfa*/) {}
@@ -376,7 +378,7 @@ public:
 	struct { bool ativo = false; V de, dir; double feito = 0, total = 0, vel = 0; } vara; double tVidro = -9; // vara: está atravessando um prédio, em linha reta; tVidro: quando estourou janelas pela última vez
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0, toque = 0; // toque: quantos dos vários toques do golpe já saíram
-	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false; // toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
+	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false, passeia = false; // passeia: anda no passo, sem correr; toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
 	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
 	bool subiu = false; std::string ultimoCombo; // subiu: já seguiu o rival no ar neste combo; ultimoCombo: repetir o mesmo não rende losango
@@ -526,6 +528,21 @@ struct Carro
 	enum Peca : unsigned { CAPO = 1, TAMPA = 2, PORTA = 4 /* as quatro: 4, 8, 16, 32 */, FRENTE = 64, TRASEIRA = 128, RODA = 256 /* as quatro: 256 a 2048 */ }; unsigned falta = 0; // o que já se soltou
 };
 
+/** O chão que um especial abre: cratera quando a e b estão juntos, vala quando estão separados. Metros. A Cena decide; DKRuina.cpp mostra */
+struct Ruina
+{
+	bool viva = false; V a, b, tomba; std::string cor = "#ff3a0a";              // tomba: quanto o fundo sai de baixo da boca (poço inclinado)
+	double semente = 0, corte = 0, piso = 1, fundo = 0, raso = 1, regiao = 0;   // raio da boca, raio do fundo, fundura, quanto a vala já tem na ponta a, raio do chão partido em placas
+	double calor = 0, racha = 0, acende = 0, arranca = 0, ergue = 0;            // brasa de 0 a 1, alcance das rachaduras, luz delas, placas da beira levantadas, altura das que flutuam
+	double queima = 0, queimado = 0, fecha = 0, vidro = 0, eletrico = 0;        // raio e força da queimada, 0 aberto e 1 assentado, rocha virando vidro, raios nas fendas
+	int numero = 0; bool tapada = false;                                        // conta das que ficaram na arena; tapada: só rachou, ou é antiga demais e o entulho a encheu
+	/** assentar não fecha o buraco: as paredes desabam um pouco, o fundo sobe até dar para descer andando e as placas da beira se acomodam. Estas dizem como ele está agora, em metros */
+	double boca() const, fundura() const, area() const, levanta() const; V torto() const;
+	/** altura do chão neste ponto: a mesma forma de ruina.hlsl. Negativa dentro do buraco, um pouco acima de zero na beira levantada */
+	double terra(double x, double z) const;
+	static Ruina entre(const Ruina& x, const Ruina& y, double u);
+};
+
 class Partida
 {
 public:
@@ -569,8 +586,15 @@ public:
 	static constexpr double JORRO_AVISO = 0.9, JORRO_DURA = 0.7;
 	struct { bool ativo = false; V centro; double semente = 0, prox = 2.5, fundo = 0.3; int vez = 0; std::vector<Jorro> jorros; } lava;
 	void devastar(const V& centro);
+	/** o que os especiais abriram fica até o fim da luta, de round em round; só comecar() devolve o chão. Quem guarda é Cena::guarda. No máximo ABERTAS buracos: o mais antigo se enche de entulho */
+	static constexpr int ABERTAS = 6; std::vector<Ruina> crateras; int nCratera = 0; bool nova = true; // nova: este round é o começo de uma luta, com o cenário inteiro
+	void cicatrizar(const Ruina& r); double terraEm(double x, double z) const;
+	/** leva p para o chão firme mais perto, longe da boca de qualquer cratera */
+	void chaoFirme(V& p, double folga) const;
 	void congelar(double s) { gelo = std::fmax(gelo, s); }
 	void nocaute(Lutador* quem, Lutador* de);
+	/** no especial, no Ultimate e na transformação só quem os faz fala: o outro fica mudo até a cena mandar */
+	bool mudo(int q) const;
 	void iniciarCena(Lutador* a, Lutador* v);
 	void projetil(Lutador* de, const V& pos, const V& vel, double bola = 0, double dano = -1);
 	Pedra* pedraEm(const V& p, double folga = 0.4);
@@ -587,7 +611,7 @@ public:
 	/** alguém atravessa a pedra com o corpo */
 	void varar(Pedra& q, const V& p, const V& dir, double raio, double vel);
 	void quebrar(Pedra& p);
-	/** os prédios da praça: o que cada um já apanhou e, depois que perde a base, há quanto tempo cai. Voltam inteiros a cada round */
+	/** os prédios da praça: o que cada um já apanhou e, depois que perde a base, há quanto tempo cai. Só uma luta nova os devolve inteiros */
 	struct PredioVivo { double dano = 0, tCai = -1; bool caiu = false; V lado; }; std::vector<PredioVivo> predios;
 	Dados::Muro muro; int muroVersao = 0; // as paredes de agora: as de fábrica sem as dos prédios que caíram
 	void restaurarPredios(); void passoPredios(double dt); void derrubarPredio(int i); void abrirMuro(int i);

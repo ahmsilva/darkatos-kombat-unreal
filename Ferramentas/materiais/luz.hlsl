@@ -18,6 +18,11 @@ else if (tipo == 4) { a = U2.x; c = cor * U1.y * a; vale = 1; } // risco de um c
 else // onda de choque: um fio de luz
 {
 	float r = length(q), g = atan2(q.y, q.x) * 0.15915, n = K.ru(tN, tNSampler, float2(g * 3, r * 0.35 + U2.y)).r, m = K.ru(tN, tNSampler, float2(g * 6, U2.y - U2.x * 0.3)).a;
-	float k = K.sv(0.62 + n * 0.2, 0.955, r) * (1 - K.sv(0.965, 1, r)), fio = K.sv(0.93, 0.96, r) * (1 - K.sv(0.965, 0.985, r)), f = (k * 0.16 * (0.3 + n) + fio * K.sv(0.35, 0.85, m * 0.6 + n * 0.55) * 0.8) * U1.y * U1.y; c = cor * f * lerp(2.2, 0.5, U3.x); a = f * lerp(0.08, 0.25, U3.x);
+	float k = K.sv(0.62 + n * 0.2, 0.955, r) * (1 - K.sv(0.965, 1, r)), fio = K.sv(0.93, 0.96, r) * (1 - K.sv(0.965, 0.985, r)), f = (k * 0.16 * (0.3 + n) + fio * K.sv(0.35, 0.85, m * 0.6 + n * 0.55) * 0.8) * U1.y * U1.y;
+	if (U3.y > 1.5) // a voz de um grito: três cristas de ar apertado, uma atrás da outra, mais fortes na frente
+	{
+		float x = saturate((r - 0.52) / 0.44), crista = pow(0.5 - 0.5 * cos(x * 18.85), 5), falha = 0.45 + 0.55 * K.sv(0.25, 0.7, m * 0.6 + n * 0.5); f = (crista * 0.55 + 0.10) * x * x * (1 - K.sv(0.955, 1, r)) * falha * U1.y * K.sv(0, 0.06, U2.x);
+	}
+	c = cor * f * lerp(2.2, 0.5, U3.x); a = f * lerp(0.08, 0.25, U3.x);
 }
 Alfa = a * vale; return c * vale;

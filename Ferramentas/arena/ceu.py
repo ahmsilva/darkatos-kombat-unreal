@@ -1,5 +1,6 @@
 """Fonte/Arena/T_Ceu_HDR.exr: as nuvens do céu HDRI original, com a luz de verdade (números quebrados, sem corte no branco).
 Uso: python Ferramentas/arena/ceu.py kloofendal_48d_partly_cloudy_puresky_4k.hdr   (Poly Haven, CC0; precisa de numpy e scipy)
+Depois: python Ferramentas/importar.py ceu, pelo editor (LEIAME)
 
 A foto tem o sol a 48 graus e o jogo tem o sol baixo. Por isso o azul do céu não vem daqui: ele é calculado em Ferramentas/materiais/ceu.hlsl, pela altura do sol. Daqui saem só as nuvens:
 vermelho = quanta luz a nuvem devolve ali (1 = o meio-tom das nuvens em volta), verde = quanto a nuvem tampa o céu, azul = véu fino, que só clareia. O clarão do sol da foto sai."""
@@ -89,8 +90,29 @@ def nuvens(h):
     return np.stack([np.clip(luz / meio, 0, 6), tampa, veu], -1).astype(np.float32)
 
 
+def suaviza(n):
+    """tira o grão da foto e a beira escura das nuvens, sem borrar o desenho delas. Vale uma vez só: rodar de novo por cima borra"""
+    def g(x, s):
+        return gaussian_filter(x, s, mode=('nearest', 'wrap'), truncate=3)
+    r, tampa, veu = n[..., 0], n[..., 1], n[..., 2]
+    alt, larg = tampa.shape
+    el = np.radians(90 - 180 * (np.arange(alt) + 0.5) / 2048)[:, None]
+    az = (((np.arange(larg) + 0.5) / larg - SOL[0]) * 2 * np.pi)[None]
+    s = np.radians(SOL[1])
+    perto = 1 - sv(14, 34, np.degrees(np.arccos(np.clip(np.sin(el) * np.sin(s) + np.cos(el) * np.cos(az) * np.cos(s), -1, 1))))  # em volta do sol da foto a luz estourou: ali só vale a média
+    # na beira a foto mistura a nuvem com o azul do céu, e ela sai escura: a luz da beira passa a ser a do miolo ali perto
+    peso = sv(0.80, 1.0, g(tampa, 2.0)) + 1e-5
+    fino, medio, largo = (g(r * peso, q) / g(peso, q) for q in (1.0, 6, 22))
+    luz = medio + (fino - medio) * sv(0.86, 1.0, g(tampa, 4))
+    luz = luz + (largo - luz) * perto
+    macia = g(tampa, 1.8)
+    macia = macia + (g(tampa, 0.7) - macia) * 0.45 * sv(0.4, 0.9, g(tampa, 3))
+    macia = sv(0.18, 0.98, macia) * sv(0.04, 0.2, g(tampa, 9))  # migalha solta some
+    return np.stack([luz, macia, np.clip(g(veu, 42) * 0.75 + g(macia, 16) * 0.25, 0, 1)], -1).astype(np.float32)
+
+
 if __name__ == '__main__':
-    n = nuvens(ler_hdr(sys.argv[1]))
+    n = suaviza(nuvens(ler_hdr(sys.argv[1])))
     para = Path(__file__).resolve().parents[2] / 'Fonte' / 'Arena' / 'T_Ceu_HDR.exr'
     gravar_exr(para, n)
     print(para, n.shape, 'luz', n[..., 0].min(), n[..., 0].max(), 'tampa', n[..., 1].mean())

@@ -9,8 +9,25 @@ class UDecalComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class UProceduralMeshComponent;
+class UTextureRenderTarget2D;
 
-/** O chão aberto pelos especiais: cratera ou vala em brasa, placas de chão partido e rachaduras. Não decide nada: lê dk::Ruina de Regras/Cena.cpp.
+/** as peças de um buraco: a parede, as placas partidas em volta (em roda para as crateras, em faixa para a vala) e os materiais delas */
+USTRUCT()
+struct FDKBuraco
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Poco;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Placas[2];
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Parede;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TopoIlha;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TopoPraca;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Lado;
+	dk::Ruina R; int32 Numero = 0; bool bUsado = false, bMostra = false, bVala = false; // Numero: qual cratera das regras; 0 = a que está se abrindo agora
+	uint32 Ordem = 0;
+};
+
+/** O chão aberto pelos especiais: cratera ou vala em brasa, placas de chão partido e rachaduras. Não decide nada: lê dk::Ruina, das cenas (Regras/Cena.cpp) e das que ficaram na arena (Regras/Crateras.cpp).
+ *  O que quebra fica até o fim da luta. Rachaduras, queimadas e marcas de pancada são pintadas num mapa de dano visto de cima (M_Carimbo), que o material do chão lê para afundar de verdade (Ferramentas/materiais/dano.hlsl).
  *  As malhas são feitas uma vez só; quem abre, afunda, levanta e assenta é a placa de vídeo (Ferramentas/materiais/ruina.hlsl), com os números que Aplicar manda. */
 UCLASS()
 class ADKRuina : public AActor
@@ -19,13 +36,13 @@ class ADKRuina : public AActor
 public:
 	ADKRuina();
 	virtual void BeginPlay() override;
-	/** o topo das placas arrancadas é o chão de cada arena */
-	void Asfalto(bool bSim); UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TopoIlha; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TopoPraca;
+	/** o topo das placas arrancadas é o chão de cada arena; no mapa destruído, rocha */
+	void Asfalto(bool bPraca, bool bFim);
 	/** acha no cenário os materiais que sabem abrir buraco: o chão e o capim */
 	void Preparar(ADKArena* Arena);
-	/** C nula: a luta voltou e fica só a marca no chão. Entre: quanto falta para o próximo passo das regras */
-	void Mostrar(const dk::Cena* C, double Entre, float Dt);
-	/** chão inteiro de novo, sem marca */
+	/** mostra o buraco que a cena está abrindo e os que já ficaram na arena. Entre: quanto falta para o próximo passo das regras */
+	void Mostrar(const dk::Partida& P, float Dt);
+	/** luta nova: chão inteiro de novo */
 	void Limpar();
 	/** deixa tudo à vista atrás do aviso de preparo, para os materiais compilarem antes da luta */
 	void Aquecer(const FVector& Olho, const FVector& Frente);
@@ -33,17 +50,32 @@ public:
 	float Piso(float X, float Y) const;
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
-	void Aplicar(const dk::Ruina& R, const FVector& Rumo);
-	void Apagar(bool bMarca);
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Poco;
-	/** as placas de chão partido: em roda para as crateras, em faixa para a vala */
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Placas[2];
+	static constexpr int32 PECAS = dk::Partida::ABERTAS + 1; // as que podem ficar abertas e a que está se abrindo
+	/** passa um buraco para os materiais e as peças dele; Agora: também é o que o chão, o capim, a brasa e as luzes mostram */
+	void Aplicar(FDKBuraco& B, bool bAgora);
+	void Esconder(FDKBuraco& B);
+	void Vestir(FDKBuraco& B, bool bFaixa);
+	FDKBuraco* Livre();
+	/** onde duas crateras se encostam, cada uma perde o pedaço que a outra levou */
+	void Encostar();
+	/** pinta no mapa de dano. R nula: só marcas. bFica: vira o ponto de partida do próximo; senão vale até a próxima pintura */
+	void Carimbar(const dk::Ruina* R, const FVector4f* M, int32 N, bool bAbre, bool bFica);
+	/** pinta tudo de novo, do chão inteiro: quando um buraco antigo se enche de entulho */
+	void Refazer(const dk::Partida& P);
+	void Publicar(UTextureRenderTarget2D* T);
+	void Zerar();
+	UPROPERTY() FDKBuraco Pecas[PECAS];
 	UPROPERTY() TObjectPtr<UDecalComponent> Rachas;
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Luzes;
-	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats; // os da ruína
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Chaos; // os do cenário
-	/** a última ruína mostrada: dela sobra a marca depois da cena */
-	dk::Ruina Ult; bool bMarca = false, bSujo = false; float Relogio = 0.f, Resfria = 1.f;
-	/** o que Piso usa: eixo, para onde o poço entorta, raio da boca, do fundo, fundura e quanto a vala já tem no começo */
-	struct { FVector2f A, B, Torto; float Corte = 0.f, Base = 0.f, Fundo = 0.f, Raso = 1.f; } Oco;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Leem;  // todos os que leem o mapa de dano
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Brasa;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Carimbo;
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Mapas[2]; // Mapas[Vale] é o que ficou; o outro, o rascunho do que está se abrindo
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Publicado;
+	UPROPERTY() TObjectPtr<ADKArena> Arena;
+	int32 Vale = 0; float Meia = 104.f; bool bPraca = false, bFim = false, bAquece = false; uint32 Vez = 0;
+	/** o buraco da cena de agora ou o que ainda está assentando; nulo: nada se mexe */
+	FDKBuraco* Vivo = nullptr; float Pintado = -1.f, Pintou = 0.f, Resfria = 0.f, Relogio = 0.f; int32 Ultima = 0; // Ultima: a última cratera das regras que já entrou no mapa
+	TSet<int32> Tapadas; TArray<FVector4f> Marcas; // todas as da luta: lugar, raio e força
 };

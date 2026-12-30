@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "DKMaos.h"
+#include "DKFisica.h"
 #include "DKMovimento.h"
 #include "DKLutador.generated.h"
 
@@ -32,6 +33,12 @@ public:
 	void AtualizarQualidade();
 	/** depois de os dois se mostrarem: se este está agarrando V, prende o corpo dele na mão, pendurado, com peso, e leva os braços dos dois ao lugar. Dt: tempo do quadro; DtLuta: quanto a luta andou */
 	void Pegar(ADKLutador& V, float Dt, float DtLuta);
+	/** depois de Pegar: na hora em que o golpe de mão limpa bate, o quadril entra e o punho, o pé, o joelho ou a testa chegam de fato ao corpo de V, e ficam nele enquanto a imagem segura o impacto */
+	void Encostar(ADKLutador& V);
+	/** quem apanha: a pancada empurra o corpo no ponto em que pegou, e a cabeça, o tronco e os braços reagem com o peso que têm (DKFisica) */
+	void Sacode(FDKPose& P, float DtLuta, bool bReagiu, bool bGuardou);
+	/** a reação que faz par com o golpe que o arremessou (sequências par_... de movimentos.json); vazio: a de sempre */
+	FString QualPar() const;
 	void Girar(ADKLutador& V, float t);
 	void MataLeao(ADKLutador& V, const dk::Cena& C);
 	/** onde as regras acham mãos, olhos e espada */
@@ -172,6 +179,9 @@ private:
 	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
+	FDKFisica Fisica; FVector VelVista = FVector::ZeroVector; int32 CascaVista = 0;
+	// golpe em par: Par é a sequência de quem apanha e bParE a espelha; Aperta: quanto ela já andou com a imagem parada; Colado: onde ele estava na batida, de onde só sai aos poucos, junto do punho
+	FString Par; bool bParE = false, bParAr = false, bCola = false; float Aperta = 0.f, ParGira = 0.f; FVector Colado = FVector::ZeroVector;
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
 	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo"), Captura, Morte; bool bMorteE = false; /* Morte: a pose de mortos.json em que ele ficou; bMorteE: espelhada */ float PousoForca = 1.f; bool bCostas = false; // Captura: a de reacoes.json que toca nesta dor
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;
@@ -180,5 +190,5 @@ private:
 	FVector Desvio = FVector::ZeroVector, Massa = FVector::ZeroVector, MassaVel = FVector::ZeroVector, MaoAntes = FVector::ZeroVector; float Prende = 0.f, PrendeMao = 0.f, NoPiso = 0.f; bool bPego = false, bLevou = false;
 	float TSolta = 9.f; bool bAgarrava = false; // há quanto tempo largou o rival
 	float TErgue = 9.f; // há quanto tempo começou a se levantar apoiado no joelho; a captura termina já com o lutador livre
-	float TFreia = 9.f, VelPico = 0.f, FreiaForca = 0.f; FVector2D RumoFreia = FVector2D(0, 1); FString Freada; // parou de correr: a passada que trava. VelPico: a maior velocidade de há pouco
+	float TFreia = 9.f, VelPico = 0.f, FreiaForca = 0.f; FVector2D RumoFreia = FVector2D(0, 1); FString Freada, Pousada = TEXT("Aterrissa"); /* Pousada: a captura deste pouso, conforme para onde ele vinha */ // parou de correr: a passada que trava. VelPico: a maior velocidade de há pouco
 };

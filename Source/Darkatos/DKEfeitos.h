@@ -56,6 +56,8 @@ public:
 	/** as pedras soltas somem em Resta segundos */
 	void LascasSomem(float Resta) { for (TArray<FLasca>* Q : { &Lascas, &Blocos }) for (FLasca& L : *Q) L.Vida = FMath::Min(L.Vida, Resta); }
 	void Onda(const V3& P, const FLinearColor& Cor, float Raio, float Dura);
+	/** uma frente da onda sonora de um grito, que sai da boca P no rumo Dir */
+	void Voz(const V3& P, const V3& Dir, float Raio, float Dura);
 	void Impacto(const V3& P, const FLinearColor& Cor, float Forca);
 	void Explodir(const V3& P, FLinearColor Cor, float R);
 	/** o tanque de um carro estoura, em camadas: clarão, bola de fogo, a segunda explosão que sobe, estilhaços, vidro, onda de pó e a coluna preta; F = 1 num carro, mais no ônibus */
@@ -145,7 +147,7 @@ private:
 	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira, Estica; int32 Tipo; bool bFixo; };
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
 	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; bool bGrande = false, bCaiu = false; TArray<V3> Veu; float Golpe[3] = {}; }; // bGrande: raio de tempestade; Golpe: a hora de cada piscada
-	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; }; // bPuxa: fecha em vez de abrir e só entorta a imagem
+	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; bool bVoz = false; V3 Vai = V3::ZeroVector; }; // bPuxa: fecha em vez de abrir e só entorta a imagem; bVoz: as cristas de um grito, que correm no rumo Vai (metros até o fim)
 	struct FCorte { V3 P, Cor; float Ang, Tam, Dura, T = 0; bool bPreto; };
 	struct FLasca { V3 P = V3(0, 0, -99), Vel = V3::ZeroVector, F = V3::OneVector; FRotator3f A = FRotator3f::ZeroRotator, R = FRotator3f::ZeroRotator; V3 Calor = V3::ZeroVector; float E = 0, Vida = 0; bool bRastro = false; float Paira = -9, Alto = 0, Espera = 0, Idade = 0; int32 Quem = 0; bool bNaTela = false; }; // bNaTela: a placa de vídeo ainda a desenha; Paira > 0: levita até a altura Alto, depois de tremer Espera segundos no chão
 	struct FLuz { V3 P, Cor; float Forca, Alcance, Dura, T = 0; };

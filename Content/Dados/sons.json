@@ -80,6 +80,37 @@
   "olhos_max": 0.32,
   "olhos_max_fundo": 0.32
  },
+ "ganhos": {
+  "boris_ataque_1": 0.81, "boris_ataque_3": 0.89, "boris_ataque_4": 0.87, "boris_ataque_5": 1.09, "boris_ataque_6": 0.87, "boris_ataque_7": 0.9,
+  "boris_ataque_8": 1.26, "boris_chidori_1": 0.84, "boris_chidori_2": 1.26, "boris_chidori_3": 1.17, "boris_chidori_4": 1.26, "boris_choque_2": 1.26,
+  "boris_choque_4": 0.89, "boris_contra": 0.87, "boris_contra_1": 1.26, "boris_contra_2": 1.25, "boris_contra_3": 1.21, "boris_contra_4": 1.26,
+  "boris_contra_5": 1.19, "boris_dano_1": 0.78, "boris_dano_2": 0.64, "boris_dano_3": 0.86, "boris_dano_4": 0.62, "boris_dano_5": 0.72,
+  "boris_dano_6": 0.64, "boris_dano_7": 0.81, "boris_dano_8": 0.81, "boris_dano_forte_1": 0.82, "boris_dano_forte_2": 0.77, "boris_dano_forte_3": 0.68,
+  "boris_dano_forte_4": 0.8, "boris_dano_forte_5": 1.13, "boris_dano_raio_1": 0.6, "boris_dano_raio_2": 0.57, "boris_dano_raio_3": 1.26, "boris_dano_raio_4": 0.89,
+  "boris_defesa_1": 0.66, "boris_defesa_2": 1.15, "boris_defesa_3": 1.26, "boris_defesa_5": 0.65, "boris_derrota_1": 0.79, "boris_derrota_2": 1.26,
+  "boris_derrota_3": 1.12, "boris_entrada_1": 1.26, "boris_entrada_dedos": 0.8, "boris_entrada_marcao": 1.26, "boris_entrada_mario_1": 0.84, "boris_especial_acerto": 1.26,
+  "boris_especial_fim": 1.08, "boris_especial_grito": 1.21, "boris_especial_grito_1": 0.75, "boris_especial_inicio": 1.22, "boris_especial_inicio_1": 1.26, "boris_especial_inicio_2": 1.26,
+  "boris_esquiva_1": 0.85, "boris_esquiva_2": 1.23, "boris_esquiva_3": 1.26, "boris_esquiva_4": 1.17, "boris_esquiva_5": 0.82, "boris_final": 1.18,
+  "boris_forte_1": 0.86, "boris_forte_2": 0.83, "boris_forte_3": 0.91, "boris_forte_4": 1.26, "boris_forte_6": 0.7, "boris_forte_7": 1.26,
+  "boris_gelo_1": 0.68, "boris_gelo_2": 0.86, "boris_habilidade_1": 1.26, "boris_habilidade_3": 0.92, "boris_habilidade_acerto": 1.2, "boris_habilidade_acerto_2": 0.71,
+  "boris_habilidade_acerto_3": 1.09, "boris_habilidade_acerto_4": 1.26, "boris_ki": 1.21, "boris_ki_1": 0.56, "boris_ki_2": 1.13, "boris_ki_3": 1.18,
+  "boris_negras_1": 1.14, "boris_negras_2": 1.26, "boris_negras_4": 1.26, "boris_provocacao_1": 1.16, "boris_provocacao_2": 1.19, "boris_provocacao_3": 1.08,
+  "boris_provocacao_4": 1.15, "boris_provocacao_5": 1.26, "boris_provocacao_6": 1.26, "boris_provocacao_7": 1.19, "boris_provocacao_dedos": 0.91, "boris_provocacao_dedos_1": 1.16,
+  "boris_provocacao_mario": 0.8, "boris_provocacao_raff": 1.26, "boris_provocacao_raff_1": 0.88, "boris_puxao_1": 0.91, "boris_puxao_2": 1.26, "boris_puxao_3": 1.11,
+  "boris_puxao_4": 1.11, "boris_rajadas_2": 0.92, "boris_tiro_1": 0.85, "boris_tiro_2": 0.9, "boris_tiro_3": 0.9, "boris_tiro_4": 0.78,
+  "boris_tiro_5": 1.09, "boris_transforma_1": 0.73, "boris_transforma_4": 1.26, "boris_vida_baixa": 1.13, "boris_vida_baixa_1": 1.26, "boris_vida_baixa_2": 1.26,
+  "boris_vida_baixa_3": 0.74, "boris_vinganca": 1.26, "boris_vinganca_1": 1.22, "boris_vinganca_2": 1.26, "boris_vitoria_1": 0.82, "boris_vitoria_2": 0.82,
+  "boris_vitoria_3": 1.12, "boris_vitoria_4": 1.26, "boris_vitoria_5": 0.92, "boris_vitoria_dedos_1": 1.26, "boris_vitoria_marcao": 1.24, "boris_vitoria_mario_1": 0.89,
+  "boris_vitoria_raff_1": 1.19, "marcao_ataque_1": 0.74, "marcao_ataque_2": 0.72, "marcao_contra": 1.26, "marcao_dano_1": 0.6, "marcao_dano_2": 0.8,
+  "marcao_dano_3": 0.89, "marcao_dano_forte_1": 1.25, "marcao_dano_forte_2": 1.26, "marcao_entrada": 1.26, "marcao_entrada_marcao": 1.26, "marcao_especial_acerto": 1.26,
+  "marcao_especial_fim": 0.89, "marcao_especial_grito": 1.11, "marcao_especial_inicio": 1.26, "marcao_forte_1": 1.22, "marcao_forte_2": 0.76, "marcao_habilidade": 1.26,
+  "marcao_habilidade_acerto": 1.26, "marcao_ki": 1.09, "marcao_provocacao_1": 1.26, "marcao_provocacao_2": 1.18, "marcao_provocacao_dedos": 0.88, "marcao_raio_fogo": 1.18,
+  "marcao_rajadas": 1.1, "marcao_vida_baixa": 1.26, "marcao_vinganca": 0.87, "marcao_vitoria_1": 1.26, "marcao_vitoria_2": 1.26, "marcao_vitoria_dedos": 1.26,
+  "narrador_boris": 0.79, "narrador_dedos": 0.75, "narrador_empate": 0.74, "narrador_ko": 0.82, "narrador_lutem": 0.83, "narrador_marcao": 0.85,
+  "narrador_perfeito": 0.75, "narrador_prontos": 0.85, "narrador_round_dois": 0.8, "narrador_round_final": 0.9, "narrador_round_quatro": 0.8, "narrador_round_tres": 0.76,
+  "narrador_round_um": 0.72, "narrador_tempo": 0.74, "narrador_ult_boris": 0.74, "narrador_ult_dedos": 0.73, "narrador_ult_marcao": 0.75, "narrador_ultimate": 0.69,
+  "narrador_vence_boris": 0.71, "narrador_vence_dedos": 0.81, "narrador_vence_marcao": 0.76
+ },
  "falas": {
   "dedos": {
    "angustia": {
@@ -90,7 +121,8 @@
    "provocacao_mario": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 12,
+    "quais": [1]
    },
    "vitoria_mario": {
     "chance": 1,
@@ -140,7 +172,8 @@
    "provocacao_marcao": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 12,
+    "quais": [0]
    },
    "vitoria_marcao": {
     "chance": 1,
@@ -160,12 +193,14 @@
    "vida_baixa": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 0,
+    "quais": [1, 2, 3]
    },
    "provocacao": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 16,
+    "quais": [2, 3, 4, 5, 6, 7]
    },
    "vinganca": {
     "chance": 1,
@@ -175,12 +210,14 @@
    "contra": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 5,
+    "quais": [0, 1, 2, 3, 4]
    },
    "dano_forte": {
     "chance": 0.8,
     "prio": 1,
-    "espera": 1.2
+    "espera": 1.2,
+    "quais": [1, 2, 3, 4, 5]
    },
    "dano": {
     "chance": 0.4,
@@ -200,7 +237,8 @@
    "especial_inicio": {
     "chance": 1,
     "prio": 4,
-    "espera": 0
+    "espera": 0,
+    "quais": [1, 2]
    },
    "habilidade": {
     "chance": 1,
@@ -220,7 +258,8 @@
    "ki": {
     "chance": 0.6,
     "prio": 1,
-    "espera": 6
+    "espera": 10,
+    "quais": [0, 1]
    },
    "forte": {
     "chance": 0.7,
@@ -270,7 +309,8 @@
    "transforma": {
     "chance": 1,
     "prio": 4,
-    "espera": 0
+    "espera": 0,
+    "quais": [1, 2]
    },
    "transforma_ira": {
     "chance": 1,
@@ -284,13 +324,6 @@
     "prio": 4,
     "espera": 0
    },
-   "transforma_pouso": {
-    "chance": 1,
-    "prio": 4,
-    "espera": 0,
-    "de": "transforma",
-    "quais": [3, 4]
-   },
    "palma": {
     "chance": 1,
     "prio": 3,
@@ -300,6 +333,27 @@
     "chance": 1,
     "prio": 3,
     "espera": 0
+   },
+   "escolha": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0,
+    "de": "especial_inicio",
+    "quais": [0]
+   },
+   "preso": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0,
+    "de": "dano_forte",
+    "quais": [1, 2, 3]
+   },
+   "agonia": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0,
+    "de": "dano_forte",
+    "quais": [1, 2, 3]
    }
   },
   "marcao": {
@@ -386,7 +440,7 @@
    "provocacao": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 16
    },
    "vinganca": {
     "chance": 1,
@@ -396,7 +450,7 @@
    "contra": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 5
    },
    "dano_forte": {
     "chance": 0.8,
@@ -451,7 +505,7 @@
    "ki": {
     "chance": 0.6,
     "prio": 1,
-    "espera": 6
+    "espera": 10
    },
    "forte": {
     "chance": 0.7,
@@ -521,7 +575,30 @@
    "portao8": {
     "chance": 1,
     "prio": 4,
-    "espera": 0
+    "espera": 0,
+    "de": "ki",
+    "quais": [0]
+   },
+   "preso": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0,
+    "de": "vinganca",
+    "quais": [0]
+   },
+   "agonia": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0,
+    "de": "dano_forte",
+    "quais": [1]
+   },
+   "dragao": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0,
+    "de": "forte",
+    "quais": [2]
    }
   },
   "boris": {
@@ -573,7 +650,8 @@
    "provocacao_dedos": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 12,
+    "quais": [0]
    },
    "vitoria_dedos": {
     "chance": 1,
@@ -598,12 +676,14 @@
    "vida_baixa": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 0,
+    "quais": [1, 2]
    },
    "provocacao": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 16,
+    "quais": [2, 3, 4, 7]
    },
    "vinganca": {
     "chance": 1,
@@ -613,7 +693,8 @@
    "contra": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 5,
+    "quais": [0, 1, 2, 3, 4]
    },
    "dano_forte": {
     "chance": 0.8,
@@ -668,7 +749,8 @@
    "ki": {
     "chance": 0.6,
     "prio": 1,
-    "espera": 6
+    "espera": 10,
+    "quais": [0, 2, 3, 4]
    },
    "forte": {
     "chance": 0.7,
@@ -703,7 +785,8 @@
    "dano_raio": {
     "chance": 0.8,
     "prio": 1,
-    "espera": 2
+    "espera": 2,
+    "quais": [1, 2, 3]
    },
    "gelo": {
     "chance": 0.9,
@@ -728,12 +811,27 @@
    "negras": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 0,
+    "quais": [1, 2, 3]
    },
    "puxao": {
     "chance": 1,
     "prio": 3,
     "espera": 0
+   },
+   "preso": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0,
+    "de": "vinganca",
+    "quais": [0, 1]
+   },
+   "agonia": {
+    "chance": 1,
+    "prio": 3,
+    "espera": 0,
+    "de": "dano_forte",
+    "quais": [1, 2, 3]
    }
   },
   "raff": {
@@ -830,7 +928,7 @@
    "provocacao": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 16
    },
    "vinganca": {
     "chance": 1,
@@ -840,7 +938,7 @@
    "contra": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 5
    },
    "dano_forte": {
     "chance": 0.8,
@@ -1027,7 +1125,7 @@
    "provocacao": {
     "chance": 0.35,
     "prio": 1,
-    "espera": 12
+    "espera": 16
    },
    "vinganca": {
     "chance": 1,
@@ -1037,7 +1135,7 @@
    "contra": {
     "chance": 1,
     "prio": 3,
-    "espera": 0
+    "espera": 5
    },
    "dano_forte": {
     "chance": 0.8,

@@ -90,7 +90,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 	if (!derrotado() && !e(estado, { Est::espera, Est::transformando })) ganharHab(dt / R.habTempo);
 	if (!laser && cargaL < 1) { cargaL = std::fmin(1.0, cargaL + dt / R.laserDescanso); if (cargaL >= 1) { recarga = false; if (jogo.fase == Fase::luta) jogo.saida.tocar("pronto"); } }
 	negou -= dt; janelaS -= dt; cdS -= dt; passo -= dt; cdPasso -= dt; dragao -= dt; if (estado != Est::livre) passo = dragao = 0;
-	const bool vinhaDash = dashing && passo <= 0; dashing = false; aura = 0; cdGelo -= dt;
+	const bool vinhaDash = dashing && passo <= 0; dashing = passeia = false; aura = 0; cdGelo -= dt;
 	if (congelouAgora && estado != Est::congelado) quebrarGelo();
 	if (palma && palma->solta) levarPalma(dt);
 	if (estado != Est::livre) toqueK = false;
@@ -135,9 +135,10 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		if (it.sumirP && sumirAtacar()) break;
 		lerCombo(it);
 		segura = it.soco || it.chute ? segura + dt : 0;
-		if (!acertou && t < g.bate && dist > 1.55 && dist < (g.alcance ? 30 : subiu ? 13 : cfg.avanco) && aprox < (g.alcance ? g.alcance : 0.32))
+		const double perto = !g.esp && !g.membro.empty() && g.membro.rfind("foot", 0) != 0 && g.efeito.empty() ? 1.12 : 1.3; // punho, cotovelo, joelho e testa são mais curtos do que a perna e a espada: ele entra mais
+		if (!acertou && t < g.bate && dist > perto + 0.25 && dist < (g.alcance ? 30 : subiu ? 13 : cfg.avanco) && aprox < (g.alcance ? g.alcance : 0.32))
 		{
-			aprox += dt; t = std::fmin(t, 0.03); vel = d3; vel *= std::fmin(58.0, (dist - 1.3) / dt); aura = 0.4;
+			aprox += dt; t = std::fmin(t, 0.03); vel = d3; vel *= std::fmin(58.0, (dist - perto) / dt); aura = 0.4;
 		}
 		else if (t < g.bate) vel *= 1 - amort(18, dt);
 		else vel *= 1 - amort(9, dt);
@@ -526,6 +527,7 @@ double Lutador::mover(double dt, const Comandos& it)
 	if (it.dashP && cdPasso <= 0) { passo = R.passoDur; cdPasso = 0.42; invul = std::fmax(invul, 0.13); dragao = 0; } // passo: curto e de graça
 	if (dragao > 0 && (dist < 2.4 || ki <= 1 || it.defesa)) dragao = 0;
 	const bool caca = dragao > 0, curto = passo > 0;
+	passeia = it.andar && !noAr() && !caca && !curto && !it.dash; if (passeia) rap = std::fmin(rap, R.passeio * v); // no passo: anda em vez de correr, só no chão
 	if (caca || curto || (it.dash && ki > 1))
 	{
 		dashing = true; if (!curto) ki -= R.dashKi * dt;
@@ -702,7 +704,7 @@ bool Lutador::podePerseguir() const { const Lutador& o = *alvo; return (o.estado
 void Lutador::perseguir(bool comPe)
 {
 	pe = comPe; Lutador& o = *alvo; ki -= jogo.R.perseguirKi; perseg++; fx(Fx::Sumico, pos); jogo.saida.tocar("sumir");
-	a = o.cravo > 0 ? o.dir : o.vel; a.normaliza(); pos = o.pos; pos.soma(a, 2.6); pos.y = std::fmax(0.0, pos.y); o.vel *= 0.15; limites(); // cravado na pedra, surge do lado de fora dela
+	a = o.cravo > 0 ? o.dir : o.vel; a.normaliza(); pos = o.pos; pos.soma(a, 2.6); pos.y = std::fmax(jogo.terraEm(pos.x, pos.z), pos.y); o.vel *= 0.15; limites(); // cravado na pedra, surge do lado de fora dela
 	dir.set(-a.x, 0, -a.z); if (dir.tam2() < 0.01) dir.set(0, 0, 1);
 	dir.normaliza(); vel = V(); fx(Fx::Sumico, pos);
 	const auto& L = comPe ? estilo().persegueC : estilo().persegue; const Golpe& g = *L[(perseg - 1) % L.size()];
@@ -713,7 +715,7 @@ bool Lutador::tecnica(const Comandos& it)
 {
 	const Regras& R = jogo.R; const bool tem = !cfg.especial.empty();
 	if (it.ultP && tem && !temEspecial()) { jogo.saida.aviso(lado, usouEsp ? "ESPECIAL JÁ USADO NESTE ROUND" : "ESPECIAL SÓ NO ROUND FINAL"); jogo.saida.tocar("falhou"); }
-	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, (cfg.portoes ? std::string("DRAGÃO DO OITAVO PORTÃO") : cfg.cena == "tempestade" && transformado() ? std::string("TENGAI SHINSEI") : soberano() ? std::string("FÚRIA DE AÇO") : lendario() ? std::string("METEORO LENDÁRIO") : maiusculas(cfg.especial)) + "!"); jogo.saida.fala(lado, "especial_inicio"); return true; }
+	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, (cfg.portoes ? std::string("DRAGÃO DO OITAVO PORTÃO") : cfg.cena == "tempestade" && transformado() ? std::string("TENGAI SHINSEI") : soberano() ? std::string("FÚRIA DE AÇO") : lendario() ? std::string("METEORO LENDÁRIO") : maiusculas(cfg.especial)) + "!"); jogo.saida.calarUm(alvo->lado); if (cfg.cena != "pescoco" || soberano()) jogo.saida.fala(lado, "especial_inicio"); /* no Sem Escolha a fala é uma só, dentro da cena */ return true; }
 	if (it.sumirP && sumirAtacar()) return true;
 	if (it.raioP && soltarRaioOuChamas()) return true;
 	if (it.vingaP && podeTransformar()) { transformar(); return true; }
@@ -736,7 +738,7 @@ bool Lutador::sumirAtacar()
 {
 	const Regras& R = jogo.R; Lutador& o = *alvo; const double custa = transformado() ? 0 : R.sumirHab; // transformado, nenhum poder gasta losango
 	if (ki < R.sumirKi || hab < custa || e(o.estado, { Est::caido, Est::vitoria }) || o.derrotado()) return false;
-	ki -= R.sumirKi; hab -= custa; sumirAtras("INVESTIDA!"); invul = 0.12; a = o.meio(); pos.y = std::fmax(0.0, o.pos.y); mirar(1, 99);
+	ki -= R.sumirKi; hab -= custa; sumirAtras("INVESTIDA!"); invul = 0.12; a = o.meio(); pos.y = std::fmax(jogo.terraEm(pos.x, pos.z), o.pos.y); mirar(1, 99);
 	atacar(0, prepara(*estilo().some, [](Golpe& f) { f.bate = 0.17; f.dur = 0.54; f.altura = 0; f.dano = 46; f.lanca = 32; f.carga = 0.4; f.quadro = true; })); return true;
 }
 // empurra o rival para longe se ele estiver perto
@@ -1168,7 +1170,7 @@ void Lutador::atualizarVolta(double dt)
 			invul = std::fmax(invul, 0.05); vel = V(); voo = chega - r * (LONGE * (1 - k)) + UP * (18 * std::pow(1 - k, 1.4)) - pos; if (nasce) { vooAntes = voo; const V p = pos + voo; fx(Fx::Barreira, p, 6, 0, "#ffffff", p + r); } else risca();
 			tremor(0.15 + 0.7 * k * k); return;
 		}
-		passa(4); pos = chega; pos.y = std::fmax(0.0, pos.y); voo = V(); dir = r; invul = 0; const V p = o.meio(); jogo.saida.tocar("sonico");
+		passa(4); pos = chega; pos.y = std::fmax(jogo.terraEm(pos.x, pos.z), pos.y); voo = V(); dir = r; invul = 0; const V p = o.meio(); jogo.saida.tocar("sonico");
 		if ((o.pos - g->ult).tam() > 2.1) { vel = r * 26; jogo.saida.tocar("vento"); if (!noAr()) { fx(Fx::PoRasteiro, pos, 7, 1, "#a98663"); fx(Fx::Po, pos, 3); } return; } // o soco pega só o ar
 		Pancada h; h.poder = h.golpe = true; h.dano = R.soberVoltaDano; h.dir = V(r.x, 0.05, r.z).normaliza(); h.tipo = Tipo::forte; h.lanca = R.soberVoltaLanca; h.de = this; const Deu d = o.receber(h); if (estado != Est::volta) return; // a percepção do rival devolveu
 		vel = r * 5; if (d == Deu::nada || d == Deu::desviou) return;
@@ -1211,9 +1213,9 @@ bool Lutador::serAgarrado(Lutador* de)
 void Lutador::pegar(double dt, double frente, double sobe)
 {
 	Lutador& o = *alvo;
-	if (t < 0.12) { V p = o.pos; p.soma(dir, -frente); p.y = std::fmax(0.0, o.pos.y - sobe); pos.rumo(p, amort(32, dt)); } // quem se mexe é ele: o rival não pula para a mão
+	if (t < 0.12) { V p = o.pos; p.soma(dir, -frente); p.y = std::fmax(jogo.terraEm(p.x, p.z), o.pos.y - sobe); pos.rumo(p, amort(32, dt)); } // quem se mexe é ele: o rival não pula para a mão
 	if (embalo > 0.3 && !jogo.pedraEm(o.pos, 0.7) && hipo(o.pos.x, o.pos.z) < jogo.R.raioArena - 2) { pos.soma(dir, embalo * dt); o.pos.soma(dir, embalo * dt); embalo *= std::exp(-7 * dt); } // o peso da chegada arrasta os dois
-	if (t >= 0.12) { o.pos = pos; o.pos.soma(dir, frente); o.pos.y = std::fmax(0.0, pos.y + sobe); }
+	if (t >= 0.12) { o.pos = pos; o.pos.soma(dir, frente); o.pos.y = std::fmax(jogo.terraEm(o.pos.x, o.pos.z), pos.y + sobe); }
 	o.dir = -dir;
 }
 
@@ -1304,7 +1306,7 @@ void Lutador::atualizarArrasto(double dt)
 		}
 		fim = fim || arrasto > R.arrastaDur || hipo(pos.x + vel.x * dt, pos.z + vel.z * dt) > R.raioArena - 2;
 	}
-	V eu = pos + vel * dt; eu.y = std::fmax(0.0, eu.y); o.pos = eu + dir * frente; o.pos.y = eu.y; o.dir = -dir;
+	V eu = pos + vel * dt; eu.y = std::fmax(jogo.terraEm(eu.x, eu.z), eu.y); o.pos = eu + dir * frente; o.pos.y = eu.y; o.dir = -dir;
 	if (!fim) return;
 	// a esfera estoura entre a mão e o rosto, e o rival sai voando
 	const V p = o.pos + dir * 0.7; vel = dir * -7; muda(Est::livre); cdKi = 0.3; o.invul = 0; o.muda(Est::atingido);
@@ -1331,7 +1333,7 @@ void Lutador::atualizarMartelo(double dt)
 	const char* cr = cfg.corRaio.c_str(); const char* const terra = "#a98663"; invul = std::fmax(invul, 0.05); double alto, lat; martelo(t, alto, lat); auto passou = [&](double q) { return t >= q && t - dt < q; };
 	if (ergueu > piso + 0.1 && t < MART_BATE) { const double q = std::fmin(1.0, std::fmax(0.0, (t - 0.16) / (MART_BATE - 0.16))); pos.y = piso + (ergueu - piso) * (1 - q * q); } else if (t >= MART_BATE) pos.y = piso; // pegou no ar: desce com ele, e a primeira pancada é a da queda
 	if (t < MART_ERGUE) { const double q = std::fmin(1.0, t / 0.26); pegar(dt, 1.15 - 0.5 * q * q * (3 - 2 * q), alto * 0.7); if (passou(0.14)) jogo.saida.tocar("vento"); return; }
-	const V lado_ = dir.cruz(UP); V fora = dir * 0.6 + lado_ * (lat * 1.15); o.pos = pos + fora; o.pos.y = std::fmax(0.0, pos.y + alto * 1.6); fora.normaliza(); o.dir = -fora;
+	const V lado_ = dir.cruz(UP); V fora = dir * 0.6 + lado_ * (lat * 1.15); o.pos = pos + fora; o.pos.y = std::fmax(jogo.terraEm(o.pos.x, o.pos.z), pos.y + alto * 1.6); fora.normaliza(); o.dir = -fora;
 	if (passou(MART_BATE - 0.24) || passou(MART_BATE + MART_CADA * 0.45) || passou(MART_BATE + MART_CADA * 1.45)) jogo.saida.tocar("vento");
 	if (nBate < 3 && t >= MART_BATE + nBate * MART_CADA)
 	{
@@ -1470,7 +1472,7 @@ Deu Lutador::receber(Pancada h)
 	if (forte)
 	{
 		const double l = h.lanca ? h.lanca : 26; vel = h.dir; vel *= l; vel.y = std::fmax(vel.y, 0.0) + l * 0.22; if (!h.temN || (h.de->temForte && h.de->forteG.sobe)) vel.y += l * 0.14;
-		if (h.altura > 0) vel.y += l * 0.35; else if (h.altura < 0) vel.y = noAr() ? -l * 0.6 : l * 0.12;
+		if (h.altura > 0) vel.y += l * 0.35; else if (h.altura < 0) vel.y = noAr() ? -l * 0.6 : h.golpe ? 0 : l * 0.12; // martelado no chão: bate nele na hora e quica (voarLonge)
 		quicou = false; if (h.de->estado != Est::ataque || !h.de->perseg) h.de->perseg = 0;
 		muda(Est::arremessado);
 	}
@@ -1549,9 +1551,9 @@ void Lutador::limites()
 {
 	if (estado == Est::transformando && cfg.soberano && t >= jogo.R.soberPunho && t < jogo.R.soberRaio) return; // a cena o leva ao espaço; o piso continua sendo o de onde ele saiu
 	V& p = pos; const Regras& R = jogo.R; const bool pisava = !noAr(); const double antes = piso;
-	piso = estado == Est::cine || (estado == Est::arremessado && vel.tam() > 12) ? 0 : jogo.pisoEm(p); // arremessado com força, vara a pedra em vez de pousar nela
+	piso = estado == Est::cine || (estado == Est::arremessado && vel.tam() > 12) ? jogo.terraEm(p.x, p.z) : jogo.pisoEm(p); // arremessado com força, vara a pedra em vez de pousar nela
 	if (p.y < piso) { p.y = piso; if (vel.y < 0 && estado != Est::arremessado) vel.y = 0; }
-	else if (pisava && antes > 0 && vel.y < 0.01 && p.y - piso < 0.6 && estado != Est::arremessado) p.y = piso; // andando no alto da pedra, o pé acompanha o relevo
+	else if (pisava && (antes > 0 || piso < 0) && vel.y < 0.01 && p.y - piso < 0.6 && estado != Est::arremessado) p.y = piso; // andando no alto da pedra ou descendo uma cratera, o pé acompanha o relevo
 	if (p.y > R.teto) { p.y = R.teto; vel.y = std::fmin(0.0, vel.y); }
 	if (vara.ativo) { seguirNoPredio(); if (vara.ativo) return; }
 	const V era = p; jogo.dentro(p);

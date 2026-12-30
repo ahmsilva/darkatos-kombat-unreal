@@ -1,8 +1,10 @@
 # onde ficam os olhos e a boca no SK_Lendario (metros; X para a esquerda dele, Z para cima), medidos com o modelo parado. Servem para 13_rosto.py e 14_pele.py: se o modelo mudar, meça de novo
-import numpy as np
+import os,numpy as np
 X0=-.001; ZT=1.68; LADO_JAN=.22
 OLHO=[(-.0520,-.0190,1.5898,.0043,.0040),(.0170,.0500,1.5898,.0043,.0040)] # de canto a canto, a altura do meio e quanto abre para cima e para baixo
 INCLINA=.0026 # o canto de fora fica mais alto que o de dentro: é o olhar de raiva
+if os.environ.get('DK_QUEM_ROSTO')=='Raff': OLHO=[(-.0502,-.0188,1.5896,.0043,.0042),(.0168,.0482,1.5896,.0043,.0042)]; INCLINA=.0016 # sem a transformação ele não vive com raiva: o olho é mais aberto e mais curto, e a fúria vem da expressão
+if os.environ.get('DK_QUEM_ROSTO')=='Mario': OLHO=[(-.0490,-.0205,1.5898,.0047,.0045),(.0185,.0470,1.5898,.0047,.0045)]; INCLINA=.0006 # os cantos da foto dele, levados por mario/13_rosto.py
 arco=lambda x,o:np.clip(1-((x-o[0])/(o[1]-o[0])*2-1)**2,0,None)
 def meio(x,o): c,h=(o[0]+o[1])/2,(o[1]-o[0])/2; return o[2]+INCLINA*np.clip((x-c)/h,-1.1,1.1)*np.sign(c-X0)
 alto=lambda x,o:meio(x,o)+o[3]*arco(x,o)**.62 # a de cima é quase reta

@@ -307,6 +307,11 @@ void ADKEfeitos::Sugar(const V3& P, float Raio)
 	Ondas.Add({ P, V3::OneVector, Raio * 1.1f, 0.34f, 0.f, FMath::FRand(), true, true }); // só a imagem se dobra: o ar não vira fumaça
 }
 
+void ADKEfeitos::Voz(const V3& P, const V3& Dir, float Raio, float Dura)
+{
+	if (Ondas.Num() >= 18) Ondas.RemoveAt(0); FOnda O{ P, V3(0.88f, 0.94f, 1.f), Raio, Dura, 0.f, FMath::FRand(), true }; O.bVoz = true; O.Vai = Dir.GetSafeNormal() * Raio * 0.3f; Ondas.Add(O);
+}
+
 void ADKEfeitos::Barreira(const V3& P, const V3& Dir, float Raio)
 {
 	static const FLinearColor Vapor(0.8f, 0.86f, 0.94f); const V3 D = Dir.GetSafeNormal(1e-6f, V3(1, 0, 0)); V3 A, B; D.FindBestAxisVectors(A, B);
@@ -588,6 +593,7 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::PoRasteiro: PoRasteiro(P, DoLugar(Cor), Tam, Outro); break;
 	case dk::Fx::Suga: Sugar(P, Tam); break;
 	case dk::Fx::Barreira: Barreira(P, Ate - P, Tam); break;
+	case dk::Fx::Voz: Voz(P, Ate - P, Tam, FMath::Max(Outro, 0.05f)); break;
 	case dk::Fx::Clarao: { float& C = TQuadro > 0.f ? ClaraoDepois : Clarao; C = FMath::Max(C, Tam); break; }
 	case dk::Fx::Quadro: if (!bQuadro && Pacotes->PodeQuadro(Tam > 0.5f)) { bQuadro = true; OndeQuadro = Lugar; TQuadro = UDKPacotes::DuraQuadro; ClaraoDepois = Clarao; Clarao = 0.f; } break;
 	default: break;
@@ -809,6 +815,11 @@ void ADKEfeitos::Atualizar(float Dt)
 	{
 		FOnda& O = Ondas[i]; O.T += Dt / O.Dura; if (O.T >= 1) { Ondas.RemoveAt(i); continue; }
 		if (O.bPuxa) { Entorta(O.P, O.R * (1.f - O.T * O.T) + 0.1f, -2.2f * FMath::Sin(UE_PI * O.T)); continue; }
+		if (O.bVoz) // o som anda sempre na mesma velocidade: dá para ver cada crista sair da boca
+		{
+			FDKPeca X; X.Tipo = ETipo::Onda; X.P = (O.P + O.Vai * O.T) * 100.f; X.Cor = O.Cor; X.Tam = O.R * (0.03f + 0.97f * O.T) * 100.f; const float N[5] = { 1 - O.T, O.T, O.Sorteio, 1.f, 2.f }; FMemory::Memcpy(X.N, N, sizeof(N)); L.Add(X);
+			X.N[0] = 2.6f * (1 - O.T); X.N[4] = 1; TO.Add(X); continue;
+		}
 		FDKPeca X; X.Tipo = ETipo::Onda; X.P = O.P * 100.f; X.Cor = O.Cor; X.Tam = O.R * (0.08f + 0.92f * (1 - FMath::Pow(1 - O.T, 3.f))) * 100.f; X.N[0] = 1 - O.T; X.N[1] = O.T; X.N[2] = O.Sorteio; X.N[3] = O.bBranca; L.Add(X); X.N[4] = 1; TO.Add(X);
 	}
 	TO.Append(Dobras); Dobras.Reset(); TArray<FDKFio> R;

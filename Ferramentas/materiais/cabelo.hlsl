@@ -8,6 +8,7 @@ float cobre = lerp(media, fio, perto) * step(v, fim) * step(0.16 * h2, v) * K.sv
 float ruido = frac(52.9829189 * frac(dot(Pixel + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))); Mascara = cobre - lerp(0.12, 0.88, ruido) + 0.333; // a transparência é um chuvisco que o antisserrilhado junta
 float3 cor = lerp(float3(0.017, 0.0078, 0.0036), float3(0.092, 0.043, 0.019), h * h * 0.75 + 0.25 * K.hh(float2(U1.x * 97, 5)));
 cor = lerp(cor, lerp(float3(0.0055, 0.0042, 0.0034), float3(0.024, 0.0155, 0.0110), h * h * 0.75 + 0.25 * K.hh(float2(U1.x * 97, 5))), Escuro);
+cor = lerp(cor, lerp(float3(0.105, 0.052, 0.018), float3(0.400, 0.225, 0.080), h * h * 0.65 + 0.35 * K.hh(float2(U1.x * 97, 5))), Louro); // louro escuro, com mechas mais claras: o Raff
 cor *= lerp(0.60, 1.20, K.sv(0, 0.55, v));
 float grisalho = Grisalho * step(lerp(0.12, 0.66, K.sv(170.5, 175.5, Antes.z)), h2 * 0.65 + 0.35 * K.hh(float2(U1.x * 131, 9))); // prata nos lados e na costeleta, mechas soltas no topo
 cor = lerp(cor, float3(0.40, 0.385, 0.37) * (0.65 + 0.5 * h), grisalho);

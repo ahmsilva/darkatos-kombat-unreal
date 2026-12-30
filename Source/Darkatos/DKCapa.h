@@ -31,6 +31,8 @@ public:
 	void Engrandecer(float Quanto, const FVector& Vento, float QuantoEnvolve = 0.f) { GrandezaAlvo = FMath::Clamp(Quanto, 0.f, 1.f); SopraAlvo = Vento; EnvolveAlvo = FMath::Clamp(QuantoEnvolve, 0.f, 1.f); }
 	/** aplica dano, queimadura e cortes de espada [0, 1] no material da capa (M_Capa) */
 	void DefinirDano(float Dano, float Queimado, float Corte);
+	/** uma pancada no corpo: o pano solto ganha esta velocidade (cm/s, no mundo) de uma vez, mais na barra do que na gola */
+	void Tranco(const FVector& Vel);
 	/** a próxima vez começa com a capa já caída nas costas e sem dano */
 	void Reiniciar();
 	virtual void TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao) override;

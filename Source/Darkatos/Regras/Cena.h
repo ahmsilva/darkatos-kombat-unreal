@@ -43,18 +43,6 @@ struct Fera
 	static Fera entre(const Fera& x, const Fera& y, double u);
 };
 
-/** O chão que um especial abre: cratera quando a e b estão juntos, vala quando estão separados. Metros. A Cena decide; DKRuina.cpp mostra */
-struct Ruina
-{
-	bool viva = false; V a, b, tomba; std::string cor = "#ff3a0a";              // tomba: quanto o fundo sai de baixo da boca (poço inclinado)
-	double semente = 0, corte = 0, piso = 1, fundo = 0, raso = 1, regiao = 0;   // raio da boca, raio do fundo, fundura, quanto a vala já tem na ponta a, raio do chão partido em placas
-	double calor = 0, racha = 0, acende = 0, arranca = 0, ergue = 0;            // brasa de 0 a 1, alcance das rachaduras, luz delas, placas da beira levantadas, altura das que flutuam
-	double queima = 0, queimado = 0, fecha = 0, vidro = 0, eletrico = 0;        // raio e força da queimada, 0 aberto e 1 assentado, rocha virando vidro, raios nas fendas
-	/** fundura de agora: o chão sobe de volta enquanto a ruína assenta */
-	double fundura() const;
-	static Ruina entre(const Ruina& x, const Ruina& y, double u);
-};
-
 /** o espaço das cenas finais, bem longe da arena */
 enum class Espaco { nenhum, terra, lua, sol, noite };
 
@@ -69,6 +57,7 @@ public:
 	static double ritmoDe(Qual q, bool f, int trecho, double hora);
 	double real = 0, batidaEm = 0; // segundos de verdade desde que a cena abriu, com câmera lenta e paradas (Partida::quadro soma); e quando vem a explosão do especial, para a música
 	double ritmoDaQueda() const { return final && qual == aco ? 1.6 : 1; } // no Fim do Mundo os prédios da praça caem mais depressa, para a cidade toda caber na cena
+	bool vitimaFala = false; // só durante Cena::sofre
 	/** a cena acabou e a luta volta */
 	bool acabou = false;
 
@@ -92,6 +81,7 @@ public:
 	static double alturaCratera(double r);
 	bool visivel[2] = { true, true };
 	double nublado = 0, tNublado = 0;
+	double luto = 0; V luzDe; // luto, de 0 a 1: o dia se fecha em nuvem cinza, a cor esfria e a luz vem de um lado só, de luzDe (rumo de onde ela chega; y para cima)
 	bool ceu = true, luzPropria = false; double sol = 2.6, luzCeu = 1.5;                               // luzPropria: a cena manda na luz em vez do céu
 	/** luz que sobe do chão aberto: DKArena tinge com ela a névoa, o céu e a sombra. forca de 0 a 1 */
 	struct { double forca = 0; V onde; std::string cor = "#ff3a0a"; } brasa;
@@ -162,6 +152,8 @@ private:
 	/* efeitos */
 	void tocar(const char* n) { jogo.saida.tocar(n); }
 	void fala(const char* ev) { jogo.saida.fala(a.lado, ev); }
+	/** a única hora em que quem apanha tem voz: fora daqui, Partida::mudo o cala a cena inteira */
+	void sofre(const char* ev) { vitimaFala = true; jogo.saida.fala(v.lado, ev); vitimaFala = false; }
 	void clarao(double k) { jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", k, 0); }
 	/** o golpe que decide cada Ultimate, um só por cena */
 	void quadroForte(const V& p) { jogo.saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); }
@@ -184,6 +176,7 @@ private:
 	void caiRaio(const V& p, double larg, double dura, double torto = 11) { raiao({ p.x + ale(-torto, torto), 66, p.z + ale(-torto, torto) }, p, larg, dura); }
 	/* chão aberto. Pedidos repetidos no mesmo lugar prolongam o efeito, mas estouram de novo: nunca a cada passo */
 	void abre(const V& p, const V& q, const char* cor, double regiao);
+	void guarda() { if (ruina.viva) { jogo.cicatrizar(ruina); ruina.viva = false; } } // o buraco passa a ser do cenário
 	void assenta(double x) { ruina.fecha = x; ruina.calor = std::fmin(ruina.calor, 1 - x); ruina.acende = std::fmin(ruina.acende, 1 - x * 0.85); brasa.forca = std::fmin(brasa.forca, 1 - x); }
 	V epicentro() const { V p = ruina.viva && qual != flash ? ruina.b : v.pos; p.y = 0; return p; }
 	/** quem estava no buraco sai voando de de até ate, puxado para o ponto topo no meio do caminho; u de 0 a 1 */

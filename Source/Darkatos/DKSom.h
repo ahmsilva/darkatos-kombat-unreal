@@ -29,6 +29,8 @@ public:
 	float NivelFala(const FString& Quem) const;
 	/** ninguém mais fala; os outros sons continuam */
 	void CalarVozes();
+	/** só esta pessoa para de falar, sumindo depressa em vez de estalar */
+	void CalarUm(const FString& Quem);
 	/** efeitos bem baixos por um tempo, para o narrador aparecer */
 	void Abafar(float Segundos) { FimAbafado = Agora() + Segundos; }
 	/** os quatro volumes das Opções: geral, efeitos, vozes e música, de 0 a 1 */
@@ -50,12 +52,14 @@ public:
 	/** para os testes: grava o que sai da mesa em Saved/BouncedWavFiles/som.wav, com as caixas de som mudas */
 	void Gravar(bool bLiga);
 private:
-	struct FRegra { float Chance = 1.f; int32 Prio = 2; float Espera = 0.f; FString De; TArray<int32> Quais; }; // De e Quais: esta fala usa só estas gravações de outra (transforma_ira: a 1 e a 2 de transforma)
+	struct FRegra { float Chance = 1.f; int32 Prio = 2; float Espera = 0.f; FString De; TArray<int32> Quais; }; // De e Quais: esta fala usa só estas gravações de outra (transforma_ira: a 1 e a 2 de transforma); Quais sem De: só estas das próprias
 	struct FVoz { FString Evento; int32 Prio = -1; double Inicio = -1.0, Fim = -1.0; TMap<FString, double> Ultima; TMap<FString, int32> Vez; };
 	USoundBase* Abrir(const FString& Nome);
 	TArray<USoundBase*> Versoes(const FString& Nome);
 	TArray<USoundBase*> Gravacoes(const FString& Quem, const FString& Evento, const FRegra& R);
 	bool Dizer(const FString& Quem, const FString& Evento, const FRegra& R, bool bExata = false);
+	/** uma voz por vez: quanto esta fala espera por quem já está falando, ou -1 se não sai. Corta: quem ela cala */
+	double Espera(const FString& Quem, const FString& Evento, int32 Prio, TArray<FString>& Corta) const;
 	double Agora() const;
 	float Abafado() const { return FMath::Lerp(0.25f, 1.f, FMath::Clamp(static_cast<float>(Agora() - FimAbafado) / 0.6f, 0.f, 1.f)); }
 	struct FFaixa { float Nivel = 0.f, Alvo = 0.f, Tau = 0.35f; double Calada = 0.0; bool bParada = true, bUmaVez = false, bAcabou = false; float Onde = 0.f, Dura = 0.f; };
@@ -80,6 +84,8 @@ private:
 	TMap<FString, double> Quando, FimLaco;
 	TMap<FString, TMap<FString, FRegra>> Falas;
 	TMap<FString, FVoz> Vozes;
+	TMap<FString, float> Ganhos; // gravações que não passaram pelo tratamento: quanto sobem ou descem para todos falarem no mesmo volume
+	double FimFrase = -9.0; // quando a última frase, de qualquer um, acaba
 	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Abertos;
 	UPROPERTY() TMap<FString, TObjectPtr<UAudioComponent>> Tocando;
 	UPROPERTY() TMap<FString, TObjectPtr<UAudioComponent>> Boca;

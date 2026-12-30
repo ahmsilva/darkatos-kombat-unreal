@@ -17,12 +17,12 @@ void Entrada::usarMapa(Mapa qual)
 	if (qual == Mapa::j2)
 	{
 		teclas = { { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" }, { "Numpad1", "soco" }, { "Numpad2", "chute" }, { "Numpad3", "ki" }, { "Numpad0", "dash" }, { "Numpad4", "defesa" }, { "Numpad5", "carregar" },
-			{ "Numpad6", "raio" }, { "Numpad7", "esp2" }, { "Numpad8", "percep" }, { "Numpad9", "ult" }, { "NumpadAdd", "subir" }, { "NumpadEnter", "descer" }, { "NumpadDecimal", "vinga" } };
+			{ "Numpad6", "raio" }, { "Numpad7", "esp2" }, { "Numpad8", "percep" }, { "Numpad9", "ult" }, { "NumpadAdd", "subir" }, { "NumpadEnter", "descer" }, { "NumpadDecimal", "vinga" }, { "NumpadMultiply", "anda" } };
 		return;
 	}
 	teclas = { { "KeyW", "frente" }, { "KeyS", "tras" }, { "KeyA", "esq" }, { "KeyD", "dir" }, { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" },
 		{ "Space", "subir" }, { "KeyC", "descer" }, { "ShiftLeft", "dash" }, { "ShiftRight", "dash" }, { "KeyJ", "soco" }, { "KeyN", "chute" }, { "KeyK", "ki" }, { "KeyL", "defesa" }, { "KeyU", "carregar" },
-		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" } };
+		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" }, { "KeyZ", "anda" } };
 	if (qual == Mapa::j1) { for (const char* s : { "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" }) teclas.erase(s); teclas["KeyV"] = "dash"; }
 }
 void Entrada::tecla(const std::string& qual, bool desce)
@@ -74,7 +74,7 @@ Comandos Entrada::ler()
 	auto segura = [&](const char* a) { return s[a] && !desvio[a]; }; auto bateu = [&](const char* a) { return bate[a] && !mod; };
 	it.soco = segura("soco"); it.chute = segura("chute"); it.ki = segura("ki"); it.dash = segura("dash");
 	it.socoP = bateu("soco"); it.chuteP = bateu("chute"); it.kiP = bateu("ki"); it.dashP = bateu("dash");
-	it.subir = s["subir"]; it.descer = s["descer"]; it.defesa = s["defesa"]; it.carregar = mod; it.percep = s["percep"];
+	it.subir = s["subir"]; it.descer = s["descer"]; it.defesa = s["defesa"]; it.carregar = mod; it.percep = s["percep"]; it.andar = s["anda"];
 	if (mod && bate["chute"]) it.ultP = true;
 	if (pend["ult"]) it.ultP = true;
 	auto borda = [&](const char* a) { const bool v = pend[a] || (s[a] && !antes[a]); antes[a] = s[a]; return v; };

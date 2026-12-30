@@ -30,4 +30,6 @@ float nivel = Molhado * 0.75 + 0.18, poca = K.sv(0.62 - nivel * 0.42, 0.72 - niv
 float2 sopro = float2(K.rn(q * 5.5 + T * float2(1.7, 0.9)) - K.rn(q * 5.5 + 0.3 + T * float2(1.7, 0.9)), K.rn(q.yx * 6.5 - T * float2(1.1, 1.6)) - K.rn(q.yx * 6.5 + 0.3 - T * float2(1.1, 1.6))) * Molhado * 0.1 * perto;
 Normal = normalize(float3(lerp(g, sopro, poca), 1)); Aspereza = lerp(lerp(asp - 0.1 * verm - 0.12 * bran * gasto, 0.42, Molhado), 0.07, poca); Espelho = lerp(0.30, 0.42, poca); Oclusao = 1 - 0.5 * racha;
 #undef RF
-return cor * (1 - 0.38 * Molhado) * (1 - 0.35 * poca);
+cor *= (1 - 0.38 * Molhado) * (1 - 0.35 * poca); float4 fq = tQ.Sample(tQSampler, q * 0.33); // embaixo do asfalto: brita e terra
+Dano.pinta(cor, Normal, Aspereza, Espelho, Oclusao, lerp(fq.rgb * 0.42, float3(0.16, 0.115, 0.08), 0.45) * (0.7 + 0.6 * md), tD, tDSampler, WSDemote(Lugar).xy * 0.01, DanoOnde);
+return cor;

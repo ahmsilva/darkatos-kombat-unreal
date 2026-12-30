@@ -86,7 +86,7 @@ void Partida::cairCarro(Carro& c, double dt)
 	double fundo = 0, batida = 0; int toques = 0; V onde;
 	const bool bus = c.tipo == 3 || c.tipo == 5; for (int i = 0; i < 12; i++) // o contorno do carro: o fundo, a linha da cintura e o teto, que é mais curto e mais estreito
 	{
-		const V r = giraV(c.q, V((i & 1 ? 1 : -1) * m.x * (i < 8 ? 1 : bus ? 0.98 : i & 1 ? 0.16 : 0.62), i < 4 ? -m.y : i < 8 ? m.y * 0.2 : m.y, (i & 2 ? 1 : -1) * m.z * (i < 8 ? 1 : bus ? 0.95 : 0.76))); const double y = c.pos.y + r.y; if (y >= 0) continue; toques++; if (-y > fundo) { fundo = -y; onde = c.pos + r; }
+		const V r = giraV(c.q, V((i & 1 ? 1 : -1) * m.x * (i < 8 ? 1 : bus ? 0.98 : i & 1 ? 0.16 : 0.62), i < 4 ? -m.y : i < 8 ? m.y * 0.2 : m.y, (i & 2 ? 1 : -1) * m.z * (i < 8 ? 1 : bus ? 0.95 : 0.76))); const double y = c.pos.y + r.y; const double chao = crateras.empty() ? 0 : std::fmin(0.0, terraEm(c.pos.x + r.x, c.pos.z + r.z)); if (y >= chao) continue; toques++; if (chao - y > fundo) { fundo = chao - y; onde = c.pos + r; }
 		const V vp = c.vel + c.gira.cruz(r); if (vp.y >= 0) continue; batida = std::fmax(batida, -vp.y); const V rn = r.cruz(V(0, 1, 0)); const double j = -(1 + (vp.y < -3 ? 0.18 : 0)) * vp.y / (1 + rn.tam2() * inercia);
 		V imp(0, j, 0); const V vt(vp.x, 0, vp.z); if (const double s = vt.tam(); s > 1e-3) { const V tt = vt * (1 / s), rt = r.cruz(tt); imp -= tt * std::fmin(0.6 * j, s / (1 + rt.tam2() * inercia)); }
 		c.vel += imp; c.gira += r.cruz(imp) * inercia;
@@ -123,6 +123,7 @@ void Partida::passoCarros(double dt)
 			{
 				const V d = q->pos - V(D.pedrasPraca[0].x, 0, D.pedrasPraca[0].z); const double s = d.ponto(reto), falta = s - c.s; if (falta > 0 && falta < 30 && std::fabs(d.ponto(fora0) - daPista(c.via, c.pista, s)) < m.z + 0.9) livre = std::fmin(livre, falta - m.x - 1.1);
 			}
+		if (!crateras.empty()) { for (double f = 0; f < 24; f += 1.5) { const V p = c.pos + e * (m.x + f); if (terraEm(p.x, p.z) < -0.4) { livre = std::fmin(livre, f); break; } } if (terraEm(c.pos.x, c.pos.z) < -0.4) { jogarCarro(c, c.vel + V(0, 1, 0), c.pos, nullptr, 0.2); continue; } } // para antes do buraco; se ele abriu embaixo, cai dentro
 		const double quer = std::fmin(SEGUE * (c.tipo == 3 ? 0.8 : 1), std::sqrt(2 * 7 * std::fmax(0.0, livre - 1.5))); const double antes = c.v; c.v = std::fmax(0.0, quer > c.v ? std::fmin(quer, c.v + 4 * dt) : std::fmax(quer, c.v - FREIA * dt)); c.freia = c.v < antes - 1e-4 || c.v < 0.2;
 		c.presa = c.v < 0.2 && std::fabs(c.s) < LINHA ? c.presa + dt : std::fmax(0.0, c.presa - dt * 3); // travou no cruzamento: depois de um tempo os motoristas se acertam
 		c.s += c.v * dt; c.roda += c.v * dt; c.vel = e * c.v; c.pos = V(D.pedrasPraca[0].x, c.pos.y, D.pedrasPraca[0].z) + reto * c.s + fora0 * daPista(c.via, c.pista, c.s); if (c.s > LONGE) { bool cabe = true; for (const Carro& o : carros) if (&o != &c && !o.solto && o.via == c.via && o.s < -LONGE + 16) cabe = false; if (cabe) porCarro(c, -LONGE); }

@@ -152,7 +152,7 @@ void ADKArena::BeginPlay()
 	}
 	if (MatCapim) { const FVector3f V = DKVento::Vetor(); MatCapim->SetVectorParameterValue("Vento", FLinearColor(V.X, V.Y, V.Z, DKVento::Forca())); }
 	if (DK::Material(TEXT("M_Nevoa"))) { Vestir(Bruma, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), TEXT("M_Nevoa")); MatBruma = BrumaIlha = Bruma->CreateDynamicMaterialInstance(0); if (UMaterialInterface* M = DK::Material(TEXT("M_Nevoa_Praca"))) { BrumaPraca = UMaterialInstanceDynamic::Create(M, this); const FVector Meio = ChaoPraca->GetRelativeLocation() / 100; BrumaPraca->SetVectorParameterValue("Praca", FLinearColor(Meio.X, Meio.Y, 0.f)); } else Faltando++; } else Faltando++; // sem o material a caixa apareceria inteira: fica sem forma
-	if (UMaterialInterface* M = DK::Material(TEXT("M_Imagem"))) Imagem->Settings.AddBlendable(M, 1.f); else Faltando++;
+	if (UMaterialInterface* M = DK::Material(TEXT("M_Imagem"))) { MatImagem = UMaterialInstanceDynamic::Create(M, this); Imagem->Settings.AddBlendable(MatImagem, 1.f); } else Faltando++;
 
 	FString Texto; TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* L = nullptr; // sete números por tufo: x, z, giro, tamanho e cor
 	if (FFileHelper::LoadFileToString(Texto, *(FPaths::ProjectContentDir() / TEXT("Dados/capim.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Texto), J) && J->TryGetArrayField(TEXT("capim"), L))
@@ -231,7 +231,7 @@ void ADKArena::AcenderFarois(const dk::Partida& P, const FVector& Foco, bool bAq
 }
 void ADKArena::Escolher(bool bNaPraca)
 {
-	if (bNaPraca == bPraca) return; bPraca = bNaPraca; for (UStaticMeshComponent* X : bPraca ? Pedras : PedrasPraca) X->SetVisibility(false); SomePedra.Reset(); for (UDecalComponent* D : Marcas) D->SetVisibility(false); Aparecer();
+	if (bNaPraca == bPraca) return; bPraca = bNaPraca; for (UStaticMeshComponent* X : bPraca ? Pedras : PedrasPraca) X->SetVisibility(false); SomePedra.Reset(); Aparecer();
 }
 
 void ADKArena::Fim(bool bSim)
@@ -240,25 +240,18 @@ void ADKArena::Fim(bool bSim)
 	for (int32 i = 0; i < 4; i++) if (DeDia[i] && DoFim[i]) Quem[i]->SetMaterial(0, bFim ? DoFim[i].Get() : !i && MatCeu ? static_cast<UMaterialInterface*>(MatCeu.Get()) : DeDia[i].Get()); // o céu volta para o da arena, não para o da ilha
 	Aparecer(); if (bFim) ReflexoMar->SetVisibility(false); // quem o traz de volta é Luz
 	 for (UStaticMeshComponent* X : Pedacos) X->SetVisibility(bFim); // lava não espelha
-	if (bFim) for (UDecalComponent* D : Marcas) D->SetVisibility(false); // as manchas de terra eram do chão antigo
 	// o ar de longe fica ralo, para o espaço aparecer; a fumaça com volume sobe a 74 m; e a lava e o plasma estouram mais na câmera
 	Nevoa->SetFogDensity(bFim ? 0.020f : DensNevoa); Nevoa->SetVolumetricFogDistance(bFim ? 16000.f : AlcanceNevoa); Bruma->SetRelativeLocation(bFim ? FVector(0, 0, 3400) : LugarDaBruma()); Bruma->SetRelativeScale3D(bFim ? FVector(280, 280, 80) : TamBruma);
 	if (MatBruma) BrumaIlha->SetScalarParameterValue("Fim", bFim ? 1.f : 0.f); Imagem->Settings.BloomIntensity = bFim ? 1.25f : Clarao; Imagem->Settings.BloomThreshold = bFim ? 0.95f : LimiarClarao;
 }
 
-void ADKArena::Reiniciar() { TApagao = 0.f; for (float& X : Pisca) X = FMath::Min(X, 0.01f); for (FVector4f& Q : Poeiras) Q.W = 0.f; bPoeira = true; Molhado = 0.f; if (MatChao) MatChao->SetScalarParameterValue("Molhado", 0.f); if (MatChaoPraca) MatChaoPraca->SetScalarParameterValue("Molhado", 0.f); Agora = FEstado(); Acender(true); for (UDecalComponent* D : Marcas) D->SetVisibility(false); VezMarca = 0; }
+void ADKArena::Reiniciar() { TApagao = 0.f; for (float& X : Pisca) X = FMath::Min(X, 0.01f); for (FVector4f& Q : Poeiras) Q.W = 0.f; bPoeira = true; Molhado = 0.f; if (MatChao) MatChao->SetScalarParameterValue("Molhado", 0.f); if (MatChaoPraca) MatChaoPraca->SetScalarParameterValue("Molhado", 0.f); Agora = FEstado(); Acender(true); }
 
+/** a pancada afunda e racha o chão; quem o quebra é ADKRuina. Força negativa: também queima */
 void ADKArena::Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor)
 {
-	const int32 i = VezMarca++ % 220;
-	if (!Marcas.IsValidIndex(i))
-	{
-		UMaterialInterface* Mat = DK::Material(TEXT("M_Marca")); if (!Mat) return;
-		UDecalComponent* D = NewObject<UDecalComponent>(this); D->SetupAttachment(RootComponent); D->SetDecalMaterial(UMaterialInstanceDynamic::Create(Mat, this)); D->SetFadeScreenSize(0.f); D->RegisterComponent(); Marcas.Add(D);
-	}
-	UDecalComponent* D = Marcas[i]; UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(D->GetDecalMaterial());
-	M->SetScalarParameterValue("Id", FMath::FRand() * 97.f); M->SetVectorParameterValue("Cor", NaPraca() ? FLinearColor(0.045f, 0.044f, 0.043f) : Cor); // na praça é asfalto moído
-	D->DecalSize = FVector(60.f, Raio * 115.f, Raio * 92.f); D->SetSortOrder(VezMarca); D->SetWorldLocationAndRotation(FVector(Onde.X, Onde.Y, 0), FRotator(-90.f, FMath::FRandRange(0.f, 360.f), 0.f)); D->SetVisibility(true); D->MarkRenderStateDirty();
+	if (Raio < 0.4f || FMath::Abs(Onde.X) > 15600.0 || FMath::Abs(Onde.Y) > 15600.0) return; const FVector4f M(Onde.X / 100, Onde.Y / 100, FMath::Min(Raio, 9.f) * 1.05f, FMath::Clamp(Raio / 2.6f, 0.35f, 1.5f) * (Cor.R < 0.035f ? -1.f : 1.f));
+	for (const FVector4f& Q : NovasMarcas) if (FVector2f(Q.X - M.X, Q.Y - M.Y).Size() < 0.3f * M.Z) return; if (NovasMarcas.Num() < 64) NovasMarcas.Add(M); // no mesmo lugar e no mesmo instante, uma basta
 }
 
 void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, const FDKVisao& Visao)
@@ -437,6 +430,13 @@ void ADKArena::Acender(bool bForcar)
 		Sol->SetIntensity((Agora.bPropria ? 1.7f * FMath::Min(Agora.Sol, 1.3f) : 1.7f * (1 - 0.3f * K)) * (1 - 0.3f * B)); Sol->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(0.72f, 0.80f, 1.f), Hex("#b9a0ff"), K), Quente, 0.5f * B)); ClaraoCeu(Agora.bPropria ? FMath::Min(Agora.Ceu, 1.2f) : 1.f - 0.25f * K); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(FLinearColor(0.10f, 0.065f, 0.04f), Agora.Cor * 0.6f, 0.6f * B));
 		Nevoa->SetFogInscatteringColor(FMath::Lerp(FMath::Lerp(FLinearColor(0.060f, 0.036f, 0.030f), Hex("#1a1230"), K), Agora.Cor * 0.55f, 0.6f * B)); Nevoa->SetDirectionalInscatteringColor(FLinearColor::Black);
 	}
+	const float U = Agora.Luto;
+	if (U > 0.f) // luto: dia de nuvem cinza. Uma luz principal clara e quase sem cor, de lado, e o resto do ar azul de aço, bem mais fraco: metade do rosto fica na sombra, mas ninguém some
+	{
+		Sol->SetIntensity(FMath::Lerp(Sol->Intensity, 2.3f, U)); Sol->SetLightColor(FMath::Lerp(Sol->GetLightColor(), FLinearColor(1.f, 0.94f, 0.87f), U)); ClaraoCeu(FMath::Lerp(CeuBase, Agora.bPraca ? 0.8f : 0.62f, U)); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor::White, FLinearColor(0.66f, 0.79f, 1.f), U)); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(Hex(CorDoChao), FLinearColor(0.10f, 0.115f, 0.13f), U));
+		Nevoa->SetFogInscatteringColor(FMath::Lerp(Agora.bPraca ? FLinearColor(0.060f, 0.036f, 0.030f) : Hex(CorNevoa), Agora.bPraca ? FLinearColor(0.036f, 0.042f, 0.054f) : FLinearColor(0.150f, 0.175f, 0.205f), U)); Nevoa->SetDirectionalInscatteringColor((Agora.bPraca ? FLinearColor::Black : SolNaNevoa()) * (1.f - U));
+	}
+	if (MatImagem) MatImagem->SetScalarParameterValue("Luto", U);
 	MatCeu = Agora.bPraca && CeuPraca ? CeuPraca : CeuIlha; if (!bFim && MatCeu && Ceu->GetMaterial(0) != MatCeu) Ceu->SetMaterial(0, MatCeu); Sol->SetEnableLightShaftBloom(!Agora.bPraca);
 	if (Agora.bOrbita) // quase só o sol, dourado e forte: um lado do corpo aceso, o outro em sombra funda, e os braços jogam sombra no peito
 	{
@@ -444,8 +444,9 @@ void ADKArena::Acender(bool bForcar)
 		 Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetIntensity(Forte * ((1.9f + 1.5f * Q) * Nasce + 0.5f * Dia + 0.1f * (1.f - Nasce))); Sol->SetLightColor(FMath::Lerp(FLinearColor(1.f, 0.72f, 0.42f), FLinearColor(0.80f, 0.88f, 1.f), Dia)); Sol->SetBloomScale(0.42f + 0.25f * Q);
 		ClaraoCeu(0.10f + 0.05f * Q + 0.5f * Dia); LuzCeu->SetLightColor(FLinearColor(0.62f, 0.78f, 1.f)); LuzCeu->SetLowerHemisphereColor(FLinearColor(0.10f, 0.16f, 0.26f));
 	}
+	else if (U > 0.f) { bSolFora = true; Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetBloomScale(ForcaRaiosSol * (1.f - U)); }
 	else if (bSolFora || bSolAlto != bFora) { bSolFora = false; bSolAlto = bFora; Sol->SetRelativeRotation(RumoSol(bFora).Rotation()); Sol->SetBloomScale(ForcaRaiosSol); } // fora da ilha o sol continua no lugar em que cada cena foi composta
-	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
+	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Luto", U); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
 	if (MatBruma && !Agora.bFim) { MatBruma->SetScalarParameterValue("Tempestade", K); MatBruma->SetScalarParameterValue("Fogo", B); MatBruma->SetVectorParameterValue("CorFogo", Agora.Cor); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
 	const bool bBrasa = B > 0.f; if (LuzBrasa->IsVisible() != bBrasa) LuzBrasa->SetVisibility(bBrasa);
 	if (bBrasa) { LuzBrasa->SetWorldLocation(Agora.Onde + FVector(0, 0, 300)); LuzBrasa->SetLightColor(Agora.Cor); }
@@ -469,6 +470,7 @@ void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOr
 {
 	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bAstro = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (C) O = nullptr; const bool bFora = bAstro || O;
 	Agora.bAstro = bAstro; Agora.bOrbita = O != nullptr; Agora.Rumo = O ? O->Sol : FVector::ZeroVector; Agora.Carga = O ? O->Carga : 0.f; Agora.Altura = O ? O->Altura : 1.f;
+	Agora.Luto = C && !bFora && !Lava ? FMath::Clamp(static_cast<float>(C->luto), 0.f, 1.f) : 0.f; if (Agora.Luto > 0.f) Agora.Rumo = FVector(DK::Dir(C->luzDe)).GetSafeNormal(UE_SMALL_NUMBER, DoSol());
 	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;
 	if (E != dk::Espaco::nenhum || O) Lava = nullptr; Agora.bFim = Lava != nullptr;
 	if (Agora.bPropria) { Agora.Sol = C->sol / 2.6; Agora.Ceu = C->luzCeu / 1.5; }

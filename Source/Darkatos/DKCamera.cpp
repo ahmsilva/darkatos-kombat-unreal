@@ -125,13 +125,14 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		const double kc = 1 - exp(-Dt * 6.0); GiroOlho += ((bLivre ? 0 : E.camX * -1.5) - GiroOlho) * (bLivre ? 1 : kc); Alto += ((bLivre ? 0 : E.camY * 2.4) - Alto) * kc; P.l[Quem]->olho = Yaw;
 		const double fx = sin(Yaw + GiroOlho), fz = cos(Yaw + GiroOlho), dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, dist = FMath::Max((B - A).tam(), 0.001), perto = FMath::Max(0.0, 1 - dist / 9), inc = FMath::Clamp(dy / dist, -0.75, 0.75);
 		const double atras = 4.3 + perto * 1.1 - FMath::Abs(inc) * 0.9, ld = (0.95 + perto * 1.9) * (bDividida ? 0.62 : 1.0);
-		qPos.set(A.x - fx * atras - fz * ld, FMath::Max(0.35, A.y + 2.15 - inc * 4.2 + Alto), A.z - fz * atras + fx * ld);
+		auto Solo = [&P, &A](const dk::V& O) { const double T = P.terraEm(O.x, O.z); return T + 0.35 + 0.55 * FMath::Max(0.0, T - A.y - 0.3); }; // o chão debaixo da câmera; se ele está numa cratera e ela ficou na beira, sobe para olhar lá dentro
+		qPos.set(A.x - fx * atras - fz * ld, A.y + 2.15 - inc * 4.2 + Alto, A.z - fz * atras + fx * ld); qPos.y = FMath::Max(qPos.y, Solo(qPos));
 		const double m = FMath::Min(dist, 16.0) * 0.5 / dist; qOlha.set(A.x + dx * m, A.y + 1.15 + dy * m, A.z + dz * m);
 		if (bLivre) // olha para onde a câmera aponta, com o lutador um pouco para o lado
 		{
-			const double ce = cos(Sobe), se = sin(Sobe), l = bDividida ? 0.35 : 0.55, Recua = 5.0; const dk::V M(A.x - fz * l, A.y + 1.5, A.z + fx * l); qPos.set(M.x - fx * ce * Recua, M.y + se * Recua, M.z - fz * ce * Recua); qPos.y = FMath::Max(qPos.y, 0.35); qOlha.set(M.x + fx * ce * 6, M.y - se * 6, M.z + fz * ce * 6); k = 22 / (P.treino ? FMath::Clamp(P.op.vel, 0.25, 1.0) : 1.0);
+			const double ce = cos(Sobe), se = sin(Sobe), l = bDividida ? 0.35 : 0.55, Recua = 5.0; const dk::V M(A.x - fz * l, A.y + 1.5, A.z + fx * l); qPos.set(M.x - fx * ce * Recua, M.y + se * Recua, M.z - fz * ce * Recua); qPos.y = FMath::Max(qPos.y, Solo(qPos)); qOlha.set(M.x + fx * ce * 6, M.y - se * 6, M.z + fz * ce * 6); k = 22 / (P.treino ? FMath::Clamp(P.op.vel, 0.25, 1.0) : 1.0);
 		}
-		if (a.chao() > 0) qPos.y = FMath::Max(qPos.y, a.chao() + 0.9); // no alto de uma pedra, a câmera não desce para dentro dela
+		if (a.chao() > 0.5) qPos.y = FMath::Max(qPos.y, a.chao() + 0.9); // no alto de uma pedra, a câmera não desce para dentro dela
 		if (a.dashing && !P.troca.ativo && !P.choque.ativo) QuerPressa = FMath::SmoothStep(15.0, 38.0, a.vel.tam()) * (a.passo > 0 ? 0.45 : 1.0); // o passo curto só dá um cheiro
 		if (QuerPressa > 0.5 && !bCorria) { bCorria = true; Embalo = 1; } else if (QuerPressa < 0.2) bCorria = false;
 		fov += (bDividida ? 9 : 12) * Pressa + 5 * Embalo + (a.rompeu ? 3 * Pressa : 0); // a lente abre com a velocidade, passa do ponto na arrancada e abre mais um pouco quando ele rompe a barreira do som
@@ -177,6 +178,10 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	if (bPedras && bSolta) { const double Ate = P.livreAte(Alvo, Pos, 0.3); Livre = corte ? Ate : FMath::Min(Ate, Livre + (Ate - Livre) * (1 - exp(-Dt * 4.0))); C = Alvo + (Pos - Alvo) * Livre; } else Livre = 1; // chega para a frente da pedra na hora e recua devagar
 	if (Quem == 0) P.camera = C; TTremor += Dt; const double t = P.tremor * 0.35;
 	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;
+	if (P.gelo > GeloAntes + 0.02 && !P.cena) for (const dk::Lutador* Q : P.l) if (Q->estado == dk::Est::ataque && Q->conectou) { SocoVel += Q->d3 * (FMath::Clamp(P.gelo * 34.0, 1.4, 6.0) * (bDividida ? 0.6 : 1.0)); break; }
+	GeloAntes = P.gelo; if (P.cena || corte) { Soco = dk::V(); SocoVel = dk::V(); }
+	for (int32 i = 0, N = FMath::Clamp(FMath::CeilToInt32(Dt / 0.008f), 1, 8); i < N; i++) { const double H = FMath::Min(static_cast<double>(Dt), 0.064) / N; SocoVel -= (Soco * 676.0 + SocoVel * 24.0) * H; Soco += SocoVel * H; }
+	C.x += Soco.x; C.y += Soco.y * 0.6; C.z += Soco.z;
 	Pressa = corte && QuerPressa <= 0 ? 0 : Pressa + (QuerPressa - Pressa) * (1 - exp(-Dt * (QuerPressa > Pressa ? 9.0 : 5.0))); Embalo *= exp(-Dt * 4.0); if (P.cena) Pressa = Embalo = 0;
 	if (const double v = Pressa * (a.rompeu ? 0.022 : 0.009); v > 0.0005) { C.x += (sin(TTremor * 41 + 1) + sin(TTremor * 67)) * 0.5 * v; C.y += (sin(TTremor * 53 + 3) + sin(TTremor * 79 + 2)) * 0.5 * v; } // o vento batendo em quem filma
 	if (P.gelo > 0.1 && !P.cena) fov -= 7; // nos golpes fortes a câmera entra no impacto

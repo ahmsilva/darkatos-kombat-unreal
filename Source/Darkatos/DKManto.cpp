@@ -53,6 +53,7 @@ namespace
 	void Entre(TArray<FVector>& S, const TArray<FVector>& A, const TArray<FVector>& B, double K) { S.SetNumUninitialized(A.Num()); for (int32 i = 0; i < A.Num(); i++) S[i] = FMath::Lerp(A[i], B[i], K); }
 }
 
+void FDKManto::Tranco(const FVector& Vel) { if (!bPronto) return; const FCorte& M = Corte(); for (int32 i = 0; i < V.Num() && i < M.Nos.Num(); i++) if (M.Nos[i].Vai > 0.0) V[i] += Vel * FMath::Min(1.0, 0.25 + M.Nos[i].Desce / 110.0); }
 void FDKManto::Reiniciar() { bPronto = false; EnergiaAlvo = CampoAlvo = 0.f; Energia = Campo = 0.0; Sopra = SopraAlvo = FVector::ZeroVector; }
 
 void FDKManto::Medir(USkeletalMeshComponent* Corpo)

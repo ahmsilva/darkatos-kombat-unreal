@@ -17,14 +17,14 @@ Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida
 }
 void Partida::comecar()
 {
-	const Nivel& n = *D.nivel(op.nivel); treino = !op.dois && n.parado; vit[0] = vit[1] = 0; round = 1; lava = {}; vitAlvo = treino ? 1 : (op.rounds + 1) / 2; semLimite = treino || op.tempo <= 0; empate = false;
+	const Nivel& n = *D.nivel(op.nivel); treino = !op.dois && n.parado; vit[0] = vit[1] = 0; round = 1; lava = {}; crateras.clear(); nCratera = 0; vitAlvo = treino ? 1 : (op.rounds + 1) / 2; semLimite = treino || op.tempo <= 0; empate = false;
 	for (Entrada& e : entradas) { e.limpar(); e.prender(); }
 	saida.tocar("gongo"); iniciarRound();
 }
 void Partida::iniciarRound()
 {
-	const bool segue = round > 1 || empate; const auto sa = a.stats; const auto sb = b.stats;
-	if (!lava.ativo) { pedras = deFabrica(); restaurarPredios(); } porCarros(); lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); if (segue) { a.stats = sa; b.stats = sb; }
+	const bool segue = round > 1 || empate; nova = !segue; const auto sa = a.stats; const auto sb = b.stats;
+	if (!segue) { pedras = deFabrica(); restaurarPredios(); } if (!segue || carros.empty()) porCarros(); /* o que se quebrou num round continua quebrado no outro */ lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); for (Lutador* q : l) { q->piso = pisoEm(q->pos); q->pos.y = q->piso; } if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.olho = 3.14159265358979; b.olho = 0; a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
 	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, a.cfg.jeito, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, b.cfg.jeito, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
 	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; troca = {}; descansoTroca = 3; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
@@ -198,7 +198,7 @@ double Partida::livreAte(const V& de, const V& ate, double folga) const
 }
 double Partida::pisoEm(const V& p) const
 {
-	double piso = praca ? monteEm(p.x, p.z) : 0;
+	double piso = terraEm(p.x, p.z); if (praca) if (const double m = monteEm(p.x, p.z); m > 0) piso = std::fmax(m, piso);
 	for (const Pedra& q : pedras)
 	{
 		if (!q.viva || !q.forma || hipo(p.x - q.x, p.z - q.z) > q.forma->rmax + 0.3) continue;
@@ -284,13 +284,19 @@ void Partida::esgotou()
 }
 
 Partida::~Partida() = default;
+bool Partida::mudo(int q) const
+{
+	if (cena) return &cena->v == l[q] && !cena->vitimaFala;
+	const auto solta = [](const Lutador& x) { return x.estado == Est::especial || x.estado == Est::transformando; };
+	return fase == Fase::luta && solta(*l[q]->alvo) && !solta(*l[q]);
+}
 void Partida::iniciarCena(Lutador* x, Lutador* v) { projeteis.clear(); cena = std::make_unique<Cena>(*this, *x, *v); if (cena->acabou) cena.reset(); }
 
 // dois raios ao mesmo tempo viram disputa de força
 void Partida::iniciarChoque()
 {
 	choque = {}; choque.ativo = true; choque.longe = (a.pos - b.pos).tam(); bool mao = false; for (Lutador* q : l) if (q->raio) q->raio->choque = true; else if (q->golpeT) { q->golpeT->choque = mao = true; q->golpeT->fase = 1; q->vel *= 0.1; }
-	for (int q : { 0, 1 }) saida.fala(q, "choque");
+	const int quem = a.vida <= b.vida ? 0 : 1; for (int q : { quem, 1 - quem }) saida.fala(q, "choque"); // um só: quem está pior fala, e o outro só se ele não tiver voz
 	saida.tocar("raio"); if (mao) saida.tocar("chidori"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0);
 }
 bool Partida::segurarNaMao(Lutador& q)
@@ -404,7 +410,7 @@ void Partida::fimDaTroca(int vence)
 /* ---- o mapa destruído ---- */
 void Partida::devastar(const V& c)
 {
-	if (lava.ativo) return; lava = {}; lava.ativo = true; lava.centro = V(c.x, 0, c.z); carros.clear(); lava.semente = ale() * 30;
+	if (lava.ativo) return; lava = {}; lava.ativo = true; lava.centro = V(c.x, 0, c.z); carros.clear(); crateras.clear(); lava.semente = ale() * 30;
 }
 void Partida::passoLava(double dt)
 {
@@ -439,6 +445,7 @@ void Partida::passoLava(double dt)
 void Partida::simular(double dt)
 {
 	for (Pedra& q : pedras) if (q.rocha) q.rocha->passo(dt);
+	for (Ruina& q : crateras) if (q.fecha < 1) { q.fecha = std::fmin(1.0, q.fecha + dt / 1.2); q.calor = std::fmin(q.calor, 1 - q.fecha); }
 	t += dt; tFase += dt; if (treino && prova != Prova::nada && fase == Fase::intro && tFase > 0.12) iniciarProva(); // antes disso a imagem ainda está limpando a arena
 	if (fase == Fase::intro) conversar();
 	if (fase == Fase::intro && !anunciou && tFase >= introFim - anuncio)
@@ -498,10 +505,10 @@ void Partida::simular(double dt)
 			{
 				V d = p.vel; d.normaliza(); if (p.bola) { estoura(); jogarCarro(*carro, d * (18 + 8 * p.bola) + V(0, 9, 0), p.pos - V(0, 0.3, 0), p.de, 0.9 + 0.5 * p.bola); } else { jogarCarro(*carro, d * 6 + V(0, 2.5, 0), p.pos, p.de, 0.25); saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); } fim = true;
 			}
-			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1 || (praca && muro.em(p.pos.x, p.pos.z) < 0.1 && !acimaDosPredios(p.pos)) || (praca && p.pos.y < monteEm(p.pos.x, p.pos.z))) { if (p.bola) estoura();
+			else if (Pedra* const rocha = pedraNoTiro(p.pos); rocha || p.pos.y < 0.1 + terraEm(p.pos.x, p.pos.z) || (praca && muro.em(p.pos.x, p.pos.z) < 0.1 && !acimaDosPredios(p.pos)) || (praca && p.pos.y < monteEm(p.pos.x, p.pos.z))) { if (p.bola) estoura();
 				if (praca && !rocha && p.pos.y > 0.3 && muro.em(p.pos.x, p.pos.z) < 0.4) { const V n = muro.sai(p.pos.x, p.pos.z); baterPredio(p.pos, n, p.bola ? 1.0 + 1.1 * p.bola : p.fogo ? 1.3 : 0.4, p.bola || p.fogo ? 0.9 : 0.3); }
 				if (rocha) { const std::string brasa = p.negro ? "#c2200a" : cor; V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, brasa); else ferir(*rocha, pe, pe + d * 0.2, (p.larg > 1 ? 0.95 : p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, brasa); } // o ki comum tira uma lasca; a bola, um rombo
-				if (!p.negro) saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); else if (!p.bola) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); if (p.pos.y < 0.4) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
+				if (!p.negro) saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); else if (!p.bola) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); if (p.pos.y < 0.4 + terraEm(p.pos.x, p.pos.z)) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
 				if (const V d = o.meio() - p.pos; p.esfera && !p.desviado && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
 		}
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;
@@ -516,13 +523,13 @@ void Partida::simular(double dt)
 	else if (fase == Fase::ko)
 	{
 		if (tFase > 0.5) lento = 1;
-		if (tFase > 2 && vencedor->estado != Est::vitoria)
+		if (tFase > 2 && (tFase > 7 || saida.restaFala(vencedor->alvo->lado) <= 0) && vencedor->estado != Est::vitoria) // o narrador espera quem perdeu acabar de falar
 		{
 			vencedor->muda(Est::vitoria); const std::string ev = vencedor->vida >= vencedor->cfg.vida && saida.duracaoNarrador("perfeito") > 0 ? "perfeito" : "vence_" + vencedor->cfg.id;
-			saida.narrador(ev); fimNarra = 2 + std::fmax(saida.duracaoNarrador(ev), 0.2); faltaFalaFim = acabou; vencedor->dir = camera - vencedor->pos; vencedor->dir.y = 0; vencedor->dir.normaliza();
+			saida.narrador(ev); fimNarra = tFase + std::fmax(saida.duracaoNarrador(ev), 0.2); faltaFalaFim = acabou; vencedor->dir = camera - vencedor->pos; vencedor->dir.y = 0; vencedor->dir.normaliza();
 		}
 		if (faltaFalaFim && tFase > fimNarra) { saida.fala(vencedor->lado, "vitoria"); faltaFalaFim = false; }
-		if (tFase > std::fmax(4.2, fimNarra + 0.3)) { if (acabou) fase = Fase::fim; else { round++; saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); iniciarRound(); } }
+		if (vencedor->estado == Est::vitoria && tFase > std::fmax(4.2, fimNarra + 0.3)) { if (acabou) fase = Fase::fim; else { round++; saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); iniciarRound(); } }
 	}
 }
 

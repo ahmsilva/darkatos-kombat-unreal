@@ -64,7 +64,7 @@ namespace
 		explicit FLiga(ADKModo* M) : Modo(M) {}
 		ADKModo* Modo;
 		virtual void tocar(const char* N) override { Modo->Som->Tocar(UTF8_TO_TCHAR(N)); }
-		virtual void fala(int Quem, const char* Evento) override { if (!Modo->Luta) return; const dk::Lutador& L = *Modo->Luta->l[Quem]; Modo->Som->Falar(DK::Texto(L.cfg.id), DK::Texto(L.alvo->cfg.id), UTF8_TO_TCHAR(Evento)); }
+		virtual void fala(int Quem, const char* Evento) override { if (!Modo->Luta || Modo->Luta->mudo(Quem)) return; const dk::Lutador& L = *Modo->Luta->l[Quem]; Modo->Som->Falar(DK::Texto(L.cfg.id), DK::Texto(L.alvo->cfg.id), UTF8_TO_TCHAR(Evento)); }
 		virtual void narrador(const std::string& E) override { Modo->Som->Narrar(DK::Texto(E)); }
 		virtual double duracaoNarrador(const std::string& E) override { return Modo->Som->DuracaoNarrador(DK::Texto(E)); }
 		/* cenas */
@@ -74,6 +74,7 @@ namespace
 		virtual void falaExata(int Quem, const char* Evento) override { Modo->Som->FalarExata(DK::Texto(Modo->Luta->l[Quem]->cfg.id), UTF8_TO_TCHAR(Evento)); }
 		virtual double restaFala(int Quem) override { return Modo->Som->RestaFala(DK::Texto(Modo->Luta->l[Quem]->cfg.id)); }
 		virtual void calar() override { Modo->Som->CalarVozes(); }
+		virtual void calarUm(int Quem) override { if (Modo->Luta) Modo->Som->CalarUm(DK::Texto(Modo->Luta->l[Quem]->cfg.id)); }
 		virtual void abafar(double S) override { Modo->Som->Abafar(S); }
 		virtual void brilho(const dk::V& P, const dk::V& Vel, const std::string& Cor, double Tam, double Vida) override { Modo->Efeitos->Brilho(M3(P), M3(Vel), DK::Cor(Cor), Tam, Vida); }
 		virtual void poeira(const dk::V& P, const dk::V& Vel, const char* Cor, double Tam, double Vida, double Cresce, double Alfa) override { ADKEfeitos::FPontoOp O; O.Cresce = Cresce; O.Alfa = Alfa; Modo->Efeitos->Poeira(M3(P), M3(Vel), DK::Cor(Cor), Tam, Vida, O); }
@@ -162,7 +163,7 @@ void ADKModo::Montar(const dk::Opcoes& Op)
 {
 	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); Pedras->Limpar(); Destrocos->Limpar(); if (Arvores) Arvores->Limpar(); Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
 	Luta = MakeShared<dk::Partida>(*DK::Dados(), Op, Jogador->Corpo(), Rival->Corpo(), *Liga, false);
-	Arena->Escolher(Luta->praca); Ruina->Asfalto(Luta->praca); if (Arvores) Arvores->Montar(*Luta);
+	Arena->Escolher(Luta->praca); Ruina->Asfalto(Luta->praca, false); if (Arvores) Arvores->Montar(*Luta);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) ADKBoneco::EnsombrarLutador(Q, Q->Malha, !Q->L->cfg.sombra.empty());
 	for (dk::Entrada& E : Luta->entradas) E.classico = Telas->Aj.bClassico;
@@ -302,7 +303,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	const double Antes = Luta->gelo, Ritmo = Luta->cena ? Luta->cena->ritmo() : 1.0; // a câmera lenta das cenas
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) Luta->quadro(Dt);
-	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Pedras->Limpar(); Destrocos->Limpar(); if (Arvores) Arvores->Montar(*Luta); Arena->Reiniciar(); Ruina->Limpar(); } }
+	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Arena->Reiniciar(); if (Luta->nova) { Pedras->Limpar(); Destrocos->Limpar(); if (Arvores) Arvores->Montar(*Luta); Ruina->Limpar(); } } } // de um round para o outro o cenário continua quebrado: só a luta nova o devolve inteiro
 	if (Dt > 0.f && Luta->gelo > FMath::Max(Antes, 0.0) + 0.02) for (int32 i = 0; i < 2; i++) // o impacto vibra no controle de quem bateu e, mais forte, no de quem apanhou
 	{
 		if (Luta->op.demo || (i == 1 && !Luta->op.dois)) continue;
@@ -311,7 +312,7 @@ void ADKModo::Lutar(float Dt, float Real)
 		Pc->PlayDynamicForceFeedback(K, 0.06f + static_cast<float>(Luta->gelo) * 0.8f, true, true, true, true);
 	}
 	const float DtLuta = Antes > 0 ? 0.f : Dt * (Luta->fase == dk::Fase::ko && Luta->lento < 1 ? Luta->lento : 1.0) * Ritmo;
-	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre); Jogador->Pegar(*Rival, Dt, DtLuta); Rival->Pegar(*Jogador, Dt, DtLuta);
+	Jogador->Mostrar(Dt, DtLuta, Luta->entre); Rival->Mostrar(Dt, DtLuta, Luta->entre); Jogador->Pegar(*Rival, Dt, DtLuta); Rival->Pegar(*Jogador, Dt, DtLuta); Jogador->Encostar(*Rival); Rival->Encostar(*Jogador);
 
 	const dk::Lutador* Ascende = nullptr; if (!Luta->cena && Luta->fase == dk::Fase::luta) for (const dk::Lutador* Q : Luta->l) if (Q->estado == dk::Est::transformando && Q->cfg.soberano) Ascende = Q; // a transformação do Soberano, que tem cenário próprio
 	const bool bPlaneta = !Luta->cena && (Luta->a.noPlaneta() || Luta->b.noPlaneta()); // a Volta ao Mundo vista do espaço
@@ -333,8 +334,8 @@ void ADKModo::Lutar(float Dt, float Real)
 	{
 		const FVector O = Rival->Olho(l), D = P - O; if (FVector::DotProduct(D, Rival->GetActorForwardVector()) > 0) Efeitos->Ponto(FVector3f((O + D * FMath::Min(0.3, 9.0 / FMath::Max(D.Size(), 1.0))) / 100), DK::Cor(Luta->b.cfg.corRaio), 0.16f);
 	}
-	{ const bool bOutra = bPronto ? Luta->praca : GFrameCounter / 40 % 2 == 0; Arena->Escolher(bOutra); Ruina->Asfalto(bOutra); } // no preparo, as duas arenas
-	if (bPronto) Ruina->Mostrar(Luta->cena.get(), Luta->entre, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Fim(bPronto ? Luta->lava.ativo : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
+	{ const bool bOutra = bPronto ? Luta->praca : GFrameCounter / 40 % 2 == 0; Arena->Escolher(bOutra); Ruina->Asfalto(bOutra, bPronto && Luta->lava.ativo); } // no preparo, as duas arenas
+	if (bPronto) Ruina->Mostrar(*Luta, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Fim(bPronto ? Luta->lava.ativo : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::tengai && Q->visivel[Q->a.lado]) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->a.pos) / 100.0) + FVector3f(0, 0, 0.95f)); // a fumaça da cratera nunca tampa o Boris
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::aco && Visao->bForte && Visao->bPerto && Q->visivel[Q->v.lado]) // nem a poeira do Ultimate do Dedos tampa quem se desintegra. Para um metro antes dele: a cinza que sai do corpo fica
 	{

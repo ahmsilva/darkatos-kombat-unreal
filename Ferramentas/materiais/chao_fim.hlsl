@@ -26,4 +26,6 @@ float h = max(derrete * saturate(pele * lerp(0.35, 0.92, max(miolo, praia))), ma
 Brilho = FM.arde(h) * saturate(quente * 2.0) * pulsa + float3(0.55, 0.045, 0.006) * beira * beira * (1.0 - derrete) * (0.18 + 0.30 * grao) * pulsa
 	+ FM.plasma(max(funA * fA * K.sv(0.25, 0.75, ativo) * (0.45 + 0.55 * pele + 0.5 * onda), miolo * miolo * derrete * (1.0 - praia) * (0.30 + 0.75 * pele))) * 0.75; // o plasma do núcleo no fundo das fendas e no meio dos rios
 Aspereza = lerp(lerp(0.78, 0.95, cinza), 0.6, derrete); Oclusao = saturate(1.0 - 0.7 * exp(-dA / 0.25) - 0.35 * exp(-dB / 0.1));
-return saturate(lerp(rocha, float3(0.02, 0.012, 0.01), derrete));
+rocha = saturate(lerp(rocha, float3(0.02, 0.012, 0.01), derrete)); float brilhoso = 0;
+Dano.pinta(rocha, Normal, Aspereza, brilhoso, Oclusao, float3(0.05, 0.042, 0.038), tD, tDSampler, q, DanoOnde);
+return rocha;

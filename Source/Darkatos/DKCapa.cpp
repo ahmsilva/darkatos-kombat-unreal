@@ -118,6 +118,12 @@ void UDKCapa::DefinirDano(float Dano, float Queimado, float Corte)
 		MatDano->SetScalarParameterValue(TEXT("Corte"), CorteAtual);
 	}
 }
+void UDKCapa::Tranco(const FVector& Vel)
+{
+	if (Mario()) { if (Manto) Manto->Tranco(Vel); return; }
+	if (bPronta) for (int32 i = 0; i < V.Num(); i++) V[i] += Vel * FMath::Min(1.0, 1.4 * i / V.Num()); // as linhas vão da gola à barra
+}
+
 void UDKCapa::Reiniciar()
 {
 	bPronta = false; EnergiaAlvo = EnergiaKi = CampoAlvo = Campo = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector; if (Manto) Manto->Reiniciar();

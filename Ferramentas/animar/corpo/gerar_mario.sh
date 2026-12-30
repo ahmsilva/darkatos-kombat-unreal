@@ -13,7 +13,7 @@ cp Content/Dados/maos.json "$T/maos.json"
 conta mario/1_separa "$DK_GLB" "$T"; mkdir -p "$T/capa/tex"; cp "$T"/tex/* "$T/capa/tex/"
 for p in mario/3_reduz 4_uv 5_assa mario/6_esqueleto mario/7_pesos; do passo $p "$T"; done
 conta mario/8_texturas "$T"
-passo 9_junta "$T" "$T/SK_velho.glb" "$T/SK_Mario.glb"; troca "$T/SK_Mario.glb" Fonte/Modelos/SK_Mario.glb
+passo 9_junta "$T" "$T/SK_velho.glb" "$T/SK_Mario.glb"; conta mario/13_rosto "$T/SK_Mario.glb" "$T/SK_Mario_rosto.glb" "$T/rosto"; troca "$T/SK_Mario_rosto.glb" Fonte/Modelos/SK_Mario.glb # olhos, pálpebras, boca e expressões
 uv run --no-project --with numpy python Ferramentas/animar/bracos.py Mario Repouso repouso_mario # o Boris descansa com a mão na bainha; o Mario, com a espada na mão
 # a capa
 passo mario/3_capa "$T/capa"; DK_PECA=capa passo 4_uv "$T/capa"; passo 5_assa "$T/capa"; passo mario/9_folha "$T/capa"

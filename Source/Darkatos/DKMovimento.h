@@ -29,7 +29,8 @@ struct FDKGolpeCaptura
 {
 	TArray<FDKPose> Quadros;
 	float Impacto = 0.25f, Dur = 0.5f;
-	FDKPose Em(float T, float Bate, float DurGolpe) const;
+	/** arma devagar, solta de uma vez e demora a sair do impacto; bSegue: o corpo ainda passa do ponto depois de bater (follow through). Golpe de vários toques fica no ritmo da captura */
+	FDKPose Em(float T, float Bate, float DurGolpe, bool bSegue = true) const;
 };
 
 /** o que está no disco, lido uma vez */
@@ -49,10 +50,14 @@ struct FDKAcervo
 	FDKPose Passada(int32 Tipo, int32 Lado, float Fase) const;
 	enum { Andando, Trotando, Correndo };
 	float Avanco(int32 Tipo, int32 Lado) const { return Passos[Tipo][Lado].Avanca; }
+	/** passadas que só acontecem uma vez: arrancada, inversão de rumo e pouso já correndo, leve e pesado. Vão do apoio até um ciclo e meio depois, contado em passadas. Pe: qual pousa primeiro, 0 o direito (em meio ciclo), 1 o esquerdo. Vazia: não há captura para esse lado com esse pé */
+	enum { Saindo, Virando, Pousando, Tombando, QuantasUnicas };
+	const TArray<FDKPose>& Unica(int32 Tipo, int32 Lado, int32 Pe) const { return Unicas[Tipo][Lado][Pe]; }
+	static constexpr float UnicaFim = 1.5f;
 	int32 Faltando = 0;
 private:
 	struct FPassada { float Avanca = 300.f; TArray<FDKPose> Quadros; };
-	mutable TMap<FString, FDKPose> Poses; mutable TMap<FString, FDKGolpeCaptura> GolpesCap; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8]; TMap<FString, FDKReacao> Reacoes; TMap<FString, TArray<FString>> QuaisDores;
+	mutable TMap<FString, FDKPose> Poses; mutable TMap<FString, FDKGolpeCaptura> GolpesCap; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8]; TArray<FDKPose> Unicas[QuantasUnicas][8][2]; TMap<FString, FDKReacao> Reacoes; TMap<FString, TArray<FString>> QuaisDores;
 	void Ler();
 };
 
@@ -60,9 +65,9 @@ private:
 struct FDKSituacao
 {
 	FVector Vel = FVector::ZeroVector; double RumoMundo = 0.0; // para onde vai no mundo, em graus: mede a curva
-	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false;
+	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false, bPasseio = false; // bPasseio: anda no passo de propósito, e a caminhada aparece inteira
 	float Altura = 0.f; FTransform Ator; // sem escala
-	float Escala = 1.f;
+	float Escala = 1.f, Perna = 82.5f, Anca = 81.f; // Perna: comprimento dela esticada; Anca: altura do encaixe da coxa acima do tornozelo, de pé
 };
 
 class FDKMovimento
@@ -87,6 +92,10 @@ public:
 	FDKPose Descanso(float K) const;
 	bool CruzaBracos() const { return Quem == TEXT("marcao") || Quem == TEXT("lee"); }
 	float Andando() const { return Anda; }
+	/** passadas inteiras (dois passos) por segundo */
+	float Cadencia() const { return Ritmo; }
+	/** tocou o chão: quem vem andando entra na passada pelo pouso; quem está parado fica com o de ADKLutador */
+	void Pousar(bool bPesado, float Forca);
 	/** quanto Marcão está em corrida ninja para frente (0 a 1), para abrir as mãos em lâmina */
 	float CorridaNinja() const;
 	/** para as mãos: quanto do voo é rápido e quanto é turbo, de 0 a 1, e a velocidade já sem trancos */
@@ -110,9 +119,12 @@ private:
 	// quem tem poses veloz_lado e veloz_tras não voa de cabeça para os lados nem de ré. Frontal: 1 vai para a frente (cruzeiro), 0 vai de lado ou de costas
 	bool bVeloz = false; float Frontal = 1.f, FreioReto = 1.f; FVector2D DirFreio = FVector2D(0, 1);
 	// chão
-	float PesoLado[8] = {}, Fase = 0.f, Anda = 0.f, Corre = 0.f, Trota = 0.f, Estica = 1.f; FVector RumoChao = FVector(0, 1, 0);
+	float PesoLado[8] = {}, Fase = 0.f, Anda = 0.f, Corre = 0.f, Trota = 0.f, Estica = 1.f, Ritmo = 1.f; FVector RumoChao = FVector(0, 1, 0);
+	// a passada que só acontece uma vez, em cima das outras e no mesmo passo delas. UnicaVai: quantos ciclos já andou; UnicaPeso: quanto aparece agora; Pico: a maior velocidade de há pouco
+	int32 Unica = -1, UnicaPe = 0; float UnicaVai = 0.f, UnicaForca = 1.f, UnicaPeso = 0.f, UnicaLado[8] = {}, RAntes = 0.f, Pico = 0.f;
+	void Comecar(int32 Tipo, int32 Pe, float Forca);
 	// passagem
 	FString Atual; FDKPose Alvo, Saida, SaidaAntes, Resto, RestoVel; float MeiaVida = 0.05f; bool bTem = false, bTroca = false;
-	// pés: cada um fica preso no mundo até o corpo se afastar; aí dá um passo
-	struct FPe { FVector Lugar = FVector::ZeroVector, De = FVector::ZeroVector, Sobra = FVector::ZeroVector; float Giro = 0.f, GiroDe = 0.f, Ponta = 0.f, T = -1.f, Dura = 0.15f; bool bPreso = false; } Pisa[2];
+	// pés: cada um fica preso no mundo até o corpo se afastar; aí dá um passo. Andando, ele trava onde pisou (bTrava) e só larga quando a passada o levanta ou a perna não alcança mais. Vai: onde a passada o põe, no rumo de quem anda; Ponta: quanto o calcanhar já subiu para a perna alcançar
+	struct FPe { FVector Lugar = FVector::ZeroVector, De = FVector::ZeroVector, Sobra = FVector::ZeroVector; float Giro = 0.f, GiroDe = 0.f, Ponta = 0.f, T = -1.f, Dura = 0.15f, Vai = 0.f; bool bPreso = false, bTrava = false; } Pisa[2];
 };

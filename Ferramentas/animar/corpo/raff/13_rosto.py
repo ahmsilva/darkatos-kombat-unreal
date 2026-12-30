@@ -66,7 +66,7 @@ for k,p in enumerate(G2['meshes'][0]['primitives']):
         d[m]=vem(L[m]+d[m])-q[m]; dn[m]=grad(q[m],un(n[m]+dn[m]))-nr[m]; poe(G2,B2,t['POSITION'],volta(d)); poe(G2,B2,t['NORMAL'],volta(dn))
     if G2['materials'][p['material']]['name']=='M_Olho': # a íris continua redonda
         e=ler(G2,B2,A['TEXCOORD_2'])[:,0]>.5; uv=ler(G2,B2,A['TEXCOORD_0']).astype(float).copy(); r_=.0058
-        for l in(0,1): c=vem(np.array([[(MD.OLHO[l][0]+MD.OLHO[l][1])/2,0,MD.OLHO[l][2]]]))[0]; m=e==bool(l); uv[m]=np.stack([(q[m,0]-c[0])/r_,(q[m,2]-c[2])/r_],1); print('LOG olho',l,c.round(4),'frente',q[m,1].min().round(4))
+        for l in(0,1): c=vem(np.array([[(MD.OLHO[l][0]+MD.OLHO[l][1])/2,0,MD.OLHO[l][2]]]))[0]; c[2]+=.0006; m=e==bool(l); uv[m]=np.stack([(q[m,0]-c[0])/r_,(q[m,2]-c[2])/r_],1); print('LOG olho',l,c.round(4),'frente',q[m,1].min().round(4))
         poe(G2,B2,A['TEXCOORD_0'],uv)
         falta=-ler(G2,B2,A['TEXCOORD_1']).min(1); q[:,1]+=np.interp(falta,[.08,.30,.8],[0,.0025,.0060]) # a bochecha dele é mais funda que a do Lendário: fora da abertura o globo recua, para não furar a pele
     if k==0:

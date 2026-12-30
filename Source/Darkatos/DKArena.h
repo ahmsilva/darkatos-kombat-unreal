@@ -38,6 +38,7 @@ public:
 	void Reiniciar();
 	/** mancha de terra revirada no chão; Onde em centímetros, Raio em metros */
 	void Marcar(const FVector& Onde, float Raio, const FLinearColor& Cor);
+	TArray<FVector4f> NovasMarcas; // lugar e raio em metros, e força: ADKRuina as leva para o mapa de dano
 	/** some com as pedras quebradas e, só nas cenas, com as que ficam na frente da câmera; o céu acompanha quem luta */
 	struct FVista { FVector Camera, Foco; };
 	void Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, const FDKVisao& Visao);
@@ -84,6 +85,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bruma;
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzBrasa;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Imagem;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatImagem;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCeu; // o que está à mostra: um dos dois de baixo
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CeuIlha;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CeuPraca;
@@ -124,12 +126,10 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BrumaPraca;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapim;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedras;
-	UPROPERTY() TArray<TObjectPtr<UDecalComponent>> Marcas;
-	int32 VezMarca = 0;
 	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
 	struct FEstado
 	{
-		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false, bPraca = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f;
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false, bPraca = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f, Luto = 0.f; // Luto: Cena::luto, com a luz vindo de Rumo
 		bool operator==(const FEstado&) const = default;
 	};
 	FEstado Agora, Aceso;

@@ -69,16 +69,22 @@ FDKPose FDKReacao::Ciclo(float T) const
 	FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); return S;
 }
 
-FDKPose FDKGolpeCaptura::Em(float T, float Bate, float DurGolpe) const
+FDKPose FDKGolpeCaptura::Em(float T, float Bate, float DurGolpe, bool bSegue) const
 {
 	const int32 N = Quadros.Num(); if (!N) return FDKPose(); if (N == 1) return Quadros[0];
 	const float B = FMath::Max(Bate, 0.01f), D = FMath::Max(DurGolpe, B + 0.02f);
 	float tCap = 0.f;
-	if (T <= B) tCap = FMath::Pow(FMath::Clamp(T / B, 0.f, 1.f), 1.15f) * Impacto;
-	else tCap = Impacto + FMath::Clamp((T - B) / (D - B), 0.f, 1.f) * FMath::Max(0.01f, Dur - Impacto);
+	if (T <= B) tCap = FMath::Pow(FMath::Clamp(T / B, 0.f, 1.f), bSegue ? 1.35f : 1.15f) * Impacto;
+	else tCap = Impacto + FMath::Pow(FMath::Clamp((T - B) / (D - B), 0.f, 1.f), bSegue ? 1.25f : 1.f) * FMath::Max(0.01f, Dur - Impacto);
 	const float x = FMath::Clamp(tCap * 30.f, 0.f, static_cast<float>(N - 1));
 	const int32 i = FMath::Min(FMath::FloorToInt32(x), N - 2);
-	FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i); S.Limita(); return S;
+	FDKPose S = Quadros[i]; S.Rumo(Quadros[i + 1], x - i);
+	if (bSegue && T > B) // o peso continua depois da batida: primeiro o quadril, logo atrás o tronco e a cabeça, e tudo volta
+	{
+		const float u = FMath::Clamp((T - B) / (D - B), 0.f, 1.f); auto Onda = [u](float De, float Ate) { return FMath::Square(FMath::Sin(PI * FMath::Clamp((u - De) / (Ate - De), 0.f, 1.f))); };
+		S[QuadrilY] += 5.f * Onda(0.f, 0.6f); S[QuadrilZ] -= 2.f * Onda(0.f, 0.6f); S[TroncoFrente] += 6.f * Onda(0.05f, 0.75f); S[CabecaFrente] += 3.5f * Onda(0.12f, 0.85f);
+	}
+	S.Limita(); return S;
 }
 
 const FDKGolpeCaptura* FDKAcervo::GolpeCap(const FString& Id) const
@@ -195,6 +201,22 @@ void FDKAcervo::Ler()
 			X.Quadros.Add(P);
 		}
 	}
+	// as que só acontecem uma vez, no mesmo formato; o lado direito é o espelho do esquerdo, com o outro pé
+	if (const TSharedPtr<FJsonObject>* Es; A->TryGetObjectField(TEXT("especiais"), Es))
+	{
+		static const TCHAR* Tipos[QuantasUnicas] = { TEXT("Sai"), TEXT("Vira"), TEXT("Pousa"), TEXT("Tomba") };
+		for (int32 Tipo = 0; Tipo < QuantasUnicas; Tipo++) for (int32 l = 0; l < 8; l++) for (int32 Pe = 0; Pe < 2; Pe++)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* L = nullptr; if ((l > 0 && l < 4) || !(*Es)->TryGetArrayField(FString::Printf(TEXT("%s_%s_%s"), Tipos[Tipo], Lados[l], Pe ? TEXT("E") : TEXT("D")), L)) continue;
+			for (const TSharedPtr<FJsonValue>& Q : *L)
+			{
+				const TArray<TSharedPtr<FJsonValue>>& V = Q->AsArray(); if (V.Num() < 27) { Faltando++; break; } auto N0 = [&V](int32 i) { return static_cast<float>(V[i]->AsNumber()); }; FDKPose P;
+				for (int32 i = 0; i < 6; i++) P[QuadrilX + i] = N0(i); for (int32 i = 0; i < 3; i++) P[TroncoFrente + i] = N0(6 + i);
+				for (int32 s = 0; s < 2; s++) { const int32 b = 9 + s * 9, o = s * PorLado; for (int32 i = 0; i < 4; i++) P[BracoFrente + o + i] = N0(b + i); P[Planta + o] = 1.f; for (int32 i = 0; i < 5; i++) P[PlantaX + o + i] = N0(b + 4 + i); }
+				Unicas[Tipo][l][Pe].Add(P); if (l > 4) Unicas[Tipo][8 - l][1 - Pe].Add(P.Espelho());
+			}
+		}
+	}
 	// reações: cada quadro é uma diferença, na ordem quadril, tronco, cabeça e, de cada lado, ombro, braço e pé
 	const TSharedPtr<FJsonObject> Re = Json(TEXT("reacoes.json")); if (!Re) { Faltando++; return; }
 	static const int32 Lugar[11] = { OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta }, Parte[11] = { 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5 };
@@ -229,7 +251,7 @@ void FDKAcervo::Ler()
 		for (const TSharedPtr<FJsonValue>& N : Par.Value->AsArray()) { if (Reacoes.Contains(N->AsString())) L.Add(N->AsString()); else { Faltando++; UE_LOG(LogTemp, Error, TEXT("Falta a captura %s em reacoes.json"), *N->AsString()); } }
 	}
 	// golpes capturados a 30 fps (opcional: se ausente, cai no movimentos.json)
-	GolpesCap.Reserve(192); // GolpeCap() devolve ponteiro: com os espelhados, a tabela não pode mudar de lugar
+	GolpesCap.Reserve(256); // GolpeCap() devolve ponteiro: com os espelhados, a tabela não pode mudar de lugar
 	if (const TSharedPtr<FJsonObject> Gc = Json(TEXT("capturas_golpes.json"))) if (const TSharedPtr<FJsonObject>* Lista; Gc->TryGetObjectField(TEXT("golpes"), Lista))
 	{
 		for (const auto& Par : (*Lista)->Values)
@@ -411,21 +433,56 @@ void FDKMovimento::Voar(float Dt)
 	Mexido = M;
 }
 
+/** começa pelo lado para onde o corpo já vai; sem captura para o pé pedido, sai com o outro */
+void FDKMovimento::Comecar(int32 Tipo, int32 Pe, float Forca)
+{
+	const FDKAcervo& A = FDKAcervo::Pegar(); if (Forca < 0.02f) return;
+	const int32 Lado = (FMath::RoundToInt32(FMath::RadiansToDegrees(FMath::Atan2(RumoChao.X, RumoChao.Y)) / 45.f) + 8) % 8;
+	if (Tipo == FDKAcervo::Tombando && !A.Unica(Tipo, Lado, 0).Num() && !A.Unica(Tipo, Lado, 1).Num()) Tipo = FDKAcervo::Pousando;
+	if (!A.Unica(Tipo, Lado, Pe).Num()) Pe = 1 - Pe; if (!A.Unica(Tipo, Lado, Pe).Num()) return;
+	Unica = Tipo; UnicaPe = Pe; UnicaVai = 0.f; UnicaForca = Forca; for (int32 i = 0; i < 8; i++) UnicaLado[i] = i == Lado ? 1.f : 0.f;
+	Fase = Pe ? 0.f : 0.5f; // o pé de apoio acabou de pisar: o outro chega em meio ciclo
+}
+
+void FDKMovimento::Pousar(bool bPesado, float Forca)
+{
+	if (Quem.IsEmpty() || S.bPasseio || FVector2D(S.Vel).Size() < 3.f) return;
+	Comecar(bPesado ? FDKAcervo::Tombando : FDKAcervo::Pousando, Fase < 0.5f ? 1 : 0, Forca);
+}
+
 void FDKMovimento::Andar(float Dt)
 {
-	const FDKAcervo& A = FDKAcervo::Pegar(); const FVector2D V(S.Vel.X, S.Vel.Y); const float R = V.Size();
-	Anda += (Suave(0.7f, 3.2f, R) - Anda) * DK::Amort(17.f, Dt); Corre += (Suave(6.5f, 9.5f, R) - Corre) * DK::Amort(10.f, Dt);
+	const FDKAcervo& A = FDKAcervo::Pegar(); const FVector2D V(S.Vel.X, S.Vel.Y); const float R = V.Size(), Vinha = Anda; // Vinha: quanto já andava antes deste quadro
+	Anda += (Suave(S.bPasseio ? 0.25f : 0.7f, S.bPasseio ? 1.5f : 3.2f, R) - Anda) * DK::Amort(17.f, Dt); Corre += (Suave(6.5f, 9.5f, R) - Corre) * DK::Amort(10.f, Dt);
 	Trota = Anda < 0.05f ? Suave(2.f, 5.f, R) : Trota + (Suave(2.f, 5.f, R) - Trota) * DK::Amort(11.f, Dt); // parar ou inverter não troca trote por passo num quadro só
+	const bool bPisa = Atual == TEXT("chao") && !S.bAr && !S.bRapido && !S.bEsquiva; bool bVirou = false; Pico = FMath::Max(R, Pico * FMath::Exp(-4.f * Dt));
 	if (R > 0.8f)
 	{
-		const FVector Novo(V.X / R, V.Y / R, 0.f); if (Anda > 0.02f && Atual == TEXT("chao") && (Novo | RumoChao) < 0.3f) { MeiaVida = 0.06f; bTroca = true; } // inverteu o rumo: troca de passada sem pulo
+		const FVector Novo(V.X / R, V.Y / R, 0.f); if (Anda > 0.02f && Atual == TEXT("chao") && (Novo | RumoChao) < 0.3f) { MeiaVida = 0.06f; bTroca = true; bVirou = Vinha > 0.25f && (Novo | RumoChao) < -0.3f; } // inverteu o rumo: troca de passada sem pulo
 		RumoChao = Novo;
 	}
 	float G = FMath::RadiansToDegrees(FMath::Atan2(RumoChao.X, RumoChao.Y)) / 45.f; if (G < 0.f) G += 8.f; const int32 a = FMath::FloorToInt32(G) % 8, b = (a + 1) % 8; const float u = G - FMath::FloorToFloat(G);
 	float Passada = 0.f; for (int32 i = 0; i < 8; i++) { const float Q = i == a ? 1.f - u : i == b ? u : 0.f; PesoLado[i] = Anda < 0.05f ? Q : PesoLado[i] + (Q - PesoLado[i]) * DK::Amort(13.f, Dt); Passada += PesoLado[i] * FMath::Lerp(A.Avanco(FDKAcervo::Andando, i), A.Avanco(FDKAcervo::Trotando, i), Trota); }
+	// arrancada e inversão de rumo: a primeira passada é outra
+	if (bPisa && !S.bPasseio && R > 0.8f)
+	{
+		if (bVirou) Comecar(FDKAcervo::Virando, Fase < 0.5f ? 1 : 0, Suave(4.f, 8.f, Pico)); // empurra o chão com o pé que está nele
+		else if (RAntes <= 0.8f && Vinha <= 0.25f) // sai com o pé que ficou para trás. A força vem da velocidade a que ele vai chegar (as regras aceleram com amortecimento 11)
+		{
+			const FVector Para = S.Ator.TransformVectorNoScale(FVector(RumoChao.Y, RumoChao.X, 0.f)); const bool bEsq = Pisa[0].bPreso && Pisa[1].bPreso && (Pisa[1].Lugar | Para) < (Pisa[0].Lugar | Para);
+			Comecar(FDKAcervo::Saindo, bEsq ? 1 : 0, Suave(4.f, 8.f, R / DK::Amort(11.f, FMath::Max(Dt, 1.f / 60.f))));
+		}
+	}
+	RAntes = R;
 	// mais depressa que a captura: metade vira passada maior, metade vira ritmo
-	const float Nat = FMath::Max(100.f, Passada) * S.Escala, Quer = R * 100.f / Nat; Estica = FMath::Clamp(FMath::Pow(Quer / 1.75f, 0.55f), 0.55f, 1.5f); Fase += Quer / Estica * Dt; Fase -= FMath::FloorToFloat(Fase);
+	const float Nat = FMath::Max(100.f, Passada) * S.Escala, Quer = R * 100.f / Nat; Estica = S.bPasseio && R < 4.f ? FMath::Clamp(FMath::Pow(Quer / 0.94f, 0.5f), 0.55f, 1.25f) : FMath::Clamp(FMath::Pow(Quer / 1.75f, 0.55f), 0.55f, 1.5f); Ritmo = Quer / Estica; Fase += Ritmo * Dt; Fase -= FMath::FloorToFloat(Fase);
 	if (Anda < 0.03f && R < 0.5f) Fase = 0.f;
+	if (Unica >= 0)
+	{
+		UnicaVai += Ritmo * Dt; for (int32 i = 0; i < 8; i++) UnicaLado[i] += ((i == a ? 1.f - u : i == b ? u : 0.f) - UnicaLado[i]) * DK::Amort(13.f, Dt);
+		UnicaPeso = UnicaForca * (1.f - Suave(0.65f, 1.4f, UnicaVai)) * FMath::Lerp(1.f, Suave(3.f, 6.f, R), Suave(0.f, 0.35f, UnicaVai)); // some dentro da passada comum; se ele nem chega a correr, some antes
+		if (UnicaVai >= FDKAcervo::UnicaFim || S.bAr || S.bRapido || S.bEsquiva || (Anda < 0.03f && R < 0.5f)) { Unica = -1; UnicaPeso = 0.f; }
+	}
 }
 
 FDKPose FDKMovimento::Descanso(float K) const
@@ -461,6 +518,15 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 		C.Soma(Q, PesoLado[i]); Soma += PesoLado[i];
 	}
 	for (int32 k = 0; k < Total; k++) C[k] /= FMath::Max(Soma, 0.01f);
+	float Uma = 0.f;
+	if (Unica >= 0 && UnicaPeso > 0.001f) // a arrancada, a virada ou o pouso entram no lugar da passada, no mesmo ponto dela
+	{
+		FDKPose Q; float Tem = 0.f; for (int32 i = 0; i < 8; i++) if (UnicaLado[i] > 0.004f) if (const TArray<FDKPose>& F = A.Unica(Unica, i, UnicaPe); F.Num() > 1)
+		{
+			const float x = FMath::Clamp(UnicaVai / FDKAcervo::UnicaFim, 0.f, 1.f) * (F.Num() - 1); const int32 k = FMath::Min(FMath::FloorToInt32(x), F.Num() - 2); FDKPose T = F[k]; T.Rumo(F[k + 1], x - k); Q.Soma(T, UnicaLado[i]); Tem += UnicaLado[i];
+		}
+		if (Tem > 0.01f) { for (float& V : Q.V) V /= Tem; Uma = UnicaPeso * Suave(0.f, 0.5f, Tem); C.Rumo(Q, Uma); }
+	}
 	const FVector2D U(RumoChao.X, RumoChao.Y);
 	for (int32 l = 0; l < 2; l++) // a passada cresce só na direção em que o corpo anda
 	{
@@ -470,7 +536,8 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 	// o quadril vira para onde corre; o peito e a cabeça continuam no rival
 	const float Vira = C[QuadrilGira]; C[TroncoGira] -= Vira * 0.42f; C[CabecaGira] = FMath::Clamp(-(Vira + C[TroncoGira]), -74.f, 74.f); C[CabecaFrente] = -(C[QuadrilFrente] + C[TroncoFrente]) * 0.7f;
 	// cai para onde acelera: a conta é no rumo do lutador e o quadril está virado
-	const FVector Ac = Acel / 140.f; const float ParaFrente = Corre * 5.f * FMath::Max(0.f, static_cast<float>(RumoChao.Y)) + FMath::Clamp(static_cast<float>(Ac.Y) * 13.f, -15.f, 13.f), ParaLado = FMath::Clamp(static_cast<float>(Ac.X) * 13.f + static_cast<float>(S.Vel.X) * 0.35f, -11.f, 11.f), Sn = FMath::Sin(FMath::DegreesToRadians(Vira)), Cs = FMath::Cos(FMath::DegreesToRadians(Vira));
+	const FVector Ac = Acel / 140.f * (1.f - 0.8f * Uma); // a captura da arrancada já vem inclinada
+	const float ParaFrente = Corre * 5.f * FMath::Max(0.f, static_cast<float>(RumoChao.Y)) + FMath::Clamp(static_cast<float>(Ac.Y) * 13.f, -15.f, 13.f), ParaLado = FMath::Clamp(static_cast<float>(Ac.X) * 13.f + static_cast<float>(S.Vel.X) * 0.35f, -11.f, 11.f), Sn = FMath::Sin(FMath::DegreesToRadians(Vira)), Cs = FMath::Cos(FMath::DegreesToRadians(Vira));
 	C[QuadrilFrente] += ParaFrente * Cs + ParaLado * Sn; C[QuadrilLado] += ParaLado * Cs - ParaFrente * Sn;
 	if (Quem == TEXT("boris")) { const FDKPose& G = Minha(TEXT("guarda")); for (int32 i = E(OmbroSobe); i <= E(MaoDobra); i++) C[i] += (G[i] - C[i]) * 0.8f; } // corre com a mão na bainha
 	else if (Quem == TEXT("lee") || Quem == TEXT("marcao"))
@@ -574,22 +641,35 @@ const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
 
 void FDKMovimento::Pes(float Dt, FDKPose& P, bool bNoChao)
 {
-	const float Yaw = S.Ator.Rotator().Yaw; const bool bBote = Atual != TEXT("chao") && FVector2D(S.Vel).Size() > 8.f, bAndando = bBote || (Anda > 0.45f && Atual == TEXT("chao")); // no bote e no empurrão forte os pés vão com o corpo, rente ao chão
+	const float Yaw = S.Ator.Rotator().Yaw; const bool bBote = Atual != TEXT("chao") && FVector2D(S.Vel).Size() > 13.f, bAndando = bBote || (Anda > 0.45f && Atual == TEXT("chao")); // no bote e no empurrão forte os pés vão com o corpo, rente ao chão; mais devagar que isso, ele dá passos
 	for (int32 l = 0; l < 2; l++)
 	{
 		FPe& F = Pisa[l]; const int32 o = l * PorLado; const float X = l ? -1.f : 1.f;
-		if (!bNoChao || P[Planta + o] < 0.5f) { F.bPreso = false; F.T = -1.f; F.Sobra = FVector::ZeroVector; continue; }
+		if (!bNoChao || P[Planta + o] < 0.5f) { F.bPreso = F.bTrava = false; F.T = -1.f; F.Ponta = 0.f; F.Sobra = FVector::ZeroVector; continue; }
 		// o lugar que a pose pede, no mundo. No ator: X frente, Y direita
 		const FVector Quer = S.Ator.TransformPositionNoScale(FVector(P[PlantaY + o], P[PlantaX + o] * X, P[PlantaZ + o]) * S.Escala); const float GiroQuer = Yaw + X * P[PlantaGira + o];
-		if (!F.bPreso || FVector::Dist2D(F.Lugar, Quer) > 170.f) { F.Lugar = Quer; F.Giro = GiroQuer; F.bPreso = true; F.T = -1.f; F.Sobra = FVector::ZeroVector; }
+		if (!F.bPreso || FVector::Dist2D(F.Lugar, Quer) > 170.f) { F.Lugar = Quer; F.Giro = GiroQuer; F.bPreso = true; F.bTrava = false; F.T = -1.f; F.Ponta = 0.f; F.Sobra = FVector::ZeroVector; }
 		else if (bAndando)
 		{
-			if (F.T != -2.f) { F.Sobra = F.Lugar - Quer; F.T = -2.f; } // começou a andar: o pé parte de onde estava
-			F.Sobra *= FMath::Exp(-Dt * 14.f); F.Lugar = Quer + F.Sobra; if (bBote) F.Lugar.Z = FMath::Max(F.Lugar.Z, S.Ator.GetLocation().Z + 5.f); F.Giro += Volta(GiroQuer - F.Giro) * DK::Amort(30.f, Dt);
+			const float Vai = P[PlantaX + o] * X * RumoChao.X + P[PlantaY + o] * RumoChao.Y;
+			if (F.T != -2.f) { F.Sobra = F.Lugar - Quer; F.T = -2.f; F.Vai = Vai; F.bTrava = !bBote && F.Sobra.Size2D() < 40.f * S.Escala; } // começou a andar: o pé parte de onde estava
+			const float Mexeu = Dt > 0.f ? Vai - F.Vai : 0.f; if (Dt > 0.f) F.Vai = Vai; // na passada, o pé apoiado anda para trás do corpo e o que balança vem para a frente
+			if (!bBote && !F.bTrava && Mexeu < -0.01f && P[PlantaZ + o] < 4.5f) F.bTrava = true; // pisou: daqui em diante quem anda é o corpo, e o pé fica
+			float Rola = 0.f;
+			if (F.bTrava)
+			{
+				const FVector N = S.Ator.InverseTransformPositionNoScale(F.Lugar) / S.Escala; const float Fx = N.Y - P[QuadrilX] - X * 11.f, Fy = N.X - P[QuadrilY], Frente = Fx * RumoChao.X + Fy * RumoChao.Y; // do encaixe da coxa até o pé
+				const float Alto = S.Anca + P[QuadrilZ] - P[PlantaZ + o], Passa = FMath::Sqrt(Fx * Fx + Fy * Fy) - FMath::Sqrt(FMath::Max(0.f, FMath::Square(S.Perna * 0.99f) - Alto * Alto)); // quanto falta de perna, com o pé inteiro no chão
+				if (bBote || P[PlantaZ + o] > 10.f || (Mexeu > 0.01f && Frente < 5.f) || Passa > 14.f) { F.bTrava = false; F.Sobra = F.Lugar - Quer; }
+				else if (Frente < 0.f) Rola = FMath::Clamp((Passa + 5.f) * 2.8f, 0.f, 52.f); // a perna de trás chega ao fim: o calcanhar sobe e ele empurra o chão com a ponta
+			}
+			F.Ponta += (Rola - F.Ponta) * DK::Amort(Rola > F.Ponta ? 40.f : 16.f, Dt);
+			if (F.bTrava) { F.Lugar.Z += (Quer.Z - F.Lugar.Z) * DK::Amort(25.f, Dt); if (const float G = Volta(GiroQuer - F.Giro); FMath::Abs(G) > 38.f) F.Giro += (G - FMath::Sign(G) * 38.f) * DK::Amort(20.f, Dt); } // só gira no lugar se o corpo já virou demais
+			else { F.Sobra *= FMath::Exp(-Dt * 14.f); F.Lugar = Quer + F.Sobra; if (bBote) F.Lugar.Z = FMath::Max(F.Lugar.Z, S.Ator.GetLocation().Z + 5.f); F.Giro += Volta(GiroQuer - F.Giro) * DK::Amort(30.f, Dt); }
 		}
 		else
 		{
-			if (F.T == -2.f) F.T = -1.f;
+			if (F.T == -2.f) F.T = -1.f; F.bTrava = false; F.Ponta *= FMath::Exp(-Dt * 16.f);
 			const float Erro = FVector::Dist2D(F.Lugar, Quer), Torto = FMath::Abs(Volta(GiroQuer - F.Giro)); const FPe& Outro = Pisa[1 - l]; const float Outra = Outro.bPreso && Outro.T < 0.f ? FVector::Dist2D(Outro.Lugar, S.Ator.TransformPositionNoScale(FVector(P[PlantaY + (1 - l) * PorLado], -X * P[PlantaX + (1 - l) * PorLado], 0.f) * S.Escala)) : 0.f;
 			// passo: sai o pé mais longe do lugar; os dois juntos só se o corpo foi muito longe
 			if (F.T < 0.f && (Erro > 8.f || Torto > 28.f) && ((Outro.T < 0.f && Erro >= Outra) || Erro > 32.f)) { F.T = 0.f; F.De = F.Lugar; F.GiroDe = F.Giro; F.Dura = FMath::Lerp(0.17f, 0.1f, Suave(15.f, 60.f, Erro)); }
@@ -599,6 +679,6 @@ void FDKMovimento::Pes(float Dt, FDKPose& P, bool bNoChao)
 			}
 			else F.Lugar.Z += (Quer.Z - F.Lugar.Z) * DK::Amort(25.f, Dt);
 		}
-		const FVector N = S.Ator.InverseTransformPositionNoScale(F.Lugar) / S.Escala; P[PlantaY + o] = N.X; P[PlantaX + o] = N.Y * X; P[PlantaZ + o] = FMath::Max(0.f, N.Z); P[PlantaGira + o] = X * Volta(F.Giro - Yaw);
+		const FVector N = S.Ator.InverseTransformPositionNoScale(F.Lugar) / S.Escala; P[PlantaY + o] = N.X; P[PlantaX + o] = N.Y * X; P[PlantaZ + o] = FMath::Max(0.f, N.Z); P[PlantaGira + o] = X * Volta(F.Giro - Yaw); if (F.Ponta > 1.f) P[PlantaPonta + o] = FMath::Max(P[PlantaPonta + o], F.Ponta);
 	}
 }

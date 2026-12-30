@@ -1,6 +1,6 @@
 # Capturas de gente de verdade (CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, uso livre) para o Raff e o Raff Lendário. Só entra gravação de gente lutando ou fazendo força: imitação de bicho (120_02, gorila) e de brutamontes (137_41) não combina com ele.
 # Os BVH não ficam no projeto (116 MB): vêm de https://github.com/una-dinosauria/cmu-mocap, na pasta data/<pessoa>/<pessoa>_<tomada>.bvh.
-# Grava em Content/Dados: reacoes.json (a guarda do Raff e a transformação) e capturas_golpes.json (os golpes; "@raff" só vale para ele).
+# Grava em Content/Dados: reacoes.json (a guarda do Raff e a transformação), capturas_golpes.json (os golpes; "@raff", "@dedos", "@boris" e "@marcao" só valem para o dono do nome) e passadas.json (a caminhada para a frente).
 # Uso, da raiz do projeto: python -I Ferramentas/animar/cmu/montar.py <pasta dos bvh> [so_ver]
 import sys, os, json, re
 AQUI=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,AQUI)
@@ -83,19 +83,40 @@ GOLPES={
  'rompe':('14_02',15.0,'handR','handR',1.2),'naCara':('14_01',23.75,'handR','handR',1.2),'gigante':('17_10',18.02,'handR','handL',1.1),'erupcao':('14_01',19.31,'handR','handR',1.25),'enterra':('13_17',2.02,'handR','handR',1.2),
  'mundo':('13_17',10.97,'handR','handL',1.15),'lariat':('17_10',18.04,'handR','foreR',1.1),'coice':('141_14',2.95,'footL','footL',1.1),'colosso':('141_14',2.21,'footR','footR',1.2),
  'jbruto':('135_04',4.7,'shinL','shinR',1.15,'volta'),'jcolosso':('135_04',4.7,'shinL','shinR',1.25,'volta'),'jvoador':('75_16',1.9,'footR','shinR',1.)}
+# os do Dedos (boxe pesado, corpo inteiro no soco), do Boris (caratê) e os giros no ar do Marcão. Cada um só vale para o dono do nome depois do @; o que não estiver aqui continua sendo o golpe de todos
+FORMA=[k for k in GOLPES if '@' not in k]
+GOLPES.update({
+ 'jab@dedos':('15_13',68.25,'handL','handL',1.),'direto@dedos':('15_13',19.0,'handR','handR',1.05),'cruzado@dedos':('15_13',13.35,'handR','handR',1.05),'corpo@dedos':('15_13',10.3,'handR','handR',1.05),
+ 'diretao@dedos':('113_13',1.82,'handR','handL',1.05),'ganchao@dedos':('15_13',6.47,'handR','handR',1.1),'porCima@dedos':('14_02',15.0,'handR','handR',1.),'punhoVoo@dedos':('135_09',6.35,'handR','handR',1.05),
+ 'bicuda@dedos':('135_04',3.1,'footR','footR',1.),'alto@dedos':('135_07',6.4,'footR','footR',1.),'lateral@dedos':('135_11',2.85,'footR','footR',1.),'sola@dedos':('135_01',31.3,'footR','footR',1.),
+ 'joelhao@dedos':('135_04',4.7,'shinL','shinR',1.,'volta'),'voadora@dedos':('90_07',5.77,'footL','footR',1.),'chuteVoo@dedos':('90_05',2.3,'footL','footR',1.),
+ 'palma@boris':('135_09',6.35,'handR','handL',1.),'direto@boris':('135_02',8.72,'handR','handR',1.),'frontal@boris':('135_04',6.73,'footR','footR',1.),'lateral@boris':('135_11',5.03,'footR','footR',1.),'chute@boris':('135_07',.95,'footR','footR',1.),
+ 'ladino@boris':('144_05',6.62,'footR','footR',1.),'foguete@boris':('144_09',7.42,'footL','footR',1.),'vendaval@boris':('88_06',.6,'footL','footR',1.),
+ 'girado@marcao':('88_06',.6,'footL','footR',1.),'giratorio@marcao':('88_06',.6,'footL','footR',1.)})
 FICHA=json.load(open('Content/Dados/golpes.json',encoding='utf-8'))['golpes']
+NOAR=('voadora','jvoador','chuteVoo','vendaval','girado','giratorio') # os que saem do chão
 def golpe(nome,op):
     tomada,quando,fonte,membro,g=op[:5]; id=nome.split('@')[0]; F=FICHA[id]; bate,dur=F['bate'],F['dur']; assert F['membro']==membro,(nome,F['membro'])
     antes=float(np.clip(bate*2.,.28,.46)); depois=float(np.clip((dur-bate)*1.25,.24,.6)); s,im=conv.golpe(clipe(tomada),quando,fonte,membro,antes,.02 if 'volta' in op else depois)
     n=int(round(im*FPS))+1
     if 'volta' in op: # a perna recolhe pelo mesmo caminho: a tomada segue num chute
         s=corta(s,0,n); q=int(depois*FPS); tr=np.clip(n-1-np.arange(1,q+1)*.85,0,n-1); s={k:np.concatenate([v,np.stack([np.interp(tr,np.arange(n),v[:,j]) for j in range(v.shape[1])],1)]) for k,v in s.items()}
-    s['t']=s['t']*np.array([1,g,g]); s['q'][:,3:6]*=np.array([1,(1+g)/2,g]); trava(s,26); s['q'][:,2]=np.minimum(s['q'][:,2],10 if 'oador' not in nome else 30)
-    olho=-(s['q'][:,4]+s['t'][:,1]); s['c'][:,1]+=(np.clip(olho,-70,70)-s['c'][:,1])*.7 # o rosto não larga o rival
+    s['t']=s['t']*np.array([1,g,g]); s['q'][:,3:6]*=np.array([1,(1+g)/2,g]); trava(s,26); s['q'][:,2]=np.minimum(s['q'][:,2],30 if id in NOAR else 10)
+    olho=(180-(s['q'][:,4]+s['t'][:,1]))%360-180; s['c'][:,1]+=(np.clip(olho,-70,70)-s['c'][:,1])*.7 # o rosto não larga o rival
     if nome in FORMA: s['q'][:,2]-=5; s['bd'][:,1]+=5; s['be'][:,1]+=5 # a forma nova é mais larga e mais baixa
     return s,im
-FORMA=[k for k in GOLPES if '@' not in k]
 golpes={k:golpe(k,v) for k,v in GOLPES.items()}
+# ---------- a caminhada para a frente: gente andando de peito aberto, com o passo inteiro. Um ciclo de 32 quadros, no formato de passadas.json, começando com o pé direito pousando
+def passo(tomada,a,b,ganho,N=32):
+    """ganho: quanto a passada cresce; herói anda largo, com o quadril um pouco mais baixo e os braços um pouco mais longe do corpo"""
+    c=clipe(tomada); s=conv.trecho(c,a,b,reto=True,macio=1.); i,j=int(a*c.fps),int(b*c.fps); anda=np.linalg.norm((c.p['pelvis'][j]-c.p['pelvis'][i])[:2])/(b-a)
+    V=np.concatenate([s['q'][:,:6],s['t'],s['bd'],s['id'],s['be'],s['ie']],1); n=len(V)-1; erro=[(np.abs(V[:-w]-V[w:])[:,[14,15,23,24]].mean(),w) for w in range(int(.75*FPS),int(1.5*FPS)) if w<n*.85]; W=min(erro)[1]
+    no=lambda x:np.array([np.interp(x,np.arange(n+1),V[:,k]) for k in range(V.shape[1])])
+    def ciclo(x): # o fim se funde com o que veio antes do começo, para a emenda não aparecer
+        x=x%W; u=suave(.0,.3,x/W); return no(x)*u+no(min(x+W,n))*(1-u) if x+W<=n else no(x)
+    ini=next(k for k in range(W) if V[k,15]>=3 and V[k+1,15]<3 and V[k,14]>5); Q=np.array([ciclo(ini+k*W/N) for k in range(N)]); m=Q[:,:2].mean(0)
+    Q[:,:2]-=m; Q[:,13]+=m[0]; Q[:,22]-=m[0]; Q[:,[14,23]]-=m[1]; Q[:,15]=np.maximum(0,Q[:,15]); Q[:,24]=np.maximum(0,Q[:,24]); Q[:,[14,23]]*=ganho; Q[:,2]-=7; Q[:,[13,22]]+=2.5; Q[:,[9,18]]*=1.2; Q[:,[10,19]]+=5; return dict(dur=round(W/FPS,3),avanca=round(float(anda*W/FPS*ganho),1),quadros=[[round(float(x),1)+0. for x in q] for q in Q]),min(erro)
+PASSO,ERRO=passo('82_12',.3,2.8,1.35)
 def quadros(s): return [[round(float(x),2 if e[0]=='n' else 1)+0. for e in INTEIRA for x in s[e][i]] for i in range(len(s['q']))]
 def grava(arq,muda):
     bruto=open(arq,'rb').read(); crlf=b'\r\n' in bruto; J=json.loads(bruto.decode('utf-8')); muda(J); J_=J
@@ -106,12 +127,16 @@ def grava(arq,muda):
         else: linhas.append(json.dumps(k)+':'+json.dumps(v,ensure_ascii=False)+fim)
     t='\n'.join(linhas+['}'])+'\n'; json.loads(t); open(arq,'wb').write((t.replace('\n','\r\n') if crlf else t).encode('utf-8'))
 NOTA=' Guarda_raff e Lenda_Transforma vêm do acervo da CMU (mocap.cs.cmu.edu) por Ferramentas/animar/cmu/montar.py.'
-NOTAG=' Os do Raff (com @raff, que só valem para ele) e os da forma lendária vêm do acervo da CMU (mocap.cs.cmu.edu) por Ferramentas/animar/cmu/montar.py.'
+NOTAG=' Os que têm @ no nome (só valem para esse lutador) e os da forma lendária vêm do acervo da CMU (mocap.cs.cmu.edu) por Ferramentas/animar/cmu/montar.py.'
 def r(J):
     J['_leia']=J['_leia'].split(' Guarda_raff')[0]+NOTA
     for k in FORA: J['inteiras'].pop(k,None)
     for k,s in sai.items(): J['inteiras'][k]={'dur':round((len(s['q'])-1)/FPS,3),'quadros':quadros(s)}
 def gg(J):
-    if 'montar.py' not in J['_leia']: J['_leia']+=NOTAG
+    J['_leia']=J['_leia'].split(' Os do Raff (com')[0].split(' Os que têm @')[0]+NOTAG
     for k,(s,im) in golpes.items(): J['golpes'][k]={'dur':round((len(s['q'])-1)/FPS,3),'impacto':round(im,3),'duas':0,'fio':0,'md':[0,0],'quadros':quadros(s)}
-if __name__=='__main__' and 'so_ver' not in sys.argv: grava('Content/Dados/reacoes.json',r); grava('Content/Dados/capturas_golpes.json',gg); print('ok',{k:len(s['q']) for k,s in sai.items()},len(golpes))
+NOTAP=' Passo_Fwd vem do acervo da CMU (mocap.cs.cmu.edu, 82_12) por Ferramentas/animar/cmu/montar.py.'
+def pp(J):
+    if 'montar.py' not in J['_leia']: J['_leia']+=NOTAP
+    J['passadas']['Passo_Fwd']=PASSO
+if __name__=='__main__' and 'so_ver' not in sys.argv: grava('Content/Dados/reacoes.json',r); grava('Content/Dados/capturas_golpes.json',gg); grava('Content/Dados/passadas.json',pp); print('ok',{k:len(s['q']) for k,s in sai.items()},len(golpes))

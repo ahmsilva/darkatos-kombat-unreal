@@ -16,6 +16,8 @@ struct FDKMao
 	void Rumo(const FDKMao& O, float K) { for (int32 i = 0; i < Total; i++) V[i] += (O.V[i] - V[i]) * K; }
 	/** fecha (positivo) ou abre um dedo inteiro, em graus de cada junta */
 	void Dobra(int32 Dedo, float Base, float Meio, float Ponta) { V[Dedo * 4] += Base; V[Dedo * 4 + 1] += Meio; V[Dedo * 4 + 2] += Ponta; }
+	/** o mesmo para o polegar, em graus: positivo atravessa a palma na direção do mínimo, negativo abre. As falanges da ponta andam mais */
+	void DobraPolegar(float Graus) { const float A = FMath::DegreesToRadians(Graus); for (int32 j = 0; j < 3; j++) { float* P = V + Polegar + j * 3; const float K = A * (0.6f + 0.35f * j); P[1] += K * 0.45f; P[2] += K; } }
 	static const FDKMao& Pegar(const TCHAR* Nome);
 	/** quantas poses o código pediu e o arquivo não tem */
 	static int32 Faltando();

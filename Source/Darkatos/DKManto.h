@@ -11,6 +11,8 @@ class FDKManto
 public:
 	void Atualizar(USkeletalMeshComponent* Corpo, float Dt, UProceduralMeshComponent& Tela);
 	void Reiniciar();
+	/** uma pancada no corpo: o pano solto ganha esta velocidade (cm/s, no mundo) de uma vez, mais na barra do que na gola */
+	void Tranco(const FVector& Vel);
 	float EnergiaAlvo = 0.f, CampoAlvo = 0.f; FVector SopraAlvo = FVector::ZeroVector; // o mesmo que em UDKCapa: a carga de ki, o campo de quem concentra e o vento que é só dela, em pesos do pano
 private:
 	/** onde a roupa do corpo quer cada ponto, para onde é o lado de fora, e as bolas do corpo com o lado das costas de cada uma */

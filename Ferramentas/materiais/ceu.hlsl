@@ -29,9 +29,9 @@ c = c * (1 - baixa * 0.55) + lum * (float3(1.03, 1.0, 0.97) + float3(0.10, 0, -0
 lum = dot(c, float3(0.2126, 0.7152, 0.0722)); c /= 1 + 0.42 * lum * sqrt(lum);
 // as nuvens: luz (1 = meio-tom), quanto tampam e o véu fino em volta
 float u = frac(0.5950 + (atan2(v.z, v.x) - atan2(solDir.z, solDir.x)) / 6.28318), el = asin(clamp(v.y, -0.02, 1)) / 3.14159;
-float3 nuvem = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb; float ilum = K.sv(0.62, 1.55, nuvem.r), some = 1 - exp(-y * 13);
-float3 corNuvem = float3(0.80, 0.95, 1.22) * 0.232 * (0.95 + 0.50 * ilum) + corSol * float3(1, 0.97, 0.92) * (1.02 * pow(ilum, 1.2) * (0.62 + 0.38 * frente * frente) + 0.06 + 0.9 * pow(frente, 20.0) * (1 - 0.55 * nuvem.g)); // sombra azulada, topo dourado, e a beira que acende contra o sol
-c += (corSol * 0.10 + 0.05) * nuvem.b * (1 - nuvem.g) * some;
+float3 nuvem = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0), 0).rgb; float some = 1 - exp(-y * 13), fina = 1 - K.sv(0.3, 0.98, nuvem.g), ilum = saturate(K.sv(0.55, 1.5, nuvem.r) + 0.14 * fina); // fina: a beira, que deixa a luz passar e nunca é mais escura que o miolo
+float3 corNuvem = float3(0.80, 0.92, 1.10) * 0.31 * (0.95 + 0.45 * ilum) + corSol * float3(1, 0.97, 0.92) * (0.98 * pow(ilum, 1.1) * (0.68 + 0.32 * frente * frente) + 0.07 + 0.75 * pow(frente, 14.0) * (0.25 + 0.75 * fina)); // sombra azulada, topo dourado, e a beira que acende contra o sol
+c += (corSol * 0.07 + 0.03) * nuvem.b * (1 - nuvem.g) * some * (0.5 + 0.9 * pow(frente, 4.0));
 c = lerp(c, corNuvem, saturate(nuvem.g) * some);
 c += corSol * (pow(frente, 380.0) * 2.6 + pow(frente, 48.0) * 0.22) * (1 - 0.6 * nuvem.g); // o clarão em volta do sol
 if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * smoothstep(0.99980, 0.99992, mu); // o disco do sol; a luz do céu não o conta, porque o sol já é uma luz à parte
@@ -50,6 +50,11 @@ if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo d
 	e = lerp(e, float3(1, 0.97, 0.90) * (3.4 - 1.7 * mares + 0.5 * crat) * sqrt(saturate(1 - ang * ang * 1700)), lua * (1 - 0.85 * saturate(nuvem.g * 1.2)));
 	e = lerp(e, lerp(float3(0.088, 0.052, 0.048), float3(0.030, 0.026, 0.040), K.sv(0.05, 0.8, y)) * (0.55 + 0.6 * ilum) + float3(0.70, 0.82, 1) * (0.030 * ilum + 0.45 * exp(-ang * 9) * (0.35 + 0.65 * nuvem.b)), saturate(nuvem.g) * some * 0.85); // por cima, o prateado da lua
 	c = lerp(c, View.RenderingReflectionCaptureMask < 0.5 ? e : lerp(float3(0.50, 0.40, 0.34), float3(0.24, 0.27, 0.42), K.sv(0, 0.7, y)), Noite);
+}
+if (Luto > 0 && View.RenderingReflectionCaptureMask < 0.5) // o dia fechado da cena Sem Escolha: um teto de nuvem cinza-azulada, macio, mais claro no horizonte; não há sol, só uma parte onde a nuvem é mais fina
+{
+	float2 q = v.xz / (y + 0.30) * 0.9 + T * 0.006; float w = K.rn(q) * 0.55 + K.rn(q * 2.1 + 7) * 0.30 + K.rn(q * 4.3 + 3) * 0.15; float3 teto = lerp(float3(0.235, 0.265, 0.300), float3(0.095, 0.115, 0.145), K.sv(0, 0.65, y)) * (0.74 + 0.52 * K.sv(0.2, 0.8, w));
+	teto += float3(0.20, 0.205, 0.20) * pow(frente, 6.0) * K.sv(0.25, 0.75, w); c = lerp(c, teto * lerp(1, 0.30, Noite), Luto);
 }
 if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o céu manda continua a de dia, só mais fraca, como no original
 {
