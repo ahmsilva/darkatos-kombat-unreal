@@ -184,11 +184,11 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	Rato = FVector2D::ZeroVector;
 	if (!((qPos - qOlha).tam2() < 1e12)) { qPos = Pos; qOlha = Olha; } // conta que deu errado (NaN): fica onde está. Se entrasse em Pos, a tela ficaria preta para sempre
 	const bool bPedras = P.cena ? !P.cena->final && P.cena->relogio <= 0.0 : !(Tr && Tr->cfg.soberano) && !bPlaneta, bSolta = !P.choque.ativo || !bNele; if (!bNele) Alvo = qOlha; // nas cenas é a pedra que sai da frente (ADKArena::Atualizar), e a transformação do Soberano escolhe os lugares dela
-	if (bPedras && !corte && (Pos - qPos).tam() > 6 && P.livreAte(qPos, Pos, 0.2) < 1) corte = true; // muito longe, com pedra no caminho: pula em vez de atravessar
+	if (bPedras && !corte && (Pos - qPos).tam() > 6 && P.livreAte(qPos, Pos, 0.2, false) < 1) corte = true; // muito longe, com pedra no caminho: pula em vez de atravessar
 	bCortou = corte; Pos.rumo(qPos, corte ? 1 : 1 - exp(-Dt * k)); Olha.rumo(qOlha, corte ? 1 : 1 - exp(-Dt * (k + 4))); Rola = P.cena ? Rola + (qRola - Rola) * (corte ? 1 : 1 - exp(-Dt * k)) : 0; bPronta = true;
 	if (!P.pedraEm(Pos, 0.2)) Pos.y = FMath::Max(0.3, Pos.y);
 	dk::V C = Pos;
-	if (bPedras && bSolta) { const double Ate = P.livreAte(Alvo, Pos, 0.3); Livre = corte ? Ate : FMath::Min(Ate, Livre + (Ate - Livre) * (1 - exp(-Dt * 4.0))); C = Alvo + (Pos - Alvo) * Livre; } else Livre = 1; // chega para a frente da pedra na hora e recua devagar
+	if (bPedras && bSolta) { const double Ate = P.livreAte(Alvo, Pos, 0.3, false); Livre = corte ? Ate : FMath::Min(Ate, Livre + (Ate - Livre) * (1 - exp(-Dt * 4.0))); C = Alvo + (Pos - Alvo) * Livre; } else Livre = 1; // chega para a frente da pedra na hora e recua devagar. Tronco não a puxa: ela dá a volta nele (GiroPedra) e, enquanto isso, ele some em pontilhado (some.hlsl)
 	if (Quem == 0) P.camera = C; TTremor += Dt; const double t = P.tremor * 0.35;
 	C.x += (sin(TTremor * 47) + sin(TTremor * 83 + 2)) * 0.25 * t; C.y += (sin(TTremor * 59 + 1) + sin(TTremor * 71 + 4)) * 0.25 * t;
 	if (P.gelo > GeloAntes + 0.02 && !P.cena) for (const dk::Lutador* Q : P.l) if (Q->estado == dk::Est::ataque && Q->conectou) { SocoVel += Q->d3 * (FMath::Clamp(P.gelo * 34.0, 1.4, 6.0) * (bDividida ? 0.6 : 1.0)); break; }

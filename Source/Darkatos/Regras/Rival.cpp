@@ -64,6 +64,11 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 			{
 				const std::vector<Combo>& L = eu.noAr() ? eu.estilo().ar : eu.estilo().combos; const bool livre = eu.estado == Est::livre;
 				if (livre) cmd = L[static_cast<size_t>(sorte() * L.size())].cmd;
+				if (livre && !n.mole) for (const Combo& q : L) if (const auto g = q.golpes.empty() ? jogo.D.golpes.end() : jogo.D.golpes.find(q.golpes.back()); g != jogo.D.golpes.end() && g->second.agarra) // o combo que termina agarrando: melhor com uma parede ou uma pedra por perto, e contra quem só se defende
+				{
+					bool perto = jogo.praca && jogo.muro.em(eu.pos.x, eu.pos.z) < 16 && !jogo.acimaDosPredios(eu.pos); for (const Pedra& p : jogo.pedras) perto = perto || (p.viva && hipo(p.x - eu.pos.x, p.z - eu.pos.z) < p.r + 16);
+					if (sorte() < (o.estado == Est::defesa ? 0.4 : perto ? 0.16 : 0.05)) cmd = q.cmd; break;
+				}
 				const size_t i = livre ? 0 : static_cast<size_t>(eu.n + 1); char c = i < cmd.size() ? cmd[i] : 's';
 				if ((c == 'h' && (junta || eu.hab < R.habCusto)) || (c == 'k' && eu.ki < 8)) c = 's';
 				it.soco = c == 's' || c == 'f' || c == 't'; it.chute = c == 'c' || c == 'u' || c == 'b'; pe = it.chute; it.ki = c == 'k'; it.esp2 = c == 'h'; it.z = c == 'f' || c == 'u' ? 1 : c == 't' || c == 'b' ? -1 : 0;
@@ -88,11 +93,17 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 	else if (plano == "sopro") { it.esp2 = true; if (eu.estado == Est::sopro || eu.estado == Est::palma || eu.estado == Est::onda || eu.estado == Est::agarrar || eu.estado == Est::trovao) novo("cercar", 1.1); }
 	else if (plano == "fugir") { it.z = -1; it.dash = true; it.x = lado * 0.7; if (d > 26) novo("carregar", 1.6); }
 
-	if (!it.defesa && eu.estado == Est::livre && !it.soco && !it.chute) { const double dy = o.pos.y + alto - eu.pos.y; if (dy > 1.5) it.subir = true; else if (dy < -1.5) it.descer = true; }
+	if (!it.defesa && eu.estado == Est::livre && !it.soco && !it.chute) { const double dy = o.pos.y + alto - eu.pos.y; if (dy > 1.5) it.subir = true; else if (dy < -1.5) it.descer = true;
+		if (jogo.temEntorno() && !jogo.cena && d > 3) // um prédio entre os dois: sobe até passar por cima e só desce do outro lado
+		{
+			V r = o.meio() - eu.meio(); const double l = r.tam(); r *= 1 / l; const V plano_(r.x, 0, r.z); const double h = plano_.tam(), ve = std::fmin(l, 45.0);
+			if (jogo.parede(eu.meio(), r, ve, 0.3, 0) < ve - 0.6) { it.descer = false; it.subir = h > 0.02 && jogo.muroAte(eu.meio(), plano_ * (1 / h), std::fmin(l * h, 30.0), 0.5) < std::fmin(l * h, 30.0) - 0.6; if (it.z < 0.5 && plano != "fugir" && plano != "cercar") it.z = 1; }
+		} }
 	if (eu.estado == Est::atingido && eu.comboTomado >= 4 && sorte() < n.desvia * dt * 6) it.vinga = true;
 	if (quer && eu.estado == Est::livre && eu.podeTransformar()) { it = Comandos(); it.vinga = true; antes["vinga"] = false; }
 	if (eu.estado == Est::arremessado && sorte() < dt * 4 / n.ritmo) it.dash = true;
 	if (((o.raio && o.raio->fogo) || (o.laser && !n.mole)) && !it.defesa && sorte() < n.defende) { it.x = lado; it.dash = true; }
+	if (o.estado == Est::ataque && o.golpe && o.golpe->agarra && eu.estado == Est::defesa && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.defesa = false; } // a guarda não segura agarrão: larga e sai de lado
 	if (o.estado == Est::agarrar && o.t > 0.15 && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.defesa = false; }
 	if (((o.estado == Est::trovao && o.t > 0.2) || (o.estado == Est::chidori && o.golpeT && o.golpeT->fase == 1 && d < 16)) && o.golpeT->fase < 2 && !it.defesa && sorte() < (n.defende + n.desvia) * dt * 5) { it.dash = true; it.x = lado; it.z = 0; }
 	if (o.estado == Est::volta && o.golpeT && o.golpeT->fase == 3 && o.golpeT->t > 0.28 && !it.defesa && sorte() < (n.defende + n.desvia) * dt * 6) { it.dash = true; it.x = lado; it.z = 0; }
@@ -114,6 +125,7 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 	if (n.mole && sorte() < 0.5) return novo("olhar", ale(0.8, 2)); // no Fácil ele hesita bastante
 	if (!n.mole && eu.temEspecial() && eu.ki >= 99.5 && d < 40 && o.estado != Est::caido) return novo("ult", 0.5);
 	const bool aberto = o.estado == Est::ki || o.estado == Est::atingido || o.estado == Est::arremessado || o.estado == Est::caido || o.estado == Est::congelado;
+	if (jogo.temEntorno() && d > 45) return novo("avancar", 2); // o mapa é grande: longe assim, a primeira coisa é chegar
 	const bool pronto = !junta && (eu.lendario() ? eu.temHabilidade() : eu.hab >= R.habCusto), longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
 	const bool sober = eu.soberano(), volta = sober && eu.cdNegras <= 0 && eu.ki >= R.soberVoltaKi;
 	if (sober && eu.temHabilidade() && !longe && d < 20 && r < 0.2 * j.habil) return novo("sopro", 0.6);

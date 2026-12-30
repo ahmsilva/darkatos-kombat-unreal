@@ -54,6 +54,8 @@ public:
 	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
 	void LuzDoPalco(float X);
+	/** um rosto em close com luz própria (a transformação do Soberano), de 0 a 1: os postes baixam e a lua perde o lilás da tempestade. Pedir a cada quadro, antes de Luz */
+	void Retratar(float Quer, float Dt);
 	/** quanto o ar da ilha está à vista e aceso, de 0 a 1: no espaço, zero. E para onde vai a luz do sol, para a poeira solta no ar (ADKEfeitos) */
 	float ArAceso() const; FVector RumoDaLuz() const; bool NoFim() const { return bFim; }
 	/** o material do chão, para DKRuina abrir buracos nele (Ferramentas/materiais/buraco.hlsl) */
@@ -67,7 +69,9 @@ public:
 	/** levanta uma nuvem de pó com volume, que as luzes atravessam (Ferramentas/materiais/nevoa_praca.hlsl); Forca de 0 a 1 */
 	void Poeirar(const FVector& Onde, float Forca);
 	/** o material de cada prédio que pode desabar, na ordem de Dados::predios, para DKDestrocos abrir rombos nele (Ferramentas/materiais/praca.hlsl) */
-	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsPredio;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsPredio; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsQuebra; // o segundo é o do mesmo prédio quebrado por dentro (DKEstruturas); nulo nos que não têm
+	/** o prédio i dá lugar ao pré-quebrado de DKEstruturas, ou volta. Escondido, ele ainda conta para a luz indireta */
+	void Trocar(int32 i, bool bQuebrado); FTransform OndeEsta(int32 i) const; float QuantoFalha() const { return Apagao; }
 	/** em metros: quanto falta até a parede em pé mais perto, para que lado ela olha e a altura do entulho dos prédios que caíram */
 	float Parede(float X, float Y) const { return float(Muro.em(X, Y)); } FVector3f SaiDaParede(float X, float Y) const { const dk::V N = Muro.sai(X, Y); return FVector3f(N.x, N.z, 0); } float Monte(float X, float Y) const;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos; // o fogo das peças de carro que voam; DKModo preenche
@@ -97,10 +101,17 @@ private:
 	/** a Praça Sete: o asfalto, a cidade, o Pirulito, que é a pedra dela, os carros e os postes */
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ChaoPraca;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cidade;
+	/** as árvores do pacote: a cheia, em Nanite, e a leve, para a qualidade baixa e as placas integradas. Nulas: sem o pacote, valem as de Cidade[2] */
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ArvoreCheia; UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> ArvoreLeve;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsSomem; void PlantarArvores(const dk::Dados& D); void Desimpedir(const dk::Partida& P); // MatsSomem: os que ficam pontilhados na frente da luta
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PedrasPraca;
+	/** Belo Horizonte ao longe, em oito fatias do círculo (Ferramentas/arena/horizonte.mjs): só se vê. Com ela à mostra, o céu recua e a névoa afina, para caberem 10 km */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Horizonte; bool bLonge = false; void ArDeLonge();
+	/** os quarteirões entre os prédios soltos e o fim do mapa (Ferramentas/arena/entorno.mjs), cada um em dois modelos: o de perto, com as janelas fundas, as lojas e os telhados cheios, e o de longe, com as janelas rasas. Só um dos dois aparece, conforme a distância da câmera. Eles racham (MatsPredio, depois dos prédios soltos), mas não caem */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> EntornoPerto; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> EntornoLonge; UPROPERTY() TObjectPtr<UStaticMeshComponent> EntornoRua; TArray<bool> EntornoEm; void MostrarEntorno(TArrayView<const FVista> Vistas, bool bAqui);
 	/** os prédios soltos e o entulho de cada um. O estado vem das regras (Regras/Predios.cpp): aqui eles só racham, tombam, afundam e dão lugar ao monte */
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Predios; UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Montes;
-	struct FPredioVisto { float Ruina = 0.f, Queda = -1.f, Subiu = 0.f; }; TArray<FPredioVisto> Vistos; dk::Dados::Muro Muro; int32 MuroVisto = -1;
+	struct FPredioVisto { bool bTrocado = false; float Ruina = 0.f, Queda = -1.f, Subiu = 0.f; }; TArray<FPredioVisto> Vistos; dk::Dados::Muro Muro; int32 MuroVisto = -1;
 	void MostrarPredios(const dk::Partida& P, bool bAqui); void FazerMonte(int32 i);
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes; TArray<float> ForcaPoste, Pisca; float TApagao = 0.f, Apagao = 0.f; bool bApagao = false; // Pisca: segundos em que cada poste ainda falha
 	/** a luz que os quatro postes do meio jogam para baixo, com sombra e feixe na névoa, e os faróis dos carros mais perto: só da qualidade alta para cima (Aparecer) */
@@ -129,7 +140,7 @@ private:
 	/** tudo de que a luz da arena depende; Acender só mexe nas luzes quando algo aqui muda */
 	struct FEstado
 	{
-		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false, bPraca = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f, Luto = 0.f; // Luto: Cena::luto, com a luz vindo de Rumo
+		float Escuro = 0.f, Sol = 1.f, Ceu = 1.f, Brasa = 0.f; bool bPropria = false, bNoite = false, bFim = false, bOrbita = false, bAstro = false, bPraca = false; FLinearColor Cor = FLinearColor::Black; FVector Onde = FVector::ZeroVector, Rumo = FVector::ZeroVector; float Carga = 0.f, Altura = 1.f, Luto = 0.f, Retrato = 0.f; // Retrato: ADKArena::Retratar. Luto: Cena::luto, com a luz vindo de Rumo
 		bool operator==(const FEstado&) const = default;
 	};
 	FEstado Agora, Aceso;
@@ -137,5 +148,5 @@ private:
 	void ClaraoCeu(float X);
 	bool bSolFora = false, bSolAlto = false; // a luz do sol está virada para a cena em órbita; ou no lugar das cenas de fora da ilha
 	float Molhado = 0.f; // o chão, de 0 (seco) a 1 (encharcado)
-	float CeuBase = 1.f, Raio = 0.f;
+	float CeuBase = 1.f, Raio = 0.f, Retrato = 0.f;
 };

@@ -139,6 +139,7 @@ void ADKRuina::Asfalto(bool bNaPraca, bool bDestruido)
 {
 	if (bNaPraca != bPraca || bDestruido != bFim) { bPraca = bNaPraca; bFim = bDestruido; Limpar(); } // outro chão: o que quebrou ficou no antigo
 	const float M = bPraca ? 156.f : 104.f; if (M != Meia || !Publicado) { Meia = M; const FLinearColor Onde(0, 0, Meia, 0); for (UMaterialInstanceDynamic* X : Leem) X->SetVectorParameterValue("DanoOnde", Onde); if (Carimbo) Carimbo->SetVectorParameterValue("DanoOnde", Onde); Publicar(Mapas[Vale]); }
+	for (FDKBuraco& B : Pecas) if (B.Lado) B.Lado->SetScalarParameterValue("Asfalto", bPraca && !bFim ? 1.f : 0.f); // o lado da placa mostra a capa de asfalto e a base de brita
 	for (FDKBuraco& B : Pecas) { UMaterialInstanceDynamic* const T = bFim ? B.Lado : bPraca && B.TopoPraca ? B.TopoPraca : B.TopoIlha; for (UProceduralMeshComponent* C : { B.Placas[0].Get(), B.Placas[1].Get() }) if (C && T && C->GetMaterial(0) != T) C->SetMaterial(0, T); }
 }
 

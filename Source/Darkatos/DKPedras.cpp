@@ -71,7 +71,7 @@ void ADKPedras::Cair(FCaco& C, float Dt)
 	{
 		const FVector3f Q(Onde); const float F = FMath::Clamp(static_cast<float>(Batida) / 10.f, 0.3f, 1.2f), Gd = FMath::Min(2.4f, C.Raio); Efeitos->Pedra(Q, FMath::RoundToInt32(2 + 4 * Gd * F), Gd * 0.5f, 2.5f + 3.f * F);
 		if (Onde.Z < 0.5 && !C.bBateu) { const FLinearColor Terra = DK::Cor(Arena && Arena->NaPraca() ? "#8f8c86" : "#a98663"); Efeitos->Po(Q, 0.6f + Gd * F); if (C.Volume > 5.f) { Efeitos->PoRasteiro(Q, Terra, 1.5f + Gd * 1.6f, 1.f); if (Arena) Arena->Marcar(Onde * 100, Gd * 0.9f, DK::Cor("#6e4a2c")); } }
-		if (Sossego <= 0.f && Som) { Sossego = 0.09f; Som->Tocar(C.Volume > 10.f && !C.bBateu ? TEXT("explosao") : C.Volume > 1.5f ? TEXT("pouso_forte") : TEXT("pouso")); }
+		if (Sossego <= 0.f && Som) { Sossego = 0.09f; Som->Quebra(C.Volume > 10.f && !C.bBateu ? TEXT("laje") : C.Volume > 0.6f ? TEXT("bloco") : TEXT("entulho"), static_cast<float>(Batida) / 14.f, C.P * 100); }
 		C.bBateu |= Onde.Z < 0.5;
 	}
 	C.Parado = Toques && C.V.Size() < 0.45 && C.W.Size() < (C.bTorre ? 0.02 : 0.5) ? C.Parado + Dt : 0.f; if (C.Parado > 0.5f || (C.Idade > (C.bTorre ? 14.f : 8.f) && Toques)) { C.bDorme = true; C.Parado = 0.f; }
@@ -106,7 +106,7 @@ void ADKPedras::Partir(int32 i)
 		while (Cacos.Num() >= MaxCacos) Largar(0); FCaco N; N.De = C.De; N.Pe = C.Pe; N.Volume = Q.volume; const FVector M(Q.meio.x, Q.meio.z, Q.meio.y), Braco = C.Q.RotateVector(M); N.Base = C.Base + FVector(Q.meio.x, Q.meio.y, Q.meio.z); N.Forma = std::make_shared<dk::CacoPedra>(std::move(Q)); N.Q = C.Q; N.P = C.P + Braco; N.Quente = C.Quente;
 		N.V = (C.V + FVector::CrossProduct(C.W, Braco)) * 0.55 + FMath::VRand() * 1.8; N.V.Z = FMath::Max(N.V.Z * 0.3, 0.0) + FMath::FRandRange(0.5, 3.0); N.W = C.W * 0.5 + FMath::VRand() * 1.8; if (Vestido(N, FLinearColor::White)) Cacos.Add(MoveTemp(N));
 	}
-	if (Efeitos) { const FVector3f O(C.P.X, C.P.Y, 0.2f); Efeitos->PoRasteiro(O, DK::Cor("#8f8c86"), 9.f, 1.8f); Efeitos->Pedra(O, 24, 2.4f, 6.f); if (Arena) { Arena->Poeirar(FVector(C.P.X, C.P.Y, 1.5) * 100, 1.f); Arena->Abalar(FVector(C.P.X, C.P.Y, 0) * 100, 1.2f); } } if (Som) Som->Tocar(TEXT("estrondo"));
+	if (Efeitos) { const FVector3f O(C.P.X, C.P.Y, 0.2f); Efeitos->PoRasteiro(O, DK::Cor("#8f8c86"), 9.f, 1.8f); Efeitos->Pedra(O, 24, 2.4f, 6.f); if (Arena) { Arena->Poeirar(FVector(C.P.X, C.P.Y, 1.5) * 100, 1.f); Arena->Abalar(FVector(C.P.X, C.P.Y, 0) * 100, 1.2f); } } if (Som) Som->Quebra(TEXT("laje"), 1.f, C.P * 100);
 }
 
 void ADKPedras::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
@@ -129,7 +129,7 @@ void ADKPedras::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 		FCaco C; C.De = K.de; C.Forma = K.caco; C.Pe = DK::Dir(K.pe); C.P = DK::Dir(K.pe + K.caco->meio); C.V = DK::Dir(K.vel); C.Volume = K.caco->volume; const dk::V& M = K.caco->meio;
 		C.Base = FVector(M.x, M.y, M.z); if (!Vestido(C, DK::CorLuz(K.cor))) continue;
 		const FVector Tomba = FVector::CrossProduct(FVector::UpVector, C.V.GetSafeNormal2D()); C.W = (Tomba * FMath::Min(2.5, C.V.Size2D() * 0.6) + FMath::VRand() * 1.6) / FMath::Max(0.7f, C.Raio); // tomba para onde foi empurrado
-		if (K.tomba.tam2() > 0.1) { C.bTorre = true; C.W = FVector::CrossProduct(FVector::UpVector, DK::Dir(K.tomba)) * 0.42; if (Som) Som->Tocar(TEXT("tremor")); } // a torre começa devagar e a gravidade faz o resto
+		if (K.tomba.tam2() > 0.1) { C.bTorre = true; C.W = FVector::CrossProduct(FVector::UpVector, DK::Dir(K.tomba)) * 0.42; if (Som) Som->Quebra(TEXT("desmorona"), 0.35f, C.P * 100); } // a torre começa devagar e a gravidade faz o resto
 		Cacos.Add(MoveTemp(C));
 	}
 	P.quedas.clear(); Sossego -= Dt; const bool bLonge = P.cena && P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite; // as cenas no espaço não veem a ilha
@@ -137,7 +137,7 @@ void ADKPedras::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 	for (int32 i = Cacos.Num() - 1; i >= 0; i--)
 	{
 		FCaco& C = Cacos[i]; UProceduralMeshComponent* M = Pecas[C.Peca]; C.Idade += Dt; C.Quente *= FMath::Exp(-Dt * 0.55f);
-		if (!C.bDorme) { const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 90.f), 0, 6); for (int32 k = 0; k < Passos && !C.bDorme; k++) Cair(C, Dt / Passos); Acertar(C, P); }
+		if (!C.bDorme) { const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 90.f), 0, 6); for (int32 k = 0; k < Passos && !C.bDorme; k++) Cair(C, Dt / Passos); Acertar(C, P); if (Som && Dt > 0.f && C.V.SizeSquared() > 4.0) Som->Escombros(FMath::Min(2.f, C.Raio), C.P * 100); }
 		else if ((C.Parado += Dt) > (P.praca ? 28.f : 9.f)) { C.P.Z -= Dt * (0.25 + C.Raio * 0.35); if (C.P.Z < -C.Raio * 1.6 - 0.3) { Largar(i); continue; } } // a terra engole
 		M->SetWorldLocationAndRotation(C.P * 100.0, C.Q); if (UMaterialInstanceDynamic* X = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) X->SetScalarParameterValue("Esfria", C.Quente);
 		const bool bSome = Visao.Some(C.Some, Visao.Tampa(C.P, C.Raio * 1.15)) || bLonge; if (M->IsVisible() == bSome) M->SetVisibility(!bSome);

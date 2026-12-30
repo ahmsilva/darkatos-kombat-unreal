@@ -4,7 +4,11 @@
 float3 p = Local.xzy * 0.01, n = normalize(Face.xzy), cor = float3(U0, U1.x); float tipo = floor(U1.y + 0.01), qual = saturate((U1.y - tipo) / 0.9), longe = K.sv(60, 220, Fundo * 0.01);
 bool deitado = abs(n.y) > 0.6; Co.plano(p, n); float3 tg = Co.tg, bt = Co.bt; float2 u = Co.u, dx = Co.dx, dy = Co.dy, us = u + Semente * float2(37, 0);
 float larga = K.rn(us * float2(0.23, 0.10)), escorre = K.rn(us * float2(1.7, 0.16) + 4), mancha = larga * 0.45 + escorre * 0.35 + K.rn(us * 5.3) * 0.2; // fuligem que escorre
-Brilho = 0; Aspereza = 0.86; Espelho = 0.3; Normal = n; Verniz = 0; float3 rua = Co.rua(p.y), v = -Olhar.xzy;
+Brilho = 0; Aspereza = 0.86; Espelho = 0.3; Normal = n; Verniz = 0; 
+#ifndef ALTURA
+#define ALTURA p.y // quebra.hlsl: a altura em que o pedaço está agora
+#endif
+float3 rua = Co.rua(ALTURA), v = -Olhar.xzy;
 float ferida = 9, vidro = 9;
 [branch] if (Feridas > 0.5)
 {

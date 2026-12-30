@@ -27,8 +27,8 @@ if (Calor > 0.001) // ramo uniforme: fora da visão de calor, pula 3 amostras de
 	Brilho += Brasa.Cor(quente * 1.15 * beira) * (1.2 + 2.4 * solta);
 	Brilho = Brilho.r * float3(1, 0.003, 0.017) * lerp(0.42, 0.62, solta); // o rosto inteiro queima em rubi, carregando e disparando; laranja, só o raio (ADKLutador::Raio)
 	Brilho *= U2.x;
-	float corada = saturate((pow(perto, 1.5) * 0.85 + 0.35 * veiaLarga) * chega * Calor);
-	cor = Pele * lerp(1, float3(0.95, 0.56, 0.50), corada) * lerp(1, float3(0.52, 0.27, 0.30), 0.85 * veia);
+	float corada = saturate((pow(perto, 2.2) * 0.80 + 0.30 * veiaLarga) * chega * Calor); // só em volta dos olhos: na testa e nas bochechas a pele continua com a cor dela
+	cor = Pele * lerp(1, float3(0.97, 0.66, 0.60), corada) * lerp(1, float3(0.52, 0.27, 0.30), 0.85 * veia);
 #else
 	float3 tom = 0.14 + 0.86 * Pele / max(max(Pele.r, max(Pele.g, Pele.b)), 0.25); // barba, cabelo e sobrancelha quase não acendem
 	Brilho = tom * float3(1.5, 0.07, 0.02) * halo + float3(2.4, 0.38, 0.05) * (1 + solta) * pow(perto, 11) * chega * Calor * pulsa;
@@ -38,6 +38,13 @@ if (Calor > 0.001) // ramo uniforme: fora da visão de calor, pula 3 amostras de
 }
 float asp = Orm.g;
 cor = DanoCorpo.Aplicar(cor, Antes, Dano, Queimado, Corte, 1.0, asp);
+#ifdef ROSTO_NOVO
+{
+	float3 semFio = cor; float aspLisa = asp; cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, Brilho); // com o calor a pele escurece, e a conta que procura cabelo pela cor riscava a testa com fios: onde o rosto novo vale, ela não entra
+	float novo = saturate(U2.y); cor = lerp(cor, semFio, novo); asp = lerp(asp, aspLisa, novo);
+}
+#else
 cor = RostoReal.Aplicar(cor, Antes, Boca, Raiva, Dor, asp, Brilho);
+#endif
 Aspereza = asp;
 return cor;

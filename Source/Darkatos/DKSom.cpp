@@ -13,6 +13,14 @@
 
 /* volumes da mesa de som do original (MIX, em src/som.js); o que o navegador soma sozinho em cada compressor está em Mesa() */
 namespace { constexpr float MixGeral = 0.6f, MixEfeitos = 0.62f, MixVozes = 1.1f, MixMusica = 2.3f, GanhoVoz = 1.9f, GanhoUltimate = 2.4f, EfeitosNaFala = 0.6f; }
+namespace
+{
+/** o que quebra. Vao: a espera, em segundos, até outro igual poder tocar; Juntos: quantos iguais cabem ao mesmo tempo; Alcance: a quantos metros da câmera ele já perdeu metade do volume */
+struct FTipoEstrago { const TCHAR* Nome; float Vao; int32 Juntos; float Volume, Alcance; };
+const FTipoEstrago TiposEstrago[] = {
+	{ TEXT("entulho"), 0.11f, 2, 0.45f, 14.f }, { TEXT("bloco"), 0.17f, 3, 0.62f, 22.f }, { TEXT("laje"), 0.45f, 2, 0.85f, 45.f }, { TEXT("parede"), 0.15f, 3, 0.8f, 32.f }, { TEXT("vidraca"), 0.24f, 2, 0.62f, 24.f },
+	{ TEXT("lata"), 0.13f, 2, 0.72f, 22.f }, { TEXT("batida"), 0.30f, 2, 0.85f, 34.f }, { TEXT("estouro"), 0.35f, 2, 1.f, 70.f }, { TEXT("desmorona"), 1.6f, 2, 0.95f, 110.f } };
+}
 
 void UDKSom::Preparar(UObject* Mundo)
 {
@@ -32,6 +40,7 @@ void UDKSom::Preparar(UObject* Mundo)
 				O->TryGetStringField(TEXT("de"), R.De); const TArray<TSharedPtr<FJsonValue>>* Q2 = nullptr; if (O->TryGetArrayField(TEXT("quais"), Q2)) for (const auto& N : *Q2) R.Quais.Add(static_cast<int32>(N->AsNumber()));
 			Falas.FindOrAdd(FString(Q.Key)).Add(FString(P.Key), R);
 		}
+	Estragos.SetNum(MaxEstragos); NoArEstragos.SetNum(MaxEstragos); for (const FTipoEstrago& E : TiposEstrago) for (int32 i = 1, N = Sons.FindRef(E.Nome); i <= N; i++) Abrir(FString::Printf(TEXT("%s_%d"), E.Nome, i)); Abrir(TEXT("escombros_laco")); // já carregados: o primeiro prédio que cai não engasga
 }
 
 double UDKSom::Agora() const { return Onde && Onde->GetWorld() ? Onde->GetWorld()->GetRealTimeSeconds() : 0.0; }
@@ -80,7 +89,8 @@ void UDKSom::Tocar(const FString& Nome)
 		return;
 	}
 	const int32* Quantos = Sons.Find(Nome);
-	if (!Quantos || T - Quando.FindOrAdd(Nome, -9.0) < 0.04) return; // dois iguais no mesmo instante só somam volume
+	const double Vao = Nome == TEXT("explosao") || Nome == TEXT("pouso") || Nome == TEXT("pouso_forte") ? 0.1 : Nome == TEXT("estrondo") || Nome == TEXT("tremor") ? 0.22 : 0.04; // os compridos e de poucas gravações, um em cima do outro, viravam metralhadora
+	if (!Quantos || T - Quando.FindOrAdd(Nome, -9.0) < Vao) return; // dois iguais no mesmo instante só somam volume
 	if (Nome == TEXT("menu") && T - FMath::Max(Quando.FindRef(TEXT("volta")), Quando.FindRef(TEXT("escolhe"))) < 0.1 && (Quando.Contains(TEXT("volta")) || Quando.Contains(TEXT("escolhe")))) return; // o foco que muda sozinho depois de confirmar ou voltar
 	Quando[Nome] = T;
 	int32 i = FMath::RandRange(0, *Quantos - 1);
@@ -91,9 +101,41 @@ void UDKSom::Tocar(const FString& Nome)
 	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, 1.f, bFixo ? 1.f : FMath::FRandRange(0.95f, 1.05f));
 }
 
+void UDKSom::Quebra(const FString& Que, float Forca, const FVector& P)
+{
+	const FTipoEstrago* E = nullptr; for (const FTipoEstrago& X : TiposEstrago) if (Que == X.Nome) { E = &X; break; }
+	const int32 Quantos = Sons.FindRef(Que); if (bMudo || !E || Quantos < 1 || Estragos.Num() != MaxEstragos) return; Forca = FMath::Clamp(Forca, 0.f, 1.f);
+	const double T = Agora(); const float Chega = Perto(P, E->Alcance), Alto = E->Volume * (0.35f + 0.65f * Forca) * Chega; if (Alto < 0.03f) return;
+	FEstragoVez& V = VezEstragos.FindOrAdd(Que); if (T < V.Livre && (Alto < V.Alto * 1.6f || T < V.Quando + 0.05)) return; // na espera só entra um bem mais forte que o último
+	int32 Vaga = -1, Fraco = -1, FracoIgual = -1, Iguais = 0; float Menos = 1e9f, MenosIgual = 1e9f;
+	for (int32 i = 0; i < MaxEstragos; i++)
+	{
+		const FEstragoNoAr& Q = NoArEstragos[i]; if (T >= Q.Fim || !Estragos[i] || !Estragos[i]->IsPlaying()) { if (Vaga < 0) Vaga = i; continue; }
+		const float Resta = Q.Alto * static_cast<float>((Q.Fim - T) / FMath::Max(0.05, Q.Fim - Q.Inicio)); if (Resta < Menos) { Menos = Resta; Fraco = i; } if (Q.Que == Que) { Iguais++; if (Resta < MenosIgual) { MenosIgual = Resta; FracoIgual = i; } } // o que está acabando já se ouve pouco
+	}
+	int32 i = Vaga; if (Iguais >= E->Juntos) { if (MenosIgual > Alto * 0.8f) return; i = FracoIgual; } else if (i < 0) { if (Menos > Alto * 0.8f) return; i = Fraco; }
+	if (!V.Saco.Num()) { for (int32 k = 0; k < Quantos; k++) V.Saco.Add(k); for (int32 k = Quantos - 1; k > 0; k--) V.Saco.Swap(k, FMath::RandRange(0, k)); if (Quantos > 1 && V.Saco.Last() == V.Ultima) V.Saco.Swap(0, Quantos - 1); } // cada volta passa por todas, em outra ordem, e a primeira nunca é a que acabou de sair
+	V.Ultima = V.Saco.Pop(); USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Que, V.Ultima + 1)); if (!S) return;
+	const float Tom = FMath::Lerp(1.12f, 0.90f, Forca) * FMath::FRandRange(0.93f, 1.07f), Volume = Alto * FMath::FRandRange(0.85f, 1.f); // o grande é mais grave
+	TObjectPtr<UAudioComponent>& C = Estragos[i]; if (IsValid(C)) { C->Stop(); C->SetSound(S); C->SetVolumeMultiplier(Volume); C->SetPitchMultiplier(Tom); } else C = UGameplayStatics::CreateSound2D(Onde, S, Volume, Tom, 0.f, nullptr, false, false); if (!C) return;
+	C->SetLowPassFilterEnabled(Chega < 0.9f); C->SetLowPassFilterFrequency(FMath::Lerp(1100.f, 18000.f, FMath::Pow(Chega, 0.8f))); C->Play(); // o ar come o agudo de quem está longe
+	V.Alto = Alto; V.Quando = T; V.Livre = T + E->Vao * FMath::FRandRange(0.7f, 1.6f); FEstragoNoAr& Q = NoArEstragos[i]; Q.Que = Que; Q.Alto = Alto; Q.Inicio = T; Q.Fim = T + S->GetDuration() / Tom; // sem compasso certo
+}
+
+void UDKSom::Escombros(float Quanto, const FVector& P) { Caindo += FMath::Min(Quanto, 3.f) * Perto(P, 26.f); }
+
 void UDKSom::Tick(float Dt)
 {
 	const double T = Agora();
+	{
+		const FString Nome = TEXT("escombros"); const float Quer = bMudo ? 0.f : 1.f - FMath::Exp(-Caindo / 5.f); Caindo = 0.f; NivelEscombros += (Quer - NivelEscombros) * (1.f - FMath::Exp(-Dt / (Quer > NivelEscombros ? 0.15f : 0.6f)));
+		if (NivelEscombros > 0.04f) // o laço dos escombros: um som só, por mais pedaços que caiam
+		{
+			FimLaco.Add(Nome, T + 0.3); TObjectPtr<UAudioComponent>& C = Tocando.FindOrAdd(Nome);
+			if (!C || !C->IsPlaying() || C->GetPlayState() == EAudioComponentPlayState::FadingOut) { if (C) C->Stop(); USoundBase* S = Abrir(TEXT("escombros_laco")); if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true; C = S ? UGameplayStatics::CreateSound2D(Onde, S, 0.7f * NivelEscombros, 1.f, 0.f, nullptr, false, false) : nullptr; if (C) C->FadeIn(0.12f, 1.f, FMath::FRand() * S->GetDuration()); }
+			if (C) C->SetVolumeMultiplier(0.7f * NivelEscombros);
+		}
+	}
 	for (auto& P : Tocando) if (P.Value && P.Value->IsPlaying() && P.Value->GetPlayState() != EAudioComponentPlayState::FadingOut && T > FimLaco.FindRef(P.Key)) P.Value->FadeOut(0.15f, 0.f);
 	for (int32 i = Emendas.Num() - 1; i >= 0; i--) if (T >= Emendas[i].Quando) { if (UAudioComponent* C = Boca.FindRef(Emendas[i].Quem)) C->Play(); Emendas.RemoveAt(i); }
 	/* música: sobe e desce pela mesma curva do navegador; a que saiu do ar para, guardando o lugar, depois de sumir */
@@ -114,6 +156,7 @@ void UDKSom::Tick(float Dt)
 void UDKSom::Calar()
 {
 	for (auto& P : Tocando) if (P.Value) P.Value->Stop();
+	for (const TObjectPtr<UAudioComponent>& C : Estragos) if (C) C->Stop(); for (FEstragoNoAr& Q : NoArEstragos) Q.Fim = -9.0; Caindo = NivelEscombros = 0.f;
 	FimAbafado = -9.0; CalarVozes(); NovaLuta();
 }
 

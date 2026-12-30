@@ -13,6 +13,7 @@ class ADKPalco;
 class ADKRuina;
 class ADKPedras;
 class ADKDestrocos;
+class ADKEstruturas;
 class FDKEntrada;
 class FDKTelas;
 class SWidget;
@@ -60,6 +61,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKCena> Cena;
+	UPROPERTY() TObjectPtr<ADKEstruturas> Estruturas; // os oito prédios que se quebram por dentro, com a física do Unreal
 	UPROPERTY() TObjectPtr<ADKDestrocos> Destrocos; // rombos nos prédios, crateras e entulho da Praça Sete
 	UPROPERTY() TObjectPtr<ADKPedras> Pedras; // as que levaram golpe e os pedaços
 	UPROPERTY() TObjectPtr<ADKArvores> Arvores; // árvores AAA com corte na espada, quebra em poderes e folhas ao vento

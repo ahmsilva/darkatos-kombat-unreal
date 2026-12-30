@@ -67,6 +67,8 @@ Na primeira vez o jogo mede o PC e escolhe a qualidade. O que cada nível deslig
 
 O fogo que fica ardendo no chão depois das explosões de fogo e o quadro preto e branco dos momentos de grande força (o golpe que decide cada Ultimate, disputa vencida, nocaute, investida e golpe carregado até o fim, nas regras `Fx::Quadro`) vêm de dois pacotes gratuitos da Fab, da Vefects: **Free Fire** e **Easy Impact Frames**. A licença não deixa publicar os arquivos deles, então as pastas ficam só na sua máquina (estão no `.gitignore`). Para ter esses efeitos em outro computador, adicione os dois pacotes ao projeto pelo Epic Games Launcher: eles têm de cair em `Content/Vefects`. Sem eles o jogo funciona igual, só com os efeitos próprios.
 
+As árvores da Praça Sete vêm do pacote **HighPoly_Tree_Model**. Ele e o que sai dele (`SM_Arvore_*`, `T_Arvore_*`, `M_Arvore_Praca`) também ficam só na sua máquina. Para refazer: ponha o pacote em `Content/HighPoly_Tree_Model`, rode `node Ferramentas/arena/praca.mjs .` e `node Ferramentas/arena/arvore.mjs .`, depois `importar.py praca_arvores`. Sem o pacote o jogo usa as árvores antigas, nos mesmos lugares. Os troncos seguram lutadores, tiros e raios (`Regras/Troncos.cpp`, com os lugares em `praca.json`), e a copa, o tronco e o guarda-corpo que tapam a luta somem em pontilhado (`materiais/some.hlsl`).
+
 ## Onde mexer
 
 | Arquivo | O que tem |
@@ -229,6 +231,32 @@ Cada especial e cada final é uma animação só por pessoa: `Cena_<cena>` e `Ce
 **Sol, céu, chão e mar.** A altura do sol é um número só, `AlturaSol`, em `DKArena.cpp`; a cor da luz sai dele. Mudou, mude também `RUMO_SOL` no `importar.py`, que é o valor de fábrica dos materiais. O azul do céu é calculado (`materiais/ceu.hlsl`) e as nuvens vêm do HDR original (`Ferramentas/arena/ceu.py`, que tira o grão da foto e a beira escura delas); `importar.py ceu` refaz os dois céus. O volume do chão vem de `T_Chao_Altura` (`Ferramentas/arena/altura.py`) e é só para os olhos: os lutadores continuam pisando no plano. As poças (`materiais/poca.hlsl`) enchem com `ADKArena::Molhar`, na tempestade do Boris.
 
 Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`, os das músicas em `Fonte/Musicas/CREDITOS.md` e os das texturas em `Fonte/Arena/CREDITOS.md`.
+
+**A cidade ao longe, na Praça Sete.** É a Belo Horizonte de verdade em volta da Praça Sete: 14,5 mil prédios com a altura certa, as ruas e o relevo até a Serra do Curral, no fim da Afonso Pena. `node Ferramentas/arena/horizonte_dados.mjs` baixa os dados abertos da Prefeitura e o relevo (só é preciso de novo se quiser atualizar); `node Ferramentas/arena/horizonte.mjs .` faz as oito fatias em `Fonte/Praca`; `importar.py horizonte` traz as fatias e o material (`materiais/horizonte.hlsl`: janelas, postes, avenidas com faróis e avisos de avião, tudo por conta). Não tem colisão nem sombra. Com ela à mostra, `ADKArena::ArDeLonge` recua o céu e afina a névoa.
+
+**Os oito prédios que quebram por dentro.** São os que ficam em volta da praça (0 a 7 em `praca.json`): têm andares, lajes, pilares, divisórias e móveis, e já vêm partidos em peças. `node Ferramentas/arena/predios.mjs .` os refaz (20 s): os modelos vão para `Fonte/Praca` (fora do git) e o que as regras usam, para `Content/Dados/predios.bin`. Depois, `importar.py quebra predios` (ou `predios_03`, para um só; uns 4 minutos cada). Mudou `praca.mjs`, refaça os dois.
+
+- **Regras** (`Regras/Estrutura.cpp`): `romper` tira as peças que o golpe alcança; `firmar` refaz a conta do apoio, do chão para cima: uma peça aguenta até 9 m em balanço, e o que ficou sem caminho até o chão cai. Sem quase metade da base, ou com mais de um quarto das peças no ar, o prédio desaba. `limitesNoPredio` é a colisão de quem está lá dentro.
+- **Física** (`DKEstruturas.cpp`): cada peça solta vira um corpo rígido do Chaos; as que caem por falta de apoio saem num bloco só, que se parte na batida. O peso fica na tabela `Teto()`, uma linha por qualidade: corpos ao mesmo tempo, quantos nascem por quadro e o resto. O que passa do limite cai numa conta simples.
+- **Desenho** (`quebra_lugar.hlsl` e `quebra.hlsl`): o prédio inteiro são dois desenhos, e uma imagem diz ao material onde está cada peça. O modelo de fábrica, em Nanite, fica no lugar até o primeiro buraco.
+
+Os outros 47 prédios seguem como antes: o rombo é pintado e eles desabam inteiros.
+
+**Os carros da Praça Sete.** O tamanho é `Carro::ESCALA`, em `Regras/Regras.h` (1,3 vez o real): mudou ali, muda na batida, no trânsito e na tela. O amassado tem duas partes, as covas (`Carro::mossa`) e o lado que encolheu inteiro (`Carro::esmaga`); quem as calcula é `Partida::amassar` e quem dobra a lataria é `materiais/carro.hlsl` (`importar.py carro`). A lataria precisa de malha picada: `node Ferramentas/arena/carros_malha.mjs .` lê `Fonte/Carros` e grava em `Fonte/Carros_Malha`, e `importar.py carros` usa essa.
+
+**A explosão de gasolina.** O filme `T_Fx_Gasolina` sai de uma simulação em volume, por `Ferramentas/arena/explosao_gasolina.py` (`importar.py explosao`). `ADKEfeitos::Combustivel` põe uma bola dessas no chão; `ExplodirCarro` junta várias, com destroços em chamas (`AndaRojoes`), a coluna preta e o fogo que fica no asfalto.
+
+**O asfalto da Praça Sete.** As fotos saem de `node Ferramentas/arena/praca_asfalto.mjs <pasta da Poly Haven> <pasta do Asphalt026C>`. `T_Praca_Asfalto_Guia_ARM` é a distância até a calçada, tirada de `praca_planta.json`: mudou a planta, rode `node Ferramentas/arena/praca_asfalto.mjs guia`. Remendos, piche, óleo, trilho de roda, tinta gasta e poças são contas de `materiais/chao_praca.hlsl`, com a ajuda de `materiais/asfalto.hlsl`. Depois, `importar.py asfalto`.
+
+**O mapa em volta da Praça Sete.** `node Ferramentas/arena/entorno.mjs .` faz os quarteirões entre os 55 prédios e o fim do mapa (`SM_Entorno_NN` de perto, `_L` de longe, `SM_Entorno_Rua`) e `Content/Dados/entorno.bin`, com a colisão, o raio (400 m) e o teto (220 m) da praça: mude `RAIO` e `TETO` nele. Rode de novo se os prédios de `praca.mjs` mudarem, e depois `horizonte.mjs`; importe com `entorno` e `horizonte`. As regras estão em `Regras/Entorno.cpp`: perto do chão vale a grade do muro; acima de 4,5 m, o contorno e a altura de cada prédio. Esses prédios racham, mas não caem.
+
+**Som de destruição.** Tudo o que quebra toca por `UDKSom::Quebra(categoria, força, lugar)`, com limite de vozes, espera, distância e sorteio sem repetir. Para acrescentar gravações, ponha `categoria_N.ogg` em `Fonte/Sons`, aumente o número em `Content/Dados/sons.json` e rode `importar.py sons`. Os atuais saem de `Ferramentas/sons/destruicao.py`.
+
+**Queimado.** A lataria usa `T_Queimado_Lata` e `_N` (`Ferramentas/arena/queimado.mjs`; `importar.py carro`). Os pedaços soltos da praça usam `materiais/lasca_praca.hlsl` (`importar.py lasca_praca`).
+
+**Contra a Parede (Dedos e Soberano).** Baixo + soco, soco, soco, no chão ou no ar: agarra o rival pelo pescoço e o joga contra o prédio, a pedra ou o carro mais perto; a direção apontada escolhe o alvo. A guarda não segura; percepção, desvio na hora certa ou 8 apertos de soco escapam. As regras são `agarrarNoCombo`, `mirarArremesso` e `atualizarArremesso`, em `Lutador.cpp`; as poses, `jogada` e `preso_jogada`, em `movimentos.json`.
+
+**A luz na transformação do Soberano.** O close tem luz de retrato própria (`ADKLutador::Ascensao` e `ADKArena::Retratar`). As luzes de efeito não fazem sombra: não ponha nenhuma dentro do corpo, senão a pele mancha.
 
 ## Trabalho em grupo
 

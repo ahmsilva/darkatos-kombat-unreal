@@ -828,6 +828,17 @@
    "varre": false,
    "membro": "handL"
   },
+  "agarraPescoco": {
+   "bate": 0.17,
+   "dur": 0.6,
+   "dano": 46,
+   "lanca": 40,
+   "agarra": true,
+   "zona": "cabeca",
+   "lado": -1,
+   "varre": false,
+   "membro": "handL"
+  },
   "chuteVoo": {
    "bate": 0.22,
    "dur": 0.67,
@@ -1371,9 +1382,9 @@
      "golpes": ["ombro", "olharCurto", "trovaoPalmas"]
     },
     {
-     "nome": "Quebra-Costela",
+     "nome": "Contra a Parede",
      "cmd": "tss",
-     "golpes": ["corpo", "cabeca", "trovaoPalmas"]
+     "golpes": ["corpo", "cabeca", "agarraPescoco"]
     },
     {
      "nome": "Sopro do Norte",
@@ -1463,9 +1474,9 @@
      "golpes": ["bicuda", "soproCurto", "joelhoVoo"]
     },
     {
-     "nome": "Gravidade Zero",
-     "cmd": "css",
-     "golpes": ["bicuda", "jab_m", "trovaoPalmas"]
+     "nome": "Contra a Parede",
+     "cmd": "tss",
+     "golpes": ["corpo", "cabeca", "agarraPescoco"]
     }
    ],
    "solto": {

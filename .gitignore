@@ -12,6 +12,10 @@ __pycache__/
 
 # Pacotes da Fab: a licença não deixa publicar os arquivos deles. Veja "Pacotes da Fab" no LEIAME
 Content/Vefects/
+Content/HighPoly_Tree_Model/
+Content/Arena/SM_Arvore_*.uasset
+Content/Arena/T_Arvore_*.uasset
+Content/Materiais/M_Arvore_Praca.uasset
 Content/FreeAnimationLibrary/
 Content/DeadBodies_Poses_nikoff/
 Content/__ExternalActors__/
@@ -22,3 +26,6 @@ Fonte/Praca/
 
 # Tem a chave da ElevenLabs
 .mcp.json
+
+# A malha dos carros picada para amassar: sai de Ferramentas/arena/carros_malha.mjs
+Fonte/Carros_Malha/

@@ -83,6 +83,7 @@ struct Golpe
 	int vezes = 1;                // quantos toques o golpe dá; o dano se divide entre eles e só o último arremessa
 	double passo = 0;             // de um toque ao outro, em parte da volta do golpe (0,3 = 30% do que vai da batida ao fim)
 	bool some = false;            // no meio do combo: some e bate pelas costas do rival
+	bool agarra = false;          // não bate: pega o rival, passando pela defesa, e o joga contra a estrutura mais perto (Lutador::atualizarArremesso)
 	std::string zona = "corpo", membro; // onde pega no rival e com que parte do corpo
 	int lado = 1;
 	bool varre = false;
@@ -147,6 +148,9 @@ class Rocha; struct FormaPedra; struct CacoPedra;
 /** forma: a de fábrica; rocha: o volume, que só existe depois do primeiro golpe */
 struct Pedra { double x = 0, z = 0, r = 0, h = 0; bool viva = true; const FormaPedra* forma = nullptr; std::shared_ptr<Rocha> rocha; };
 
+/** o tronco de uma árvore da praça: x, z = o pé; r e h = o raio e até que altura ele segura quem luta. e, giro e tom só servem ao desenho (ADKArvores): a escala, o giro em radianos e a cor da copa */
+struct Tronco { double x = 0, z = 0, r = 0.4, h = 9, e = 0.65, giro = 0, tom = 0.5; };
+
 /** um prédio da praça que pode desabar, visto de cima. Lugares em metros */
 struct Predio
 {
@@ -155,6 +159,18 @@ struct Predio
 	double fora(double px, double pz) const; // metros até a parede; negativo: dentro
 	double aguenta() const; double dura() const; // quanto dano na base e quantos segundos leva para cair
 	double monte(double px, double pz) const; // a altura do entulho que sobra
+};
+
+/** um dos oito prédios que quebram de verdade, peça por peça (Content/Dados/predios.bin). Metros contados do pé do prédio */
+struct Estrutura
+{
+	enum Tipo : uint8_t { fachada, laje, pilar, parede, movel, telhado }; static constexpr uint16_t NADA = 0xFFFF; static constexpr double LAJE = 0.28, LIMITE = 9, PALMO = 0.25; // LIMITE: até quantos metros em balanço uma peça aguenta, o mesmo de predios.mjs
+	struct Peca { uint8_t tipo = 0, nivel = 0, preso = 0; bool vazia = false, cega = false; uint16_t bloco = 0, quantas = 0; uint32_t de = 0; float x = 0, y = 0, z = 0, mx = 0, my = 0, mz = 0, giro = 0, co = 1, se = 0; }; // preso: 1 nasce do chão, 2 só cai com o prédio; cega: encosta no vizinho; bloco: o pedaço grande de que faz parte; mx, my, mz: metade da caixa dela, já girada
+	struct Fio { uint16_t para = 0; float custo = 0; }; // a peça segura `para`
+	struct Andar { int plano = 0; std::vector<uint16_t> peca; }; struct Chao { double x0 = 0, z0 = 0; int nx = 0, nz = 0; std::vector<uint16_t> semente; };
+	int predio = 0, fs = 0, fh = 0; double volta = 1, fundo = 0.6, sinal = 1; std::vector<double> niveis, soma; std::vector<V> contorno; std::vector<Peca> pecas; std::vector<Fio> fios; std::vector<Andar> andares; Chao chao[2]; std::vector<uint16_t> mapa; std::vector<std::vector<uint16_t>> porNivel; // niveis: o piso de cada laje; fundo: a grossura da fachada
+	struct Perto { double f = 0, s = 0; V n; }; Perto perto(double x, double z) const; // f: metros até a parede, negativo dentro; s: em que ponto da volta; n: para onde ela olha
+	uint16_t naFachada(double s, double y) const; uint16_t naLaje(size_t andar, double x, double z) const; size_t nivelDe(double y) const; // nível 0 é o térreo; n, em cima da laje n - 1
 };
 
 struct Dados
@@ -168,7 +184,15 @@ struct Dados
 	/** a Praça Sete: as mesmas regras na praça, nas avenidas e nos quarteirões fechados, com o Pirulito (a pedra 0) no lugar das pedras. Sem o arquivo, só existe a ilha */
 	/** os prédios da praça vistos de cima: quantos metros cada ponto do chão está para fora deles; negativo, dentro. Vem da planta oficial (Ferramentas/arena/praca_planta.json) */
 	struct Muro { double x0 = 0, z0 = 0, passo = 1; int n = 0; std::vector<float> d; double em(double x, double z) const; V sai(double x, double z) const; double ate(const V& de, const V& dir, double max, double folga) const; };
-	Muro muro; std::vector<Predio> predios;
+	Muro muro; std::vector<Predio> predios; std::vector<Estrutura> estruturas; std::vector<int> qualEstrutura; bool lerEstruturas(const uint8_t* bytes, size_t quantos); // depois de lerPraca
+	std::vector<Tronco> troncos; // todas as árvores da praça. Quem quiser mais, acrescenta aqui antes de a luta nascer: as contas (Troncos.cpp) e o desenho não supõem tamanho de arena
+	/** o entorno: os quarteirões além dos predios, com telhado, e o tamanho da luta na praça (Content/Dados/entorno.bin, Entorno.cpp). Sem o arquivo, vale a praça pequena, com a parede sem fim */
+	struct Entorno
+	{
+		static constexpr double CAIXA = 12, LONGE = 4; struct Solido : Predio { int dono = 0; double x0 = 0, x1 = 0, z0 = 0, z1 = 0; }; struct Quarteirao { double x = 0, z = 0, raio = 0, alto = 0; }; // dono: o prédio da praça ou, dali em diante, predios.size() + o quarteirão
+		double raio = 0, teto = 0, baixo = 4.5, origem = 0; int lado = 0; std::vector<Quarteirao> quarteiroes; std::vector<Solido> solidos; std::vector<std::vector<int>> caixas; const std::vector<int>& perto(double x, double z) const; // baixo: até esta altura vale a grade do muro
+	};
+	Entorno entorno; bool lerEntorno(const uint8_t* bytes, size_t quantos); // depois de lerEstruturas
 	Regras RPraca; std::vector<Pedra> pedrasPraca; std::vector<FormaPedra> formasPraca; bool temPraca = false;
 	bool lerPraca(const std::string& texto); // depois de ler()
 	bool naPraca(const std::string& arena) const { return temPraca && arena == "praca"; }
@@ -245,6 +269,8 @@ struct Saida
 {
 	virtual ~Saida() = default;
 	virtual void tocar(const char*) {}
+	/** o som de um estrago, com lugar e força de 0 a 1: entulho, bloco, laje, parede, vidraca, lata, batida, estouro ou desmorona. Pode ser pedido à vontade: quem segura a quantidade é DKSom */
+	virtual void quebra(const char* /*que*/, double /*forca*/, const V& /*onde*/) {}
 	virtual void fala(int /*quem*/, const char* /*evento*/) {}
 	virtual void narrador(const std::string&) {}
 	virtual double duracaoNarrador(const std::string&) { return 1.5; }
@@ -338,6 +364,7 @@ public:
 	/** de onde vem o sol da cena: bem na frente dele, logo acima do horizonte da Terra, que lá do alto fica 14,5 graus para baixo */
 	V solDaCena() const { return V(rumoSol.x * 0.982, -0.19, rumoSol.z * 0.982); }
 	/** trocou de lugar de uma vez, sem caminho entre um passo e o outro */
+	void fimDoMapa(); // Entorno.cpp
 	bool pulou() const { return (pos - posAntes).tam() >= (estado == Est::transformando && cfg.soberano ? 12.0 : 1.8); }
 	/** quem este lutador obedece é uma pessoa (e não o computador) */
 	bool gente() const;
@@ -376,6 +403,9 @@ public:
 	double castigo = 0; // quanto este combo já bateu nele: cada golpe pesa 1, e rajada e raio, que acertam muitas vezes, bem menos. Ver abate
 	double cravo = 0; bool cravou = false, naPedra = false, oitavo = false; // cravo: preso na pedra em que bateu, acima de zero; cravou: já foi uma vez neste combo, a próxima ele vara; naPedra: morreu nela e escorregou até sentar; oitavo: já ganhou neste round o especial do 8º Portão
 	struct { bool ativo = false; V de, dir; double feito = 0, total = 0, vel = 0; } vara; double tVidro = -9; // vara: está atravessando um prédio, em linha reta; tVidro: quando estourou janelas pela última vez
+	/** o arremesso que fecha um combo, em segundos desde que pegou: ergue, vira o corpo para o alvo, torce para armar e solta. ativo: o agarrão de agora, ou o último, foi este; que: contra o que joga (0 nada, 1 prédio, 2 pedra, 3 carro, 4 o telhado ou o chão lá embaixo); alvo: onde o corpo deve bater */
+	static constexpr double JOGA_VIRA = 0.2, JOGA_ARMA = 0.48, JOGA_SOLTA = 0.86, JOGA_LONGE = 30; static constexpr int JOGA_FUGA = 8; // JOGA_FUGA: quantos apertos escapam; é menos que nos outros porque dura menos
+	struct { bool ativo = false; int que = 0; V de, para, alvo; double vel = 0; } joga; double tJogado = -9; // de, para: o rumo antes e depois de virar; tJogado: quando este corpo foi arremessado assim
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0, toque = 0; // toque: quantos dos vários toques do golpe já saíram
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false, passeia = false; // passeia: anda no passo, sem correr; toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
@@ -400,7 +430,7 @@ private:
 	void destransformar();
 	/** losangos novos; transformado ele não junta, senão emendaria uma forma na outra. No 6º Portão junta, que é o caminho para o 8º */
 	void ganharHab(double q);
-	void baterNoPredio(const V& n); void entrarNoPredio(const V& n, double v); void seguirNoPredio();
+	void baterNoPredio(const V& n); void entrarNoPredio(const V& n, double v); void seguirNoPredio(); void limitesNoTronco();
 	/** bateu de costas na pedra: abre uma cratera e fica cravado nela. Devolve false se a pedra não aguentou */
 	bool cravar(Pedra& q, const V& d);
 	void emanar(double f);
@@ -454,6 +484,11 @@ private:
 	void pegar(double dt, double frente, double sobe);
 	void explodirKi(double dt);
 	void atualizarArrasto(double dt);
+	/** o combo chegou ao golpe que agarra. Devolve se pegou */
+	bool agarrarNoCombo();
+	/** para onde jogar: a parede, a pedra ou o carro que estiver mais perto do rumo que o jogador aponta */
+	void mirarArremesso(const Comandos& it);
+	void atualizarArremesso(double dt, const Comandos& it);
 	void enfurecer();
 	bool aguentar(const Pancada& h, double dano, const V& p);
 	void sentir(const Pancada& h);
@@ -463,7 +498,7 @@ private:
 	bool dobrarFeixe(FeixeE& r, double dt, bool bateu, V& pt);
 	void cavarDobra(const FeixeE& r, double raio, double forca);
 	void voarLonge(double dt, const Comandos& it);
-	void limites();
+	void limites(); bool limitesNoPredio(); double tBarrado = 0;
 	void fx(Fx f, const V& p, double tam = 1, double outro = 0, const char* cor = nullptr, const V& ate = V());
 	void tremor(double k);
 };
@@ -522,9 +557,10 @@ class Cena; // Cena.h
 struct Carro
 {
 	struct Tipo { V meia; double leve; }; static const Tipo TIPOS[6]; // 0 Punto, 1 Logan, 2 Duster, 3 ônibus, 4 Uno, 5 Kombi. meia: metade do comprimento, da altura e da largura; leve: quanto o golpe empurra
-	const V& meia() const { return TIPOS[tipo].meia; }
+	const V& meia() const { return TIPOS[tipo].meia; } static constexpr double ESCALA = 1.3; // quanto o carro é maior do que o de verdade: a cidade é 1,25 vez a real e os lutadores passam de 2 m, e ao lado deles um carro do tamanho certo parece de brinquedo. meia já vem com ela
 	int tipo = 0, cor = 0, via = 0, pista = 0; V pos, vel, gira; double q[4] = { 0, 0, 0, 1 }, s = 0, v = 0, dano = 0, queimado = 0, parado = 0, presa = 0, descanso = 0, tSolto = 0, tFumo = 0, tSom = -9, tPedra = -9, tDe = -9, vidro = 0, fogo = 0, roda = 0, tChama = 0; bool solto = false, dorme = false, freia = false; class Lutador* de = nullptr; // de: quem o jogou. vidro: 0 inteiro, 1 sem nenhum; fogo: segundos até o tanque estourar; roda: o quanto as rodas já giraram
-	struct Mossa { V p; double f = 0; } mossa[4]; // onde a lataria afundou, contado do meio do carro, e quanto, de 0 a 1
+	struct Mossa { V p; double f = 0; } mossa[8]; // onde a lataria afundou, contado do meio do carro, e quanto, de 0 a 1
+	double esmaga[5] = {}; // quanto o carro encolheu inteiro por um lado, de 0 a 1: frente, traseira, teto, lado +z e lado -z. As mossas são as covas; isto é a estrutura que cedeu
 	enum Peca : unsigned { CAPO = 1, TAMPA = 2, PORTA = 4 /* as quatro: 4, 8, 16, 32 */, FRENTE = 64, TRASEIRA = 128, RODA = 256 /* as quatro: 256 a 2048 */ }; unsigned falta = 0; // o que já se soltou
 };
 
@@ -605,13 +641,18 @@ public:
 	void nocaute(Lutador* quem, Lutador* de);
 	/** no especial, no Ultimate e na transformação só quem os faz fala: o outro fica mudo até a cena mandar */
 	bool mudo(int q) const;
+	/** empurra para a rua, mesmo de dentro de um prédio aberto */
+	void paraRua(V& p, double r = 0) const;
 	void iniciarCena(Lutador* a, Lutador* v);
 	void projetil(Lutador* de, const V& pos, const V& vel, double bola = 0, double dano = -1);
 	Pedra* pedraEm(const V& p, double folga = 0.4);
 	/** quantos metros p está para dentro da pedra; negativo: fora */
 	double fundoNaPedra(const Pedra& q, const V& p) const;
-	/** de 0 a 1: quanto do caminho reto até `ate` fica livre de pedra, passando a pelo menos `folga` metros dela */
-	double livreAte(const V& de, const V& ate, double folga) const;
+	/** de 0 a 1: quanto do caminho reto até `ate` fica livre de pedra, passando a pelo menos `folga` metros dela. arvores: conta também os troncos */
+	double livreAte(const V& de, const V& ate, double folga, bool arvores = true) const;
+	/** as árvores (Troncos.cpp); fora da praça não há nenhuma. troncoEm: o tronco em que p encosta. troncoPerto: o mais perto de p, a menos de `longe` metros da casca, e quanto falta até ela. ateTronco: quantos metros até o primeiro tronco no caminho, ou max; dir tem tamanho 1 */
+	const Tronco* troncoEm(const V& p, double folga = 0.4) const; const Tronco* troncoPerto(const V& p, double longe, double* falta = nullptr) const;
+	double ateTronco(const V& de, const V& dir, double max, double folga, const Tronco** qual = nullptr) const; void lascarTronco(const V& onde, const V& dir, double forca);
 	/** onde alguém em p pisaria: 0 é a terra. Sobe degraus de até 70 cm; parede não conta */
 	double pisoEm(const V& p) const;
 	/** a pedra que um tiro acertou de verdade, contando os buracos que ela já tem */
@@ -622,8 +663,19 @@ public:
 	void varar(Pedra& q, const V& p, const V& dir, double raio, double vel);
 	void quebrar(Pedra& p);
 	/** os prédios da praça: o que cada um já apanhou e, depois que perde a base, há quanto tempo cai. Só uma luta nova os devolve inteiros */
-	struct PredioVivo { double dano = 0, tCai = -1; bool caiu = false; V lado; }; std::vector<PredioVivo> predios;
+	struct PredioVivo { double dano = 0, tCai = -1; bool caiu = false; V lado; std::vector<uint8_t> foi; std::vector<float> dor; bool sujo = false; double tConfere = 0; }; std::vector<PredioVivo> predios; // foi: as peças que já se soltaram, vazio enquanto ele está inteiro; dor: quanto cada uma já apanhou; sujo: falta refazer a conta do apoio
+	/** peças que acabaram de se soltar; quem desenha leva embora. caiu: perdeu o apoio, ninguém bateu nela */
+	struct Solta { int predio; uint16_t peca; V vel; bool caiu; }; std::vector<Solta> soltas;
+	const Estrutura* estrutura(int i) const; int predioAberto(const V& p, double folga) const; bool emPe(int i, uint16_t k) const; // predioAberto: o prédio já furado em que p está; -1: nenhum
+	/** a peça em pé em que p encosta; -1: ar. detalhe: 0 fachada e laje, 1 também pilar e divisória, 2 também móvel */
+	int pecaEm(int i, const V& p, double folga, int detalhe) const;
+	/** quantos metros até a primeira parede, contando os buracos */
+	double parede(const V& de, const V& dir, double max, double folga, int detalhe = 1) const;
+	bool tiroNaParede(const V& p) const; V costasDaParede(const V& p, const V& dir) const; double pisoDoPredio(const V& p) const; bool socarParede(Lutador& q, bool forte);
+	void tirarPeca(int i, int k, const V& vel, bool caiu); int romper(int i, const V& onde, double raio, const V& empurra); void firmar(int i);
 	Dados::Muro muro; int muroVersao = 0; // as paredes de agora: as de fábrica sem as dos prédios que caíram
+	/** as paredes com altura (Entorno.cpp): como muro.em, muro.sai e muro.ate, mas por cima do telhado se passa. sobra: quanto o prédio tem de subir além de p para barrar */
+	bool temEntorno() const; double solidoEm(const V& p, double sobra, int desde = 0, int* dono = nullptr) const; double muroNo(const V& p, double sobra = 0.7) const; V muroSai(const V& p, double sobra = 0.7) const; double muroAte(const V& de, const V& dir, double max, double folga) const; double telhadoEm(const V& p) const; bool noTelhado(const V& p) const;
 	void restaurarPredios(); void passoPredios(double dt); void derrubarPredio(int i); void abrirMuro(int i);
 	int predioEm(const V& p, double folga) const; bool acimaDosPredios(const V& p) const;
 	/** pancada na parede: abre o rombo e conta para a queda */

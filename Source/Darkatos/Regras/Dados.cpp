@@ -62,7 +62,7 @@ Golpe golpe(const std::string& id, const Json& j)
 	g.bateAnim = g.bate; g.durAnim = g.dur; if (g.lanca) { g.bate += 0.05; g.dur += 0.07; } // o golpe que arremessa arma mais: é o que dá peso a ele
 	g.gira = j.n("gira"); g.alcance = j.n("alcance"); g.carga = j.n("carga"); g.risco = j.n("risco"); g.fio = j.n("fio", 50);
 	g.efeito = j.s("efeito"); g.esp = j.b("esp"); g.inteiro = j.b("inteiro");
-	g.vezes = std::max(1, static_cast<int>(j.n("vezes", 1))); g.passo = j.n("passo"); g.some = j.b("some");
+	g.vezes = std::max(1, static_cast<int>(j.n("vezes", 1))); g.passo = j.n("passo"); g.some = j.b("some"); g.agarra = j.b("agarra");
 	g.zona = j.s("zona", "corpo"); g.membro = j.s("membro"); g.lado = static_cast<int>(j.n("lado", 1)); g.varre = j.b("varre");
 	return g;
 }
@@ -100,6 +100,7 @@ bool Dados::lerPraca(const std::string& texto)
 	for (const Json& p : j["pedras"].lista) { const size_t k = static_cast<size_t>(p.n("forma")); if (k >= formasPraca.size()) return false; as.push_back({ p.n("x"), p.n("z"), p.n("r"), p.n("h"), true }); as.back().forma = &formasPraca[k]; }
 	pedrasPraca = std::move(as); RPraca = R; RPraca.raioArena = j.n("raioArena");
 	const Json& m = j["muro"]; muro = {}; muro.x0 = m.n("x0"); muro.z0 = m.n("z0"); muro.passo = std::fmax(0.1, m.n("passo", 1)); muro.n = static_cast<int>(m.n("n")); for (const Json& x : m["d"].lista) muro.d.push_back(static_cast<float>(x.num * 0.1)); if (muro.n < 2 || muro.d.size() != static_cast<size_t>(muro.n) * muro.n) muro = {}; // em decímetros
+	troncos.clear(); if (j.tem("arvores")) for (const Json& q : j["arvores"].lista) troncos.push_back({ q.n("x"), q.n("z"), std::fmax(0.1, q.n("r", 0.4)), q.n("h", 9), q.n("e", 0.65), q.n("giro"), q.n("tom", 0.5) }); // arquivo antigo: sem árvores nas regras
 	predios.clear(); for (const Json& q : j["predios"].lista) { Predio e; e.x = q.n("x"); e.z = q.n("z"); e.alto = std::fmax(4.0, q.n("alto")); const auto& L = q["p"].lista; for (size_t i = 0; i + 1 < L.size(); i += 2) { e.p.push_back(V(L[i].num, 0, L[i + 1].num)); e.raio = std::fmax(e.raio, hipo(L[i].num - e.x, L[i + 1].num - e.z)); } if (e.p.size() < 3) return false; predios.push_back(std::move(e)); }
 	return temPraca = true;
 }

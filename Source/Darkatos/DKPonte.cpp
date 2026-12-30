@@ -24,7 +24,9 @@ const dk::Dados* DK::Dados()
 	const std::string Erro = Novo->ler(T[0], T[1], T[2]);
 	if (!Erro.empty()) { UE_LOG(LogTemp, Error, TEXT("Dados da luta: %s"), *Texto(Erro)); return nullptr; }
 	if (FString S; !FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Dados/formas_pedras.json"))) || !Novo->lerFormas(Simples(S))) UE_LOG(LogTemp, Error, TEXT("Sem a forma das pedras: elas vão quebrar inteiras"));
-	if (FString S; !FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Dados/praca.json"))) || !Novo->lerPraca(Simples(S))) UE_LOG(LogTemp, Error, TEXT("Sem Dados/praca.json: a Praça Sete fica de fora"));
+	if (FString S; !FFileHelper::LoadFileToString(S, *(FPaths::ProjectContentDir() / TEXT("Dados/praca.json"))) || !Novo->lerPraca(Simples(S))) { UE_LOG(LogTemp, Error, TEXT("Sem Dados/praca.json: a Praça Sete fica de fora")); }
+	else if (TArray<uint8> B; !FFileHelper::LoadFileToArray(B, *(FPaths::ProjectContentDir() / TEXT("Dados/predios.bin"))) || !Novo->lerEstruturas(B.GetData(), B.Num())) { Novo->estruturas.clear(); Novo->qualEstrutura.clear(); UE_LOG(LogTemp, Error, TEXT("Sem Dados/predios.bin: os prédios da praça não abrem por dentro")); }
+	if (TArray<uint8> E; Novo->temPraca && (!FFileHelper::LoadFileToArray(E, *(FPaths::ProjectContentDir() / TEXT("Dados/entorno.bin"))) || !Novo->lerEntorno(E.GetData(), E.Num()))) UE_LOG(LogTemp, Error, TEXT("Sem Dados/entorno.bin: a Praça Sete fica do tamanho antigo"));
 	D = MoveTemp(Novo);
 	return D.Get();
 }

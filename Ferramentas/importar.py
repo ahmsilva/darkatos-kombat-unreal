@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
@@ -1001,7 +1001,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         x = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -1400, len(ligas) * 120)
         x.set_editor_property('parameter_name', n)
         x.set_editor_property('default_value', unreal.LinearColor(*v))
-        ligas.append((n, x, 'RGBA' if n in BURACOS or n in ('Foco', 'Partes', 'Medidas', 'Olhos', 'Vento', 'Dim', 'Mossa0', 'Mossa1', 'Mossa2', 'Mossa3') or n.startswith(('Ferida', 'Poeira', 'Dano', 'Viz', 'Marca')) else ''))  # a saída comum só leva três números; buraco, vento, a medida dos carros, os rombos dos prédios e as nuvens de poeira usam os quatro
+        ligas.append((n, x, 'RGBA' if n in BURACOS or n in ('Foco', 'Partes', 'Medidas', 'Olhos', 'Vento', 'Dim') or n.startswith(('Mossa', 'Esmaga', 'Ferida', 'Poeira', 'Dano', 'Viz', 'Marca')) else ''))  # a saída comum só leva três números; buraco, vento, a medida dos carros, os rombos dos prédios e as nuvens de poeira usam os quatro
     for n, faz in (extra or {}).items():
         ligas.append((n, faz(m), ''))
     ini = []
@@ -1070,8 +1070,8 @@ def raiz(m):
     return x
 
 
-def materiais_da_ruina():
-    """crateras, lava, valas e placas de chão partido dos especiais; quem mexe nos números é DKRuina.cpp"""
+def materiais_da_ruina(so_lado=False):
+    """crateras, lava, valas e placas de chão partido dos especiais; quem mexe nos números é DKRuina.cpp. so_lado: só os lados das placas"""
     COR = PROP.MP_BASE_COLOR
     vai, brilho = [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR)]
     solido = [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION)] + brilho + vai
@@ -1080,8 +1080,11 @@ def materiais_da_ruina():
     cores = {**BURACOS, 'Cor': (1, 0.05, 0.006, 1), 'Quente': (1, 0.4, 0.1, 1)}
     inteiro = dict(liga=COR, two_sided=True, tangent_space_normal=False, has_pixel_animation=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
     solido, fim = solido + [('Mascara', 1, PROP.MP_OPACITY_MASK)], {**cores, **VIZINHOS}
-    hlsl('M_Poco', ['ruina', 'vizinho', 'poco'], ['Solto', 'Lugar'], solido, pedra + terra + lava + [('tL', 'T_Lava')], numeros, fim, uvs=2, antes='#define NO_POCO U0.x', **inteiro)
-    hlsl('M_Placa_Lado', ['ruina', 'vizinho', 'placa', 'placa_lado'], ['Solto', 'Face', 'Lugar'], solido, pedra[:1] + terra + [('tTn', 'T_Terra_N')] + lava, numeros, {**fim, 'Giro': (1, 0, 0, 0)}, uvs=4, antes='float3 N = Face;', material_decal_response=unreal.MaterialDecalResponse.MDR_NONE, **inteiro)
+    if not so_lado:
+        hlsl('M_Poco', ['ruina', 'vizinho', 'poco'], ['Solto', 'Lugar'], solido, pedra + terra + lava + [('tL', 'T_Lava')], numeros, fim, uvs=2, antes='#define NO_POCO U0.x', **inteiro)
+    hlsl('M_Placa_Lado', ['ruina', 'vizinho', 'placa', 'placa_lado'], ['Solto', 'Face', 'Lugar'], solido, pedra[:1] + terra + [('tTn', 'T_Terra_N')] + lava, {**numeros, 'Asfalto': 0.0}, {**fim, 'Giro': (1, 0, 0, 0)}, uvs=4, antes='float3 N = Face;', material_decal_response=unreal.MaterialDecalResponse.MDR_NONE, **inteiro)
+    if so_lado:
+        return
     m, _ = hlsl('M_Racha', ['dano', 'ruina', 'racha'], ['Lugar'], [('Cobre', 1, PROP.MP_OPACITY), ('Aspereza', 1, PROP.MP_ROUGHNESS)] + brilho, [DANO],
                 dict(t=0.0, Racha=0.0, Acende=0.0, Eletrico=0.0), {**cores, **DANO_ONDE}, trocaveis=('tD',), liga=COR, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, tangent_space_normal=False)
     MEL.connect_material_property(constante(m, 0.15), '', PROP.MP_SPECULAR)
@@ -1237,8 +1240,6 @@ def material_do_chao():
 
 # os rombos abertos nos prédios (DKDestrocos.cpp preenche): lugar em metros e raio em centímetros, com o calor na parte quebrada do número. A conta fica em materiais/praca.hlsl
 FERIDAS = {f'Ferida{i}': (0, 0, 0, 0) for i in range(12)}
-# o terceiro número de cada pedaço diz do que ele é: 0 concreto, 1 asfalto, 2 tijolo
-ENTULHO = 'float3 TintaE = Tinta * (Tipo.x < 0.5 ? float3(1, 1, 1) : Tipo.x < 1.5 ? float3(0.16, 0.16, 0.17) : float3(0.95, 0.42, 0.27));\n#define Tinta TintaE\n'
 
 
 def no_modelo(m):
@@ -1279,7 +1280,7 @@ def materiais_das_paredes():
     m, no = hlsl('M_Pedra_Quebrada_Praca', ['concreto', 'pirulito_quebrado'], ['Vc'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], foto('tC', 'Concreto') + foto('tQ', 'Quebra'), dict(Esfria=1.0), dict(Cor=(1, 0.4, 0.1, 1)), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
     girar_com_a_pedra(m, no, 'M_Pedra_Quebrada_Praca')
     hlsl('M_Monte_Praca', ['concreto', 'monte'], ['Lugar', 'Face', 'Fundo'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], foto('tC', 'Concreto') + foto('tT', 'Tijolo') + foto('tQ', 'Quebra'), dict(Brasa=0.0), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False)
-    material_da_lasca('M_Lasca_Praca', 'T_Praca_Quebra', 'f2eee6', ENTULHO)
+    lasca_da_praca()
     for nome in ('M_Praca', 'M_Pedra_Quebrada_Praca', 'M_Monte_Praca', 'M_Lasca_Praca'):  # espera compilar: conta escrita errada aparece aqui, e não no jogo
         q = MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome))
         n = q.get_editor_property('num_pixel_shader_instructions')
@@ -1288,38 +1289,246 @@ def materiais_das_paredes():
             erros.append(f'{nome} não compilou')
 
 
+def material_da_quebra():
+    """M_Praca_Quebra: os oito prédios que se quebram por dentro. A fachada é a mesma conta de M_Praca; cada peça vai para onde a física a levou, lido de uma imagem que o jogo atualiza (DKEstruturas.cpp)"""
+    nome = 'M_Praca_Quebra'
+    luz = [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL)]
+    foto = lambda t, n: [(t, 'T_Praca_' + n), (t + 'n', f'T_Praca_{n}_N')]
+
+    def do_ponto(tipo):  # o lugar e a face de fábrica, antes de a peça se mexer
+        def faz(m):
+            x = MEL.create_material_expression(m, tipo, -1200, 1300)
+            v = MEL.create_material_expression(m, unreal.MaterialExpressionVertexInterpolator, -1000, 1300)
+            if not MEL.connect_material_expressions(x, '', v, ''):
+                erros.append(f'{nome}: o ponto de fábrica não ligou')
+            return v
+        return faz
+    m, no = hlsl(nome, ['quebra_lugar', 'concreto', 'quebra', 'praca'], ['Fundo', 'Olhar'], luz + [('Verniz', 1, PROP.MP_CUSTOM_DATA0)], foto('tC', 'Concreto') + foto('tP', 'Pastilha') + foto('tR', 'Reboco') + foto('tT', 'Tijolo') + foto('tQ', 'Quebra') + [('tS', 'T_Praca_Piso_ARM'), ('tM', 'T_Praca_Mancha_ARM'), ('tD', 'T_Praca_Mancha_ARM')],
+                 dict(Ouro=0.0, Feridas=0.0, Apagao=0.0, Ruina=0.0, Semente=0.0), cores=FERIDAS, uvs=4, extra={'Local': do_ponto(unreal.MaterialExpressionPreSkinnedPosition), 'Face': do_ponto(unreal.MaterialExpressionPreSkinnedNormal)}, trocaveis=('tD',), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=False, shading_model=unreal.MaterialShadingModel.MSM_FROM_MATERIAL_EXPRESSION)
+    so_onde_brilha(m, no)
+    MEL.connect_material_property(constante(m, 0.05), '', PROP.MP_CUSTOM_DATA1)
+    with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', 'quebra_lugar.hlsl'), encoding='utf-8') as f:
+        lugar = f.read()
+    imagem = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObjectParameter, -1200, 1700)
+    imagem.set_editor_property('parameter_name', 'tD')
+    o = E.load_asset('/Game/Arena/T_Praca_Mancha_ARM')
+    imagem.set_editor_property('texture', o)
+    imagem.set_editor_property('sampler_type', unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    qual = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -1200, 1850)
+    qual.set_editor_property('coordinate_index', 3)
+    ponto = MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -1200, 1950)
+
+    def conta(descricao, codigo, entradas, y):
+        x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -600, y)
+        x.set_editor_property('description', f'{nome} {descricao}')
+        x.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        ini = []
+        for n, _, _ in entradas:
+            i = unreal.CustomInput()
+            i.set_editor_property('input_name', n)
+            ini.append(i)
+        x.set_editor_property('inputs', ini)
+        x.set_editor_property('code', lugar + codigo)
+        for n, de, s in entradas:
+            if not MEL.connect_material_expressions(de, s, x, n):
+                erros.append(f'{nome}: não liguei {n} em {descricao}')
+        return x
+    troca = MEL.create_material_expression(m, unreal.MaterialExpressionPreviousFrameSwitch, -200, 1800)  # o quadro anterior tem o lugar dele: sem isso o borrão de movimento e a imagem reconstruída tremem
+    for k, nomes in enumerate((('Current Frame', 'CurrentFrame'), ('Previous Frame', 'PreviousFrame'))):
+        x = conta('Anda' + str(k), f'return Qb.empurra(tD, U3.x, {k}, P);', [('tD', imagem, ''), ('U3', qual, ''), ('P', ponto, '')], 1700 + 200 * k)
+        if not any(MEL.connect_material_expressions(x, '', troca, n) for n in nomes):
+            erros.append(f'{nome}: o quadro {nomes[0]} não ligou')
+    gira = conta('Vira', 'float4 o, g; Qb.peca(tD, U3.x, 0, o, g); return normalize(Qb.gira(g, N));', [('tD', imagem, ''), ('U3', qual, ''), ('N', no, 'Normal')], 2200)
+    if not (MEL.connect_material_property(troca, '', PROP.MP_WORLD_POSITION_OFFSET) and MEL.connect_material_property(gira, '', PROP.MP_NORMAL)):
+        erros.append(f'{nome}: o movimento das peças não ligou')
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/' + nome)
+    q = MEL.get_statistics(m)
+    n = q.get_editor_property('num_pixel_shader_instructions')
+    unreal.log(f'IMPORTAR: {nome}: {n} instruções por ponto, {q.get_editor_property("num_vertex_shader_instructions")} por vértice, {q.get_editor_property("num_samplers")} amostradores')
+    if n <= 0:
+        erros.append(f'{nome} não compilou')
+
+
+def predio_quebrado(arquivo):
+    """um dos oito, já partido em peças: cada ponto se move sozinho, então nada de Nanite nem de simplificar, e o número da peça passa de 2048, que a coordenada comum arredonda"""
+    nome = os.path.splitext(os.path.basename(arquivo))[0]
+    forma(arquivo, True)
+    m = E.load_asset('/Game/Arena/' + nome)
+    if not m:
+        return
+    ED = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    b = ED.get_lod_build_settings(m, 0)
+    for k, v in dict(use_full_precision_u_vs=True, generate_lightmap_u_vs=False, distance_field_resolution_scale=0.0, remove_degenerates=False).items():
+        b.set_editor_property(k, v)
+    ED.set_lod_build_settings(m, 0, b)
+    E.save_loaded_asset(m)
+    c = m.get_bounding_box()
+    unreal.log(f'IMPORTAR: {nome}: {m.get_num_triangles(0)} triângulos, {ED.get_number_verts(m, 0)} pontos, {m.get_num_uv_channels(0) if hasattr(m, "get_num_uv_channels") else ED.get_num_uv_channels(m, 0)} coordenadas, de {c.min.x / 100:.1f},{c.min.y / 100:.1f},{c.min.z / 100:.1f} a {c.max.x / 100:.1f},{c.max.y / 100:.1f},{c.max.z / 100:.1f} m')
+
+
 def chao_da_praca():
     """M_Chao_Praca: o asfalto; quebrado, abre em relevo como o chão da ilha"""
-    m, _ = hlsl('M_Chao_Praca', ['dano', 'buraco', 'chao_praca'], ['Solto', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
-                [('tR', 'T_Ruido_Chao'), ('tA', 'T_Praca_Asfalto_ARM'), ('tS', 'T_Praca_Piso_ARM'), ('tQ', 'T_Praca_Quebra'), DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE, 'Praca': (-8, -24, 50.5, 0)}, trocaveis=('tD',), antes='float3 Lugar = Solto;', liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    foto = lambda t, nome: [(t, 'T_Praca_' + nome), (t + 'n', f'T_Praca_{nome}_N')]
+    m, _ = hlsl('M_Chao_Praca', ['dano', 'buraco', 'asfalto', 'chao_praca'], ['Solto', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
+                [('tR', 'T_Ruido_Chao')] + foto('tA', 'Asfalto') + foto('tP', 'Asfalto_Piche') + foto('tM', 'Asfalto_Rua') + [('tC', 'T_Praca_Asfalto_Trinca_N'), ('tG', 'T_Praca_Asfalto_Guia_ARM'), ('tS', 'T_Praca_Piso_ARM'), ('tQ', 'T_Praca_Quebra'), DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE, 'Praca': (-8, -24, 50.5, 0)}, trocaveis=('tD',), antes='float3 Lugar = Solto;', liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     relevo_do_chao(m, 'M_Chao_Praca', ['dano'], [DANO], 'float2 q = WSDemote(Lugar).xy * 0.01; return saturate((48 + Dano.alto(Dano.ler(tD, tDSampler, q, DanoOnde), q)) / 56);')
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Chao_Praca')
     placa_de_chao('M_Chao_Praca', 'M_Placa_Praca')
 
 
-def materiais_da_praca():
-    """a Praça Sete de noite: o asfalto, que abre como o chão da ilha, as placas dele e a cidade"""
-    chao_da_praca()
+def material_do_horizonte():
+    """M_Horizonte: a Belo Horizonte de longe (Ferramentas/arena/horizonte.mjs), com as janelas, as ruas e a serra calculadas"""
+    m, _ = hlsl('M_Horizonte', ['horizonte'], ['T', 'Fundo'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], (), dict(NevoaLonge=0.0006), uvs=3, liga=PROP.MP_BASE_COLOR, two_sided=False)
+    n = MEL.get_statistics(m).get_editor_property('num_pixel_shader_instructions')
+    unreal.log(f'IMPORTAR: M_Horizonte: {n} instruções por ponto')
+    if n <= 0:
+        erros.append('M_Horizonte não compilou')
+
+
+def forma_de_longe(arquivo):
+    """uma fatia do horizonte: tem 10 km, então os lugares na parede vão sem arredondar, e ela não entra nas contas de luz indireta, que seriam enormes"""
+    m = E.load_asset('/Game/Arena/' + os.path.splitext(os.path.basename(arquivo))[0]) if forma(arquivo, True) is None else None
+    if not m:
+        return
+    ED = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)  # na linha de comando o editor não cria o dele
+    b = ED.get_lod_build_settings(m, 0)
+    for k, v in dict(use_full_precision_u_vs=True, generate_lightmap_u_vs=False, distance_field_resolution_scale=0.0).items():
+        b.set_editor_property(k, v)
+    ED.set_lod_build_settings(m, 0, b)
+    E.save_loaded_asset(m)
+    c = m.get_bounding_box()
+    unreal.log(f'IMPORTAR: {m.get_name()} de {c.min.x / 100:.0f},{c.min.y / 100:.0f},{c.min.z / 100:.0f} a {c.max.x / 100:.0f},{c.max.y / 100:.0f},{c.max.z / 100:.0f} m, coordenadas inteiras: {ED.get_lod_build_settings(m, 0).get_editor_property("use_full_precision_u_vs")}')
+
+
+def material_do_carro():
+    """M_Carro: a lataria, que amassa, risca, perde os vidros e queima (as fotos do queimado: Ferramentas/arena/queimado.mjs)"""
+    fotos_que_faltam('T_Queimado_Lata', 'T_Queimado_Lata_N')
     luz = [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL)]
-    m, _ = hlsl('M_Folha_Praca', ['folha_praca'], ['Lugar', 'Face'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tF', 'T_Praca_Folha')], uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
+    m, no = hlsl('M_Carro', ['carro'], ['Lugar', 'Face', 'T', 'Fundo'], luz + [('Metal', 1, PROP.MP_METALLIC), ('Verniz', 1, PROP.MP_CUSTOM_DATA0), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Empurra', 3, PROP.MP_WORLD_POSITION_OFFSET)], [('tA', 'T_Carro_0'), ('tQ', 'T_Queimado_Lata'), ('tQn', 'T_Queimado_Lata_N')], dict(Amassado=0.0, Vidro=0.0, Falta=0.0, So=-1.0, Roda=0.0, Farol=1.0, Freio=0.0, Queimado=0.0, Brasa=1.0), cores={'Pintura': (0.6, 0.6, 0.58, 1), 'Dim': (1.88, 1.45, 0.81, 0.28), 'Eixo': (1.097, -1.337, 0, 0), 'Esmaga0': (0, 0, 0, 0), 'Esmaga1': (0, 0, 0, 0), **{f'Mossa{i}': (0, 0, 0, 0) for i in range(8)}}, uvs=4, trocaveis=('tA',), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+    MEL.connect_material_property(constante(m, 0.06), '', PROP.MP_CUSTOM_DATA1)  # o verniz é liso
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Carro')
+    n = MEL.get_statistics(m).get_editor_property('num_pixel_shader_instructions')
+    unreal.log(f'IMPORTAR: M_Carro: {n} instruções por ponto')
+    if n <= 0:
+        erros.append('M_Carro não compilou')
+
+
+SOME = dict(cores=dict(Some0=(0, 0, -1e6, 0), Some1=(0, 0, -1e6, 0)))  # onde estão os dois que lutam (Ferramentas/materiais/some.hlsl); sem luta, ninguém
+
+
+def folhagem_da_praca():
+    """as árvores de reserva e o guarda-corpo, que somem em pontilhado quando tapam a luta"""
+    m, _ = hlsl('M_Folha_Praca', ['some', 'folha_praca'], ['Lugar', 'Face', 'Olho', 'Pixel'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tF', 'T_Praca_Folha')], dict(Largo=1.7), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, **SOME)
     MEL.connect_material_property(constante(m, 0.85), '', PROP.MP_ROUGHNESS)
     MEL.connect_material_property(constante(m, 0.04), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Folha_Praca')
-    m, no = hlsl('M_Carro', ['carro'], ['Lugar', 'Face', 'T', 'Fundo'], luz + [('Metal', 1, PROP.MP_METALLIC), ('Verniz', 1, PROP.MP_CUSTOM_DATA0), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Empurra', 3, PROP.MP_WORLD_POSITION_OFFSET)], [('tA', 'T_Carro_0')], dict(Amassado=0.0, Vidro=0.0, Falta=0.0, So=-1.0, Roda=0.0, Farol=1.0, Freio=0.0, Queimado=0.0, Brasa=1.0), cores={'Pintura': (0.6, 0.6, 0.58, 1), 'Dim': (1.88, 1.45, 0.81, 0.28), 'Eixo': (1.097, -1.337, 0, 0), **{f'Mossa{i}': (0, 0, 0, 0) for i in range(4)}}, uvs=4, trocaveis=('tA',), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-    MEL.connect_material_property(constante(m, 0.06), '', PROP.MP_CUSTOM_DATA1)  # o verniz é liso
+    m, _ = hlsl('M_Grade_Praca', ['some', 'grade_praca'], ['Lugar', 'Face', 'Olho', 'Pixel'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(Largo=1.0), uvs=3, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, blend_mode=unreal.BlendMode.BLEND_MASKED, **SOME)
+    MEL.connect_material_property(constante(m, 0.35), '', PROP.MP_METALLIC)
     MEL.recompile_material(m)
-    E.save_asset('/Game/Materiais/M_Carro')
-    material_do_ceu('M_Ceu_Praca')
+    E.save_asset('/Game/Materiais/M_Grade_Praca')
+    conferir_folhagem('M_Folha_Praca', 'M_Grade_Praca')
+
+
+def conferir_folhagem(*nomes):
+    for nome in nomes:
+        n = MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome)).get_editor_property('num_pixel_shader_instructions')
+        unreal.log(f'IMPORTAR: {nome}: {n} instruções por ponto')
+        if n <= 0:
+            erros.append(f'{nome} não compilou')
+
+
+def arvores_da_praca():
+    """as árvores do pacote HighPoly_Tree_Model, da Fab; antes, node Ferramentas/arena/arvore.mjs . faz os dois modelos. Sem o pacote, o jogo usa as de reserva"""
+    cheia, leve = (os.path.join(FONTE, 'Praca', a) for a in ('SM_Arvore_Praca.glb', 'SM_Arvore_Leve.glb'))
+    pacote = '/Game/HighPoly_Tree_Model/Textures/'
+    if not (os.path.exists(cheia) and os.path.exists(leve) and E.does_asset_exist(pacote + 'Leaf/T_HP_Tree_Leaf')):
+        unreal.log_warning('IMPORTAR: sem o pacote HighPoly_Tree_Model ou os modelos de arvore.mjs: ficam as árvores de reserva')
+        return
+    for de, para, cor in (('Leaf/T_HP_Tree_Leaf', 'T_Arvore_Folha', True), ('Trunk/T_HP_Tree_Trunk', 'T_Arvore_Casca', True), ('Trunk/T_HP_Tree_Trunk_normal', 'T_Arvore_Casca_N', False)):  # cópias: o pacote fica como veio
+        c = '/Game/Arena/' + para
+        t = E.load_asset(c) if E.does_asset_exist(c) else E.duplicate_asset(pacote + de, c)
+        if not t:
+            erros.append(f'{para} não foi copiada do pacote')
+            return
+        for k, v in dict(virtual_texture_streaming=False, srgb=cor, compression_settings=unreal.TextureCompressionSettings.TC_BC7, max_texture_size=2048).items():
+            t.set_editor_property(k, v)
+        E.save_asset(c)
+    m, _ = hlsl('M_Arvore_Praca', ['some', 'arvore_praca'], ['Lugar', 'Face', 'Olho', 'Pixel'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tF', 'T_Arvore_Folha'), ('tC', 'T_Arvore_Casca'), ('tN', 'T_Arvore_Casca_N')], dict(Largo=1.7), uvs=2, extra={'Tom': por_peca(1)}, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=FINO, used_with_nanite=True, used_with_instanced_static_meshes=True, **SOME)
+    MEL.connect_material_property(constante(m, 0.2), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Arvore_Praca')
+    conferir_folhagem('M_Arvore_Praca')
+    ED = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)  # na linha de comando o editor não cria o dele
+    for a, nanite in ((cheia, True), (leve, False)):
+        forma(a, not nanite)
+        c = '/Game/Arena/' + os.path.splitext(os.path.basename(a))[0]
+        x = E.load_asset(c)
+        if not x:
+            continue
+        b = ED.get_lod_build_settings(x, 0)
+        for k, v in dict(use_full_precision_u_vs=True, recompute_normals=False, generate_lightmap_u_vs=False, distance_field_resolution_scale=0.0).items():
+            b.set_editor_property(k, v)
+        ED.set_lod_build_settings(x, 0, b)
+        try:
+            if nanite:
+                n = x.get_editor_property('nanite_settings')
+                n.set_editor_property('enabled', True)
+                n.set_editor_property('shape_preservation', unreal.NaniteShapePreservation.PRESERVE_AREA)  # de longe a copa não fica careca
+                x.set_editor_property('nanite_settings', n)
+            else:
+                o = unreal.StaticMeshReductionOptions()
+                o.set_editor_property('auto_compute_lod_screen_size', False)
+                o.set_editor_property('reduction_settings', [unreal.StaticMeshReductionSettings(percent_triangles=p, screen_size=s) for p, s in ((1.0, 1.0), (0.55, 0.7), (0.3, 0.4), (0.14, 0.2))])
+                ED.set_lods(x, o)
+        except Exception as e:
+            erros.append(f'{c}: ajuste de longe não entrou: {e}')
+        E.save_loaded_asset(x)
+        d = x.get_bounding_box()
+        unreal.log(f'IMPORTAR: {c}: {x.get_num_triangles(0)} triângulos, {x.get_num_lods()} versões, altura {(d.max.z - d.min.z) / 100:.2f} m')
+
+
+def nevoa_da_praca():
+    """a neblina da Praça Sete, que vai com a luta (ADKArena::Atualizar)"""
     material_da_nevoa('M_Nevoa_Praca', 'nevoa_praca', {**dict(CorFogo=(1, 0.05, 0, 1), OndeFogo=(0, 0, 0, 1), Praca=(-8, -24, 50.5, 0)), **{f'Poeira{i}': (0, 0, 0, 0) for i in range(4)}})
+
+
+def materiais_da_praca():
+    """a Praça Sete de noite: o asfalto, que abre como o chão da ilha, as placas dele e a cidade"""
+    chao_da_praca()
+    luz = [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Normal', 3, PROP.MP_NORMAL)]
+    folhagem_da_praca()
+    material_do_carro()
+    material_do_ceu('M_Ceu_Praca')
+    nevoa_da_praca()
     materiais_das_paredes()
+    material_do_horizonte()
 
 
-def material_da_lasca(nome='M_Lasca', foto='T_Rocha', cor='e8d2bd', antes=''):
-    """as pedras soltas que voam; na Praça Sete são de concreto, asfalto e tijolo"""
-    m, no = hlsl(nome, ['calor', 'pedra'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', foto), ('tAn', foto + '_N'), ('tAr', foto + '_ARM'), ('tG', 'T_Grama'), ('tR', 'T_Ruido_Chao')], dict(Escala=0.42, Topo=0.0), dict(Tinta=tinta(cor)), uvs=3,
-                 antes='float3 p = float3(U0, U1.x) * Quem.x + Quem.y * 0.37, n = normalize(float3(U1.y, U2));\n' + antes, depois='#undef Tinta' if antes else '', liga=PROP.MP_BASE_COLOR, used_with_instanced_static_meshes=True, extra={'Quem': por_peca(2), 'Calor': por_peca(3, 3), 'Tipo': por_peca(1, 2)}, tangent_space_normal=False)
+def lasca_da_praca():
+    """M_Lasca_Praca: os pedaços de concreto, asfalto e tijolo; o asfalto usa as mesmas fotos da rua"""
+    fotos_que_faltam('T_Praca_Asfalto', 'T_Praca_Asfalto_N')
+    material_da_lasca('M_Lasca_Praca', 'T_Praca_Quebra', 'f2eee6', ['lasca_praca'], [('tF', 'T_Praca_Asfalto'), ('tFn', 'T_Praca_Asfalto_N')])
+    n = MEL.get_statistics(E.load_asset('/Game/Materiais/M_Lasca_Praca')).get_editor_property('num_pixel_shader_instructions')
+    unreal.log(f'IMPORTAR: M_Lasca_Praca: {n} instruções por ponto')
+    if n <= 0:
+        erros.append('M_Lasca_Praca não compilou')
+
+
+def fotos_que_faltam(*nomes):
+    """põe no projeto só as fotos de Fonte/Arena que ainda não entraram ou mudaram"""
+    for a in nomes:
+        if mais_nova(a):
+            textura(os.path.join(FONTE, 'Arena', a + '.png'))
+
+
+def material_da_lasca(nome='M_Lasca', foto='T_Rocha', cor='e8d2bd', contas=('calor', 'pedra'), mais=()):
+    """as pedras soltas que voam; na Praça Sete são de concreto, asfalto e tijolo (materiais/lasca_praca.hlsl)"""
+    m, no = hlsl(nome, contas, [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Fogo', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', foto), ('tAn', foto + '_N'), ('tAr', foto + '_ARM'), ('tG', 'T_Grama'), ('tR', 'T_Ruido_Chao'), *mais], dict(Escala=0.42, Topo=0.0), dict(Tinta=tinta(cor)), uvs=3,
+                 antes='float3 p = float3(U0, U1.x) * Quem.x + Quem.y * 0.37, n = normalize(float3(U1.y, U2));\n', liga=PROP.MP_BASE_COLOR, used_with_instanced_static_meshes=True, extra={'Quem': por_peca(2), 'Calor': por_peca(3, 3), 'Tipo': por_peca(1, 2)}, tangent_space_normal=False)
     # o relevo sai na posição de fábrica da pedra e gira junto com ela
     gira = MEL.create_material_expression(m, unreal.MaterialExpressionTransform, 100, 400)
     gira.set_editor_property('transform_source_type', unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE)
@@ -1619,7 +1828,7 @@ def material_da_luz():
 
 def material_do_filme():
     """fogo, fumaça, terra e poeira; o que não é fogo pega a luz do sol e do céu da cena"""
-    hlsl('M_Filme', ['filme'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), ('tN', 'T_Ruido')], uvs=8,
+    hlsl('M_Filme', ['filme'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), ('t7', 'T_Fx_Gasolina'), ('tN', 'T_Ruido')], uvs=8,
          shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
@@ -1863,25 +2072,71 @@ if 'novos' in partes:  # só o que está em Fonte/Arena e ainda não entrou, sem
 if {'praca', 'praca_texturas'} & set(partes):  # as fotos dos materiais (Ferramentas/arena/praca_texturas.sh e praca_fotos.mjs)
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_Praca_*.png'))):
         textura(a)
+if 'horizonte' in partes:  # só a cidade ao longe; antes, node Ferramentas/arena/horizonte.mjs .
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Horizonte_*.glb'))):
+        forma_de_longe(a)
+    forma(os.path.join(FONTE, 'Praca', 'SM_Praca_Cidade.glb'), True)
+    material_do_horizonte()
+if 'entorno' in partes:  # os quarteirões em volta da Praça Sete, até o fim do mapa, e a neblina que vai com a luta; antes, node Ferramentas/arena/entorno.mjs .
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Entorno_*.glb'))):
+        forma(a, True)
+    nevoa_da_praca()
 if 'praca_predios' in partes:  # só os prédios, cada um numa peça, e a cidade atrás deles
     for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Predio_*.glb'))) + [os.path.join(FONTE, 'Praca', 'SM_Praca_Cidade.glb')]:
         forma(a, True)
 if 'praca' in partes:  # a Praça Sete inteira; antes, node Ferramentas/arena/praca.mjs . faz os modelos em Fonte/Praca
     for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_*.glb'))):
+        if 'SM_Horizonte' in a:
+            forma_de_longe(a)
+            continue
+        if 'SM_Arvore_' in a:  # arvores_da_praca
+            continue
         forma(a, 'SM_Praca_Chao' not in a)  # sem simplificar: as janelas e as lajes finas se deformavam. O chão fica em Nanite, que é quem o quebra em relevo
-if {'praca', 'carros'} & set(partes):  # os carros de verdade (Ferramentas/arena/carros_reais.py)
-    for a in sorted(glob.glob(os.path.join(FONTE, 'Carros', 'T_*.png'))):
+if {'praca', 'carros', 'carros_malha'} & set(partes):  # os carros de verdade (Ferramentas/arena/carros_reais.py); carros_malha: só a forma deles
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Carros', 'T_*.png'))) if 'carros_malha' not in partes else []:
         textura(a)
     for a in sorted(glob.glob(os.path.join(FONTE, 'Carros', 'SM_*.glb'))):
-        forma(a)
+        picado = os.path.join(FONTE, 'Carros_Malha', os.path.basename(a))  # a mesma forma com mais pontos, para a lataria dobrar (Ferramentas/arena/carros_malha.mjs)
+        forma(picado if os.path.exists(picado) else a)
+    if 'carros' in partes and 'praca' not in partes:
+        material_do_carro()
+if 'explosao' in partes:  # só o filme da explosão de gasolina (Ferramentas/arena/explosao_gasolina.py) e o material que passa os filmes
+    textura(os.path.join(FONTE, 'Arena', 'T_Fx_Gasolina.png'))
+    material_do_filme()
+    n = MEL.get_statistics(E.load_asset('/Game/Materiais/M_Filme')).get_editor_property('num_pixel_shader_instructions')
+    unreal.log(f'IMPORTAR: M_Filme: {n} instruções por ponto')
+    if n <= 0:
+        erros.append('M_Filme não compilou')
+if 'carro' in partes:  # só o material dos carros
+    material_do_carro()
 if 'praca_fotos' in partes:  # só as fotos das paredes
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_Praca_*.png'))):
         if not a.endswith(('Asfalto_ARM.png', 'Piso_ARM.png', 'Folha.png')) and mais_nova(os.path.splitext(os.path.basename(a))[0]):
             textura(a)
+if 'asfalto' in partes:  # só o chão da Praça Sete: as fotos do asfalto (Ferramentas/arena/praca_asfalto.mjs), M_Chao_Praca e as placas dele
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_Praca_Asfalto*.png'))):
+        if not a.endswith('Asfalto_ARM.png') and mais_nova(os.path.splitext(os.path.basename(a))[0]):  # a antiga, que ninguém mais usa
+            textura(a)
+    chao_da_praca()
+    materiais_da_ruina(True)
+    for nome in ('M_Chao_Praca', 'M_Placa_Praca', 'M_Placa_Lado'):  # espera compilar: conta escrita errada aparece aqui, e não no jogo
+        q = MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome))
+        n = q.get_editor_property('num_pixel_shader_instructions')
+        unreal.log(f'IMPORTAR: {nome}: {n} instruções por ponto, {q.get_editor_property("num_samplers")} amostradores')
+        if n <= 0:
+            erros.append(f'{nome} não compilou')
+if 'praca_arvores' in partes:  # só as árvores e o guarda-corpo: antes, node Ferramentas/arena/praca.mjs . e node Ferramentas/arena/arvore.mjs .
+    for a in ('SM_Praca_Rua', 'SM_Praca_Arvores', 'SM_Praca_Grade'):
+        forma(os.path.join(FONTE, 'Praca', a + '.glb'), True)
+    folhagem_da_praca()
+if {'praca', 'praca_arvores'} & set(partes):
+    arvores_da_praca()
 if {'praca', 'praca_materiais'} & set(partes):
     materiais_da_praca()
 if 'praca_paredes' in partes:
     materiais_das_paredes()
+if 'lasca_praca' in partes:  # só os pedaços soltos da Praça Sete
+    lasca_da_praca()
 if 'gelo' in partes:  # só o do Sopro Congelante
     for a in ('T_Geada', 'T_Gelo', 'T_Gelo_N'):
         textura(os.path.join(FONTE, 'Arena', a + '.png'))
@@ -2087,6 +2342,12 @@ if 'luz' in partes:  # só as luzes, os cortes e as ondas
     material_da_luz()
 if 'velocidade' in partes:  # só o borrão do fundo no voo rápido
     material_da_velocidade()
+if 'quebra' in partes:  # só o material dos prédios que se quebram por dentro
+    material_da_quebra()
+if 'predios' in partes or any(p.startswith('predios_') for p in partes):  # os oito da praça, por dentro; antes, node Ferramentas/arena/predios.mjs . — predios_03: só um deles
+    for f in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Quebra_*.glb'))):
+        if 'predios' in partes or 'predios_' + os.path.basename(f)[10:12] in partes:
+            predio_quebrado(f)
 if 'berro' in partes:  # só a luz do grito do Raff
     material_do_berro()
 if 'musicas' in partes:

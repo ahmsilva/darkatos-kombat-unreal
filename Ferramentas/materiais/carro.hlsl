@@ -1,17 +1,45 @@
 // os carros de verdade da Praça Sete (Ferramentas/arena/carros_reais.py explica U0, U1, U2 e U3). Dim = meio comprimento, altura, meia largura e raio da roda; Eixo = onde fica a roda da frente e a de trás, e 1 no ônibus.
-// Amassado de 0 a 1 raspa a pintura; Mossa0 a Mossa3 = onde a lataria afundou, contado do meio do carro, e quanto; Vidro de 0 a 1 trinca e depois derruba os vidros; Falta = as peças que já caíram, um bit cada (dk::Carro::Peca);
+// Amassado de 0 a 1 raspa a pintura; Mossa0 a Mossa7 = onde a lataria afundou, contado do meio do carro, e quanto; Esmaga0 e Esmaga1 = quanto o carro encolheu pela frente, pela traseira, pelo teto e pelos lados +z e -z (dk::Carro::esmaga); Vidro de 0 a 1 trinca e depois derruba os vidros; Falta = as peças que já caíram, um bit cada (dk::Carro::Peca);
 // So = -1 desenha o carro; de 0 a 11, só aquela peça, para ela voar sozinha. Farol acende as luzes; Queimado de 0 a 1 vira carcaça; Roda = quantos metros já rodou.
 // DESENHA vale 1 na conta da cor e 0 na que só empurra os pontos (importar.py, hlsl)
+// A malha é picada antes (Ferramentas/arena/carros_malha.mjs), senão uma porta de quatro pontos não tem o que dobrar
 #define L3(a, b) (abs(K.rn((a) + 3.1) - 0.5) * 2)
 float parte = floor(U1.y + 0.5), k = U2.x, peca = floor(U2.y + 0.5), hl = Dim.x; bool roda = peca > 7.5, onibus = Eixo.z > 0.5; float3 l = float3(U0, U1.x);
 if (roda) l = float3(U0 * Dim.w + float2(peca > 9.5 ? Eixo.y : Eixo.x, Dim.w), U1.x); // na roda, U0 é contado do meio dela
-// quanto a lataria afundou aqui: uma cova funda onde bateu, com a chapa dobrando em volta. O empurrão é um só para todas as camadas do lugar (chapa, vidro, forro), senão abririam frestas
-float afunda = 0; float3 dentro = 0;
-{ float4 ms[4] = { Mossa0, Mossa1, Mossa2, Mossa3 }; float3 c = float3(l.x, l.y - Dim.y * 0.5, l.z), meia = float3(hl, Dim.y * 0.5, Dim.z); for (int i = 0; i < 4; i++) { float3 d = c - ms[i].xyz, q = ms[i].xyz / meia; float r = 0.42 + 0.55 * ms[i].w; if (onibus) r *= 1.6; float f = ms[i].w * exp(-dot(d, d) / (r * r)); afunda += f; dentro -= normalize(q * q * q + 1e-4) * f; } }
-dentro *= min(1, 1.15 / max(afunda, 1e-3)); afunda = min(afunda, 1.15); float dobra = 0.66 + 0.68 * L3(l.xy * 3.1 + l.z * 2, 0) + 0.22 * L3(l.zy * 9 + l.x * 7, 0), giro = Roda / Dim.w; float2 cs = float2(cos(giro), sin(giro));
+// como a lataria entorta. A mesma conta empurra os pontos do modelo e, na cor, diz para onde cada pedaço de chapa passou a olhar. É uma só para todas as camadas do lugar (chapa, vidro, forro), senão abririam frestas
+struct FLata
+{
+	FDK K; float4 m[8]; float4 es; float2 lado; float3 dim; float grande, quente, capo, af; // dim: meio comprimento, altura, meia largura; af: quanto este ponto sofreu
+	float3 torce(float3 l)
+	{
+		float3 D = 0, c = float3(l.x, l.y - dim.y * 0.5, l.z), meia = float3(dim.x, dim.y * 0.5, dim.z); af = 0;
+		float d1 = K.rn(l.xy * 2.7 + l.z * 1.9), d2 = K.rn(l.zy * 5.3 + l.x * 3.1 + 9), dobra = abs(d1 - 0.5) * 1.3 + abs(d2 - 0.5) * 0.9; // vincos: a chapa dobra em linha, não em curva
+		for (int i = 0; i < 8; i++) if (m[i].w > 0) // as covas: fundo chato, parede íngreme e a beira que se levanta
+		{
+			float3 q = m[i].xyz / meia, fora = normalize(q * q * q + 1e-4), d = c - m[i].xyz; d -= fora * dot(d, fora) * 0.55; float p = length(d) / ((0.34 + 0.42 * m[i].w) * grande) * (0.85 + 0.6 * dobra);
+			float cova = exp(-p * p * p), beira = 0.24 * exp(-(p - 1.45) * (p - 1.45) * 7); D -= fora * (cova - beira) * m[i].w; af += (cova + beira) * m[i].w;
+		}
+		D *= min(1, 1.25 / max(af, 1e-3)) * (0.22 + 0.26 * dobra) * grande; af = min(af, 1.25);
+		// a estrutura que cedeu: a frente e a traseira encolhem em sanfona, e o capô se levanta em cabana
+		float L = 0.62 * min(dim.x, 2.4), tf = saturate((l.x - dim.x + L) / L), tt = saturate((-l.x - dim.x + L) / L), y = l.y / dim.y, z = l.z / dim.z, alto = smoothstep(0.38, 0.62, y);
+		float ef = es.x * (0.72 + 0.56 * K.rn(l.zy * 1.7 + 3)), et = es.y * (0.72 + 0.56 * K.rn(l.zy * 1.7 + 11)), sanfona = sin((l.x + 0.10 * (d1 - 0.5)) * 19 / grande), amassa = ef * tf + et * tt;
+		D.x += (et * tt * sqrt(tt) - ef * tf * sqrt(tf)) * 0.62 * grande; D.y += (ef * sin(3.14159 * tf) + et * 0.7 * sin(3.14159 * tt)) * alto * 0.27 * capo - (1 - alto) * (ef * tf * tf + et * tt * tt) * 0.10; D.z += amassa * 0.055 * sanfona * z; D.y += amassa * 0.045 * sanfona * alto;
+		// o teto desce, mais no meio, e as colunas abrem para os lados
+		float tr = saturate((y - 0.52) / 0.48), er = es.z * (0.8 + 0.4 * K.rn(l.xz * 1.1 + 5)); D.y -= er * tr * dim.y * 0.36 * (1 - 0.35 * z * z) * (0.85 + 0.5 * dobra); D.z += z * er * sin(3.14159 * tr) * 0.12;
+		// de lado, a cabine afunda e o carro inteiro verga como uma banana
+		float perfil = exp(-l.x * l.x / (dim.x * dim.x * 0.36)) * smoothstep(0.08, 0.42, y), sp = lado.x * saturate(z), sm = lado.y * saturate(-z); D.z += (sm - sp) * (0.30 + 0.12 * dobra) * perfil * grande + (lado.y - lado.x) * 0.10 * (1 - l.x * l.x / (dim.x * dim.x));
+		// o fogo empena a chapa e o teto cede. No ônibus a armação segura: a chapa quase não ondula e o teto só afunda entre uma coluna e outra
+		float arma = step(1.3, grande); D += float3(d1 - 0.5, (d2 - 0.5) * 0.7, d2 - d1) * quente * lerp(0.085, 0.035, arma); D.y -= tr * quente * lerp(0.055, 0.05 + 0.10 * (0.5 - 0.5 * cos(l.x * 4.19)) * (1 - z * z), arma);
+		af += amassa * 0.8 + er * tr + (sp + sm) * perfil; float livre = saturate((l.y - 0.12) * 4); return D * float3(0.5 + 0.5 * livre, livre, 0.4 + 0.6 * livre);
+	}
+};
+FLata Lata; { float4 ms[8] = { Mossa0, Mossa1, Mossa2, Mossa3, Mossa4, Mossa5, Mossa6, Mossa7 }; Lata.m = ms; Lata.K = K; } Lata.es = Esmaga0; Lata.lado = Esmaga1.xy; Lata.dim = Dim.xyz; Lata.grande = onibus ? 1.6 : 1; Lata.quente = Queimado; Lata.capo = Dim.y > 1.8 ? 0.2 : 1; Lata.af = 0;
+float giro = Roda / Dim.w; float2 cs = float2(cos(giro), sin(giro)); bool torto = Amassado > 0.001 || Queimado > 0.001 || Mossa0.w > 0; float afunda = 0; float3 dentro = 0;
+float3 eixoRoda = float3(peca > 9.5 ? Eixo.y : Eixo.x, Dim.w, (U1.x > 0 ? 1 : -1) * Dim.z * 0.85); // a roda não amassa: vai inteira com o lugar em que está presa
+if (torto) { dentro = Lata.torce(roda ? eixoRoda : l); afunda = roda ? 0 : Lata.af; }
 #if !DESENHA
-if (roda) { float2 r = float2(U0.x * cs.x + U0.y * cs.y, U0.y * cs.x - U0.x * cs.y) - U0; Empurra = TransformLocalVectorToWorld(Parameters, float3(r.x, 0, r.y) * Dim.w * 100 * (So > 7.5 ? 0 : 1)); }
-else Empurra = TransformLocalVectorToWorld(Parameters, dentro.xzy) * dobra * (onibus ? 58 : 38) * saturate((l.y - 0.2) * 3);
+if (roda) { float2 r = float2(U0.x * cs.x + U0.y * cs.y, U0.y * cs.x - U0.x * cs.y) - U0; Empurra = TransformLocalVectorToWorld(Parameters, float3(r.x, 0, r.y) * Dim.w * 100 * (So > 7.5 ? 0 : 1)); if (So < -0.5) { float ang = (peca < 9.5 ? Esmaga0.x : Esmaga0.y) * (U1.x > 0 ? 0.55 : -0.35); float3 v = dentro * 0.7; v.y = max(v.y, 0); v.x -= ang * (l.z - eixoRoda.z); v.z += ang * (U0.x + r.x) * Dim.w; Empurra += TransformLocalVectorToWorld(Parameters, v.xzy) * 100; } } // e entorta no eixo
+else Empurra = TransformLocalVectorToWorld(Parameters, dentro.xzy) * 100;
 #else
 float4 a = tA.Sample(tASampler, U3); float3 n = normalize(Face), cor = a.rgb; Aspereza = 0.36; Espelho = 0.5; Metal = 0; Brilho = 0; Verniz = 0; Mascara = 1;
 float2 fl = float2(l.x * 1.7 + (l.z > 0 ? 7 : 0), l.y * 2.1 + l.z); float luz = dot(a.rgb, float3(0.3, 0.6, 0.1)), pinta = 0; if (Pintura.r + Pintura.g + Pintura.b < 0.02) Pintura = 0.02;
@@ -48,10 +76,27 @@ float raspa = K.sv(0.62, 0.72, K.rn(fl * 2.3) * 0.40 + K.rn(fl * float2(4, 60)) 
 if (parte < 0.5) cor *= 1 - 0.30 * saturate(afunda) * L3(fl * 2.1, 0);
 if (So > -0.5) { if (abs(peca - So) > 0.25) Mascara = 0; } else if (peca > -0.5 && fmod(floor(Falta / exp2(peca) + 0.001), 2) > 0.5) Mascara = 0;
 if (Parameters.TwoSidedSign < 0 && parte < 3.5) { cor = 0.018; Aspereza = 0.85; Metal = 0.2; Verniz = 0; Brilho = 0; } // o avesso da lataria
-// queimado: a tinta borbulha até a chapa, com ferrugem clara no alto e fuligem embaixo; as bordas ainda ardem
-float bolha = K.rn(fl * 6), q = saturate(Queimado * (0.7 + 0.6 * K.rn(fl * 2))), ferrugem = K.sv(0.52, 0.80, K.rn(fl * 3.1 + 8) * 0.7 + 0.3 * bolha) * saturate(l.y / Dim.y + 0.1);
-cor = lerp(cor, lerp(0.014 + 0.03 * bolha, float3(0.16, 0.085, 0.05), ferrugem), q); Aspereza = lerp(Aspereza, 0.92, q); Metal *= 1 - q; Verniz *= 1 - q; Brilho *= 1 - q; Brilho += float3(1, 0.24, 0.04) * 1.6 * q * Brasa * K.sv(0.6, 0.85, K.rn(fl * 5 + T * 0.4)) * (parte < 3.5 ? 1 : 0);
-if (!roda && afunda > 0.02) { float3 gx = ddx(WSDemote(Lugar)), gy = ddy(WSDemote(Lugar)), c = cross(gy, gx); float cl = length(c); if (cl > 1e-6) { c /= cl; c *= dot(c, n) < 0 ? -1 : 1; n = normalize(lerp(n, c, saturate(afunda * 3) * 0.9)); } } // a chapa dobrada pega luz por face
+// queimado: a foto da chapa descascada e enferrujada (Ferramentas/arena/queimado.mjs), com o relevo e a aspereza dela, vista pelos três lados do carro; por cima, a fuligem, a cinza e o que sobrou da tinta. A brasa só acende na beirada das cascas
+float3 rel = 0, lx = ddx(l), ly = ddy(l); // rel: o relevo da foto, contado no carro
+if (Queimado > 0.01)
+{
+	float3 qx = normalize(TransformLocalVectorToWorld(Parameters, float3(1, 0, 0))), qy = normalize(TransformLocalVectorToWorld(Parameters, float3(0, 0, 1))), qz = normalize(TransformLocalVectorToWorld(Parameters, float3(0, 1, 0))), qw = pow(abs(float3(dot(n, qx), dot(n, qy), dot(n, qz))) + 1e-3, 6); qw /= qw.x + qw.y + qw.z; float2 cabe = float2(0.55, -0.55); // a foto tem 1,8 m
+	float4 ca = tQ.SampleGrad(tQSampler, l.zy * cabe, lx.zy * cabe, ly.zy * cabe) * qw.x + tQ.SampleGrad(tQSampler, l.xz * cabe, lx.xz * cabe, ly.xz * cabe) * qw.y + tQ.SampleGrad(tQSampler, l.xy * cabe, lx.xy * cabe, ly.xy * cabe) * qw.z;
+	float4 ra = tQn.SampleGrad(tQnSampler, l.zy * cabe, lx.zy * cabe, ly.zy * cabe), rb = tQn.SampleGrad(tQnSampler, l.xz * cabe, lx.xz * cabe, ly.xz * cabe), rc = tQn.SampleGrad(tQnSampler, l.xy * cabe, lx.xy * cabe, ly.xy * cabe); float2 ga = ra.xy * 2 - 1, gb = rb.xy * 2 - 1, gc = rc.xy * 2 - 1, az = ra.zw * qw.x + rb.zw * qw.y + rc.zw * qw.z;
+	float q = saturate(Queimado * (0.88 + 0.3 * K.rn(fl * 2))), sobe = l.y / Dim.y, g1 = K.rn(fl * 0.55 + 3), g2 = K.rn(fl * 1.7 + 8);
+	float fuligem = K.sv(0.40, 0.78, g1 * 0.55 + g2 * 0.30 + (0.5 - az.y) * 0.45 + 0.20 * K.sv(0.32, 0.05, sobe) + 0.16 * K.sv(0.55, 0.80, sobe)), cinza = K.sv(0.56, 0.80, g2 * 0.5 + K.rn(fl * 0.9 + 17) * 0.5) * (1 - fuligem), resta = pinta * K.sv(0.58, 0.72, K.rn(fl * 0.8 + 21) * 0.7 + 0.3 * (1 - sobe)) * (1 - fuligem); // escurece embaixo e acima das janelas, por onde o fogo saiu
+	float3 chapa = ca.rgb * (0.65 + 0.7 * g2); chapa = lerp(chapa, cor * 0.28, resta * 0.7); chapa = lerp(chapa, float3(0.150, 0.145, 0.138) * (0.55 + 0.9 * az.y), cinza * 0.55); chapa = lerp(chapa, 0.011 + 0.010 * az.y, fuligem * 0.88);
+	if (parte > 0.5 && parte < 1.5 && k < 0.5) chapa = 0.013 + 0.012 * g2; else if (parte > 3.5) chapa = 0.010; else if (parte > 1.5 || Parameters.TwoSidedSign < 0) chapa *= 0.45; // a borracha que derreteu, o vidro e o que fica lá dentro
+	cor = lerp(cor, chapa, q); Aspereza = lerp(Aspereza, lerp(az.x, 0.94, fuligem), q); Espelho = lerp(Espelho, 0.35, q); Metal *= 1 - q; Verniz *= 1 - q; Brilho *= 1 - q;
+	rel = float3(gb.x * qw.y + gc.x * qw.z, ga.y * qw.x + gc.y * qw.z, ga.x * qw.x + gb.y * qw.y) * 1.1 * q * (parte > 3.5 ? 0 : 1);
+	float viva = K.sv(lerp(0.88, 0.52, Brasa), lerp(0.98, 0.74, Brasa), K.rn(fl * 1.3 + T * 0.06)) * Brasa; Brilho += lerp(float3(0.6, 0.05, 0.008), float3(1, 0.30, 0.05), Brasa) * 5 * ca.a * viva * q * (parte < 2.5 ? 1 : 0); // ca.a são linhas finas: de longe somem
+}
+if (torto && !roda && afunda + Queimado > 0.02) // para onde a chapa dobrada olha: anda um pouquinho para cada lado e vê onde os dois vizinhos foram parar
+{
+	float3 ex = normalize(TransformLocalVectorToWorld(Parameters, float3(1, 0, 0))), ey = normalize(TransformLocalVectorToWorld(Parameters, float3(0, 0, 1))), ez = normalize(TransformLocalVectorToWorld(Parameters, float3(0, 1, 0))), nl = float3(dot(n, ex), dot(n, ey), dot(n, ez)), t1 = normalize(abs(nl.y) < 0.9 ? cross(nl, float3(0, 1, 0)) : cross(nl, float3(1, 0, 0))), t2 = cross(nl, t1);
+	float h = 0.012 + 0.0012 * Fundo * 0.01; float3 d1 = t1 * h + Lata.torce(l + t1 * h) - dentro, d2 = t2 * h + Lata.torce(l + t2 * h) - dentro, c = cross(d1, d2); float cl = length(c); if (cl > 1e-9) { c /= cl; float quina = saturate(1 - dot(c, nl)); n = normalize(ex * c.x + ey * c.y + ez * c.z); cor *= 1 - 0.25 * quina; }
+}
+if (Queimado > 0.01) n = normalize(n + TransformLocalVectorToWorld(Parameters, rel.xzy));
 n *= Parameters.TwoSidedSign < 0 ? -1 : 1; Normal = n;
 #undef L3
 return cor;

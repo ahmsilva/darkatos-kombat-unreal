@@ -26,7 +26,7 @@ class ADKEfeitos : public AActor
 	GENERATED_BODY()
 public:
 	using V3 = FVector3f;
-	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem, ChamaNegra }; // os números são os de filme.hlsl; o 5 é a poeira
+	enum EFilme { Explosao, Estouro, Fogo, Chama, Fumaca, Terra = 6, Nuvem, ChamaNegra, Gasolina }; // os números são os de filme.hlsl; o 5 é a poeira
 	struct FFilmeOp { V3 Vel = V3::ZeroVector; float Vida = 1, Tam = 1, Cresce = 1, Sobe = 0, Freio = 0, Gira = 0, Alfa = 1, Brilho = 1, Espera = 0, Estica = 0; FLinearColor Luz = FLinearColor::Black; float Acende = 0; }; // Estica: quantas vezes mais comprido no rumo em que anda (0 = redondo); Luz e Acende: Terra e Nuvem clareadas por baixo
 	using FPontoOp = FDKPontoOp; using FFagulhaOp = FDKFagulhaOp;
 
@@ -61,6 +61,8 @@ public:
 	void Impacto(const V3& P, const FLinearColor& Cor, float Forca);
 	void Explodir(const V3& P, FLinearColor Cor, float R);
 	/** o tanque de um carro estoura, em camadas: clarão, bola de fogo, a segunda explosão que sobe, estilhaços, vidro, onda de pó e a coluna preta; F = 1 num carro, mais no ônibus */
+	/** a bola de fogo de combustível que nasce no chão e sobe; Alto = a altura que a nuvem alcança, em metros */
+	void Combustivel(const V3& Pe, float Alto, float Vida, float Espera = 0.f, float Brilho_ = 1.f);
 	void ExplodirCarro(const V3& P, float F);
 	void Po(const V3& P, float F);
 	/** Calor = cor vezes força do que ainda arde nas frestas; zero = pedra fria */
@@ -145,6 +147,8 @@ private:
 	float Sobra(const V3& P, float Tam) const;
 	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };
 	struct FFilme { V3 P, Vel, Cor, Quente; float Vida, Max, Espera, Tam, Cresce, Sobe, Freio, Giro, Gira, Alfa, Brilho, Fase, Vira, Estica; int32 Tipo; bool bFixo; };
+	/** um destroço em chamas: voa, deixa um rastro de fogo e fumaça e continua ardendo onde cai */
+	struct FRojao { V3 P, Vel; float R, Vida, Fogo = 0, Fumo = 0; bool bNoChao = false; }; TArray<FRojao> Rojoes; void AndaRojoes(float Dt);
 	struct FFagulha { V3 P, Vel, Cor, Quente; float Vida, Max, Larg, G, Brilho; };
 	struct FFio { TArray<V3> Pt; TArray<float> F; V3 A, B; FDKPaleta Cor; float Larg, Dura, Torto, T = 0, Muda = 0, Pisca = 1; bool bGrande = false, bCaiu = false; TArray<V3> Veu; float Golpe[3] = {}; }; // bGrande: raio de tempestade; Golpe: a hora de cada piscada
 	struct FOnda { V3 P, Cor; float R, Dura, T = 0, Sorteio; bool bBranca; bool bPuxa = false; bool bVoz = false; V3 Vai = V3::ZeroVector; }; // bPuxa: fecha em vez de abrir e só entorta a imagem; bVoz: as cristas de um grito, que correm no rumo Vai (metros até o fim)

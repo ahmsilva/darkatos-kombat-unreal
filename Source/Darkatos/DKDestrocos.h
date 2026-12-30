@@ -36,10 +36,10 @@ public:
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 	int32 Faltando = 0;
 private:
-	struct FRombo { V3 P = V3::ZeroVector, Fora = V3(1, 0, 0); float R = 0.f, Calor = 0.f, Cai = 0.f, Sobra = 0.f, Idade = 0.f; int32 Predio = -1; bool bVidro = false; }; // Predio: de quem ele é, e P conta do pé dele: o rombo desce junto quando ele cai; bVidro: só as janelas. Cai: segundos em que ainda escorre pó e caco dele
+	struct FRombo { V3 P = V3::ZeroVector, Fora = V3(1, 0, 0); float R = 0.f, Calor = 0.f, Cai = 0.f, Sobra = 0.f, Idade = 0.f; int32 Predio = -1; bool bVidro = false, bAberto = false; }; // Predio: de quem ele é, e P conta do pé dele: o rombo desce junto quando ele cai; bVidro: só as janelas; bAberto: o buraco é de verdade (DKEstruturas) e aqui só escorre o pó. Cai: segundos em que ainda escorre pó e caco dele
 	struct FCova { V3 P; float R; };
-	struct FBloco { V3 P = V3(0, 0, -99), V = V3::ZeroVector, W = V3::ZeroVector, F = V3::OneVector; FQuat4f Q = FQuat4f::Identity; float E = 0.f, Parado = 0.f, Idade = 0.f, Rastro = 0.f; bool bVivo = false, bDorme = false, bMudou = false; };
-	int32 Novo(const V3& P, float E, int32 Tipo, float Calor);
+	struct FBloco { V3 P = V3(0, 0, -99), V = V3::ZeroVector, W = V3::ZeroVector, F = V3::OneVector; FQuat4f Q = FQuat4f::Identity; float E = 0.f, Parado = 0.f, Idade = 0.f, Rastro = 0.f, Calor = 0.f, Fuligem = 0.f; int32 Tipo = 0; bool bVivo = false, bDorme = false, bMudou = false; };
+	int32 Novo(const V3& P, float E, int32 Tipo, float Calor); void Numeros(int32 i);
 	void Cair(FBloco& B, int32 Forma, float Dt);
 	struct FQueda { int32 i = 0; float T = 0.f, Dura = 1.f, Bloco = 0.f, Po = 0.f, Ar = 0.f; bool bFim = false; }; TArray<FQueda> Quedas;
 	void PorRombos(int32 Predio); FRombo* NovoRombo(int32 Predio, bool bVidro); void Descer(FQueda& Q, float Dt, bool bVe);

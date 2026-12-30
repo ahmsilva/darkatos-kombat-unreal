@@ -25,6 +25,12 @@ if (tipo > 4.5 && tipo < 5.5) // poeira: cada nuvem começa num ponto do filme e
 	Alfa = min(1, f.a * 1.5) * U2.x * macio * step(max(abs(p.x), abs(p.y)), 0.49); float2 s2 = rumoSol; s2 = float2(cos(an) * s2.x + sin(an) * s2.y, -sin(an) * s2.x + cos(an) * s2.y); float na = K.quadro(t4, t4Sampler, 8, K.modu(k, 64), p + 0.5 + s2).a;
 	return cor * (0.62 + f.b * 0.85) * Fumo.ler(q, f.a, na, L, corSol, corCeu) * Alfa;
 }
+if (tipo > 8.5) // a explosão de gasolina (Ferramentas/arena/explosao_gasolina.py): nasce no chão, a beira de baixo do quadro. O fogo é o da simulação, e a fumaça dela é preta, acesa por dentro
+{
+	float2 g = q + (K.ru(tN, tNSampler, q * 0.7 + U1.y).rg - 0.5) * 0.010; if (U7.x < -0.5) g.x = 1 - g.x; float4 f = K.filme(t7, t7Sampler, 8, U1.x * 63, 64, false, g); float forte = 1 - K.sv(0.10, 0.75, U1.x);
+	float3 fumo = 0.006 + pow(f.b, 1.35) * float3(0.150, 0.142, 0.135) * Fumo.ler(q, f.a, saturate(f.a + 0.2), L, corSol, corCeu) + cor * (f.b * 0.10 + f.g * 0.22) * forte;
+	float some = U2.x * macio * K.sv(0.25, 0.25 + min(tam, 6) * 0.45, U5.x); Alfa = f.a * some; return (fumo * f.a + K.brasa(min(0.93, f.g * 1.04), cor, quente) * U3.x * f.a) * some;
+}
 if (tipo > 7.5) // chamas negras: linguas de breu que sobem, se enrolam e se soltam; so' algumas guardam brasa na beirada. A peça vem deitada no rumo em que sobe, então o alto do fogo é q.x
 {
 	float2 o = float2(U7.x < -0.5 ? 1 - q.y : q.y, q.x); float x0 = o.x - 0.5, y = o.y, s = U1.x * 2, giro = U1.y;

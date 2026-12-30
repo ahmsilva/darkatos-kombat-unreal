@@ -19,8 +19,10 @@ namespace
 	const FLinearColor& Po() { static const FLinearColor C = DK::Cor("#9c978e"); return C; } // concreto moído
 	constexpr float Peso = 17.f;
 	/** o prédio de fábrica mais perto de P, a até 3 m; -1: nenhum */
-	int32 QualPredio(const V3& P) { const dk::Dados* D = DK::Dados(); double Perto = 3; int32 Q = -1; if (D) for (int32 i = 0; i < static_cast<int32>(D->predios.size()); i++) { const dk::Predio& E = D->predios[i]; if (FMath::Square(P.X - E.x) + FMath::Square(P.Y - E.z) > FMath::Square(E.raio + Perto)) continue; if (const double L = E.fora(P.X, P.Y); L < Perto) { Perto = L; Q = i; } } return Q; }
-	V3 PeDo(int32 i) { const dk::Dados* D = DK::Dados(); return D && i >= 0 ? V3(D->predios[i].x, D->predios[i].z, 0) : V3::ZeroVector; }
+	int32 QualPredio(const V3& P) { const dk::Dados* D = DK::Dados(); double Perto = 3; int32 Q = -1; if (D && !D->entorno.solidos.empty()) { for (const int i : D->entorno.perto(P.X, P.Y)) if (const auto& S = D->entorno.solidos[i]; S.alto + 0.5 > P.Z) if (const double L = S.fora(P.X, P.Y); L < Perto) { Perto = L; Q = S.dono; } return Q; } /* depois dos prédios soltos vêm os quarteirões do entorno */ if (D) for (int32 i = 0; i < static_cast<int32>(D->predios.size()); i++) { const dk::Predio& E = D->predios[i]; if (FMath::Square(P.X - E.x) + FMath::Square(P.Y - E.z) > FMath::Square(E.raio + Perto)) continue; if (const double L = E.fora(P.X, P.Y); L < Perto) { Perto = L; Q = i; } } return Q; }
+	/** os oito que têm andares se quebram peça por peça em DKEstruturas: neles o rombo não é pintado e sai menos entulho avulso */
+	bool Abre(int32 i) { const dk::Dados* D = DK::Dados(); return D && i >= 0 && i < static_cast<int32>(D->qualEstrutura.size()) && D->qualEstrutura[i] >= 0; }
+	V3 PeDo(int32 i) { const dk::Dados* D = DK::Dados(); if (D && i >= static_cast<int32>(D->predios.size())) { const size_t K = i - D->predios.size(); return K < D->entorno.quarteiroes.size() ? V3(D->entorno.quarteiroes[K].x, D->entorno.quarteiroes[K].z, 0) : V3::ZeroVector; } return D && i >= 0 ? V3(D->predios[i].x, D->predios[i].z, 0) : V3::ZeroVector; }
 }
 
 ADKDestrocos::ADKDestrocos()
@@ -48,25 +50,31 @@ int32 ADKDestrocos::Novo(const V3& P, float E, int32 Tipo, float Calor)
 {
 	const int32 Max = Teto().Blocos; int32 i = Vez % Max; for (int32 k = 0; k < Max; k++) if (!Blocos[(Vez + k) % Max].bVivo) { i = (Vez + k) % Max; break; } Vez = (i + 1) % Max;
 	FBloco& B = Blocos[i]; B = FBloco(); B.P = P; B.E = E; B.F = V3(Ale(0.8f, 1.2f), Ale(0.8f, 1.2f), Ale(0.8f, 1.25f)); B.Q = FRotator3f(Ale(0, 360), Ale(0, 360), Ale(0, 360)).Quaternion(); B.bVivo = B.bMudou = true;
-	const float N[6] = { E, float(i), float(Tipo), 4.f * Calor, 0.9f * Calor, 0.12f * Calor }; Formas[i % 3]->SetCustomData(i / 3, MakeArrayView(N, 6), true); return i;
+	B.Tipo = Tipo; B.Fuligem = FMath::Min(1.f, Calor * 1.6f); B.Calor = Calor * (Tipo == 1 ? 0.35f : 1.f); Numeros(i); return i; // asfalto quase não guarda brasa: fica a fuligem
+}
+
+/** o que o material sabe do bloco. A fuligem vai na parte quebrada do tipo, de 0 a 0,4 (lasca_praca.hlsl) */
+void ADKDestrocos::Numeros(int32 i)
+{
+	const FBloco& B = Blocos[i]; const float N[6] = { B.E, float(i), float(B.Tipo) + 0.4f * B.Fuligem, 4.f * B.Calor, 0.9f * B.Calor, 0.12f * B.Calor }; Formas[i % 3]->SetCustomData(i / 3, MakeArrayView(N, 6), true);
 }
 
 void ADKDestrocos::Fachada(const V3& Onde, const V3& Fora, float Raio, float Calor)
 {
 	if (!Arena || !Arena->NaPraca() || !Efeitos) return; V3 N = V3(Fora.X, Fora.Y, 0).GetSafeNormal(1e-4f, V3(1, 0, 0)); const FTeto& Lim = Teto();
-	V3 P = Onde; if (const float D = Arena->Parede(P.X, P.Y); D < 3.f) P -= N * D; P.Z = FMath::Max(P.Z, 0.6f); const V3 Boca = P + N * 0.5f;
+	V3 P = Onde; if (const float D = Arena->Parede(P.X, P.Y); D < 3.f && D > -1.2f) P -= N * D; P.Z = FMath::Max(P.Z, 0.6f); const V3 Boca = P + N * 0.5f;
 	const float Forte = FMath::Min(1.f, Folego); Folego = FMath::Max(0.12f, Folego - 0.45f); // raio seguido: cada quadro solta menos que o primeiro
 	/* o rombo: cresce o que já estava ali ou abre outro */
-	const int32 Dono = QualPredio(P); const V3 Pl = P - PeDo(Dono);
+	const int32 Dono = QualPredio(P); const V3 Pl = P - PeDo(Dono); const bool bAbre = Abre(Dono);
 	if (Raio >= 0.5f && Dono >= 0)
 	{
 		FRombo* A = nullptr; for (FRombo& Q : Rombos) if (Q.Predio == Dono && !Q.bVidro && V3::Dist(Q.P, Pl) < Q.R + Raio * 0.35f) { A = &Q; break; }
 		if (A) { const float Era = A->R; A->R = FMath::Min(3.6f, FMath::Sqrt(Era * Era + Raio * Raio * 0.22f)); A->P = FMath::Lerp(A->P, Pl, FMath::Min(0.35f, Raio / (Era + Raio) * 0.5f)); }
 		else { A = NovoRombo(Dono, false); A->P = Pl; A->Fora = N; A->R = Raio; }
-		A->Calor = FMath::Max(A->Calor, Calor); A->Cai = FMath::Max(A->Cai, 0.8f + Raio * 0.7f); A->Idade = 0.f; PorRombos(Dono);
+		A->bAberto = bAbre; A->Calor = FMath::Max(A->Calor, Calor); A->Cai = FMath::Max(A->Cai, 0.8f + Raio * 0.7f); A->Idade = 0.f; PorRombos(Dono);
 	}
 	/* o que sai voando: blocos, cacos, vidro e pó */
-	const int32 Quantos = FMath::CeilToInt32((1.5f + Raio * Raio * 2.4f) * Lim.Solta * Forte); const V3 Lado(-N.Y, N.X, 0);
+	const int32 Quantos = FMath::CeilToInt32((1.5f + Raio * Raio * 2.4f) * Lim.Solta * Forte * (bAbre ? 0.3f : 1.f)); const V3 Lado(-N.Y, N.X, 0);
 	for (int32 i = 0; i < Quantos; i++)
 	{
 		const float E = FMath::Min(0.75f, 0.10f + Raio * 0.20f * FMath::Pow(FMath::FRand(), 1.6f)); FBloco& B = Blocos[Novo(P + N * (0.35f + E) + (Lado * Ale(-1, 1) + V3(0, 0, Ale(-0.8f, 1))) * Raio * 0.65f, E, FMath::FRand() < 0.3f ? 2 : 0, Calor * Ale(0.f, 0.8f))]; B.P.Z = FMath::Max(B.P.Z, E);
@@ -91,7 +99,7 @@ ADKDestrocos::FRombo* ADKDestrocos::NovoRombo(int32 Predio, bool bVidro)
 
 void ADKDestrocos::Vidros(const V3& Onde, const V3& Fora, float Raio)
 {
-	if (!Arena || !Arena->NaPraca() || !Efeitos) return; const V3 N = V3(Fora.X, Fora.Y, 0).GetSafeNormal(1e-4f, V3(1, 0, 0)), Lado(-N.Y, N.X, 0); V3 P = Onde; if (const float D = Arena->Parede(P.X, P.Y); D < 3.f) P -= N * D; const int32 Dono = QualPredio(P); if (Dono < 0) return; const V3 Pl = P - PeDo(Dono);
+	if (!Arena || !Arena->NaPraca() || !Efeitos) return; const V3 N = V3(Fora.X, Fora.Y, 0).GetSafeNormal(1e-4f, V3(1, 0, 0)), Lado(-N.Y, N.X, 0); V3 P = Onde; if (const float D = Arena->Parede(P.X, P.Y); D < 3.f && D > -1.2f) P -= N * D; const int32 Dono = QualPredio(P); if (Dono < 0) return; const V3 Pl = P - PeDo(Dono);
 	FRombo* A = nullptr; for (FRombo& Q : Rombos) if (Q.Predio == Dono && Q.bVidro && V3::Dist(Q.P, Pl) < Q.R * 0.7f && V3::DotProduct(Q.Fora, N) > 0.7f) { A = &Q; break; }
 	if (A) A->R = FMath::Min(18.f, FMath::Sqrt(A->R * A->R + Raio * Raio * 0.35f)); else
 	{
@@ -185,7 +193,7 @@ void ADKDestrocos::Cair(FBloco& B, int32 Forma, float Dt)
 	if (Batida > 3.f && Efeitos)
 	{
 		const float F = FMath::Min(1.f, Batida / 12.f); if (B.E > 0.22f) { Efeitos->Pedra(V3(B.P.X, B.P.Y, Solo + 0.1f), 1 + FMath::RoundToInt32(3 * F * B.E), B.E * 0.5f, 2 + 3 * F); Efeitos->Po(V3(B.P.X, B.P.Y, Solo), B.E * F * 1.6f); }
-		if (Sossego <= 0.f && Som && B.E > 0.25f) { Sossego = 0.12f; Som->Tocar(B.E > 0.5f ? TEXT("pouso_forte") : TEXT("pouso")); }
+		if (Sossego <= 0.f && Som && B.E > 0.18f) { Sossego = 0.04f; Som->Quebra(B.E > 0.5f ? TEXT("bloco") : TEXT("entulho"), F * FMath::Min(1.f, 0.5f + B.E * 0.6f), FVector(B.P) * 100); }
 	}
 	B.Parado = Toques && B.V.Size() < 0.5f && B.W.Size() < 0.9f ? B.Parado + Dt : 0.f; if (B.Parado > 0.35f || (B.Idade > 7.f && Toques)) B.bDorme = true;
 }
@@ -194,8 +202,9 @@ void ADKDestrocos::Cair(FBloco& B, int32 Forma, float Dt)
 void ADKDestrocos::PorRombos(int32 Predio)
 {
 	UMaterialInstanceDynamic* M = Arena && Arena->MatsPredio.IsValidIndex(Predio) ? Arena->MatsPredio[Predio].Get() : nullptr; if (!M) return; int32 Tem = 0; static const TArray<FName> Nomes = [] { TArray<FName> A; for (int32 i = 0; i < MaxRombos; i++) A.Add(*FString::Printf(TEXT("Ferida%d"), i)); return A; }();
-	for (const FRombo& Q : Rombos) if (Q.Predio == Predio && Tem < MaxRombos) M->SetVectorParameterValue(Nomes[Tem++], FLinearColor(Q.P.X, Q.P.Z, Q.P.Y, Q.bVidro ? -FMath::FloorToFloat(Q.R * 100) : FMath::FloorToFloat(Q.R * 100) + FMath::Clamp(Q.Calor, 0.f, 0.95f)));
-	M->SetScalarParameterValue("Feridas", Tem); // altura no meio, como em praca.hlsl
+	UMaterialInstanceDynamic* M2 = Arena->MatsQuebra.IsValidIndex(Predio) ? Arena->MatsQuebra[Predio].Get() : nullptr;
+	for (const FRombo& Q : Rombos) if (Q.Predio == Predio && !Q.bAberto && Tem < MaxRombos) { const FLinearColor X(Q.P.X, Q.P.Z, Q.P.Y, Q.bVidro ? -FMath::FloorToFloat(Q.R * 100) : FMath::FloorToFloat(Q.R * 100) + FMath::Clamp(Q.Calor, 0.f, 0.95f)); M->SetVectorParameterValue(Nomes[Tem], X); if (M2) M2->SetVectorParameterValue(Nomes[Tem], X); Tem++; }
+	if (M2) M2->SetScalarParameterValue("Feridas", Tem); M->SetScalarParameterValue("Feridas", Tem); // altura no meio, como em praca.hlsl
 }
 
 void ADKDestrocos::Andar(float Dt, bool bVe, float Ritmo)
@@ -215,7 +224,8 @@ void ADKDestrocos::Andar(float Dt, bool bVe, float Ritmo)
 	if (GFrameCounter % 6 == 0) for (const int32 i : Esfriam) PorRombos(i); // o calor muda devagar: não precisa ser todo quadro
 	for (int32 i = 0; i < MaxBlocos; i++)
 	{
-		FBloco& B = Blocos[i]; if (!B.bVivo) continue; bAlgum = true; if (B.bDorme || Dt <= 0.f) continue; B.Idade += Dt; const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 75.f), 1, 4); for (int32 k = 0; k < Passos && !B.bDorme; k++) Cair(B, i % 3, Dt / Passos); B.bMudou = true;
+		FBloco& B = Blocos[i]; if (!B.bVivo) continue; bAlgum = true; if (B.Calor > 0.f && Dt > 0.f) { B.Calor = B.Calor < 0.02f ? 0.f : B.Calor * FMath::Exp(-Dt * 0.8f); if (B.Calor <= 0.f || (GFrameCounter + i) % 4 == 0) Numeros(i); } // esfria em poucos segundos, mesmo parado
+		if (Som && bVe && Dt > 0.f && !B.bDorme && B.V.SizeSquared() > 4.f) Som->Escombros(B.E, FVector(B.P) * 100); if (B.bDorme || Dt <= 0.f) continue; B.Idade += Dt; const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 75.f), 1, 4); for (int32 k = 0; k < Passos && !B.bDorme; k++) Cair(B, i % 3, Dt / Passos); B.bMudou = true;
 		if (B.Rastro > 0.f && Efeitos && B.V.SizeSquared() > 16.f) { B.Rastro -= Dt; if (FMath::FRand() < Dt * 22.f) { FDKPontoOp O; O.Cresce = 1.7f; O.Alfa = 0.4f; O.Freio = 1.f; Efeitos->Poeira(B.P, B.V * 0.12f, Po(), B.E * 1.7f, Ale(0.7f, 1.2f), O); } }
 	}
 	/* só o que se mexeu vai para a placa de vídeo, em trechos seguidos: a sombra do entulho parado fica guardada */
