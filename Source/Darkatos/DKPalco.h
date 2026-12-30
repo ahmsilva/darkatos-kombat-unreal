@@ -12,7 +12,7 @@ class USceneCaptureComponent2D;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UTextureRenderTarget2D;
-namespace dk { struct Ficha; }
+namespace dk { struct Ficha; class Partida; }
 
 /** Um lutador parado para os menus e os retratos: só o corpo, a capa e a espada, sem regras de luta */
 UCLASS()
@@ -41,12 +41,17 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGlobo;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBoca;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	FString Pasta;
 	float TempoVivo = 0.f;
 	bool bEspadaNaMao = false, bRosto = false, bRostoARKit = false; // bRosto / bRostoARKit: rosto novo com expressões faciais ao vivo
 public:
 	void EspadaNaMao(bool bSim);
+	/** a cara do choque de socos. Tudo de 0 a 1: Raiva franze e mostra os dentes, Grito escancara a boca, Dor fecha um olho, Riso é o de quem venceu */
+	struct FCareta { float Raiva = 0.f, Grito = 0.f, Dor = 0.f, Riso = 0.f, Dano = 0.f, OlhaX = 0.f, OlhaY = 0.f, Arregala = 0.f, Fecha = 0.f; }; // Fecha: os lábios se encostam e os dentes somem
+	void Careta(const FCareta& C);
+	bool TemRosto() const { return bRosto || bRostoARKit; }
 	/** um fio de luz nos olhos do rosto novo: do lado da sombra eles sumiam */
 	void LuzDosOlhos(float Quanto);
 	/** troca cabelo completo/leve e LOD conforme a qualidade gráfica */
@@ -82,6 +87,9 @@ public:
 	/** os dois bustos: o que cada lado mostra e quanta luz recebe; Sorteio: só a silhueta */
 	struct FBusto { const dk::Ficha* F = nullptr; float Luz = 1.f; bool bSorteio = false; };
 	void Bustos(float Dt, float Larg, const FBusto (&B)[2]);
+	/** o choque de socos: veste os dois antes da hora e os fotografa ao vivo, bem de perto. Vence: 0 ou 1, -1 empate, -2 ainda não acabou */
+	void VestirCaras(const dk::Partida& L);
+	void Caras(float Dt, float T, const dk::Partida& L, int32 Vence);
 	/** sai do menu: apaga as luzes e devolve o céu à arena */
 	void Fechar();
 	/** atualiza os materiais dos bonecos quando a qualidade gráfica muda */
@@ -94,7 +102,7 @@ public:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Frente; // a fumaça baixa e as fagulhas, na frente do lutador
 	int32 Heroi = -1; /* quem aparece no menu principal: todos se revezam */ float AlfaHeroi = 0.f; float Relogio = 0.f; int32 Tirou = 0;
 private:
-	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra, CorSol = FLinearColor::White; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; };
+	struct FTiro { FVector Olho, SolDe, SolAlvo, Contra; FLinearColor CorContra, CorSol = FLinearColor::White; float Fov = 22.f, X0 = -1.f, X1 = 1.f; float Sol = 0, Ceu = 0, ForcaContra = 0; bool bSombraContra = false; }; // bSombraContra: a cabeça tapa a luz de trás, que senão acende o fundo da boca
 	void Tirar(const TArray<UPrimitiveComponent*>& Pecas, UTextureRenderTarget2D* Alvo, const FTiro& T);
 	void Preparar(int32 i, float Larg, float Escala);
 	void PoseDeMenu(ADKBoneco* B);

@@ -334,71 +334,120 @@ void Partida::iniciarTroca()
 {
 	troca = {}; troca.ativo = true; projeteis.clear(); troca.centro = (a.pos + b.pos) * 0.5; troca.eixo = b.pos - a.pos; troca.eixo.y = 0;
 	if (troca.eixo.tam() < 0.1) troca.eixo = V(a.dir.x, 0, a.dir.z); if (troca.eixo.tam() < 0.1) troca.eixo = V(0, 0, -1); troca.eixo.normaliza(); dentro(troca.centro, R.raioArena - 2);
-	troca.prox[1] = 0.08; for (Lutador* q : l) { q->pararRaio(); q->palma.reset(); q->comboTomado = 0; q->tCombo = q->brilhoHit = q->passo = q->dragao = 0; }
-	porNaTroca(); const V p = troca.centro + V(0, 1.2, 0); saida.tocar("contra"); saida.tocar("punho_forte"); saida.efeito(Fx::Onda, p, {}, "#ffffff", 5, 0.35); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.35, 0);
-	tremor = std::fmax(tremor, 0.7); congelar(0.12); saida.fala(ale() < 0.5 ? 0 : 1, "forte");
+	for (Lutador* q : l) { q->pararRaio(); q->palma.reset(); q->comboTomado = 0; q->tCombo = q->brilhoHit = q->passo = q->dragao = 0; }
+	troca.base = std::fmax(troca.centro.y, pisoEm(troca.centro)); for (Lutador* q : l) { q->golpe = nullptr; q->muda(Est::livre); } porNaTroca(3.2); saida.tocar("contra"); saida.tocar("dash"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.35, 0);
+	for (Lutador* q : l) saida.efeito(Fx::Romper, q->pos + V(0, 1, 0), q->pos + V(0, 1, 0) + q->dir, q->cfg.cor, 1, 0);
+	int G[GOLPES_TROCA]; for (int i = 0; i < GOLPES_TROCA; i++) G[i] = i; auto sorte = [this](int n) { return std::min(n - 1, static_cast<int>(ale() * n)); }; for (int i = GOLPES_TROCA - 1; i > 0; i--) std::swap(G[i], G[sorte(i + 1)]); // nenhum golpe se repete no mesmo choque
+	for (int n = 0, ultimo = -1; n < LANCES; n++) { Lance& q = troca.lances[n]; q.golpe[0] = G[n % GOLPES_TROCA]; q.golpe[1] = G[(GOLPES_TROCA - 1 - n + GOLPES_TROCA) % GOLPES_TROCA]; q.botao = ultimo < 0 ? sorte(4) : (ultimo + 1 + sorte(3)) % 4; ultimo = q.botao; }
 }
-/** um de frente para o outro, na distância do soco */
-void Partida::porNaTroca()
+const Partida::GolpeTroca Partida::GOLPE_TROCA[GOLPES_TROCA] = { { 0.66, 1.55, false }, { 0.62, 1.55, false }, { 0.58, 1.1, true }, { 0.52, 1.5, false }, { 0.76, 1.6, false }, { 0.5, 1.1, true }, { 0.5, 1.55, false }, { 0.9, 1.15, true }, { 0.46, 1.55, false }, { 0.56, 1.65, false } }; // direto, gancho, corpo, uppercut, chute alto, joelhada, cotovelada, chute de lado, cabeçada, marreta
+int Partida::murros(int n, double (&quando)[6])
+{
+	int k = 0; const double de = n ? LANCE_HORA[n - 1] + LANCE_BATE + 0.42 : 0.16, ate = LANCE_HORA[n] - (n == LANCES - 1 ? 0.62 : 0.36); for (double x = de; x <= ate && k < 6; x += 0.125) quando[k++] = x; return k;
+}
+/** um de frente para o outro; longe: do meio até cada um, em metros. 0,66 é a distância do soco */
+void Partida::porNaTroca(double longe)
 {
 	V& c = troca.centro; c.y = std::fmax(c.y, std::fmax(pisoEm(c - troca.eixo * 0.66), pisoEm(c + troca.eixo * 0.66)));
-	for (int i = 0; i < 2; i++) { Lutador& q = *l[i]; q.dir = troca.eixo * (i ? -1.0 : 1.0); q.pos = c - q.dir * 0.66; q.vel = q.mexe = V(); q.d3 = q.dir; q.dist = 1.32; q.temDist = true; q.piso = pisoEm(q.pos); q.dashing = false; }
-}
-void Partida::pedirBotao()
-{
-	auto& T = troca; const int era = T.botao; do T.botao = static_cast<int>(ale() * 4) & 3; while (T.passo && T.botao == era);
-	T.etapa = 1; T.t = 0; T.janela = T.passo ? std::fmax(0.62, 1.12 - 0.07 * T.passo) : 1.4; T.resp[0] = T.resp[1] = 0;
-	const double f = treino ? op.forcaChoque : D.nivel(op.nivel)->choque, q = std::fmin(1.0, f / 8.5);
-	for (int i = 0; i < 2; i++) { T.cpu[i] = f > 0 ? std::fmin(T.janela * 0.85, (0.58 - 0.2 * q) * (0.8 + 0.4 * ale())) : 99; T.cpuErra[i] = ale() < 0.26 - 0.2 * q + 0.02 * T.passo; } // cada vez mais rápido, ele também erra mais
+	for (int i = 0; i < 2; i++) { Lutador& q = *l[i]; q.dir = troca.eixo * (i ? -1.0 : 1.0); q.pos = c - q.dir * longe; q.vel = q.mexe = V(); q.d3 = q.dir; q.dist = longe * 2; q.temDist = true; q.piso = pisoEm(q.pos); q.pos.y = std::fmax(q.pos.y, q.piso); q.dashing = false; }
 }
 void Partida::passoTroca(double dt, const Comandos* cmd)
 {
-	auto& T = troca; T.t += dt;
-	for (int i = 0; i < 2; i++) // a chuva de golpes
+	auto& T = troca; const double antes = T.t; T.t += dt; const V meio = T.centro + V(0, 1.2, 0);
+	for (Lutador* q : l) { q->t += dt; q->aura = 1; q->vidaFantasma += (q->vida - q->vidaFantasma) * (1 - expo(-4 * dt)); }
+	if (T.etapa == 0)
 	{
-		Lutador& q = *l[i]; q.t += dt; q.aura = 0.7; q.vidaFantasma += (q.vida - q.vidaFantasma) * (1 - expo(-4 * dt)); if ((T.prox[i] -= dt) > 0) continue;
-		T.prox[i] += 0.17; q.trocar(T.k[i]++ + i); const V p = T.centro + V((ale() - 0.5) * 0.7, 0.85 + ale() * 0.7, (ale() - 0.5) * 0.7);
-		saida.efeito(Fx::Impacto, p, {}, "#ffffff", 0.22 + 0.18 * ale(), 0); saida.tocar(T.k[i] % 3 ? "punho" : "chute"); tremor = std::fmax(tremor, 0.14);
+		if (T.t < TROCA_ARRANCA) { const double u = T.t / TROCA_ARRANCA; porNaTroca(3.2 + (0.66 - 3.2) * u * u); for (Lutador* q : l) { q->dashing = true; q->vel = q->dir * 24.0; } return; }
+		if (antes < TROCA_ARRANCA) // os punhos se encontram, e a tela se divide nos dois rostos
+		{
+			porNaTroca(0.66); for (int i = 0; i < 2; i++) l[i]->trocar(i); saida.tocar("explosao"); saida.tocar("punho_forte"); saida.efeito(Fx::Onda, meio, {}, "#ffffff", 7, 0.4); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); tremor = std::fmax(tremor, 0.9); saida.fala(ale() < 0.5 ? 0 : 1, "forte");
+		}
+		if (T.t >= TROCA_ROSTOS) { T.etapa = 1; T.t = 0; for (Lutador* q : l) { q->golpe = nullptr; q->muda(Est::livre); } saida.tocar("dash"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.35, 0); }
+		return;
 	}
-	if (T.etapa == 0) { if (T.t >= TROCA_PREPARO) pedirBotao(); return; }
 	if (T.etapa == 2)
 	{
-		if (T.t < 0.3) return;
-		// os dois somem e reaparecem trocando golpes em outro lugar
-		for (int k = 0; k < 8; k++)
-		{
-			const double g = (ale() - 0.5) * 1.3, c = std::cos(g), s = std::sin(g), v = ale() * 6.2831853, d = 4 + ale() * 4; V e(T.eixo.x * c - T.eixo.z * s, 0, T.eixo.x * s + T.eixo.z * c), p(T.centro.x + std::cos(v) * d, ale() * 7, T.centro.z + std::sin(v) * d); dentro(p, R.raioArena - 3);
-			if (pedraEm(p, 1.6)) continue; for (Lutador* q : l) saida.efeito(Fx::Sumico, q->pos, {}, q->cfg.cor, 1, 0);
-			T.centro = p; T.eixo = e; porNaTroca(); for (Lutador* q : l) saida.efeito(Fx::Sumico, q->pos, {}, q->cfg.cor, 1, 0); saida.tocar("sumir"); break;
-		}
-		pedirBotao(); return;
+		if (T.t < TROCA_FINAL) return; if (T.vence < 0) { fimDaTroca(-1); return; }
+		T.etapa = 3; T.t = 0; T.longe = 0.95; saida.tocar("dash"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.35, 0); return;
 	}
-	for (int i = 0; i < 2; i++) if (!T.resp[i])
+	if (T.etapa == 3) { passoRemate(antes); return; }
+
+	// sobem girando devagar; nos murros o giro acelera
+	const double sobe = std::fmin(1.0, T.t / 2.2); double q6[6]; bool rapido = false; for (int n = 0; n < LANCES; n++) if (const int k = murros(n, q6)) rapido = rapido || (T.t > q6[0] - 0.1 && T.t < q6[k - 1] + 0.1);
+	const double g = (rapido ? 1.6 : 0.3) * dt, c = std::cos(g), s = std::sin(g); T.eixo = V(T.eixo.x * c - T.eixo.z * s, 0, T.eixo.x * s + T.eixo.z * c); T.eixo.normaliza(); T.centro.y = T.base + 1.2 + 3.2 * sobe * sobe * (3 - 2 * sobe);
+	passoLances(dt, cmd); for (Lutador* q : l) q->aura = 0.12;
+
+	// a distância: perto na hora da pancada, na medida de cada golpe; quem leva é jogado para trás; e os dois se afastam para armar o último
+	double quer = 0.74, k = 9; for (int n = 0; n < LANCES; n++)
 	{
-		const bool gente = !op.demo && (i == 0 || op.dois); bool aperta = false, certo = false;
-		if (gente) // com RT seguro o mesmo botão vira outro golpe: aqui vale o botão
-		{
-			const Comandos& c = cmd[i]; const bool m = c.carregar, b[4] = { c.socoP || (m && c.esp2P), c.chuteP || (m && c.ultP), c.kiP || (m && c.raioP), c.dashP || (m && (c.dragaoP || c.burstP)) };
-			if (T.t < 0.1) continue; int n = 0; for (bool x : b) n += x; aperta = n > 0; certo = n == 1 && b[T.botao]; // antes de dar tempo de ver, não conta
-		}
-		else { aperta = T.t >= T.cpu[i]; certo = !T.cpuErra[i]; }
-		if (!aperta) continue; T.resp[i] = certo ? 1 : 2; T.quando[i] = T.t; T.soma[i] += T.t; if (gente) saida.tocar(certo ? "escolhe" : "falhou");
+		const Lance& x = T.lances[n]; const double j = T.t - LANCE_HORA[n]; const bool fim = n == LANCES - 1; if (j < (fim ? -0.6 : -0.36) || j > 0.62) continue;
+		if (j < 0.12) quer = fim ? 1.15 : 0.92; else if (j < LANCE_BATE + 0.1 || (fim && x.vence != -2)) { quer = fim ? (x.vence >= 0 ? 0.62 : 0.86) : x.vence >= 0 ? GOLPE_TROCA[x.golpe[x.vence]].longe : 0.78; k = 34; } else if (x.vence >= 0) quer = 1.02;
 	}
-	if (T.t >= T.janela) for (int i = 0; i < 2; i++) if (!T.resp[i]) { T.resp[i] = 3; T.quando[i] = T.janela; if (!op.demo && (i == 0 || op.dois)) saida.tocar("falhou"); }
-	if (!T.resp[0] || !T.resp[1]) return;
-	const bool ca = T.resp[0] == 1, cb = T.resp[1] == 1; if (ca != cb) { fimDaTroca(ca ? 0 : 1); return; } if (!ca) { fimDaTroca(-1); return; }
-	if (++T.passo >= TROCA_PASSOS) { fimDaTroca(T.soma[0] == T.soma[1] ? -1 : T.soma[0] < T.soma[1] ? 0 : 1); return; } // ninguém errou: ganha o mais rápido
-	T.etapa = 2; T.t = 0; const V p = T.centro + V(0, 1.2, 0); saida.efeito(Fx::Onda, p, {}, "#ffffff", 3.5 + T.passo * 0.5, 0.3); saida.tocar("punho_forte"); tremor = std::fmax(tremor, 0.5); congelar(0.05);
-	if (T.centro.y < 1) saida.efeito(Fx::Po, T.centro, {}, "#a98d6c", 2, 0);
+	if (T.longe <= 0) T.longe = 0.74; T.longe += (quer - T.longe) * (1 - expo(-k * dt)); porNaTroca(T.longe);
+	for (Lutador* q : l) q->pos.y += 0.85 * sobe * std::fmax(0.0, q->alvo->cfg.altura - q->cfg.altura); // no ar, o mais baixo fica um pouco acima: os rostos na mesma altura, para o soco não passar por cima
+
+	for (int n = 0; n < LANCES; n++)
+	{
+		auto passou = [&](double x) { return antes < x && T.t >= x; }; auto em = [&](double longe, double alto) { return T.centro + T.eixo * longe + V(0, alto, 0); };
+		const int m = murros(n, q6); for (int i = 0; i < m; i++) if (passou(q6[i])) { saida.efeito(Fx::Impacto, em((ale() - 0.5) * 0.12, 1.35 + (i % 3 - 1) * 0.16), {}, i % 2 ? a.cfg.corRaio : b.cfg.corRaio, 0.07, 0); saida.tocar(i % 3 ? "punho" : "chute"); tremor = std::fmax(tremor, 0.2); if (i % 3 == 0) saida.efeito(Fx::Onda, em(0, 1.35), {}, "#ffffff", 2.4, 0.2); }
+		if (!passou(LANCE_HORA[n] + LANCE_BATE)) continue;
+		const Lance& x = T.lances[n]; const bool fim = n == LANCES - 1;
+		if (x.vence >= 0) // alguém encaixou: a pancada pega, e no último lance ela para o tempo
+		{
+			const Lutador& q = *l[x.vence]; const GolpeTroca& G = GOLPE_TROCA[fim ? 0 : x.golpe[x.vence]]; const double lado = x.vence ? -1 : 1; const V p = em(lado * (T.longe - 0.18), G.alto); const bool cheio = x.nota[x.vence] == 2;
+			saida.efeito(Fx::Impacto, p, {}, q.cfg.corRaio, fim ? 0.1 : cheio ? 0.15 : 0.11, 0); saida.efeito(Fx::Onda, p, {}, "#ffffff", fim ? 7 : cheio ? 3.6 : 2.4, fim ? 0.4 : 0.26); saida.tocar("punho_forte"); if (fim) { saida.tocar("explosao"); saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); }
+			tremor = std::fmax(tremor, fim ? 1.0 : cheio ? 0.65 : 0.45); congelar(fim ? 0.16 : cheio ? 0.1 : 0.07); if (n % 2 == 0 || fim) saida.fala(1 - x.vence, "dano");
+		}
+		else if (x.nota[0] > 0 || fim) { saida.efeito(Fx::Impacto, em(0, 1.45), {}, "#ffffff", 0.16, 0); saida.efeito(Fx::Onda, em(0, 1.45), {}, "#ffffff", fim ? 7 : 4, 0.3); saida.tocar("punho_forte"); saida.tocar("defesa"); tremor = std::fmax(tremor, 0.6); congelar(0.08); } // os dois acertaram: os golpes se chocam
+		else saida.tocar("vento"); // os dois erraram: ninguém pega ninguém
+	}
+	if (T.t < TROCA_TEMPO) return;
+	T.vence = std::fabs(T.pos - 0.5) < 0.004 ? -1 : T.pos > 0.5 ? 0 : 1; T.etapa = 2; T.t = 0;
+	saida.efeito(Fx::Onda, meio, {}, "#ffffff", 9, 0.45); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.9, 0); saida.tocar("explosao"); tremor = std::fmax(tremor, 0.9); if (T.vence >= 0) saida.fala(T.vence, "forte");
+}
+/** lê os apertos e dá a nota de cada lance */
+void Partida::passoLances(double dt, const Comandos* cmd)
+{
+	auto& T = troca; const double f = treino ? op.forcaChoque : D.nivel(op.nivel)->choque;
+	for (int i = 0; i < 2; i++)
+	{
+		int n = 0; while (n < LANCES && T.lances[n].nota[i] >= 0) n++; if (n == LANCES) continue;
+		Lance& x = T.lances[n]; const double j = T.t - LANCE_HORA[n]; auto nota = [&](int v) { x.nota[i] = v; x.foi[i] = T.t; if (!op.demo && (i == 0 || op.dois)) saida.tocar(v == 2 ? "pronto" : v ? "clique" : "falhou"); };
+		if (!op.demo && (i == 0 || op.dois))
+		{
+			const Comandos& k = cmd[i]; const bool b[4] = { k.socoP || k.esp2P, k.chuteP || k.ultP, k.kiP || k.raioP, k.dashP || k.dragaoP || k.burstP }; int q = 0; for (bool v : b) q += v;
+			if (j > LANCE_BOM) nota(0); else if (q && j >= -LANCE_CEDO) nota(q > 1 || !b[x.botao] || j < -LANCE_BOM ? 0 : std::fabs(j) <= LANCE_OTIMO ? 2 : 1);
+		}
+		else if (j >= 0) { const double s = ale(), erra = std::fmax(0.05, std::fmin(0.6, 0.62 - 0.06 * f)), otimo = std::fmax(0.05, std::fmin(0.6, 0.06 * f - 0.04)); nota(s < erra ? 0 : s > 1 - otimo ? 2 : 1); } // o computador: no fácil erra metade, no difícil quase nada
+	}
+	for (int n = 0; n < LANCES; n++) if (Lance& x = T.lances[n]; x.vence == -2 && x.nota[0] >= 0 && x.nota[1] >= 0 && T.t >= LANCE_HORA[n])
+	{
+		x.vence = x.nota[0] == x.nota[1] ? -1 : x.nota[0] > x.nota[1] ? 0 : 1; T.pos = std::fmax(0.0, std::fmin(1.0, T.pos + (x.nota[0] - x.nota[1]) * TROCA_FORCA * (n == LANCES - 1 ? 2 : 1)));
+	}
+}
+/** o golpe final: soco no corpo, uppercut que joga para o alto, quem venceu some, aparece em cima e crava o outro no chão */
+void Partida::passoRemate(double antes)
+{
+	auto& T = troca; Lutador &g = *l[T.vence], &q = *g.alvo; const double t = T.t; auto passou = [&](double x) { return antes < x && t >= x; }; auto entre = [](double a, double b, double x) { x = std::fmax(0.0, std::fmin(1.0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+	const V d = T.eixo * (T.vence ? -1.0 : 1.0); const double chao = pisoEm(T.centro + d * 0.6), alto = 4.6 * (1 - std::exp(-5.5 * std::fmax(0.0, t - REMATE_SOBE))), cai = std::fmin(1.0, std::fmax(0.0, t - REMATE_DESCE) / (REMATE_CHAO - REMATE_DESCE));
+	const double longe = 0.95 - 0.38 * entre(REMATE_CORPO - 0.12, REMATE_CORPO, t) + 0.1 * entre(REMATE_CORPO + 0.1, REMATE_SOBE - 0.16, t) - 0.14 * entre(REMATE_SOBE - 0.1, REMATE_SOBE, t);
+	porNaTroca(longe); g.aura = 0.15; q.aura = 0;
+	if (t >= REMATE_SOBE) { const double y = T.centro.y + alto; q.pos.y = std::fmax(chao, y + (chao - y) * cai * cai); }
+	if (t >= REMATE_SOME) { g.pos = T.centro + d * 0.12; g.pos.y = T.centro.y + 4.6 * (1 - std::exp(-5.5 * (std::fmin(t, REMATE_DESCE) - REMATE_SOBE))) + 0.75; }
+	const V p = q.pos + V(0, 1.2, 0); auto bate = [&](double tam, double onda, double para) { saida.efeito(Fx::Impacto, p, {}, g.cfg.corRaio, tam, 0); saida.efeito(Fx::Onda, p, {}, "#ffffff", onda, 0.35); saida.tocar("punho_forte"); tremor = std::fmax(tremor, 0.8); congelar(para); };
+	if (passou(REMATE_CORPO)) { bate(0.15, 4, 0.1); saida.fala(q.lado, "dano"); }
+	if (passou(REMATE_SOBE)) { bate(0.15, 5, 0.12); saida.tocar("vento"); }
+	if (passou(REMATE_SOME)) { saida.tocar("sumir"); saida.efeito(Fx::Sumico, T.centro - d * 0.5 + V(0, 1, 0), {}, g.cfg.cor, 1, 0); saida.fala(g.lado, "forte"); }
+	if (passou(REMATE_DESCE)) { bate(0.18, 8, 0.18); saida.tocar("explosao"); saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); }
+	if (passou(REMATE_CHAO)) { const V c = V(q.pos.x, chao, q.pos.z); saida.efeito(Fx::Explosao, c + V(0, 0.4, 0), {}, g.cfg.corRaio, 1.4, 0); saida.efeito(Fx::Po, c, {}, "#ffffff", 4, 0); saida.efeito(Fx::Onda, c + V(0, 0.3, 0), {}, "#ffffff", 12, 0.5); saida.tocar("estrondo"); saida.tocar("explosao"); tremor = std::fmax(tremor, 1.3); congelar(0.1); }
+	if (t >= TROCA_REMATE) fimDaTroca(T.vence);
 }
 void Partida::fimDaTroca(int vence)
 {
 	auto& T = troca; T.ativo = false; T.vence = vence; descansoTroca = 12; const V p = T.centro + V(0, 1.2, 0);
-	saida.efeito(Fx::Onda, p, {}, "#ffffff", 7, 0.4); saida.tocar("explosao"); tremor = std::fmax(tremor, 0.9);
-	if (vence < 0) { for (Lutador* q : l) { q->muda(Est::livre); q->vel = q->dir * -20.0; q->invul = 0.4; } return; } // os dois erraram: cada um para o seu lado
-	Lutador &g = *l[vence], &q = *g.alvo; g.rematar(); q.invul = q.janela = q.janelaS = 0; q.muda(Est::atingido);
-	saida.efeito(Fx::Quadro, p, {}, "#ffffff", 1, 0); saida.efeito(Fx::Explosao, p, {}, g.cfg.corRaio, 2.4, 0); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
-	Pancada h; h.poder = true; h.golpe = true; h.fim = true; h.dano = 90; h.dir = V(g.dir.x, 0.12, g.dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 38; h.de = &g; q.receber(h); congelar(0.18);
+	if (vence < 0) { saida.efeito(Fx::Onda, p, {}, "#ffffff", 7, 0.4); saida.tocar("explosao"); tremor = std::fmax(tremor, 0.9); for (Lutador* q : l) { q->muda(Est::livre); q->vel = q->dir * -20.0; q->invul = 0.4; } return; } // iguais: cada um para o seu lado
+	Lutador &g = *l[vence], &q = *g.alvo; g.muda(Est::livre); g.invul = 0.4; q.invul = q.janela = q.janelaS = 0; q.muda(Est::atingido);
+	Pancada h; h.poder = true; h.golpe = true; h.fim = true; h.dano = 90; h.dir = V(g.dir.x, 0.3, g.dir.z).normaliza(); h.tipo = Tipo::forte; h.lanca = 22; h.de = &g; q.receber(h); congelar(0.06); // o tranco do chão ainda o joga longe
 }
 
 /* ---- o mapa destruído ---- */

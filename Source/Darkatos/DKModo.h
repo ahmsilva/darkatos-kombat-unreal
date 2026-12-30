@@ -67,7 +67,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 
-	bool bPronto = false, bPausado = false, bDividida = false;
+	bool bCarasAntes = false; bool bPronto = false, bPausado = false, bDividida = false;
 	int32 MaisFaltam = 0;
 	float TempoPreparo = 0.f, Quadros = 60.f;
 private:

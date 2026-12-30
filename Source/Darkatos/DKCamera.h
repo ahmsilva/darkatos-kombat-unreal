@@ -11,7 +11,7 @@ struct FDKCamera
 	/** round novo: esquece para onde olhava, senão a câmera começa de lado e gira até o rival */
 	void Zerar(int32 Quem) { bPronta = bClose = false; Falando = -1; Pressa = Embalo = Inclina = 0; bCorria = false; Vento = FVector::ZeroVector; Yaw = Quem ? 0.0 : UE_PI; GiroOlho = Alto = GiroPedra = QuerGiro = TMexeu = 0; Livre = 1; Sobe = 0.2; Rato = FVector2D::ZeroVector; }
 	FVector2D Rato = FVector2D::ZeroVector; // quanto o mouse andou desde o último quadro, em pixels: gira a câmera livre
-	double TTremor = 0;
+	double TTremor = 0; double RolaTroca = 0; int32 Troca = -1; // a etapa do choque de socos que está na tela: em cada uma a câmera pula
 	double Foco = 0, Borrao = 0; // o anel de foco desta câmera, em cm, e o quanto o fundo borra (ADKModo::Focar)
 	FVector Lugar = FVector::ZeroVector; FRotator Giro = FRotator::ZeroRotator; float Abertura = 80.f;
 	double Pressa = 0; // de 0 a 1, o quanto quem se segue está voando depressa

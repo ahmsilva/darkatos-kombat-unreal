@@ -139,11 +139,23 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		if (!bLivre && (a.vel.tam2() > 400 || a.estado == dk::Est::volta)) k = 20;
 		if (a.raio && a.raio->fogo) { const double g = a.raio->larg > 1 ? 1.9 : 1; qPos.x -= (fx * 1.4 + fz * 1.1) * g; qPos.z -= (fz * 1.4 - fx * 1.1) * g; qPos.y += 0.5 * g; fov = g > 1 ? 70 : 64; } // o feixe do Soberano é largo demais para a câmera de sempre
 		Alvo.set(A.x, A.y + 1.45, A.z); bNele = true;
-		if (P.troca.ativo) // de lado, bem perto, atrás dos dois quando mudam de lugar; se uma pedra tapa, filma do outro lado
+		if (!P.troca.ativo) { Troca = -1; RolaTroca = 0; } if (P.troca.ativo) // de lado, bem perto, girando com os dois
 		{
-			const double z = 5.4 - 0.18 * P.troca.passo; Alvo.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 1.2, (A.z + B.z) / 2);
-			auto Filma = [&](double s) { return dk::V(Alvo.x - fz * z * s - fx * 0.5, FMath::Max(0.6, (A.y + B.y) / 2 + 1.5), Alvo.z + fx * z * s - fz * 0.5); };
-			qPos = Filma(P.livreAte(Alvo, Filma(1), 0.3) < 1 && P.livreAte(Alvo, Filma(-1), 0.3) >= 1 ? -1 : 1); qOlha.set(Alvo.x, Alvo.y - 0.45, Alvo.z); fov = 52; k = 11;
+			using dk::Partida; struct FPlano { double g, z, alto, olha, fov, rola, vai; }; // g: graus para o lado; alto e olha: altura da câmera e do alvo; rola: imagem inclinada; vai: quanto chega perto por segundo
+			static const FPlano Planos[] = { { 0, 3.7, 1.0, 1.1, 46, 0, 0.35 }, { 30, 3.0, 0.7, 1.15, 46, -7, 0.25 }, { -24, 3.4, 0.55, 1.15, 48, 5, 0.3 }, { 14, 3.0, 1.7, 1.15, 46, 7, 0.25 }, { -32, 3.1, 0.9, 1.15, 46, -5, 0.25 }, { 0, 4.2, 0.6, 1.15, 50, -4, 0.6 }, { 0, 2.8, 1.4, 1.38, 44, 8, 0.6 } }; // um por lance, e o último é a pancada que decide
+			static const FPlano Fim[] = { { 18, 3.2, 0.8, 1.15, 46, 5, 0.5 }, { -10, 4.4, -0.5, 2.2, 54, -6, 0 }, { 24, 4.0, 1.9, 1.4, 50, 8, 0.8 }, { -20, 7.0, 0.9, 0.9, 56, 0, 0.6 } }; static const double Troca3[] = { 0, Partida::REMATE_SOBE - 0.04, Partida::REMATE_SOME + 0.02, Partida::REMATE_CHAO - 0.08 }; // o golpe final: de lado, de baixo, em cima e no chão
+			const auto& S = P.troca; int32 Qual = 0; double De = 0, Soco = 0; const FPlano* O = &Planos[0];
+			if (S.etapa == 1)
+			{
+				for (int32 n = 0; n < Partida::LANCES; n++) { const double C = Partida::LANCE_HORA[n] + Partida::LANCE_BATE; if (n == Partida::LANCES - 1 ? S.t >= C - 0.01 : S.t >= C + 0.30) { Qual = n + 1; De = C; } if (S.t >= C && S.lances[n].vence >= 0) Soco = FMath::Exp(-(S.t - C) * 9.0); }
+				O = &Planos[Qual];
+			}
+			else if (S.etapa == 3) { for (int32 i = 0; i < 4; i++) if (S.t >= Troca3[i]) { Qual = i; De = Troca3[i]; } O = &Fim[Qual]; }
+			const int32 Vez = S.etapa * 20 + Qual; if (Troca != Vez) { Troca = Vez; corte = true; }
+			const bool bPerto = S.etapa == 1 || S.etapa == 3; const dk::V& E = S.eixo; const double g = bPerto ? FMath::DegreesToRadians(O->g) : 0, z = bPerto ? O->z - O->vai * (S.t - De) - 0.35 * Soco : 6.2, Lx = -E.z * cos(g) - E.x * sin(g), Lz = E.x * cos(g) - E.z * sin(g); // sempre do mesmo lado dos dois: a fica na esquerda, como na barra
+			double Pe = (A.y + B.y) / 2; if (S.etapa == 3 && S.vence >= 0) { const dk::V& Q = S.vence ? A : B; Pe = Qual == 1 ? S.centro.y + 0.45 * (Q.y - S.centro.y) : Qual == 2 ? Q.y : Qual == 3 ? P.pisoEm(Q) : S.centro.y; } // quem apanha manda no enquadramento
+			Alvo.set((A.x + B.x) / 2, Pe + 1.2, (A.z + B.z) / 2);
+			qPos.set(Alvo.x + Lx * z, FMath::Max(0.4, Pe + O->alto), Alvo.z + Lz * z); qOlha.set(Alvo.x, Pe + O->olha, Alvo.z); fov = bPerto ? O->fov : 50; k = 40; RolaTroca = bPerto ? FMath::DegreesToRadians(O->rola) : 0;
 		}
 		else if (P.choque.ativo)
 		{
@@ -182,7 +194,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	if (const double v = Pressa * (a.rompeu ? 0.022 : 0.009); v > 0.0005) { C.x += (sin(TTremor * 41 + 1) + sin(TTremor * 67)) * 0.5 * v; C.y += (sin(TTremor * 53 + 3) + sin(TTremor * 79 + 2)) * 0.5 * v; } // o vento batendo em quem filma
 	if (P.gelo > 0.1 && !P.cena) fov -= 7; // nos golpes fortes a câmera entra no impacto
 	Fov += (fov - Fov) * (corte ? 1 : 1 - exp(-Dt * 7.0));
-	Lugar = DK::Lugar(C); Giro = (DK::Lugar(Olha) - Lugar).Rotation(); Giro.Roll = -Rola;
+	Lugar = DK::Lugar(C); Giro = (DK::Lugar(Olha) - Lugar).Rotation(); Giro.Roll = -Rola + FMath::RadiansToDegrees(RolaTroca);
 	const FVector Corre = DK::Dir(a.vel) * Pressa; const double QuerDeita = FMath::Clamp(FVector::DotProduct(Corre, FRotationMatrix(Giro).GetUnitAxis(EAxis::Y)) / 40.0, -1.0, 1.0) * 4.0; // deita para o lado da curva, como quem filma de um avião
 	Inclina = P.cena || corte ? 0 : Inclina + (QuerDeita - Inclina) * (1 - exp(-Dt * 5.0)); Giro.Roll += Inclina;
 	const FRotationMatrix Eixos(Giro); const FVector QuerVento(FVector::DotProduct(Corre, Eixos.GetUnitAxis(EAxis::Y)), FVector::DotProduct(Corre, Eixos.GetUnitAxis(EAxis::Z)), FVector::DotProduct(Corre, Eixos.GetUnitAxis(EAxis::X)));

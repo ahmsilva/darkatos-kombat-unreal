@@ -156,7 +156,7 @@ void ADKModo::EndPlay(const EEndPlayReason::Type Motivo)
 void ADKModo::Comecar()
 {
 	bPausado = false; if (Telas) { Telas->bMenu = Telas->bFim = false; Telas->Placar.Zerar(); } if (Palco) Palco->Fechar();
-	Som->Calar(); Luta->comecar(); RoundVisto = -1;
+	Som->Calar(); Luta->comecar(); RoundVisto = -1; if (Palco && Luta->op.troca) Palco->VestirCaras(*Luta);
 }
 
 void ADKModo::Montar(const dk::Opcoes& Op)
@@ -251,6 +251,12 @@ void ADKModo::Tick(float Dt)
 	GirarComMouse();
 	if (!bMenu) { if (bLutando && !bPausado) LerComandos(); Lutar(bPausado || !bPronto ? 0.f : FMath::Min(Dt, 0.1f), Real); if (Luta->fase == dk::Fase::fim && !Telas->bFim) { if (Luta->treino && !FDKAjustes::Teste()) { Comecar(); Luta->provar(dk::Prova::volta, 0); } else Telas->Encerrar(); } } // no Treino, depois do Ultimate a luta recomeça sozinha
 	if (const float V2 = Luta->treino && !Telas->NoMenu() ? static_cast<float>(Luta->op.vel) : 1.f; V2 != UGameplayStatics::GetGlobalTimeDilation(this)) UGameplayStatics::SetGlobalTimeDilation(this, V2); // câmera lenta do Treino
+	if (!bMenu && bPronto) // os rostos do choque de socos são fotografados ao vivo; enquanto tapam a tela, a arena não precisa ser desenhada
+	{
+		const auto& S = Luta->troca; const double Ini = dk::Partida::TROCA_ARRANCA, U = S.etapa == 0 ? S.t - Ini : S.t, Fim = S.etapa == 0 ? dk::Partida::TROCA_ROSTOS - Ini : dk::Partida::TROCA_FINAL; const bool bCaras = S.ativo && (S.etapa == 0 || S.etapa == 2) && U >= 0 && U < Fim - 0.12;
+		if (bCaras) Palco->Caras(bPausado ? 0.f : FMath::Min(Real, 0.05f), static_cast<float>(U), *Luta, S.etapa == 0 ? -2 : S.vence); else if (bCaras != bCarasAntes) Palco->Fechar();
+		if (V) V->bDisableWorldRendering = bCaras; bCarasAntes = bCaras;
+	}
 	Entrada->Fechar();
 }
 
