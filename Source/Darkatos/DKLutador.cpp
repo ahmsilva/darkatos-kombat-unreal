@@ -225,6 +225,12 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	{
 		for (float& X : Q) X = 0.f; Q[Franze] = 1.f; Q[Aperta] = 0.45f; Q[Dentes] = 0.95f; EsperaPisca = 2.f;
 	}
+	if (L->estado == dk::Est::transformando && !L->cfg.lendario && !L->cfg.soberano && !L->cfg.portoes) // o Boris desperta de boca fechada: a testa vai fechando com a força chegando e, só no raio, ele cerra os dentes. A câmera está a um palmo do rosto
+	{
+		const float t = static_cast<float>(L->t), Raio = static_cast<float>(R.transRaio), Junta = FMath::SmoothStep(static_cast<float>(R.transDois), Raio, t), Solto = t < Raio ? 0.f : 1.f - FMath::SmoothStep(Raio + 0.7f, Raio + 1.3f, t), Quieta = 1.f - 0.7f * FMath::Min(1.f, Fala * 1.5f);
+		for (float& X : Q) X = 0.f; Q[Franze] = FMath::Max(0.40f + 0.45f * Junta, Solto); Q[Aperta] = 0.20f + 0.20f * Junta; Q[Dentes] = 0.55f * Solto * Quieta;
+		Q[Abre] = 0.40f * Fala; Q[Bico] = 0.40f * Fala * FMath::Square(Silaba);
+	}
 	// piscar: a cada poucos segundos, nunca no meio de um golpe
 	TPisca += Dt; EsperaPisca -= Dt; if (EsperaPisca <= 0.f && !bMorto && Queima < 0.3f && L->estado != dk::Est::ataque) { TPisca = 0.f; EsperaPisca = Ale(0.f, 1.f) < 0.15f ? 0.28f : Ale(1.8f, 5.2f); }
 	const float Bate = TPisca < 0.06f ? TPisca / 0.06f : FMath::Clamp(1.f - (TPisca - 0.08f) / 0.11f, 0.f, 1.f);
@@ -501,7 +507,8 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		const dk::Cena* Mata = L->jogo.cena.get(); if (Mata && (Mata->qual != dk::Cena::pescoco || L->estado != dk::Est::cine)) Mata = nullptr; // no mata-leão: a raiva de quem aperta, a dor de quem está preso e, no fim, a angústia
 		const bool bMata = Mata && &Mata->a == L, bAngustia = bMata && (Mata->final ? Mata->i == 0 : Mata->i == dk::Cena::pGrito) && Mata->t > 1.1 && Mata->t < 4.1, bPesar = bMata && (Mata->final || Mata->i >= dk::Cena::pEstrondo), bSufoca = Mata && !bMata && !Mata->final && (Mata->i < dk::Cena::pQuebra || (Mata->i == dk::Cena::pQuebra && Mata->t < dk::Cena::ESTALA));
 		const dk::Regras& Rg = L->jogo.R; const float BocaLenda = L->estado != dk::Est::transformando || !L->cfg.lendario ? -1.f : T < Rg.lendaVaza ? 0.45f : T < Rg.lendaGrito ? 0.65f : T < Rg.lendaTroca ? 1.f : T < Rg.lendaEstouro - 0.05 ? 0.f : 1.f; // geme, grita, mostra o rosto de boca fechada e ruge
-		const float BocaAlvo = BocaLenda >= 0.f ? FMath::Max(Fala, BocaLenda) : bAngustia ? 1.f : bSufoca && Mata->i >= dk::Cena::pPrende ? FMath::Max(Fala, 0.55f) : L->estado == dk::Est::congelado ? 0.f : FMath::Max(Fala, bNoCeu ? 0.f : bGritoForte ? 0.85f : bGritoMedio ? 0.65f : 0.f);
+		const bool bDesperta = L->estado == dk::Est::transformando && !L->cfg.lendario && !L->cfg.soberano && !L->cfg.portoes; // o Boris: os olhos é que mudam, e a boca só abre para falar
+		const float BocaAlvo = BocaLenda >= 0.f ? FMath::Max(Fala, BocaLenda) : bDesperta ? Fala : bAngustia ? 1.f : bSufoca && Mata->i >= dk::Cena::pPrende ? FMath::Max(Fala, 0.55f) : L->estado == dk::Est::congelado ? 0.f : FMath::Max(Fala, bNoCeu ? 0.f : bGritoForte ? 0.85f : bGritoMedio ? 0.65f : 0.f);
 		const bool bRaivaForte = L->transformado() || L->furioso || E(L->estado, { dk::Est::ataque, dk::Est::ki, dk::Est::transformando, dk::Est::especial, dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::chidori, dk::Est::onda, dk::Est::sopro, dk::Est::negras, dk::Est::puxar, dk::Est::agarrando });
 		const bool bDescanso = E(L->estado, { dk::Est::vitoria, dk::Est::espera, dk::Est::caido });
 		const float RaivaAlvo = bNoSol ? 0.f : bMata ? (bPesar ? 0.25f : 1.f) : bRaivaForte ? 1.f : (bDescanso ? 0.f : (L->jogo.fase == dk::Fase::luta || L->estado == dk::Est::defesa ? 0.35f : 0.f));

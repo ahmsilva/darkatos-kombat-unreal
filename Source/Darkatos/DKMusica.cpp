@@ -91,9 +91,14 @@ void UDKSom::Reger(const ADKModo& M)
 		if (MusicaTrans.StartsWith(PROPRIA) && !M.bPausado) QuerRecuo = (Tr->t < Tr->transHora() ? EfeitosTrans : EfeitosBatida) * (Tr->cfg.lendario ? 0.75f : 1.f); // a trilha do Lendário é cheia do começo ao fim: recua mais, para o solo aparecer por baixo do grito
 		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= Tr->transHora() && F->Onde < Tr->transHora() - Espera - 0.6) Buscar(Ativa, Tr->transHora() - Espera); return; // pulou a cena: a música vai junto
 	}
-	/* a do Lendário não acaba com a cena: segue na luta, mais baixa, até a forma se desfazer. A cena do rival toca a dela, e esta volta de onde parou */
-	const dk::Lutador* const Forma = bMenu || L.fase != dk::Fase::luta ? nullptr : L.a.lendario() ? &L.a : L.b.lendario() ? &L.b : nullptr;
-	if (Forma && (!C || &C->a == Forma) && TemMusica(Dele(TEXT("transformacao"), *Forma))) { MusicaTrans = Dele(TEXT("transformacao"), *Forma); FimTrans = L.t; Musica(MusicaTrans, 0.6f * Pausa, true); if (!C && !M.bPausado) QuerRecuo = FMath::Clamp(0.35f + 0.65f * static_cast<float>(L.R.transDura - Forma->tTrans) / 4.f, 0.35f, 1.f); return; } // o que desabou na cena ainda está caindo: os efeitos voltam aos poucos
+	/* a do Dedos, a do Raff e a do Boris não acabam com a cena: seguem na luta, mais baixas, até a forma se desfazer. A cena do rival toca a dela, e esta volta de onde parou. Com os dois transformados, vale a de quem se transformou por último */
+	auto DaForma = [&](const dk::Lutador& Q) { return !Q.transformado() ? FString() : Q.cfg.lendario || Q.cfg.soberano ? Dele(TEXT("transformacao"), Q) : Q.cfg.id == "boris" ? Dele(TemMusica(Dele(TEXT("transformacao"), Q)) ? TEXT("transformacao") : TEXT("ultimate"), Q) : FString(); };
+	const dk::Lutador* Forma = nullptr; if (!bMenu && L.fase == dk::Fase::luta) for (const dk::Lutador* Q : { &L.a, &L.b }) if (TemMusica(DaForma(*Q)) && (!Forma || Q->tTrans > Forma->tTrans)) Forma = Q;
+	if (Forma && (!C || &C->a == Forma))
+	{
+		MusicaTrans = DaForma(*Forma); FimTrans = L.t; Musica(MusicaTrans, 0.6f * Pausa, true);
+		if (Forma->cfg.lendario && !C && !M.bPausado) QuerRecuo = FMath::Clamp(0.35f + 0.65f * static_cast<float>(L.R.transDura - Forma->tTrans) / 4.f, 0.35f, 1.f); return; // o que desabou na cena ainda está caindo: os efeitos voltam aos poucos
+	}
 	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }
 	MusicaTrans.Reset();
 	/* provando o volume da música nas Opções */
