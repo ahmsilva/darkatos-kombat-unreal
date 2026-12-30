@@ -50,6 +50,8 @@ public:
 	void Fim(bool bSim);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
 	void Luz(const dk::Cena* C, float Breu = 0.f, const dk::V* Lava = nullptr, const FDKOrbita* O = nullptr); // O: em órbita, só existe a luz do sol da cena, que vem de lá e faz as sombras. Breu: quanto a transformação escurece o céu; Lava: o centro do mapa destruído, que fica escuro e em brasa
+	/** o banco de nuvens com volume em cima da arena (Ferramentas/materiais/nuvens.hlsl), que o Dedos fura quando salta para o espaço. Quanto: de 0 (nenhuma) a 1; Furo: o raio do buraco, em km, bem no alto. Pode pedir a cada quadro */
+	void Nublar(float Quanto, float Furo); static FVector SolDoDia(); // e de onde vem o sol da arena
 	/** um raio acende as nuvens por dentro e clareia a ilha; pedir a cada quadro, Forca 0 = nenhum */
 	void Relampejar(const FVector& Onde, float Forca);
 	/** os menus usam a luz do céu com outra força; negativo devolve a da arena */
@@ -97,7 +99,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> DoFim; // e os do planeta destruído, na mesma ordem
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pedacos; // do planeta, boiando no ar
 	TArray<FTransform> LugarPedaco; // de onde cada um balança
-	bool bFim = false;
+	bool bFim = false; float NuvensVistas = 0.f, FuroVisto = 0.f;
 	/** a Praça Sete: o asfalto, a cidade, o Pirulito, que é a pedra dela, os carros e os postes */
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ChaoPraca;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cidade;

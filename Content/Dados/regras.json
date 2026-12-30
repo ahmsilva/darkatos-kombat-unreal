@@ -22,6 +22,7 @@
   "defesaPassa": 0.3,
   "lavaDano": 20,
   "ultDano": 330,
+  "escolhaVida": 0.3,
   "raioVel": 150,
   "desvioKi": 12,
   "desvioJanela": 0.17,

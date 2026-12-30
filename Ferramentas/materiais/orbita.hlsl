@@ -1,6 +1,7 @@
 // O espaço da transformação do Soberano, tudo numa bola em volta da câmera: a Terra lá embaixo ao amanhecer, a linha azul do ar, o sol no horizonte com os raios dele e as estrelas.
 // sol = para onde ele fica (x, para cima, z); a imagem inteira gira com ele, então a composição é a mesma para onde quer que o lutador olhe. carga = 0 a 1: o quanto o sol se acende quando dá força a ele
-// altura = 0 a 1: a subida. Em 0 ele ainda fura as nuvens da tempestade; o azul escurece, o horizonte desce e se curva, e o sol, que não saiu do lugar, nasce atrás dele. Em 1 está em órbita, e nada disto aparece
+// altura = 0 a 1: a subida. Em 0 ele está logo abaixo das nuvens; atravessa o banco (nuvens.hlsl), o azul do ar (atmosfera.hlsl) escurece, o horizonte desce e se curva, e o sol nasce atrás dele. Em 1 está em órbita, e nada disto aparece
+// solDia = de onde vem o sol da arena (x, para cima, z); noite = 1 na Praça Sete; furo = o raio, em km, do buraco que ele deixa nas nuvens
 float3 d0 = normalize(WSDemote(Lugar) - WSDemote(Olho)).xzy, frente = normalize(float3(sol.x, 0.0, sol.z)); float3 d = normalize(float3(dot(d0, float3(-frente.z, 0.0, frente.x)), d0.y, dot(d0, frente))), s = normalize(float3(0.0, sol.y, length(sol.xz))); // s e d no referencial de quem olha para o sol: x para a direita dele
 float H = 1.0 + 0.0329 * max(altura, 0.02), b = d.y * H, sob = b * b - (H * H - 1.0), perto = sqrt(max(H * H - b * b, 0.0)), alt = max((b < 0.0 ? perto : H) - 1.0, 0.0); // a Terra tem raio 1 e a câmera está a H do centro: o horizonte cai 14,5 graus
 float ang = acos(clamp(dot(d, s), -1.0, 1.0)), lado = 0.5 + 0.5 * dot(normalize(d.xz + float2(0.0, 0.0001)), float2(0.0, 1.0)), doSol = pow(lado, 5.0), pulsa = 1.0 + carga * (0.55 + 0.08 * sin(t * 9.0) + 0.05 * sin(t * 23.0));
@@ -28,17 +29,29 @@ if (b < 0.0 && sob > 0.0)
 	float veu = pow(1.0 - NV, 5.0); terra = lerp(terra, lerp(float3(0.03, 0.10, 0.20), float3(0.62, 0.46, 0.34), pow(lado, 26.0)) * (0.10 + 0.90 * doSol), saturate(veu * 0.80)); // perto do horizonte só se vê ar
 	float borda = E.sv(0.0, max(fwidth(perto) * 1.5, 0.000001), 1.0 - perto); c = lerp(c, terra + ar * 0.55 * E.sv(0.9925, 1.0, perto), borda);
 }
-// 4. a subida: o azul do dia, que vai ficando fino, e as nuvens passando por ele de cima para baixo
-if (altura < 0.999)
+// 4. a subida, vista como ela é: o azul do ar que a altura vai apagando, o sol do dia onde ele estava na arena e o banco de nuvens com volume, que se atravessa por dentro e fica para trás
+float dia = 1.0 - E.sv(0.20, 0.52, altura);
+if (dia > 0.0)
 {
-	float ceu = 1.0 - E.sv(0.06, 0.50, altura), nublado = 1.0 - E.sv(0.05, 0.17, altura); float3 azul = lerp(float3(0.30, 0.47, 0.68), float3(0.020, 0.075, 0.26), E.sv(-0.12, 0.70, d.y)); c = lerp(c, azul, ceu * (b < 0.0 && sob > 0.0 ? 0.80 : 0.96));
-	float2 teto = d.xz / max(d.y + 0.30, 0.22); float passa = 0.0;
-	for (int i = 0; i < 3; i++) { float f = t * 1.7 + i / 3.0, vez = floor(f), q = f - vez; passa += E.sv(0.36, 0.66, E.fb(float3(teto * (3.4 - 3.0 * q), vez * 7.3 + i * 19.0))) * sin(3.14159 * q); } // cada camada chega de longe e se abre, como quem a atravessa
-	c = lerp(c, lerp(float3(0.10, 0.10, 0.15), float3(0.46, 0.50, 0.60), saturate(passa * 0.55 + altura * 2.0)), nublado * saturate(0.35 + passa + (1.0 - E.sv(0.0, 0.05, altura))));
+	float km = 0.70 + 14.0 * altura + 400.0 * altura * altura; float3 sd = normalize(float3(dot(solDia, float3(-frente.z, 0.0, frente.x)), solDia.y, dot(solDia, frente))); // a altura de verdade: fura as nuvens em 0,06, passa dos aviões em 0,15 e o céu já é preto em 0,40. sd: o sol da arena no mesmo referencial de d
+	float md = dot(d, sd), chao = -1.0; float3 passou = 1.0, corSol = Ar.passa(min(km, 60.0), sd.y) / max(Ar.passa(0.0, sd.y).r, 0.001), L = Ar.visto(min(km, 95.0), d.y, sd.y, md, passou, chao) * 13.0; corSol /= max(corSol.r, 1.0);
+	if (chao > 0.0) { float3 brilha = normalize(sd - d); L += passou * (float3(0.010, 0.040, 0.066) + corSol * pow(saturate(brilha.y), 220.0) * 0.9); } // o mar lá embaixo e o reflexo do sol nele
+	float lum = dot(L, float3(0.2126, 0.7152, 0.0722)); L /= 1.0 + 0.42 * lum * sqrt(lum);
+	float3 luzN = corSol * 1.15, altoN = float3(0.80, 0.92, 1.10) * 0.40, baixoN = float3(0.80, 0.90, 1.04) * 0.25;
+	if (noite > 0.0) // a praça: a lua no lugar do sol, a cidade acesa embaixo
+	{
+		float3 e = lerp(float3(0.040, 0.030, 0.034), float3(0.0045, 0.0065, 0.020), pow(saturate(d.y + 0.05), 0.4)) * (1.0 - 0.7 * E.sv(0.05, 0.35, altura)); if (chao > 0.0) { float3 g = float3(d.xz * chao, 0.0); float bairro = E.sv(0.35, 0.75, E.n3(g * 0.22 + 3.0)), rua = pow(E.n3(g * 5.0), 5.0); e = float3(1.0, 0.56, 0.24) * (0.030 + 1.6 * rua) * bairro * exp(-length(g) * 0.045) + float3(0.004, 0.005, 0.009); }
+		L = lerp(L, e, noite); luzN = lerp(luzN, float3(0.70, 0.82, 1.0) * 0.13, noite); altoN = lerp(altoN, float3(0.026, 0.030, 0.046), noite); baixoN = lerp(baixoN, float3(0.100, 0.058, 0.044), noite);
+	}
+	float resta = 1.0, longeN = 0.0, grao = frac(52.9829189 * frac(dot(floor(Pixel) + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715))));
+	float3 nv = Nv.marcha(float3(0.0, km, 0.0), d, sd, float4(0.0, 0.0, furo, 0.0), luzN, altoN, baixoN, 0.0, 24, grao, resta, longeN), veu = exp(-longeN * float3(0.010, 0.016, 0.028));
+	float some = 1.0 - E.sv(60.0, 130.0, longeN); L = lerp(L, L * resta + nv * veu + L * (1.0 - resta) * (1.0 - veu), some); // o ar entre a câmera e as nuvens de longe as azula
+	float discoDia = smoothstep(0.99980, 0.99992, md) * lerp(34.0, 2.6, noite) + (pow(saturate(md), 380.0) * 2.6 + pow(saturate(md), 48.0) * 0.22) * lerp(1.0, 0.12, noite); L += lerp(corSol, float3(0.86, 0.92, 1.0), noite) * discoDia * resta * (chao > 0.0 ? 0.0 : 1.0);
+	c = lerp(c, L, dia);
 }
 // 5. o sol: o disco, o halo dourado e os raios, que tremem devagar e passam por cima de tudo
 float2 volta = normalize(d.xy - s.xy + float2(0.00001, 0.0)); float raios = K.rn(volta * 6.0 + 40.0 + t * 0.05) * K.rn(volta * 15.0 + 90.0 - t * 0.04), risco = pow(raios, 1.5) * 2.6, risca = b < 0.0 && sob > 0.0 ? 0.42 : 0.10 + 0.22 * carga;
 float esconde = b < 0.0 ? E.sv(-0.0010, 0.0006, perto - 1.0) : 1.0; // a Terra tapa o que do disco passa do horizonte
-c += float3(15.0, 11.5, 7.0) * (1.0 - E.sv(0.026, 0.033, ang)) * esconde * pulsa;
-c += (float3(1.0, 0.66, 0.30) * exp(-ang * 15.0) * 1.7 + float3(1.0, 0.54, 0.20) * exp(-ang * 6.0) * ((b < 0.0 && sob > 0.0 ? 0.26 : 0.44) + risca * risco) + float3(1.0, 0.44, 0.15) * exp(-ang * 2.6) * (0.055 + 0.22 * risca * risco)) * pulsa * (0.15 + 0.85 * E.sv(0.36, 0.64, altura)); // enquanto está atrás da Terra, só um anúncio dele
+c += float3(15.0, 11.5, 7.0) * (1.0 - E.sv(0.026, 0.033, ang)) * esconde * pulsa * E.sv(0.28, 0.50, altura);
+c += (float3(1.0, 0.66, 0.30) * exp(-ang * 15.0) * 1.7 + float3(1.0, 0.54, 0.20) * exp(-ang * 6.0) * ((b < 0.0 && sob > 0.0 ? 0.26 : 0.44) + risca * risco) + float3(1.0, 0.44, 0.15) * exp(-ang * 2.6) * (0.055 + 0.22 * risca * risco)) * pulsa * E.sv(0.28, 0.64, altura); // enquanto ainda é dia, quem ilumina é o sol da arena; este nasce depois
 return min(c, 16.0);

@@ -15,7 +15,7 @@ V soma(V p, const V& d, double k) { return p.soma(d, k); }
 constexpr double SEMPRE = 1e300; // o último trecho das cenas finais fica no ar até o jogador sair da tela de resultado
 const std::vector<double>& duracoes(Cena::Qual q, bool final)
 {
-	static const std::vector<double> D[2][9] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.7, 2.4, 0.75, 2.6, 0.9, 4.6, 5.2 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, 3.4, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE }, { 6.4, SEMPRE }, { 5.2, SEMPRE }, { 3.4, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do pescoço e os do dragão são os mesmos das sequências cena_... de movimentos.json
+	static const std::vector<double> D[2][10] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.7, 2.4, 0.75, 2.6, 0.9, 4.6, 5.2 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 }, { 0.75, 1.25, 2.4, 4, 1.5, 1.7, 1.7, 3.6 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, 3.4, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE }, { 6.4, SEMPRE }, { 5.2, SEMPRE }, { 3.4, SEMPRE }, { 1 } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do pescoço, os do dragão e os do aviso são os mesmos das sequências cena_... de movimentos.json
 	return D[final][q];
 }
 /** quanto da animação gravada passa em cada trecho. Só muda nos trechos em que ela não aparece: eles podem durar mais do que no clipe. Os cinco do Dedos somam 8,1 s, que é a hora em que ele aparece pairando */
@@ -33,6 +33,7 @@ const Lenta LENTAS[] = {
 	{ Cena::tengai, false, 0, -1, 0.5, 0.55 }, { Cena::tengai, false, 5, 0.6, 1, 0.45 }, { Cena::tengai, false, 7, 0.4, 1.4, 0.4 }, { Cena::tengai, true, 0, 0.4, 1.6, 0.38 }, // a pedra nas mãos do rival; a pedra no planeta
 	{ Cena::purgatorio, false, 0, -1, 0.55, 0.5 }, { Cena::purgatorio, false, 1, 1.0, 1.6, 0.6 }, { Cena::purgatorio, false, 3, 1.25, 1.75, 0.55 }, { Cena::purgatorio, false, 5, 0.56, 1.05, 0.28 }, { Cena::purgatorio, false, 6, 0.55, 1.3, 0.4 }, { Cena::purgatorio, true, 0, 1.0, 1.5, 0.45 }, { Cena::purgatorio, true, 0, 4.45, 5.3, 0.38 }, // o corte que abre, o brilho na lâmina, o fogo se soltando, o corte que atravessa e as explosões
 	{ Cena::pescoco, false, Cena::pEmpurra, -1, 0.5, 0.55 }, // o soco que abre. A quebra do pescoço vai em velocidade normal: ela tem de ser um tranco seco
+	{ Cena::aviso, false, Cena::aSobe, -1, 0.5, 0.55 }, { Cena::aviso, false, Cena::aDesce, 0.46, 0.8, 0.42 }, { Cena::aviso, false, Cena::aImpacto, 0.44, 1.05, 0.45 }, // o gancho, o soco no alto e a batida no chão
 	{ Cena::meteoro, false, 0, -1, 0.55, 0.55 }, { Cena::meteoro, false, 1, 0.3, 0.72, 0.45 }, { Cena::meteoro, false, 2, 1.28, 1.55, 0.35 }, { Cena::meteoro, false, 4, 0.9, 1.12, 0.4 }, { Cena::meteoro, false, 4, 3.15, FIM, 0.5 }, { Cena::meteoro, false, 5, 1.5, 2, 0.5 }, { Cena::meteoro, false, 6, 0.98, 1.75, 0.4 }, // ergue, solta, arremessa, acerta, estoura e cai
 	{ Cena::meteoro, true, Cena::fSai, 1.88, 2.3, 0.45 }, { Cena::meteoro, true, Cena::fLua, 3.28, 3.95, 0.4 }, { Cena::meteoro, true, Cena::fChao, 1.48, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fGira, 3.25, 3.7, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 1.38, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 3.58, 4.4, 0.38 }, { Cena::meteoro, true, Cena::fSol, 4.05, 4.5, 0.5 },
 	{ Cena::dragao, false, 1, 0.42, 1.05, 0.45 }, { Cena::dragao, false, 4, 0.95, 1.75, 0.55 }, { Cena::dragao, false, 5, 0.78, FIM, 0.30 }, { Cena::dragao, false, 6, 0.04, 0.85, 0.42 }, // abertura do 8º Portão, rugido do Dragão, impacto do chute final e destruição da arena
@@ -68,6 +69,7 @@ Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 	// sem transformação, se a tempestade fosse acabar com a luta, sai o Olhar Negro no lugar dela; transformado, o especial é sempre o Tengai Shinsei
 	if (qual == tempestade && a.transformado()) { qual = tengai; temVoz = false; }
 	if (qual == pescoco && a.soberano()) qual = aco; // transformado, o Dedos usa a Fúria de Aço, que acaba no Fim do Mundo
+	if (qual == pescoco && !a.semEscolha()) { qual = aviso; temVoz = false; } // e, com o rival ainda inteiro, ele só avisa: o Sem Escolha fica para quando não há mais volta
 	if (qual == tempestade && jogo.decide(&a) && v.vida - resto() <= 1) { qual = olhar_; final = true; temVoz = false; }
 	dir.set(a.d3.x, 0, a.d3.z); if (dir.tam2() < 0.01) dir = a.dir; dir.normaliza();
 	{ const V era = a.pos; jogo.chaoFirme(a.pos, 3); v.pos += a.pos - era; jogo.paraRua(v.pos); jogo.chaoFirme(v.pos, 1.5); } // as cenas contam o chão em zero: ninguém começa dentro de uma cratera antiga
@@ -76,6 +78,7 @@ Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 	vozEm = 0; if (qual == flash) vozEm = std::fmax(0.0, durasDeVerdade(flash, 4) - jogo.saida.duracaoFala(a.lado, "especial_acerto") - 0.08); if (qual == aco) batidaEm = durasDeVerdade(aco, 6) + 0.65; // e o que a imagem fica parada nos golpes
 	if (qual == pescoco) batidaEm = durasDeVerdade(pescoco, pQuebra) + Cena::ESTALA + 0.14; // o estalo e o que a imagem fica parada no soco
 	if (qual == pescoco) vozEm = 0.25; /* uma fala só: "Você não me deixou escolher", do soco até a concentração */ if (qual == aco) temVoz = false; // a que ele disse ao ativar ainda está no ar; a próxima voz é o grito do raio
+	if (qual == aviso) batidaEm = durasDeVerdade(aviso, aImpacto) + CHEGA + 0.26; // e o que a imagem fica parada nos dois golpes
 	if (qual == purgatorio) { vozEm = durasDeVerdade(purgatorio, 5); batidaEm = durasDeVerdade(purgatorio, 6) + 0.55; }
 	if (qual == tempestade) vozEm = jogo.saida.restaFala(a.lado) + 0.12;
 	if (qual == dragao)
@@ -96,13 +99,13 @@ void Cena::prox()
 }
 void Cena::passo(double dt)
 {
-	const double dur = dura(i); cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; feraAntes = fera; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; massaAntes = massa; relogioAntes = relogio; const double nele = noClipe(qual, final, i); relogio += nele <= 0 ? dt : dur == RAIO_NA_PRACA ? dt * nele * (t < ALTO ? 1 / duracoes(qual, final)[i] : (1 - ALTO / duracoes(qual, final)[i]) / (dur - ALTO)) : dt * nele / dur; /* de perto, o clipe anda como na ilha */ brilhoOlhos.quem = -1; const double andou = dt / ritmo(); t += dt; const bool pendente = cam.corte; cam.corte = false; // a câmera pode ainda não ter visto o corte do passo anterior
+	const double dur = dura(i); cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; feraAntes = fera; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; massaAntes = massa; subida.antes = subida.altura; relogioAntes = relogio; const double nele = noClipe(qual, final, i); relogio += nele <= 0 ? dt : dur == RAIO_NA_PRACA ? dt * nele * (t < ALTO ? 1 / duracoes(qual, final)[i] : (1 - ALTO / duracoes(qual, final)[i]) / (dur - ALTO)) : dt * nele / dur; /* de perto, o clipe anda como na ilha */ brilhoOlhos.quem = -1; const double andou = dt / ritmo(); t += dt; const bool pendente = cam.corte; cam.corte = false; // a câmera pode ainda não ter visto o corte do passo anterior
 	if (temVoz && (vozEm -= andou) <= 0) { temVoz = false; fala(qual == pescoco ? "escolha" : "especial_acerto"); }
 	if (qual == aco && jogo.praca && espaco == Espaco::nenhum) jogo.passoPredios(dt * ritmoDaQueda()); // os que ele derrubou continuam caindo
 	espada[a.lado].fora = espada[a.lado].risca = false; quadro(std::fmin(1.0, t / dur), dt);
 	for (Lutador* q : { &a, &v }) { q->t += dt; q->tRajada += dt; q->brilhoHit -= dt; q->pos.y = std::fmax(q == &v && ruina.viva ? -ruina.fundura() : 0.0, q->pos.y); } // só quem apanha entra no buraco
-	v.tCombo = 1; if (t >= dur) { prox(); if (!acabou && (qual == meteoro || qual == tengai)) quadro(0, 0); } // esta cena vai e volta do espaço: a câmera muda junto com o cenário, no mesmo passo
-	if (cam.corte) { cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; esferaAntes = esfera; planetaAntes = planeta; massaAntes = massa; for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; } else cam.corte = pendente;
+	v.tCombo = 1; if (t >= dur) { prox(); if (!acabou && (qual == meteoro || qual == tengai || qual == aviso)) quadro(0, 0); } // esta cena vai e volta do espaço: a câmera muda junto com o cenário, no mesmo passo
+	if (cam.corte) { cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; esferaAntes = esfera; planetaAntes = planeta; massaAntes = massa; subida.antes = subida.altura; for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; } else cam.corte = pendente;
 }
 void Cena::fim()
 {
@@ -112,8 +115,8 @@ void Cena::fim()
 	for (Lutador* q : { &a, &v }) { const double chao = jogo.pisoEm(no(q->pos, 0)); q->piso = chao; q->pos.y = q->pos.y < 0.3 ? chao : std::fmax(chao, q->pos.y); q->vel = V(); }
 	if (matou && !jogo.treino) { v.vida = 0; jogo.nocaute(&v, &a); }
 }
-void Cena::ini() { if (qual == pescoco) iniPescoco(); else if (qual == dragao) iniDragao(); else if (final) iniFinal(); else if (qual == tempestade) iniTempestade(); else if (qual == aco) iniAco(); else if (qual == meteoro) iniMeteoro(); else if (qual == tengai) iniTengai(); else if (qual == purgatorio) iniPurgatorio(); else iniFlash(); }
-void Cena::quadro(double k, double dt) { if (qual == pescoco) passoPescoco(k, dt); else if (qual == dragao) passoDragao(k, dt); else if (final) passoFinal(k, dt); else if (qual == tempestade) passoTempestade(k, dt); else if (qual == aco) passoAco(k, dt); else if (qual == meteoro) passoMeteoro(k, dt); else if (qual == tengai) passoTengai(k, dt); else if (qual == purgatorio) passoPurgatorio(k, dt); else passoFlash(k, dt); }
+void Cena::ini() { if (qual == pescoco) iniPescoco(); else if (qual == aviso) iniAviso(); else if (qual == dragao) iniDragao(); else if (final) iniFinal(); else if (qual == tempestade) iniTempestade(); else if (qual == aco) iniAco(); else if (qual == meteoro) iniMeteoro(); else if (qual == tengai) iniTengai(); else if (qual == purgatorio) iniPurgatorio(); else iniFlash(); }
+void Cena::quadro(double k, double dt) { if (qual == pescoco) passoPescoco(k, dt); else if (qual == aviso) passoAviso(k, dt); else if (qual == dragao) passoDragao(k, dt); else if (final) passoFinal(k, dt); else if (qual == tempestade) passoTempestade(k, dt); else if (qual == aco) passoAco(k, dt); else if (qual == meteoro) passoMeteoro(k, dt); else if (qual == tengai) passoTengai(k, dt); else if (qual == purgatorio) passoPurgatorio(k, dt); else passoFlash(k, dt); }
 
 /* ---------- ferramentas ---------- */
 /** vira para o lado com mais chão pela frente */
@@ -583,7 +586,7 @@ constexpr double GIGANTE = 130, DOESPACO = 8.5, ESFERA = 14;                    
 const V ILHA = [] { V d(-0.30, -0.16, 0.94); return d.normaliza(); }();           // de que lado da Terra, vista do espaço, fica a ilha
 const V ORBITA(1.1, -0.75, 199.5);                                                // onde o rival fica, com a câmera a 205 m do meio da Terra
 }
-bool Cena::vaiAcabar() const { return qual != dragao && !(qual == tempestade && !a.transformado()) && jogo.decide(&a) && v.vida - resto() <= 1; }
+bool Cena::vaiAcabar() const { return qual != dragao && qual != aviso && !(qual == tempestade && !a.transformado()) && jogo.decide(&a) && v.vida - resto() <= 1; }
 /** corta para o espaço, com o rival em frente à Terra, ou volta para o chão, onde só o Raff aparece */
 void Cena::orbita(bool sim)
 {
@@ -1179,6 +1182,120 @@ void Cena::passoPescoco(double k, double dt)
 		else if (nn == 3) { const double s = lim((t - OMBRO) / (ROSTO - OMBRO)), h = a.cfg.altura; cam.pos = soma(soma(a.pos, dir, (0.52 - 0.08 * s) * h), lado, 0.34 * h); cam.pos.y = 1.06 * h; cam.olha = soma(soma(a.pos, dir, -0.3 * h), lado, 0.02 * h); cam.olha.y = 0.66 * h; cam.fov = 44; cam.k = 30; corta(troca); } // por cima do ombro: o que ele vê, as duas palmas abertas
 		else { const double s = lim((t - ROSTO) / (ACABA - ROSTO)); const V o = a.corpo->rosto(0); cam.pos = soma(soma(o, dir, -1.3 + 0.2 * s), lado, -0.42); cam.pos.y = o.y + 0.06; cam.olha = V(o.x, o.y - 0.1, o.z); cam.fov = 36; cam.k = 30; corta(troca); } // e o rosto dele por cima das mãos
 		break;
+	}
+	default: break;
+	}
+}
+/* ---------- Dedos sem transformação, com o rival ainda inteiro: Último Aviso. Um gancho tira o rival do chão, ele sai atrás, agarra o pescoço, atravessa as nuvens com ele e para na beira do espaço, em silêncio, com o sol nascendo. Avisa uma última vez, abre a mão, mergulha atrás e o crava na arena por dentro do buraco que os dois deixaram nas nuvens. Nunca mata. Só existe aqui, não veio do original ---------- */
+namespace
+{
+constexpr double BRACO = 0.78, FURA = 0.72; // a que distância ele segura o rival; e quando, em aFura, os dois saem por cima das nuvens
+const char* const NUVEM = "#eef3fa"; const char* const NUVEM_NOITE = "#59606e";
+}
+void Cena::iniAviso()
+{
+	olhar(a, dir); olhar(v, -dir);
+	switch (i)
+	{
+	case aSobe: // o gancho
+		a.pos.y = v.pos.y = 0; jogo.paraRua(a.pos, 66); acharEspaco(14); a1 = no(a.pos, 0); p0 = no(v.pos, 0); limparPerto(a1, 9); nuvens = 0; bate(v.meio(), 1.4, 0.14); dano(40); onda(v.meio(), "#ffffff", 5, 0.5); clarao(0.3); po(p0, 2); break;
+	case aDecola: foi = som = false; tick = 0; tocar("campo_mao"); fala("aviso_sobe"); break;
+	case aFura: // daqui até aDesce os dois ficam parados no alto: quem anda é o céu
+		alto = no(a1, Lutador::ORBITA); subida.ativo = true; subida.altura = subida.t = 0; subida.sol = (dir * 0.35 + lado * 0.94).normaliza(); subida.sol.y = -0.19; foi = som = berrou = false; ang = -1; a.pos = alto; v.pos = soma(alto, dir, BRACO); corta(); tocar("campo_mao"); break;
+	case aBorda: som = berrou = false; ang = 0; jogo.saida.abafar(1.1); break;
+	case aSolta: som = false; p0 = soma(alto, dir, BRACO); tocar("ar_some"); corta(); break;
+	case aDesce: bateu = foi = som = false; a.pos = alto; corta(); break;
+	case aImpacto: // de volta à arena, pelo buraco das nuvens
+		subida.ativo = false; ate = soma(a1, dir, 5); jogo.paraRua(ate, 84); limparPerto(ate, 11); bateu = false; corta(); for (const char* s : { "sonico", "vento" }) tocar(s); break;
+	case aPaira: ang = -1; berrou = false; break;
+	default: break;
+	}
+}
+void Cena::passoAviso(double k, double dt)
+{
+	const char* const nuvem = jogo.praca ? NUVEM_NOITE : NUVEM;
+	/** farrapos de nuvem e riscos de ar passando pelos dois: vai = 1 para baixo, na subida, e -1 para cima, na queda */
+	auto passaAr = [&](const V& p, double vai, double nuvens_, double ar)
+	{
+		for (int x = 0; x < 3; x++) if (sorte(nuvens_)) { const double g = ale(0, 6.2832), r = ale(1.8, 5.5); poeira(p + V(std::cos(g) * r, vai * ale(4, 11), std::sin(g) * r), V(0, -vai * ale(38, 55), 0), nuvem, ale(0.9, 2.2), ale(0.2, 0.36), 1.5, 0.2); }
+		for (int x = 0; x < 2; x++) if (sorte(ar)) { const double g = ale(0, 6.2832), r = ale(1.5, 4.6); brilho(p + V(std::cos(g) * r, vai * ale(4, 10), std::sin(g) * r), V(0, -vai * 48, 0), "#cfe2ff", 0.045, 0.22); }
+	};
+	switch (i)
+	{
+	case aSobe: // o rival sobe com o punho dele
+	{
+		const double s = 1 - (1 - k) * (1 - k); a.pos = a1; a.aura = 0.3; v.pos = soma(p0, dir, 0.5 * s); v.pos.y = 12 * k * s; if (k < 0.5) poeira(no(p0, 0.3), V(ale(-2, 2), ale(3, 9), ale(-2, 2)), "#b0906b", 0.6, 0.6, 1.6, 0.4);
+		filma(a1, 1.4, 4.3, 0.45, mix(1.25, 3.4, s * s), 54, 12, t < 0.03); break;
+	}
+	case aDecola: // visto do chão: ele agacha, some no céu, e a onda de choque abre as nuvens
+	{
+		constexpr double DURA = 1.25, ABRE = PULA + 0.22; const double u = lim((t - PULA) / (DURA - PULA)); a.pos = a1; a.pos.y = 210 * std::pow(u, 1.7); v.pos = soma(p0, dir, 0.5 * (1 - u)); v.pos.y = 12 + 18 * t + 195 * std::pow(u, 1.6); a.aura = 0.5; if (t < PULA) tremor(0.25);
+		if (t >= PULA && !foi)
+		{
+			foi = true; for (const char* s : { "decola_forte", "sonico" }) tocar(s); jogo.tremor = 1; onda(no(a1, 0.8), "#ffffff", 10, 0.5); poRasteiro(a1, 12, 1.4); po(a1, 3); pedra(a1, 22, 1.1, 13); marcar(a1, 3.2);
+		}
+		if (t >= ABRE && !som) { som = true; tocar("barreira"); jogo.saida.efeito(Fx::Barreira, a.pos, a.pos + CIMA, "#ffffff", 3.6, 0); }
+		nuvens = t < ABRE ? 0 : 0.6 * (1 - expo(-(t - ABRE) * 2.2));
+		if (u > 0.04) for (int x = 0; x < 3; x++) { V p = a.pos; p.y *= ale(0.75, 1); poeira(p, V(0, -4, 0), nuvem, 0.45, 0.7, 2.2, 0.16); } // o rastro de vapor
+		cam.pos = soma(soma(a1, dir, -3), lado, 1.7); cam.pos.y = 0.4; cam.olha = soma(a.pos, dir, 0.3 * (1 - u)); cam.olha.y += 1.35; cam.fov = mix(58, 44, suave(u)); cam.k = 40; corta(t < 0.03); break;
+	}
+	case aFura: // numa tomada só: de baixo, dentro das nuvens; elas ficam para trás, o azul escurece e a câmera nivela com a curva da Terra
+	{
+		subida.t += dt; const double q = suave(std::pow(k, 1.25)); subida.altura = 0.5 * q; nuvens = 0.6; a.pos = alto; v.pos = soma(alto, dir, BRACO); a.aura = 0.3 * (1 - k); tremor(0.34 * (1 - k) * (1 - k));
+		passaAr(alto, 1, t < FURA ? 0.55 : 0, 0.8 * (1 - suave(lim((t - 0.9) / 0.9))));
+		if (t >= 0.35 && !berrou) { berrou = true; sofre("preso"); }
+		if (t >= FURA && !foi) { foi = true; for (const char* s : { "barreira_forte", "sonico" }) tocar(s); tremor(0.6); jogo.saida.efeito(Fx::Barreira, alto + CIMA * 2, alto + CIMA * 3, "#ffffff", 3.8, 0); } // estoura por cima das nuvens
+		if (t >= 1.65 && !som) { som = true; tocar("ar_some"); } // o ar acaba, e o barulho com ele
+		const double s = suave(lim((t - FURA) / 1.5)); const V c = soma(alto, dir, 0.4); cam.pos = soma(soma(c, dir, mix(-1.6, 0.1, s)), lado, -mix(2, 5, s)); cam.pos.y = c.y + mix(-2.3, 1.2, s); cam.olha = c; cam.olha.y += mix(2.5, 1.3, s); cam.fov = mix(62, 44, s); cam.k = 60; corta(t < 0.03); break;
+	}
+	case aBorda: // o sol nasce atrás dos dois. Ele não tem pressa nem raiva: avisa
+	{
+		constexpr double ROSTO = 1.05, RIVAL = 3.3; subida.t += dt; subida.altura = mix(0.5, 0.66, suave(k)); subida.carga = 0.3 * suave(k); a.pos = alto; v.pos = soma(alto, dir, BRACO); a.aura = 0;
+		if (t >= 0.35 && !som) { som = true; tocar("ar_suga"); }
+		if (t >= ROSTO + 0.15 && !berrou) { berrou = true; fala("aviso_borda"); }
+		const int nn = t < ROSTO ? 0 : t < RIVAL ? 1 : 2; const bool troca = nn != ang; ang = nn;
+		if (!nn) { const V c = soma(alto, dir, 0.4); cam.pos = soma(soma(c, dir, 0.1), lado, -mix(5, 4.5, t / ROSTO)); cam.pos.y = c.y + 1.2; cam.olha = c; cam.olha.y += 1.3; cam.fov = 44; cam.k = 60; }
+		else if (nn == 1) { const double s = lim((t - ROSTO) / (RIVAL - ROSTO)); const V o = a.corpo->rosto(0); cam.pos = soma(soma(o, dir, mix(1.12, 0.96, s)), lado, 0.62); cam.pos.y = o.y - 0.06; cam.olha = o; cam.olha.y -= 0.02; cam.fov = 29; cam.k = 60; } // por fora do braço que segura
+		else { const V o = a.corpo->rosto(0), w = v.corpo->rosto(0); cam.pos = soma(soma(o, dir, -0.62), lado, 0.58); cam.pos.y = o.y + 0.16; cam.olha = w; cam.fov = 38; cam.k = 60; } // por cima do ombro dele: a cara do rival e a Terra atrás
+		corta(troca); break;
+	}
+	case aSolta: // a mão se abre. O rival cai devagar; ele olha, vira e vai atrás
+	{
+		subida.t += dt; subida.altura = 0.66; a.pos = alto; v.pos = p0; v.pos.y = alto.y - 4.6 * t * t; if (t >= 1.22 && !som) { som = true; tocar("decola_forte"); tremor(0.4); jogo.saida.efeito(Fx::Barreira, alto + CIMA, alto, "#ffffff", 2.6, 0); }
+		const double s = suave(k); cam.pos = soma(soma(alto, dir, -1.35), lado, 1.55); cam.pos.y = alto.y + mix(2.2, 2.9, s); cam.olha = soma(alto, dir, 0.62); cam.olha.y += mix(1.1, -2.4, s); cam.fov = 54; cam.k = 60; corta(t < 0.03); break;
+	}
+	case aDesce: // alcança, acerta o soco e empurra o rival para baixo, com a Terra e as nuvens chegando
+	{
+		const double u = lim(t / PEGA), q = lim((t - PEGA) / (1.7 - PEGA)); subida.t += dt; subida.altura = t < PEGA ? mix(0.66, 0.5, u) : 0.5 * std::pow(1 - q, 1.5); subida.carga = 0; a.pos = alto; v.pos = soma(alto, dir, mix(0.7, 0.34, u)); v.pos.y = alto.y - 1.42 - 8.5 * std::pow(1 - u, 1.4); a.aura = 0.5;
+		if (t >= PEGA && !bateu) { bateu = true; bate(v.meio(), 1.6, 0.12); dano(90); clarao(0.3); onda(v.meio(), "#ffffff", 7, 0.4); onda(v.meio(), "#ffffff", 22, 0.7); jogo.saida.efeito(Fx::Barreira, v.meio(), v.meio() - CIMA, "#ffffff", 3.4, 0); for (const char* s : { "sonico", "barreira_forte" }) tocar(s); }
+		if (bateu) { v.pos.x += ale(-0.02, 0.02); v.pos.z += ale(-0.02, 0.02); tremor(0.2 + 0.35 * q); tocar("voo"); }
+		if (subida.altura < 0.06 && !foi) { foi = true; tocar("barreira_forte"); tremor(0.8); } // entra nas nuvens
+		passaAr(alto - CIMA, -1, foi ? 0.55 : 0, bateu ? 0.5 + 0.4 * q : 0.2);
+		const double s = suave(lim((t - 0.2) / 1.1)); cam.pos = soma(soma(alto, dir, -mix(0.4, 1.3, s)), lado, -mix(4.6, 3.3, s)); cam.pos.y = alto.y + mix(-0.6, 2.7, s); cam.olha = soma(alto, dir, 0.3); cam.olha.y -= mix(1.6, 0.9, s); cam.fov = 58; cam.k = 60; corta(t < 0.03); break; // primeiro de lado; depois por cima, com o chão lá embaixo
+	}
+	case aImpacto: case aPaira: // o meteoro. Quando a poeira baixa, ele está de pé no ar, e o rival no fundo da cratera
+	{
+		const double u = (i == aImpacto ? t : 1.7 + t) - CHEGA; nuvens = 0.6; a.aura = 0.2;
+		if (u < 0)
+		{
+			const double h = 170 * (-u / CHEGA); v.pos = ate; v.pos.y = h; a.pos = soma(ate, dir, -0.34); a.pos.y = h + 1.42; tremor(0.5 * (1 + u / CHEGA)); for (int x = 0; x < 2; x++) { V p = a.pos; p.y += ale(1, 9); poeira(p, V(0, 3, 0), nuvem, 0.7, 0.6, 2, 0.18); }
+		}
+		else
+		{
+			if (!bateu)
+			{
+				bateu = true; const V m = no(ate, 0.8); abre(ate, ate, "#b0906b", 10); arremata(); quadroForte(m); clarao(0.7); jogo.congelar(0.12); jogo.tremor = 1.5; for (const char* s : { "explosao", "pouso_forte", "sonico", "estrondo" }) tocar(s);
+				onda(m, "#ffffff", 14, 0.5); onda(m, "#ffffff", 44, 1.1); poRasteiro(ate, 20, 1.7); po(ate, 6); pedra(ate, 40, 1.8, 18); marcar(ate, 5); jogo.saida.efeito(Fx::Barreira, m, m + CIMA, "#ffffff", 4, 0);
+			}
+			const double s = suave(lim(u / 0.16)), sobe = suave(lim((u - 0.35) / 2.2)); ruina.corte = 4.6 * s; ruina.piso = 2.1 * s; ruina.fundo = 1.5 * s; ruina.arranca = s; ruina.racha = 14 * suave(lim(u / 0.5)); ruina.calor = ruina.acende = 0; brasa.forca = 0; // pedra e terra, sem brasa: foi só força
+			v.pos = ate; v.pos.y = -ruina.fundura(); a.pos = soma(ate, dir, -mix(0.34, 1.9, sobe)); a.pos.y = mix(0.1, 2.3, sobe) + 0.05 * std::sin(u * 1.6) * sobe; tremor(0.9 * (1 - suave(lim(u / 1.3))));
+		}
+		if (i == aImpacto) { cam.pos = soma(soma(ate, dir, -8.5), lado, 6.5); cam.pos.y = 1.1; cam.olha = no(ate, std::fmin(a.pos.y, 60.0) + 1.1); cam.fov = 60; cam.k = 26; corta(t < 0.03); break; }
+		constexpr double ROSTO = 1.5; if (t >= ROSTO + 0.1 && !berrou) { berrou = true; fala("aviso_fim"); }
+		const int nn = t < ROSTO ? 0 : 1; const bool troca = nn != ang; ang = nn;
+		if (!nn) { cam.pos = soma(soma(ate, dir, 6 - 0.3 * t), lado, 1.9); cam.pos.y = 0.9; cam.olha = no(soma(ate, dir, -1), a.pos.y + 0.75); cam.fov = 52; cam.k = 14; } // da beira da cratera, com o céu aberto atrás dele
+		else { const double s = lim((t - ROSTO) / 2.1); const V o = a.corpo->rosto(0); cam.pos = soma(soma(o, dir, mix(1.5, 1.25, s)), lado, 0.46); cam.pos.y = o.y - 0.26; cam.olha = o; cam.olha.y -= 0.07; cam.fov = 34; cam.k = 30; }
+		corta(troca); break;
 	}
 	default: break;
 	}

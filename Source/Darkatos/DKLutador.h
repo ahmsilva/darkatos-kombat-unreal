@@ -66,8 +66,8 @@ private:
 	void Maos(float DtLuta, FDKPose* P);
 	/** quanto a mão livre de quem agarra está enterrada na barriga do rival, de 0 a 1 */
 	float SocoPreso() const;
-	/** altura do chão no espaço do modelo */
-	float Piso() const { return -(GetActorLocation().Z + Desvio.Z) / Escala; }
+	/** altura do chão no espaço do modelo: o que está debaixo dele, seja o fundo de uma cratera, a terra ou o alto de uma pedra. Nunca acima dos pés, senão as pernas dobram para caber */
+	float Piso() const;
 	void Risada(FDKPose& P, float t, float Dura);
 	/** energia: raio, laser, aura, bola, sopro e poeira do arremesso */
 	void Energia(float Dt, float DtLuta);

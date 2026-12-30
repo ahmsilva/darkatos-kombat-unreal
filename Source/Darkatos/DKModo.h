@@ -86,6 +86,7 @@ private:
 	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
 	float Breu = 0.f; // quanto a transformação escurece o céu
+	float Nuvem = 0.f, Furo = 0.f; // o banco de nuvens em cima da arena, de 0 a 1, e o raio em km do buraco que o Dedos abriu nele
 	float Quieto = 0.f; EDepois Depois = EDepois::Menu; bool bRetratou = false;
 	int32 RoundVisto = -1;
 	UPROPERTY() TObjectPtr<ACameraActor> Olhos[2];

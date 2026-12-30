@@ -483,6 +483,12 @@ void ADKArena::Molhar(bool bSim, float Dt)
 	const float Era = Molhado; Molhado = FMath::Clamp(Molhado + Dt * (bSim ? 1.f / 5.f : -1.f / 26.f), 0.f, 1.f); // encharca em cinco segundos e demora a secar
 	if (Molhado != Era) for (UMaterialInstanceDynamic* M : { MatChao.Get(), MatChaoPraca.Get() }) if (M) M->SetScalarParameterValue("Molhado", FMath::SmoothStep(0.f, 1.f, Molhado));
 }
+FVector ADKArena::SolDoDia() { return DoSol(); }
+void ADKArena::Nublar(float Quanto, float Furo)
+{
+	if (Quanto == NuvensVistas && (Quanto <= 0.f || Furo == FuroVisto)) return; NuvensVistas = Quanto; FuroVisto = Furo;
+	for (UMaterialInstanceDynamic* M : { CeuIlha.Get(), CeuPraca.Get() }) if (M) { M->SetScalarParameterValue("Nuvens", Quanto); M->SetVectorParameterValue("Furo", FLinearColor(0.f, 0.f, Furo, 0.f)); }
+}
 void ADKArena::Tempestade(float K) { Agora.Escuro = K; Acender(); }
 
 /** junta tempestade, luz da cena e brasa. Com tudo em zero, cada valor é exatamente o do construtor */
@@ -519,9 +525,11 @@ void ADKArena::Acender(bool bForcar)
 	MatCeu = Agora.bPraca && CeuPraca ? CeuPraca : CeuIlha; if (!bFim && MatCeu && Ceu->GetMaterial(0) != MatCeu) Ceu->SetMaterial(0, MatCeu); Sol->SetEnableLightShaftBloom(!Agora.bPraca);
 	if (Agora.bOrbita) // quase só o sol, dourado e forte: um lado do corpo aceso, o outro em sombra funda, e os braços jogam sombra no peito
 	{
-		const float Q = Agora.Carga, Dia = 1.f - FMath::SmoothStep(0.06f, 0.5f, Agora.Altura), Nasce = FMath::SmoothStep(0.42f, 0.7f, Agora.Altura); bSolFora = true; // na subida ainda há céu; a luz dele acaba antes de o sol nascer
-		 Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetIntensity(Forte * ((1.7f + 0.6f * Q) * Nasce + 0.5f * Dia + 0.1f * (1.f - Nasce))); Sol->SetLightColor(FMath::Lerp(FLinearColor(1.f, 0.79f, 0.56f), /* dourado, mas a pele continua com cor de pele: mais forte ou mais laranja, o rosto estoura no close dos olhos */ FLinearColor(0.80f, 0.88f, 1.f), Dia)); Sol->SetBloomScale(0.42f + 0.25f * Q);
-		ClaraoCeu(0.10f + 0.05f * Q + 0.5f * Dia); LuzCeu->SetLightColor(FLinearColor(0.62f, 0.78f, 1.f)); LuzCeu->SetLowerHemisphereColor(FLinearColor(0.10f, 0.16f, 0.26f));
+		// na subida ainda é o sol da arena, no lugar e na cor dele, com o azul do céu em volta; os dois somem junto com o ar, e só então o outro nasce
+		const float Q = Agora.Carga, Dia = 1.f - FMath::SmoothStep(0.10f, 0.42f, Agora.Altura), Nasce = FMath::SmoothStep(0.42f, 0.7f, Agora.Altura); const bool bSobe = Agora.Altura < 0.42f; bSolFora = true;
+		Sol->SetWorldRotation((bSobe ? -DoSol() : -Agora.Rumo).Rotation()); Sol->SetIntensity(bSobe ? (bPraca ? 1.7f : ForcaSol) * Dia + Forte * 0.1f * (1.f - Dia) : Forte * ((1.7f + 0.6f * Q) * Nasce + 0.1f * (1.f - Nasce)));
+		Sol->SetLightColor(!bSobe ? FLinearColor(1.f, 0.79f, 0.56f) /* dourado, mas a pele continua com cor de pele: mais forte ou mais laranja, o rosto estoura no close dos olhos */ : bPraca ? FLinearColor(0.72f, 0.80f, 1.f) : CorDoSol()); Sol->SetBloomScale(0.42f + 0.25f * Q);
+		ClaraoCeu(0.10f + 0.05f * Q + (bPraca ? 0.15f : 0.9f) * Dia); LuzCeu->SetLightColor(FMath::Lerp(FLinearColor(0.62f, 0.78f, 1.f), FLinearColor::White, Dia)); LuzCeu->SetLowerHemisphereColor(FMath::Lerp(FLinearColor(0.10f, 0.16f, 0.26f), bPraca ? FLinearColor(0.10f, 0.065f, 0.04f) : FLinearColor(0.30f, 0.34f, 0.40f), Dia));
 	}
 	else if (U > 0.f) { bSolFora = true; Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetBloomScale(ForcaRaiosSol * (1.f - U)); }
 	else if (bSolFora || bSolAlto != bFora) { bSolFora = false; bSolAlto = bFora; Sol->SetRelativeRotation(RumoSol(bFora).Rotation()); Sol->SetBloomScale(ForcaRaiosSol); } // fora da ilha o sol continua no lugar em que cada cena foi composta
@@ -547,7 +555,7 @@ void ADKArena::LuzDoPalco(float X) { bPalco = X >= 0.f; Aparecer(); if (X >= 0.f
 
 void ADKArena::Luz(const dk::Cena* C, float Breu, const dk::V* Lava, const FDKOrbita* O)
 {
-	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bAstro = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (C) O = nullptr; const bool bFora = bAstro || O;
+	const dk::Espaco E = C ? C->espaco : dk::Espaco::nenhum; const bool bAstro = E == dk::Espaco::terra || E == dk::Espaco::lua || E == dk::Espaco::sol; if (C && !C->subida.ativo) O = nullptr; const bool bFora = bAstro || O;
 	Agora.bAstro = bAstro; Agora.bOrbita = O != nullptr; Agora.Rumo = O ? O->Sol : FVector::ZeroVector; Agora.Carga = O ? O->Carga : 0.f; Agora.Altura = O ? O->Altura : 1.f;
 	Agora.Luto = C && !bFora && !Lava ? FMath::Clamp(static_cast<float>(C->luto), 0.f, 1.f) : 0.f; if (Agora.Luto > 0.f) Agora.Rumo = FVector(DK::Dir(C->luzDe)).GetSafeNormal(UE_SMALL_NUMBER, DoSol());
 	Agora.Escuro = C ? C->nublado : Breu; Agora.bNoite = E == dk::Espaco::noite; Agora.bPropria = C && C->luzPropria;

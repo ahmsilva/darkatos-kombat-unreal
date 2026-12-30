@@ -116,7 +116,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 		for (const TCHAR* N : { TEXT("fogo"), TEXT("racha"), TEXT("ex"), TEXT("sai") }) Numero(Terra, N, 0); Numero(Terra, "giro", dk::Cena::GIRO_VOLTA); Numero(Halo, "racha", 0); Numero(Halo, "ex", 0);
 		const FVector Para = (O->Olho - O->Centro).GetSafeNormal(1e-6, FVector(0, 1, 0)); Pecas[Halo]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(Para, FVector::UpVector).ToQuat(), O->Centro - Para * 800, FVector(dk::Cena::RT * 3)));
 	}
-	if (bVe[Orbita] = O && !C && !O->bVolta; bVe[Orbita]) { SetActorLocation(O->Centro); Numero(Orbita, "t", O->T); Numero(Orbita, "carga", O->Carga); Numero(Orbita, "altura", O->Altura); if (Mats[Orbita]) Mats[Orbita]->SetVectorParameterValue("sol", FLinearColor(O->Sol.X, O->Sol.Z, O->Sol.Y)); } // a bola anda com a câmera: a Terra, o sol e as estrelas são só direções
+	if (bVe[Orbita] = O && (!C || C->subida.ativo) && !O->bVolta; bVe[Orbita]) { SetActorLocation(O->Centro); Numero(Orbita, "t", O->T); Numero(Orbita, "carga", O->Carga); Numero(Orbita, "altura", O->Altura); Numero(Orbita, "noite", O->bNoite ? 1 : 0); Numero(Orbita, "furo", O->Furo); if (Mats[Orbita]) { Mats[Orbita]->SetVectorParameterValue("sol", FLinearColor(O->Sol.X, O->Sol.Z, O->Sol.Y)); Mats[Orbita]->SetVectorParameterValue("solDia", FLinearColor(O->Dia.X, O->Dia.Z, O->Dia.Y)); } } // a bola anda com a câmera: a Terra, o sol e as estrelas são só direções
 	for (int32 i = 0; i < NPecas; i++) if (Pecas[i]->IsVisible() != bVe[i]) Pecas[i]->SetVisibility(bVe[i]);
 	const bool bFera = C && C->fera.visivel; if (Corpo->IsVisible() != bFera) Corpo->SetVisibility(bFera);
 	if (LuzSol->IsVisible() != bSol) LuzSol->SetVisibility(bSol);

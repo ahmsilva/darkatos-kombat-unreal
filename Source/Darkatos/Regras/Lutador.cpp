@@ -38,6 +38,8 @@ const char* nome(Est x)
 Lutador::Lutador(const Ficha& c, Corpo* corpo_, Partida& jogo_, int lado_) : cfg(c), corpo(corpo_), jogo(jogo_), lado(lado_) { reset(V()); }
 const Estilo& Lutador::estilo() const { if (lendario()) if (const auto i = jogo.D.estilos.find("lendario"); i != jogo.D.estilos.end()) return i->second; return jogo.D.estilos.at(cfg.golpes); }
 /** o ataque especial só sai uma vez por round (no Treino, à vontade) */
+/** o Dedos sem transformação só quebra o pescoço de quem já está nas últimas, ou de quem o golpe mataria de qualquer jeito; fora disso o Ultimate dele é o Último Aviso. falta: o dano que ainda vem antes de a cena abrir */
+bool Lutador::semEscolha(double falta) const { return alvo->vida - falta <= std::fmax(jogo.R.escolhaVida * alvo->cfg.vida, jogo.R.ultDano * multDano + 1); }
 bool Lutador::temEspecial() const { return !cfg.especial.empty() && (jogo.treino || (!usouEsp && jogo.roundFinal())); }
 void Lutador::fx(Fx f, const V& p, double tam, double outro, const char* cor, const V& ate) { jogo.saida.efeito(f, p, ate, cor ? cor : cfg.cor, tam, outro); }
 void Lutador::tremor(double k) { jogo.tremor = std::fmax(jogo.tremor, k); }
@@ -366,7 +368,7 @@ void Lutador::ascender(double dt, const Comandos& it)
 	{
 		if (passou(R.soberPunho)) jogo.saida.tocar("campo_mao");
 		if (passou(solta)) { jogo.saida.tocar("decola_forte"); jogo.saida.tocar("sonico"); tremor(1); fx(Fx::Onda, meio(), 9, 0.5, "#ffffff"); if (ergueu < piso + 0.06) { fx(Fx::PoRasteiro, solo, 11, 1.4, "#a98663"); fx(Fx::Po, solo, 3); fx(Fx::Pedra, solo, 1.1, 20); fx(Fx::Marca, solo, 3.2); } }
-		const double k = std::fmax(0.0, (t - solta) / (R.soberEspaco - solta)); pos.y = ergueu + 80 * std::pow(k, 1.6);
+		const double k = std::fmax(0.0, (t - solta) / (R.soberEspaco - solta)); pos.y = ergueu + 220 * std::pow(k, 1.7); // sobe até sumir: a imagem só anda lisa até 12 m por passo (Lutador::pulou)
 		if (passou(solta + 0.24)) { jogo.saida.tocar("barreira"); fx(Fx::Barreira, pos, 3.4, 0, "#ffffff", pos + UP); } // rompe a barreira do som subindo
 		if (t < solta) tremor(0.22); return;
 	}
@@ -719,7 +721,7 @@ bool Lutador::tecnica(const Comandos& it)
 {
 	const Regras& R = jogo.R; const bool tem = !cfg.especial.empty();
 	if (it.ultP && tem && !temEspecial()) { jogo.saida.aviso(lado, usouEsp ? "ESPECIAL JÁ USADO NESTE ROUND" : "ESPECIAL SÓ NO ROUND FINAL"); jogo.saida.tocar("falhou"); }
-	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, (cfg.portoes ? std::string("DRAGÃO DO OITAVO PORTÃO") : cfg.cena == "tempestade" && transformado() ? std::string("TENGAI SHINSEI") : soberano() ? std::string("FÚRIA DE AÇO") : lendario() ? std::string("METEORO LENDÁRIO") : maiusculas(cfg.especial)) + "!"); jogo.saida.calarUm(alvo->lado); if (cfg.cena != "pescoco" || soberano()) jogo.saida.fala(lado, "especial_inicio"); /* no Sem Escolha a fala é uma só, dentro da cena */ return true; }
+	else if (it.ultP && tem && ki >= R.ki - 0.5) { ki = 0; usouEsp = true; invul = 0.85; soltou = false; muda(Est::especial); jogo.saida.tocar("carga"); jogo.saida.tocar(somEnergia()); jogo.saida.aviso(lado, (cfg.portoes ? std::string("DRAGÃO DO OITAVO PORTÃO") : cfg.cena == "tempestade" && transformado() ? std::string("TENGAI SHINSEI") : soberano() ? std::string("FÚRIA DE AÇO") : lendario() ? std::string("METEORO LENDÁRIO") : maiusculas(cfg.cena == "pescoco" && !semEscolha(15) ? cfg.especialAlto : cfg.especial)) + "!"); jogo.saida.calarUm(alvo->lado); if (cfg.cena != "pescoco" || soberano() || !semEscolha(15)) jogo.saida.fala(lado, "especial_inicio"); /* no Sem Escolha a fala é uma só, dentro da cena */ return true; }
 	if (it.sumirP && sumirAtacar()) return true;
 	if (it.raioP && soltarRaioOuChamas()) return true;
 	if (it.vingaP && podeTransformar()) { transformar(); return true; }

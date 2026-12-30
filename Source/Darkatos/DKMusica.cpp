@@ -78,7 +78,7 @@ void UDKSom::Reger(const ADKModo& M)
 	if (!MusicaEsp.IsEmpty() && !bMenu)
 	{
 		const float Some = 1.f - static_cast<float>(L.t - FimCena) / 2.5f;
-		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && ((C->qual == dk::Cena::pescoco ? C->i > dk::Cena::pEstrondo || C->doEstalo() >= 0 : C->i >= 6) || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
+		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && ((C->qual == dk::Cena::pescoco ? C->i > dk::Cena::pEstrondo || C->doEstalo() >= 0 : C->qual == dk::Cena::aviso ? C->i > dk::Cena::aImpacto || (C->i == dk::Cena::aImpacto && C->t >= dk::Cena::CHEGA) : C->i >= 6) || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
 	}
 	MusicaEsp.Reset();
 	/* a transformação toca a música feita para ela (transformacao_), que entra junto com a cena; sem essa, a do Ultimate de quem se transforma. Some em três segundos depois */

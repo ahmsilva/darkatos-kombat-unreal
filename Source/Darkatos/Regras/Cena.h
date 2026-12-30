@@ -49,7 +49,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, pescoco, dragao }; // aco: o do Dedos transformado; pescoco: o dele sem transformação. olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
+	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, pescoco, dragao, aviso }; // aco: o do Dedos transformado; pescoco: o dele sem transformação, com o rival nas últimas; aviso: o mesmo Dedos, com o rival ainda inteiro (Lutador::semEscolha escolhe). olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
@@ -82,6 +82,9 @@ public:
 	bool visivel[2] = { true, true };
 	double nublado = 0, tNublado = 0;
 	double luto = 0; V luzDe; // luto, de 0 a 1: o dia se fecha em nuvem cinza, a cor esfria e a luz vem de um lado só, de luzDe (rumo de onde ela chega; y para cima)
+	/** a viagem até a beira do espaço: enquanto ativo, no lugar da arena se vê o mesmo céu da transformação do Soberano (M_Orbita). altura de 0 (debaixo das nuvens) a 1 (em órbita): é ela que anda, os dois ficam parados; sol: de que lado ele nasce */
+	struct { bool ativo = false; double altura = 0, antes = 0, carga = 0, t = 0; V sol{ 0, -0.19, 0.98 }; } subida;
+	double nuvens = -1; // o banco de nuvens em cima da arena: negativo, não tem; senão, o raio em km do buraco que ele abriu nelas
 	bool ceu = true, luzPropria = false; double sol = 2.6, luzCeu = 1.5;                               // luzPropria: a cena manda na luz em vez do céu
 	/** luz que sobe do chão aberto: DKArena tinge com ela a névoa, o céu e a sombra. forca de 0 a 1 */
 	struct { double forca = 0; V onde; std::string cor = "#ff3a0a"; } brasa;
@@ -99,13 +102,15 @@ public:
 	enum FinalRaff { fSai, fLua, fObserva, fMarte, fChao, fGira, fConsome, fSistema, fSol, fGalaxia, fVazio };   // os trechos da Galáxia Apagada, na ordem
 	static constexpr double ESTALA = 0.45; /** quando, em pQuebra, o pescoço quebra e a onda sonora nasce; e há quanto tempo foi, negativo se ainda não */ double doEstalo() const { return qual != pescoco || final || i < pQuebra || i > pEstrondo ? -1 : i == pQuebra ? t - ESTALA : duraQuebra() - ESTALA + t; } static double duraQuebra();
 	enum Mata { pEmpurra, pCarga, pAvanca, pPrende, pQuebra, pEstrondo, pGrito };                       // os trechos do mata-leão; o final troca o último, pGrito, pelo mesmo grito e por ele de joelhos até a tela fechar
+	enum Aviso { aSobe, aDecola, aFura, aBorda, aSolta, aDesce, aImpacto, aPaira };                      // os trechos do Último Aviso; PULA: quando ele sai do chão, em aDecola; PEGA: quando alcança o rival, em aDesce; CHEGA: quando os dois batem no chão, em aImpacto
+	static constexpr double PULA = 0.38, PEGA = 0.45, CHEGA = 0.42;
 	enum FinalDedos { dRaio, dEntra, dAtravessa, dRacha, dExplode, dPaira };                           // e os do Fim do Mundo. De dEntra em diante é uma tomada só, sem corte: tomadaTerra
 	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)
 	struct { int quem = -1; double tam = 0; } brilhoOlhos;
 	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == pescoco ? "pescoco" : qual == dragao ? "dragao" : "tempestade"; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == pescoco ? "pescoco" : qual == dragao ? "dragao" : qual == aviso ? "aviso" : "tempestade"; }
 	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == pescoco ? "Sem Escolha" : qual == dragao ? "Dragão do Oitavo Portão" : "Tengai Shinsei"; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
@@ -196,6 +201,7 @@ private:
 	void iniTengai(); void passoTengai(double k, double dt);
 	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
 	void iniPescoco(); void passoPescoco(double k, double dt);
+	void iniAviso(); void passoAviso(double k, double dt);
 	void iniDragao(); void passoDragao(double k, double dt);
 	bool pulouTrans = false;
 	/** n línguas de fogo de tam metros em volta de p */

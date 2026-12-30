@@ -1,27 +1,4 @@
-// céu físico: o azul, o horizonte e a cor do sol saem da altura do sol (RumoSol, de DKArena), pela luz que o ar, a poeira e o ozônio espalham. As nuvens são as do HDRI original (Ferramentas/arena/ceu.py), acesas pelo sol daqui. Tempestade, Raio e Brasa por cima
-struct FDKAr
-{
-	/** quanto ar há do ponto (km de altura) até o espaço, no rumo de seno m; H = em quantos km ele rareia */
-	float coluna(float km, float m, float H) { float x = (6360 + km) / H, c = sqrt(1.5708 * x); return H * exp(-km / H) * c / ((c - 1) * saturate(m) + 1); }
-	float ozonio(float km, float m) { m = saturate(m); return 15 * saturate((40 - km) / 30) / sqrt(m * m + 0.012); }
-	/** o que sobra da luz do sol depois do ar */
-	float3 passa(float km, float m) { return exp(-(coluna(km, m, 8) * float3(0.005802, 0.013558, 0.0331) + coluna(km, m, 1.2) * 0.0071 + ozonio(km, m) * float3(0.00065, 0.001881, 0.000085))); }
-	/** a luz do céu no rumo v (y para cima), com o sol em s; mu = dot(v, s) */
-	float3 ceu(float y, float altura, float mu)
-	{
-		float3 L = 0, some = 0; float b = 6360 * y, fim = sqrt(b * b + 766800.0) - b, antes = 0, g = 0.76;
-		float azul = 0.0596831 * (1 + mu * mu), branco = 0.1193662 * (1 - g * g) * (1 + mu * mu) / ((2 + g * g) * pow(max(1 + g * g - 2 * g * mu, 1e-4), 1.5));
-		for (int i = 0; i < 10; i++)
-		{
-			float ate = fim * pow((i + 1) * 0.1, 2.2), t = (antes + ate) * 0.5, d = ate - antes; antes = ate;
-			float km = sqrt(40449600.0 + t * t + 12720 * t * y) - 6360; float3 ar = exp(-km / 8) * float3(0.005802, 0.013558, 0.0331); float po = exp(-km / 1.2) * 0.0063936;
-			float3 tira = ar + po * 1.11 + saturate(1 - abs(km - 25) / 15) * float3(0.00065, 0.001881, 0.000085);
-			L += exp(-some - tira * d * 0.5) * passa(km, altura) * (ar * azul + po * branco + (ar + po) * 0.045) * d; some += tira * d; // 0.045: a luz que já bateu no ar mais de uma vez
-		}
-		return L;
-	}
-};
-FDKAr Ar;
+// céu físico: o azul, o horizonte e a cor do sol saem da altura do sol (RumoSol, de DKArena), pela luz que o ar, a poeira e o ozônio espalham. As nuvens são as do HDRI original (Ferramentas/arena/ceu.py), acesas pelo sol daqui. Tempestade, Raio e Brasa por cima. A conta do ar está em atmosfera.hlsl; a das nuvens com volume que o Dedos fura, em nuvens.hlsl
 float3 v = normalize(WSDemote(Lugar) - WSDemote(Meio)).xzy, solDir = normalize(RumoSol.xzy); float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
 float mu = dot(v, solDir), frente = saturate(mu); float3 corSol = Ar.passa(0, solDir.y); corSol /= max(corSol.r, 1e-3);
 float3 c = Ar.ceu(y, solDir.y, mu) * 13; float baixa = 1 - K.sv(-0.01, 0.17, v.y), lum = dot(c, float3(0.2126, 0.7152, 0.0722));
@@ -50,6 +27,13 @@ if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo d
 	e = lerp(e, float3(1, 0.97, 0.90) * (3.4 - 1.7 * mares + 0.5 * crat) * sqrt(saturate(1 - ang * ang * 1700)), lua * (1 - 0.85 * saturate(nuvem.g * 1.2)));
 	e = lerp(e, lerp(float3(0.088, 0.052, 0.048), float3(0.030, 0.026, 0.040), K.sv(0.05, 0.8, y)) * (0.55 + 0.6 * ilum) + float3(0.70, 0.82, 1) * (0.030 * ilum + 0.45 * exp(-ang * 9) * (0.35 + 0.65 * nuvem.b)), saturate(nuvem.g) * some * 0.85); // por cima, o prateado da lua
 	c = lerp(c, View.RenderingReflectionCaptureMask < 0.5 ? e : lerp(float3(0.50, 0.40, 0.34), float3(0.24, 0.27, 0.42), K.sv(0, 0.7, y)), Noite);
+}
+if (Nuvens > 0 && y > 0.05 && View.RenderingReflectionCaptureMask < 0.5) // o banco de nuvens de verdade em cima da arena, que o Dedos fura quando salta para o espaço. Furo = para que lado do alto ele abre (x, z) e o raio do buraco, em km
+{
+	float3 luzN = lerp(corSol * 1.15, float3(0.70, 0.82, 1) * 0.11, Noite), altoN = lerp(float3(0.80, 0.92, 1.10) * 0.40, float3(0.026, 0.028, 0.042), Noite), baixoN = lerp(float3(0.80, 0.90, 1.04) * 0.25, float3(0.100, 0.058, 0.044), Noite); // de noite: a lua por cima e a cidade por baixo
+	float grao = frac(52.9829189 * frac(dot(floor(Pixel) + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))), restaN = 1, longeN = 0;
+	float3 n = Nv.marcha(float3(0, 0, 0), v, solDir, float4(Furo.xyz, 1 - Nuvens), luzN, altoN, baixoN, T * 0.012, 18, grao, restaN, longeN);
+	float veu = K.sv(0.05, 0.22, y); c = lerp(c, c * restaN + n, veu); // perto do horizonte ficam só as da foto
 }
 if (Luto > 0 && View.RenderingReflectionCaptureMask < 0.5) // o dia fechado da cena Sem Escolha: um teto de nuvem cinza-azulada, macio, mais claro no horizonte; não há sol, só uma parte onde a nuvem é mais fina
 {

@@ -344,6 +344,27 @@
     "prio": 3,
     "espera": 0
    },
+   "aviso_sobe": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0,
+    "de": "especial_acerto",
+    "quais": [1]
+   },
+   "aviso_borda": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0,
+    "de": "provocacao",
+    "quais": [2]
+   },
+   "aviso_fim": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0,
+    "de": "provocacao",
+    "quais": [5]
+   },
    "escolha": {
     "chance": 1,
     "prio": 5,

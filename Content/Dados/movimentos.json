@@ -1,6 +1,330 @@
 {
  "_leia": "Movimentos feitos à mão, em graus e centímetros. q=[direita,frente,cima,inclina,gira,cai de lado,torce no próprio eixo] do corpo; t=tronco e c=cabeça [inclina,gira,lado]; od/oe=ombro [sobe,frente]; bd/be=braço direito/esquerdo [frente,abre,torce para dentro,cotovelo]; md/me=mão [torce,dobra]; pd/pe=perna solta [frente,abre,torce para fora,joelho,ponta do pé]; id/ie=pé no chão [para fora,frente,altura,gira para fora,ponta]; fio=espada; duas=1 leva a mão esquerda ao cabo, embaixo da direita. 'de' herda de outra pose. '_m' no fim do nome espelha. golpes: chaves [parte do tempo (1=impacto, 2=fim), pose, volta a mais, cambalhota]; passa=quanto o corpo passa do ponto depois do impacto. sequencias: chaves em segundos.",
  "poses": {
+  "aviso_sobe": {
+   "q": [
+    0,
+    0,
+    0,
+    8,
+    16,
+    0
+   ],
+   "t": [
+    -8,
+    10,
+    0
+   ],
+   "c": [
+    -34,
+    -10,
+    0
+   ],
+   "oe": [
+    16,
+    10
+   ],
+   "bd": [
+    -16,
+    14,
+    14,
+    18
+   ],
+   "md": [
+    10,
+    0
+   ],
+   "be": [
+    116,
+    26,
+    8,
+    12
+   ],
+   "me": [
+    72,
+    -12
+   ],
+   "pd": [
+    -9,
+    2,
+    0,
+    5,
+    62
+   ],
+   "pe": [
+    -2,
+    3,
+    0,
+    16,
+    60
+   ]
+  },
+  "aviso_borda": {
+   "q": [
+    0,
+    0,
+    0,
+    -8,
+    30,
+    0
+   ],
+   "t": [
+    -12,
+    14,
+    4
+   ],
+   "c": [
+    -6,
+    -38,
+    0
+   ],
+   "od": [
+    1,
+    -15
+   ],
+   "oe": [
+    8,
+    4
+   ],
+   "bd": [
+    -12,
+    26,
+    16,
+    20
+   ],
+   "md": [
+    16,
+    4
+   ],
+   "be": [
+    100,
+    26,
+    10,
+    10
+   ],
+   "me": [
+    74,
+    -10
+   ],
+   "pd": [
+    -2,
+    4,
+    6,
+    6,
+    40
+   ],
+   "pe": [
+    15,
+    3,
+    5,
+    34,
+    44
+   ]
+  },
+  "aviso_abre": {
+   "de": "aviso_borda",
+   "be": [
+    96,
+    30,
+    -10,
+    6
+   ],
+   "me": [
+    20,
+    -24
+   ]
+  },
+  "aviso_olha": {
+   "q": [
+    0,
+    0,
+    0,
+    2,
+    12,
+    0
+   ],
+   "t": [
+    8,
+    4,
+    0
+   ],
+   "c": [
+    34,
+    -8,
+    0
+   ],
+   "od": [
+    1,
+    -13
+   ],
+   "oe": [
+    1,
+    -13
+   ],
+   "bd": [
+    -12,
+    28,
+    16,
+    22
+   ],
+   "md": [
+    14,
+    4
+   ],
+   "be": [
+    -8,
+    28,
+    16,
+    24
+   ],
+   "me": [
+    14,
+    4
+   ],
+   "pd": [
+    -4,
+    4,
+    6,
+    10,
+    44
+   ],
+   "pe": [
+    12,
+    3,
+    5,
+    36,
+    46
+   ]
+  },
+  "aviso_arma": {
+   "de": "cruzeiro_dedos",
+   "t": [
+    -16,
+    -26,
+    0
+   ],
+   "c": [
+    -40,
+    20,
+    0
+   ],
+   "od": [
+    2,
+    -16
+   ],
+   "bd": [
+    -34,
+    22,
+    20,
+    104
+   ],
+   "md": [
+    10,
+    0
+   ],
+   "oe": [
+    4,
+    12
+   ],
+   "be": [
+    118,
+    16,
+    10,
+    40
+   ]
+  },
+  "aviso_preso": {
+   "q": [
+    0,
+    0,
+    0,
+    -10,
+    0,
+    0
+   ],
+   "t": [
+    -6,
+    0,
+    0
+   ],
+   "c": [
+    -26,
+    0,
+    0
+   ],
+   "bd": [
+    92,
+    20,
+    30,
+    96
+   ],
+   "be": [
+    92,
+    20,
+    30,
+    96
+   ],
+   "pd": [
+    -6,
+    8,
+    0,
+    22,
+    52
+   ],
+   "pe": [
+    -14,
+    8,
+    0,
+    34,
+    54
+   ]
+  },
+  "aviso_levado": {
+   "q": [
+    0,
+    0,
+    0,
+    -88,
+    0,
+    0
+   ],
+   "t": [
+    34,
+    0,
+    0
+   ],
+   "c": [
+    30,
+    8,
+    0
+   ],
+   "bd": [
+    96,
+    34,
+    0,
+    22
+   ],
+   "be": [
+    84,
+    44,
+    0,
+    30
+   ],
+   "pd": [
+    62,
+    12,
+    0,
+    26,
+    46
+   ],
+   "pe": [
+    48,
+    14,
+    0,
+    40,
+    50
+   ]
+  },
   "g": {
    "q": [
     0,
@@ -24755,6 +25079,188 @@
   }
  },
  "sequencias": {
+  "cena_aviso": [
+   [
+    0,
+    "uppercut"
+   ],
+   [
+    0.5,
+    "uppercut"
+   ],
+   [
+    0.72,
+    "g"
+   ],
+   [
+    0.9,
+    "solar_agacha"
+   ],
+   [
+    1.11,
+    "solar_agacha"
+   ],
+   [
+    1.18,
+    "cruzeiro_dedos"
+   ],
+   [
+    1.99,
+    "cruzeiro_dedos"
+   ],
+   [
+    2.01,
+    "aviso_sobe"
+   ],
+   [
+    3.2,
+    "aviso_sobe"
+   ],
+   [
+    4.2,
+    "aviso_borda"
+   ],
+   [
+    8.38,
+    "aviso_borda"
+   ],
+   [
+    8.48,
+    "aviso_abre"
+   ],
+   [
+    8.75,
+    "aviso_abre"
+   ],
+   [
+    9.15,
+    "aviso_olha"
+   ],
+   [
+    9.5,
+    "aviso_olha"
+   ],
+   [
+    9.89,
+    "aviso_olha",
+    0,
+    70
+   ],
+   [
+    9.91,
+    "aviso_arma",
+    0,
+    160
+   ],
+   [
+    10.26,
+    "aviso_arma",
+    0,
+    160
+   ],
+   [
+    10.35,
+    "cruzeiro_dedos",
+    0,
+    165
+   ],
+   [
+    12.02,
+    "cruzeiro_dedos",
+    0,
+    165
+   ],
+   [
+    12.1,
+    "pouso_heroi"
+   ],
+   [
+    12.5,
+    "pouso_heroi"
+   ],
+   [
+    13.1,
+    "paira_dedos"
+   ],
+   [
+    13.8,
+    "imponente"
+   ],
+   [
+    17,
+    "imponente"
+   ]
+  ],
+  "cena_vitima_aviso": [
+   [
+    0,
+    "lancado_ceu"
+   ],
+   [
+    0.75,
+    "lancado_ceu",
+    0,
+    -10
+   ],
+   [
+    1.99,
+    "deriva",
+    0,
+    -10
+   ],
+   [
+    2.01,
+    "aviso_preso"
+   ],
+   [
+    8.38,
+    "aviso_preso"
+   ],
+   [
+    8.75,
+    "deriva"
+   ],
+   [
+    9.89,
+    "deriva",
+    0,
+    -40
+   ],
+   [
+    9.91,
+    "aviso_levado"
+   ],
+   [
+    10.33,
+    "aviso_levado"
+   ],
+   [
+    10.38,
+    "aviso_levado",
+    0,
+    -10
+   ],
+   [
+    10.7,
+    "aviso_levado"
+   ],
+   [
+    12.02,
+    "aviso_levado"
+   ],
+   [
+    12.06,
+    "caido_bate"
+   ],
+   [
+    12.3,
+    "caido"
+   ],
+   [
+    17,
+    "caido"
+   ]
+  ],
   "dor_rosto": [
    [
     0,

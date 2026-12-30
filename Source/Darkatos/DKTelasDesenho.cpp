@@ -202,7 +202,7 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 	for (int32 i = 0; i < 2; i++)
 	{
 		if (i == 1 && bEscolhaTorre && Etapa == 0) continue; const int32 Q = MostraNoLado(i); FString N = Nome(Q), S = TEXT("Pode vir qualquer um"), Po; const dk::Ficha* X = LutaMontada() ? &Modo->Luta->l[i]->cfg : Q < Elenco() ? &F[Q] : nullptr; const FDKCor C = CorLado(i);
-		if (X) { N = DK::Texto(X->nome); const std::string& H = !X->sopro.empty() ? X->sopro : !X->agarrao.empty() ? X->agarrao : X->trovao; S = DK::Texto(X->estilo); Po = FString::Printf(TEXT("%s  /  %s  /  %s"), *DK::Texto(X->raio), *DK::Texto(H), *DK::Texto(X->especial)); }
+		if (X) { N = DK::Texto(X->nome); const std::string& H = !X->sopro.empty() ? X->sopro : !X->agarrao.empty() ? X->agarrao : X->trovao; S = DK::Texto(X->estilo); Po = FString::Printf(TEXT("%s  /  %s  /  %s"), *DK::Texto(X->raio), *DK::Texto(H), *(X->especialAlto.empty() ? DK::Texto(X->especial) : DK::Texto(X->especialAlto) + TEXT(" ou ") + DK::Texto(X->especial))); }
 		const float Xt = i ? W - 72 : 72, Y = 560 + Desce; Pi.Anda(0, 0, AlfaFaixa[i]); const FDKLetra Pl = Letra(EDKFonte::RajdhaniForte, 19, Noite, 0.5f); const FString Quem = bDois ? FString::Printf(TEXT("JOGADOR %d"), i + 1) : i ? TEXT("RIVAL") : TEXT("VOCÊ"); const float Wp = Pi.Mede(Quem, Pl) + 44, Xp = i ? Xt - Wp : Xt; Lasca(Pi, Xp, Y, Wp, 28, C.Mistura(Branco, 0.2f)); Pi.Texto(Quem, Xp + Wp / 2, Y + 14, Pl);
 		FDKLetra Nl = Letra(EDKFonte::Metal, 104, Osso, i, 4); Nl.Tam = FMath::Min(104.f, 104 * Wf / Pi.Mede(N, Nl)); Nl.Halo = 18; Nl.CorHalo = C; Pi.Texto(N, Xt, Y + 82, Nl);
 		const float X0 = i ? Xt - Wf : Xt; const FDKLetra Le = Letra(EDKFonte::Rajdhani, 26, Ouro, i), Lp = Letra(EDKFonte::Rajdhani, 21, Nevoa, i); const float Ae = Pi.Bloco(S, X0, Y + 136, Wf, 30, Le); if (!Po.IsEmpty()) Pi.Bloco(Po, X0, Y + 138 + Ae, Wf, 26, Lp); Pi.Volta();
@@ -309,7 +309,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	/* uma linha por comando, só com os botões do aparelho de quem abriu; na luta, com os nomes dos golpes do lutador dele */
 	const bool bPad = VendoPad(), bPS = MarcaPS(), bNum = VendoNumerico(), C = Aj.bClassico, bDoisNoTeclado = !bMenu && Modo->Luta->op.dois && bTeclado[0] && bTeclado[1]; const dk::Ficha* F = bMenu ? nullptr : &Modo->Luta->l[CombosDe]->cfg;
 	const FString De = C ? TEXT("LB") : TEXT("RB"), So = C ? TEXT("RB") : TEXT("LB"), Ds = C ? TEXT("RT") : TEXT("LT"), M = FString(C ? TEXT("LT") : TEXT("RT")) + TEXT(" mais ");
-	const FString Hab = !F ? FString() : DK::Texto(!F->sopro.empty() ? F->sopro : !F->agarrao.empty() ? F->agarrao : F->trovao), Raio = F ? DK::Texto(F->raio) : FString(), Esp = F ? DK::Texto(F->especial) : FString();
+	const FString Hab = !F ? FString() : DK::Texto(!F->sopro.empty() ? F->sopro : !F->agarrao.empty() ? F->agarrao : F->trovao), Raio = F ? DK::Texto(F->raio) : FString(), Esp = !F ? FString() : F->especialAlto.empty() ? DK::Texto(F->especial) : DK::Texto(F->especialAlto) + TEXT(" ou ") + DK::Texto(F->especial);
 	const float Ini = Y, Alto = 62, Col = 350; int32 n = 0; auto Visto = [&](float H) { return P && Y + H > Y0 && Y < Y1; };
 	auto Titulo = [&](const TCHAR* T) { if (Visto(58)) Parte(*P, T, FString(), X, Y + 33, W); Y += 58; n = 0; };
 	auto Um = [&](const FString& Nome, const FString& Nota, const FString& Tecla, const FString& Num, const FString& Pad, const FString& Custo = FString())
@@ -345,7 +345,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(F && !F->usaKi ? TEXT("Concentrar") : TEXT("Carregar ki"), TEXT("Enche a barra de energia"), TEXT("segure U"), TEXT("segure Num_5"), FString(TEXT("segure ")) + (C ? TEXT("LT") : TEXT("RT")));
 	Um(Ou(Raio, TEXT("Raio especial")), Tipo(Raio, TEXT("Raio especial")), TEXT("I"), TEXT("Num_6"), M + TEXT("Y"), TEXT("3 barras"));
 	Um(Ou(Hab, TEXT("Habilidade")), Tipo(Hab, TEXT("Habilidade")), TEXT("O"), TEXT("Num_7"), M + TEXT("X"), TEXT("1 estoque"));
-	Um(Ou(Esp, TEXT("Ataque especial")), F && F->soberano ? TEXT("Uma vez, só no round final. Transformado, vira Fúria de Aço") : TEXT("Uma vez, só no round final. No golpe que fecha a luta, vira Ultimate"), TEXT("P"), TEXT("Num_9"), M + TEXT("B"), TEXT("5 barras"));
+	Um(Ou(Esp, TEXT("Ataque especial")), F && F->soberano ? TEXT("Uma vez, só no round final. Com o rival nas últimas, é o Sem Escolha. Transformado, vira Fúria de Aço") : TEXT("Uma vez, só no round final. No golpe que fecha a luta, vira Ultimate"), TEXT("P"), TEXT("Num_9"), M + TEXT("B"), TEXT("5 barras"));
 	if (!F || !F->transforma.empty()) Um(F ? DK::Texto(F->transforma) : FString(TEXT("Transformação")), F ? TEXT("Transformação por até 25 s, sem estar apanhando") : TEXT("Só alguns lutadores, sem estar apanhando"), TEXT("F"), TEXT("Num_,"), TEXT("aperte R3"), TEXT("3 estoques"));
 	Titulo(TEXT("Avançado"));
 	Um(TEXT("Dragon Dash"), TEXT("Voa até o rival"), TEXT("U mais Shift"), TEXT("Num_5 mais Num_0"), M + TEXT("A"), Energia);

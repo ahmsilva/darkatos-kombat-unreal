@@ -527,6 +527,57 @@ def mover(de, para):
         erros.append(f'não consegui mover {de} para {para}')
 
 
+def espada(quem):
+    """a espada e a bainha dele, de Fonte/Modelos/SM_<peça>_<quem>.glb; quem não tem espada própria usa a antiga, sem nome"""
+    pasta = '/Game/' + quem
+    for peca in ('SM_Espada', 'SM_Bainha'):
+        dela = os.path.join(FONTE, 'Modelos', f'{peca}_{quem}.glb')
+        if E.does_directory_exist(f'{pasta}/{peca}_Bruto'):  # senão ficam os materiais do modelo antigo
+            E.delete_directory(f'{pasta}/{peca}_Bruto')
+        importar([dela if os.path.exists(dela) else os.path.join(FONTE, 'Modelos', peca + '.glb')], f'{pasta}/{peca}_Bruto')
+        for c in E.list_assets(f'{pasta}/{peca}_Bruto', recursive=True):
+            if isinstance(E.load_asset(c.split('.')[0]), unreal.StaticMesh):
+                mover(c.split('.')[0], f'{pasta}/{peca}')
+        if not E.does_asset_exist(f'{pasta}/{peca}'):
+            erros.append(f'{quem}: {peca} não entrou')
+    espada_sem_nanite(quem)
+    if quem == 'Boris':
+        espada_do_boris()
+
+
+def espada_sem_nanite(quem):
+    """o importador liga o Nanite, mas nem os materiais da espada nem a geada que a cobre servem para ele: no jogo empacotado ela sairia com o material cinza padrão"""
+    for peca in ('SM_Espada', 'SM_Bainha'):
+        o = E.load_asset(f'/Game/{quem}/{peca}')
+        if not o:
+            erros.append(f'{quem}: falta {peca}')
+            continue
+        n = o.get_editor_property('nanite_settings')
+        n.set_editor_property('enabled', False)
+        o.set_editor_property('nanite_settings', n)
+        E.save_asset(f'/Game/{quem}/{peca}', only_if_is_dirty=False)
+        unreal.log(f'IMPORTAR: {quem} {peca}, {o.get_num_triangles(0)} triângulos, nanite {o.get_editor_property("nanite_settings").get_editor_property("enabled")}')
+
+
+def espada_do_boris():
+    """M_Espada_Boris, do cabo e da bainha, e M_Aco, da lâmina. O modelo e a pintura: Ferramentas/animar/corpo/boris/espada.py e espada_textura.py"""
+    for a in ('T_Espada_Boris', 'T_Espada_Boris_N', 'T_Espada_Boris_ARM'):
+        textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    m, _ = hlsl('M_Espada_Boris', ['espada_boris'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Metal', 1, PROP.MP_METALLIC), ('Relevo', 3, PROP.MP_NORMAL)],
+                [('tCor', 'T_Espada_Boris'), ('tNor', 'T_Espada_Boris_N'), ('tArm', 'T_Espada_Boris_ARM')], uvs=1, liga=PROP.MP_BASE_COLOR)
+    material_do_aco()
+    aco = E.load_asset('/Game/Materiais/M_Aco')
+    for peca in ('SM_Espada', 'SM_Bainha'):
+        o = E.load_asset('/Game/Boris/' + peca)
+        nomes = [str(s.get_editor_property('material_slot_name')) for s in o.get_editor_property('static_materials')]
+        for i, nome in enumerate(nomes):
+            o.set_material(i, aco if nome == 'M_Espada_Aco' else m)
+        E.save_asset('/Game/Boris/' + peca, only_if_is_dirty=False)
+        unreal.log(f'IMPORTAR: Boris {peca}, materiais {nomes}')
+        if peca == 'SM_Espada' and 'M_Espada_Aco' not in nomes:  # DKLutador procura a lâmina por este nome, para acendê-la
+            erros.append('Boris: a lâmina perdeu o nome M_Espada_Aco')
+
+
 def lutador(quem):
     """modelo e animações de Fonte/Modelos/SK_<quem>.glb, feito por Ferramentas/animar"""
     pasta = '/Game/' + quem
@@ -575,14 +626,7 @@ def lutador(quem):
         for osso in ('EspadaMao', 'Bainha'):
             if not unreal.AnimationLibrary.does_bone_name_exist(guarda, osso):
                 erros.append(f'{quem}: falta o osso {osso}')
-        for peca in ('SM_Espada', 'SM_Bainha'):
-            dela = os.path.join(FONTE, 'Modelos', f'{peca}_{quem}.glb')  # quem não tem espada própria usa a do Boris
-            importar([dela if os.path.exists(dela) else os.path.join(FONTE, 'Modelos', peca + '.glb')], f'{pasta}/{peca}_Bruto')
-            for c in E.list_assets(f'{pasta}/{peca}_Bruto', recursive=True):
-                if isinstance(E.load_asset(c.split('.')[0]), unreal.StaticMesh):
-                    mover(c.split('.')[0], f'{pasta}/{peca}')
-            if not E.does_asset_exist(f'{pasta}/{peca}'):
-                erros.append(f'{quem}: {peca} não entrou')
+        espada(quem)
     unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
 
 
@@ -1763,7 +1807,7 @@ def material_do_ceu(nome='M_Ceu'):
     de, para = os.path.join(FONTE, 'Arena', 'T_Ceu_HDR.exr'), os.path.join(RAIZ, 'Content', 'Arena', 'T_Ceu_HDR.uasset')
     if nome == 'M_Ceu' and (not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para)):
         textura(de)
-    hlsl(nome, ['ceu'], ['Lugar', 'Meio', 'T'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0, Luto=0.0), dict(RumoSol=RUMO_SOL, CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    hlsl(nome, ['atmosfera', 'nuvens', 'ceu'], ['Lugar', 'Meio', 'T', 'Pixel'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0, Luto=0.0, Nuvens=0.0), dict(RumoSol=RUMO_SOL, Furo=(0, 0, 0, 0), CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
 def material_da_nevoa(nome='M_Nevoa', conta='nevoa', cores=None):
@@ -1957,7 +2001,7 @@ def material_das_estrelas():
 
 def material_da_orbita():
     """o espaço da transformação do Soberano: a Terra lá embaixo, a linha do ar, o sol e as estrelas, tudo numa bola só em volta da câmera (DKCena)"""
-    hlsl('M_Orbita', ['espaco', 'orbita'], ['Lugar', 'Olho'], [], [('tF', 'T_Planeta')], dict(t=0.0, carga=0.0, altura=1.0), dict(sol=(0, -0.19, 0.98, 1)), two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    hlsl('M_Orbita', ['espaco', 'atmosfera', 'nuvens', 'orbita'], ['Lugar', 'Olho', 'Pixel'], [], [('tF', 'T_Planeta')], dict(t=0.0, carga=0.0, altura=1.0, noite=0.0, furo=0.1), dict(sol=(0, -0.19, 0.98, 1), solDia=(0.737, 0.358, 0.573, 1)), two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
 
 
 def materiais_da_galaxia():
@@ -2043,8 +2087,8 @@ def rastro(m):
 
 
 def material_do_aco():
-    """M_Aco: a lâmina do Boris, de aço escovado, que acende com a cor do ki"""
-    m, _ = hlsl('M_Aco', ['aco'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Forca=0.0), dict(Cor=(0.2, 0.03, 1, 1)), uvs=1, liga=PROP.MP_BASE_COLOR)
+    """M_Aco: a lâmina do Boris, de aço escovado, com veios de raio dentro do metal que acendem com o ki"""
+    m, _ = hlsl('M_Aco', ['aco'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Forca=0.0), dict(Cor=(0.2, 0.03, 1, 1)), uvs=1, liga=PROP.MP_BASE_COLOR)
     MEL.connect_material_property(constante(m, 0.95), '', PROP.MP_METALLIC)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Aco')
@@ -2279,6 +2323,11 @@ for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Lendario', 'Mario'
         lutador(quem)
     if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes) or 'relevo' in partes:
         relevo(quem)
+if 'aco' in partes:  # só o material da lâmina do Boris
+    material_do_aco()
+if 'espadas' in partes:  # só a espada e a bainha do Boris, e o Nanite das do Mario
+    espada('Boris')
+    espada_sem_nanite('Mario')
 for p in partes:
     if p.startswith('clipe='):
         clipe(*p[6:].split('/'))

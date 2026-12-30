@@ -56,7 +56,7 @@ struct V
 	R(chidoriVel) R(chidoriAlcance) R(chidoriDano) R(chidoriGira) R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
 	R(transPrep) R(transRaio) R(transCusto) R(transDura) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
-	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(cacoDano) R(cacoMax) R(comboLivre) R(comboCai) R(comboMin) R(pedraDano) R(pedraPreso) R(pedraVara) R(puxaTonto) R(puxaDescanso) \
+	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(escolhaVida) R(cacoDano) R(cacoMax) R(comboLivre) R(comboCai) R(comboMin) R(pedraDano) R(pedraPreso) R(pedraVara) R(puxaTonto) R(puxaDescanso) \
 	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
 	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
@@ -109,7 +109,7 @@ struct Estilo
 struct Jeito { double ataca = 1, atira = 1, foge = 1, habil = 1, some = 1, defende = 1, desvia = 1, longe = 1; };
 struct Ficha // um personagem
 {
-	std::string id, nome, raio, golpes, cor, corRaio, corUI, especial, cena, postura, repouso;
+	std::string id, nome, raio, golpes, cor, corRaio, corUI, especial, cena, postura, repouso, especialAlto; // especialAlto: o nome do Ultimate enquanto o rival ainda tem muita vida; só o Dedos tem
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
 	double vida = 1500;               // sem ela em personagens.json, vale a das regras
@@ -340,7 +340,7 @@ public:
 	double chao() const { return estado == Est::cine ? 0 : piso; } // a altura do que está debaixo dos pés: a terra ou o alto de uma pedra
 	bool noAr() const { return pos.y > chao() + 0.06; }
 	bool derrotado() const { return vida <= 0; }
-	bool temEspecial() const;
+	bool temEspecial() const; bool semEscolha(double falta = 0) const;
 	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
 	const char* somEnergia() const { return cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;

@@ -34,7 +34,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		if (Qual == 1) { const dk::V O = Tr->corpo->rosto(0); const double q = Suave(0.0, 0.95); qPos = O; qPos.soma(F, 0.98 - 0.36 * q); qPos.soma(S, 0.20); qPos.y -= 0.12; qOlha = O; qOlha.y -= 0.02; fov = 26; k = 60; }
 		else if (Qual == 2) // do chão: ele treme, agacha e some no céu; quem filma só levanta a cabeça
 		{
-			dk::V Meio = Base; Meio.y = FMath::Max(Tr->piso, Tr->ergueu) + 1.05; qPos = DoChao(2.5 - 0.3 * Suave(0.95, R.soberPunho), 1.5, -0.78, Meio); qOlha = Q; qOlha.y += 0.95; fov = 52 - 20 * Suave(R.soberPunho + 0.4, R.soberEspaco); k = 40;
+			dk::V Meio = Base; Meio.y = FMath::Max(Tr->piso, Tr->ergueu) + 1.05; qPos = DoChao(2.5 - 0.3 * Suave(0.95, R.soberPunho), 1.5, -0.78, Meio); qOlha = Q; qOlha.y += 0.95; fov = 52 - 10 * Suave(R.soberPunho + 0.4, R.soberEspaco); k = 40;
 		}
 		else if (Qual == 3) // sobe colada nele, olhando para cima; lá no alto nivela, a curva da Terra e o sol entram no quadro, e sem cortar vira o quadro da cena: ele de costas, os braços se abrindo, o sol e a Terra na frente
 		{
