@@ -70,6 +70,10 @@ void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 		Poe(TEXT("r.AmbientOcclusionLevels"), Escolhido ? -1 : 0); Poe(TEXT("r.DepthOfFieldQuality"), Escolhido < 3 ? 0 : 1); // a lente que borra o fundo levava 2 ms
 		if (!FDKAjustes::Teste()) Poe(TEXT("t.MaxFPS"), 60); // o processador e a placa dividem o mesmo calor: quadro que a tela não mostra só esquenta
 	}
+	else
+	{
+		Poe(TEXT("r.Streaming.PoolSize"), 3500); // evita que o pool padrão de 1000 MB derrube as texturas 2K ao girar a câmera para a cidade
+	}
 	Poe(TEXT("r.AntiAliasingMethod"), Leve() || Escolhido == 0 ? 2 : 4); // o TSR sozinho levava 16 dos 43 ms da baixa; o TAA faz o mesmo papel por uma fração
 	Poe(TEXT("r.SkeletalMeshLODBias"), CabeloLeve() ? 1 : 0); // na baixa e em placa integrada (baixa/média), começa no LOD1 para cortar metade do cabelo/rosto e tirar pelos subpixel
 	G->SetResolutionScaleValueEx(Escala(Escolhido, Leve() ? AlturaVista : G->GetScreenResolution().Y));

@@ -67,7 +67,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 
-	bool bPronto = false, bPausado = false, bDividida = false;
+	bool bCarasAntes = false; bool bPronto = false, bPausado = false, bDividida = false;
 	int32 MaisFaltam = 0;
 	float TempoPreparo = 0.f, Quadros = 60.f;
 private:
@@ -79,12 +79,16 @@ private:
 	void Focar(FDKCamera& C, class UCameraComponent& Olho, float Real, bool bEspaco);
 	/** o desfoque de movimento desta câmera, na intensidade escolhida nas opções; bParado: tomada sem borrão nenhum */
 	void Borrar(int32 i, float Proporcao, bool bParado);
+	/** a luz do grito do Raff na transformação (berro.hlsl) */
+	void Berrar(int32 i, float Proporcao);
 	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
 	float Breu = 0.f; // quanto a transformação escurece o céu
 	float Quieto = 0.f; EDepois Depois = EDepois::Menu; bool bRetratou = false;
 	int32 RoundVisto = -1;
 	UPROPERTY() TObjectPtr<ACameraActor> Olhos[2];
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Berros[2]; // a luz do grito do Raff, uma por câmera
+	TMap<FName, FLinearColor> LuzBerro[2]; // os números dela, um quadro atrasados
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Velozes[2]; // o fundo que borra na velocidade, um por câmera
 	UPROPERTY() TArray<TObjectPtr<UObject>> Guardados; // animações e sons já na memória: nada engasga no meio da luta
 };

@@ -60,6 +60,12 @@ void UDKSom::Adiantar(float S) { if (const FFaixa* F = Faixas.Find(Ativa)) if (F
 void UDKSom::Reger(const ADKModo& M)
 {
 	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f; QuerRecuo = 1.f;
+	/* o som da transformação do Lendário é uma trilha só, montada em cima dos cortes da cena. Entra no ponto em que a cena está, então volta certo de uma pausa; se pularem a cena ou ela acabar, UDKSom::Tick a apaga */
+	if (!bMenu && !C && !M.bPausado && !bMudo) for (const dk::Lutador* Q : { &L.a, &L.b }) if (Q->cfg.lendario && Q->estado == dk::Est::transformando && Q->t < Q->transHora())
+	{
+		const FString Cena = TEXT("lenda_cena"); FimLaco.Add(Cena, Agora() + 0.1); TObjectPtr<UAudioComponent>& Som = Tocando.FindOrAdd(Cena); if (Som && Som->IsPlaying() && Som->GetPlayState() != EAudioComponentPlayState::FadingOut) break;
+		if (Som) Som->Stop(); USoundBase* S = Abrir(Cena); Som = S ? UGameplayStatics::CreateSound2D(Onde, S, 1.f, 1.f, 0.f, nullptr, false, false) : nullptr; if (Som) Som->FadeIn(0.02f, 1.f, static_cast<float>(Q->t)); break;
+	}
 	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
 	if (C && C->qual == dk::Cena::tengai && C->i == 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio no olhar, e a música entra quando ele sobe
 	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
@@ -81,9 +87,17 @@ void UDKSom::Reger(const ADKModo& M)
 	const double Espera = Tr && DaTrans[0] == TEXT('e') ? FMath::Max(0.0, Tr->transHora() - 10.7) : 0.0; if (Tr && Tr->t < Espera) { MusicaTrans.Reset(); Musica(FString()); return; } // só com a do especial: até lá, a raiva e o salto são em silêncio, e a música entra com ele no céu
 	if (Tr && TemMusica(Dele(DaTrans, *Tr)))
 	{
-		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(DaTrans, *Tr); FimTrans = L.t; Musica(MusicaTrans, Pausa, true, bNova);
-		if (MusicaTrans.StartsWith(PROPRIA) && !M.bPausado) QuerRecuo = Tr->t < Tr->transHora() ? EfeitosTrans : EfeitosBatida;
+		const bool bNova = MusicaTrans.IsEmpty() || L.t - FimTrans > 0.2; MusicaTrans = Dele(DaTrans, *Tr); FimTrans = L.t; Musica(MusicaTrans, (Tr->cfg.lendario ? 0.8f : 1.f) * Pausa, true, bNova);
+		if (MusicaTrans.StartsWith(PROPRIA) && !M.bPausado) QuerRecuo = (Tr->t < Tr->transHora() ? EfeitosTrans : EfeitosBatida) * (Tr->cfg.lendario ? 0.75f : 1.f); // a trilha do Lendário é cheia do começo ao fim: recua mais, para o solo aparecer por baixo do grito
 		if (const FFaixa* F = Faixas.Find(Ativa); F && Tr->t >= Tr->transHora() && F->Onde < Tr->transHora() - Espera - 0.6) Buscar(Ativa, Tr->transHora() - Espera); return; // pulou a cena: a música vai junto
+	}
+	/* a do Dedos, a do Raff e a do Boris não acabam com a cena: seguem na luta, mais baixas, até a forma se desfazer. A cena do rival toca a dela, e esta volta de onde parou. Com os dois transformados, vale a de quem se transformou por último */
+	auto DaForma = [&](const dk::Lutador& Q) { return !Q.transformado() ? FString() : Q.cfg.lendario || Q.cfg.soberano ? Dele(TEXT("transformacao"), Q) : Q.cfg.id == "boris" ? Dele(TemMusica(Dele(TEXT("transformacao"), Q)) ? TEXT("transformacao") : TEXT("ultimate"), Q) : FString(); };
+	const dk::Lutador* Forma = nullptr; if (!bMenu && L.fase == dk::Fase::luta) for (const dk::Lutador* Q : { &L.a, &L.b }) if (TemMusica(DaForma(*Q)) && (!Forma || Q->tTrans > Forma->tTrans)) Forma = Q;
+	if (Forma && (!C || &C->a == Forma))
+	{
+		MusicaTrans = DaForma(*Forma); FimTrans = L.t; Musica(MusicaTrans, 0.6f * Pausa, true);
+		if (Forma->cfg.lendario && !C && !M.bPausado) QuerRecuo = FMath::Clamp(0.35f + 0.65f * static_cast<float>(L.R.transDura - Forma->tTrans) / 4.f, 0.35f, 1.f); return; // o que desabou na cena ainda está caindo: os efeitos voltam aos poucos
 	}
 	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }
 	MusicaTrans.Reset();

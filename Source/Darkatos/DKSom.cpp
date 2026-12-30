@@ -87,7 +87,7 @@ void UDKSom::Tocar(const FString& Nome)
 	int32& U = Ultimo.FindOrAdd(Nome, -1);
 	if (*Quantos > 1 && i == U) i = (i + 1) % *Quantos;
 	U = i;
-	const bool bFixo = Nome == TEXT("menu") || Nome == TEXT("escolhe") || Nome == TEXT("volta") || Nome == TEXT("gongo") || Nome.StartsWith(TEXT("flash_")) || Nome.StartsWith(TEXT("tempestade_")) || Nome.StartsWith(TEXT("astro_"));
+	const bool bFixo = Nome == TEXT("menu") || Nome == TEXT("escolhe") || Nome == TEXT("volta") || Nome == TEXT("gongo") || Nome.StartsWith(TEXT("flash_")) || Nome.StartsWith(TEXT("tempestade_")) || Nome.StartsWith(TEXT("astro_")) || Nome.StartsWith(TEXT("lenda_"));
 	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, 1.f, bFixo ? 1.f : FMath::FRandRange(0.95f, 1.05f));
 }
 

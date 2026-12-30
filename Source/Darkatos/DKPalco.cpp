@@ -70,7 +70,7 @@ void ADKBoneco::LuzDosOlhos(float Quanto) { if (MatGlobo) MatGlobo->SetScalarPar
 void ADKBoneco::AtualizarQualidade()
 {
 	if (!Malha) return;
-	if (!(bRosto || bRostoARKit)) { Malha->SetForcedLOD(0); return; }
+	if (!(bRosto || bRostoARKit)) { Malha->SetForcedLOD(Pasta.StartsWith(TEXT("/Game/Lee")) ? 1 : 0); return; }
 	const int32 iD = Malha->GetMaterialIndex("M_Cabelo"), iS = Malha->GetMaterialIndex("M_Cabelo_Soberano"), iB = Malha->GetMaterialIndex("M_Cabelo_Boris");
 	if (const int32 i = iS != INDEX_NONE ? iS : iB != INDEX_NONE ? iB : iD; i != INDEX_NONE)
 	{
@@ -95,11 +95,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 {
 	const FString Id = DK::Texto(F.modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1); Pasta = TEXT("/Game/") + Nome; Quem = DK::Texto(F.id) + TEXT("_") + Id; Altura = F.altura; bSombra = !F.sombra.empty(); TempoVivo = 0.f;
 	USkeletalMesh* Modelo = nullptr;
-	if (Nome == TEXT("Lee") || F.portoes)
-	{
-		Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Marcao_V2/SK_Marcao_Final.SK_Marcao_Final"));
-		if (Modelo) Pasta = TEXT("/Game/Marcao_V2");
-	}
+	// Usa diretamente /Game/Lee/SK_Lee com a cabeca 3D real do Hyper3D (M_Rosto_Marco no slot 1)
 	if (!Modelo) Modelo = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome));
 	if (Modelo) Malha->SetSkeletalMeshAsset(Modelo);
 	Malha->EmptyOverrideMaterials(); MatPele = nullptr;
@@ -109,8 +105,9 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre")) != nullptr;
 	bRostoARKit = !bRosto && Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("jawOpen")) != nullptr && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr;
 	const int32 iGlobo = (bRosto || bRostoARKit) ? FMath::Max3(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Olho_Boris"), Malha->GetMaterialIndex("M_Marcao_Olho_Studio")) : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
+	const int32 iBoca = bRosto ? Malha->GetMaterialIndex("M_Boca") : INDEX_NONE; MatBoca = iBoca == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iBoca);
 	if (Nome == TEXT("Boris")) for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx) { Mx->SetScalarParameterValue("Poder", 1.f); Mx->SetScalarParameterValue("FechaD", 0.f); Mx->SetScalarParameterValue("FechaE", 0.f); Mx->SetScalarParameterValue("Sangue", 0.f); }
-	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : 0); Capa->Reiniciar();
+	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : Nome == TEXT("Soberano") ? 1 : 0); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
 	Bainha->EmptyOverrideMaterials(); Espada->EmptyOverrideMaterials(); Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada")));
 	MatAco = nullptr;
@@ -203,6 +200,29 @@ void ADKBoneco::Mostrar(float Dt)
 		}
 	}
 }
+void ADKBoneco::Careta(const FCareta& C)
+{
+	// gente com raiva não escancara: o lábio fica tenso e colado no dente, o canto vai para dentro (AU 22 e 23) e quem trabalha é a testa, o nariz e a pálpebra
+	const float Junta = 1.f - C.Fecha, Pisca = 0.72f * C.Dor, Abre = FMath::Clamp(0.52f * C.Grito + 0.07f * C.Dor, 0.f, 0.55f) * Junta, Franze = FMath::Max3(C.Raiva, C.Grito, 0.8f * C.Dor), Dentes = FMath::Max(FMath::Lerp(0.46f * C.Raiva, 0.20f, FMath::Min(1.f, C.Grito)), FMath::Max(0.55f * C.Dor, 0.42f * C.Riso)) * Junta, Aperta = FMath::Max(0.30f * C.Raiva, 0.42f * C.Grito) * (1.f - C.Dor) * (1.f - C.Arregala), Bico = (0.42f * C.Grito + 0.16f * C.Raiva) * (1.f - C.Riso) * Junta;
+	auto Poe = [this](const TCHAR* N, float V) { Malha->SetMorphTarget(N, FMath::Clamp(V, -0.5f, 1.9f)); }; // acima de 1 exagera a forma, abaixo de zero abre mais o olho
+	if (bRosto)
+	{
+		Poe(TEXT("Abre"), Abre); Poe(TEXT("Dentes"), Dentes); Poe(TEXT("Franze"), 1.75f * Franze); Poe(TEXT("Ergue"), 0.25f * C.Dor); Poe(TEXT("Pisca"), C.Dor > 0.05f ? 0.85f * C.Dor : -0.10f * C.Grito - 0.42f * C.Arregala); Poe(TEXT("Aperta"), Aperta); Poe(TEXT("Sorri"), 0.8f * C.Riso); Poe(TEXT("Bico"), Bico);
+	}
+	else if (bRostoARKit)
+	{
+		for (const TCHAR* L : { TEXT("Left"), TEXT("Right") })
+		{
+			auto Um = [&](const TCHAR* N, float V) { Poe(*(FString(N) + L), V); }; const float Lado = L[0] == TEXT('L') ? 1.f : 0.72f; // nenhuma cara de raiva é igual dos dois lados
+			Um(TEXT("browDown"), Franze); Um(TEXT("browOuterUp"), 0.35f * C.Raiva * Lado); Um(TEXT("eyeBlink"), C.Dor * (Lado == 1.f ? 1.f : 0.45f)); Um(TEXT("eyeSquint"), FMath::Max(Aperta, 0.6f * C.Riso)); Um(TEXT("eyeWide"), FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala)); Um(TEXT("noseSneer"), FMath::Max(C.Raiva, C.Grito) * Lado);
+			Um(TEXT("mouthUpperUp"), 0.95f * Dentes * Lado); Um(TEXT("mouthLowerDown"), 0.6f * Dentes); Um(TEXT("mouthStretch"), 0.5f * Dentes); Um(TEXT("mouthSmile"), 0.65f * C.Riso); Um(TEXT("mouthFrown"), 0.35f * C.Raiva * (1.f - C.Riso)); Um(TEXT("cheekSquint"), 0.6f * Dentes);
+		}
+		Poe(TEXT("jawOpen"), 0.72f * Abre); Poe(TEXT("mouthClose"), 0.f); Poe(TEXT("mouthFunnel"), 0.35f * Bico); Poe(TEXT("browInnerUp"), 0.25f * C.Dor);
+	}
+	for (UMaterialInstanceDynamic* X : { MatPele.Get(), MatGlobo.Get() }) if (X) { X->SetScalarParameterValue("Raiva", Franze); X->SetScalarParameterValue("Boca", Abre); X->SetScalarParameterValue("Dor", C.Dor); X->SetScalarParameterValue("Dano", C.Dano); if (Quem.Contains(TEXT("boris"))) { X->SetScalarParameterValue("FechaD", Pisca); X->SetScalarParameterValue("FechaE", Pisca); } }
+	if (MatGlobo) { MatGlobo->SetVectorParameterValue("Mira", FLinearColor(C.OlhaX, C.OlhaY, 0.f, 0.f)); MatGlobo->SetScalarParameterValue("Pupila", 1.f - 0.2f * C.Raiva); MatGlobo->SetScalarParameterValue("Sangue", 0.25f + 0.6f * C.Dano); }
+	if (MatBoca) MatBoca->SetScalarParameterValue("Abre", FMath::Max(Abre, 0.3f * Dentes));
+}
 bool ADKBoneco::Nitido(bool& bChegando) const
 {
 	TSet<UStreamableRenderAsset*> Tudo; Tudo.Add(Malha->GetSkeletalMeshAsset()); Tudo.Add(Espada->GetStaticMesh()); Tudo.Add(Bainha->GetStaticMesh());
@@ -247,7 +267,7 @@ UTextureRenderTarget2D* ADKPalco::Tela(int32 L, int32 A)
 void ADKPalco::Tirar(const TArray<UPrimitiveComponent*>& Pecas, UTextureRenderTarget2D* Alvo, const FTiro& T)
 {
 	Sol->SetVisibility(true); Sol->SetIntensity(T.Sol); Sol->SetLightColor(T.CorSol, false); Sol->SetWorldRotation((T.SolAlvo - T.SolDe).Rotation());
-	Contraluz->SetVisibility(T.ForcaContra > 0.f); Contraluz->SetIntensity(T.ForcaContra); Contraluz->SetLightColor(T.CorContra, false); Contraluz->SetWorldLocation(T.Contra);
+	Contraluz->SetVisibility(T.ForcaContra > 0.f); Contraluz->SetIntensity(T.ForcaContra); Contraluz->SetLightColor(T.CorContra, false); Contraluz->SetWorldLocation(T.Contra); if (Contraluz->CastShadows != T.bSombraContra) Contraluz->SetCastShadows(T.bSombraContra);
 	if (Arena) Arena->LuzDoPalco(T.Ceu);
 	if (Pecas.Num() && Pecas[0]) if (ADKBoneco* B = Cast<ADKBoneco>(Pecas[0]->GetOwner())) B->LuzDosOlhos(T.Sol * 0.055f);
 	Camera->ShowOnlyComponents.Reset(); for (UPrimitiveComponent* P : Pecas) Camera->ShowOnlyComponents.Add(P);
@@ -335,7 +355,7 @@ void ADKPalco::Preparar(int32 i, float Larg, float Escala)
 	// a foto é maior que o lugar dela na tela: encolher alisa as beiradas
 	const float K = (DKQualidade::Leve() ? 1.2f : DKQualidade::Atual() == 0 ? 1.5f : T.Y > 1200 ? 1.5f : 2.f) * Escala; const int32 A = FMath::Clamp(FMath::RoundToInt(T.Y * K / 8) * 8, 256, 2880), L = FMath::Clamp(FMath::RoundToInt(A * Larg / 1080 / 8) * 8, 64, 4096);
 	if (!Alvos[i]) Alvos[i] = Tela(L, A); else if (Alvos[i]->SizeX != L || Alvos[i]->SizeY != A) Alvos[i]->ResizeTarget(L, A);
-	Fotos[i]->SetTextureParameterValue("Foto", Alvos[i]); LFoto[i] = Larg;
+	Fotos[i]->SetTextureParameterValue("Foto", Alvos[i]); Fotos[i]->SetScalarParameterValue("Cinza", 0.f); LFoto[i] = Larg;
 }
 void ADKPalco::Vitrine(float Dt, float Larg)
 {
@@ -356,6 +376,40 @@ void ADKPalco::Vitrine(float Dt, float Larg)
 	T.Contra = No(Px + 0.75, Cy + 0.35, Pz - 0.6); T.CorContra = DK::Cor("#ff3a2a"); T.ForcaContra = 6.5f * Luz + 4.f * Raio; T.X0 = -650.f / 540; T.X1 = 650.f / 540;
 	XFoto[0] = Meio * Larg - 650; LFoto[1] = 0; Preparar(0, 1300, 1.f);
 	Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[0]->Pecas(), Alvos[0], T);
+}
+
+/* ===== choque de socos ===== */
+void ADKPalco::VestirCaras(const dk::Partida& L)
+{
+	for (int32 i = 0; i < 2; i++)
+	{
+		dk::Ficha F = L.l[i]->cfg; if (L.l[i]->soberano()) F.modelo = "soberano"; const FString Q = TEXT("cara_") + DK::Texto(F.id) + TEXT("_") + DK::Texto(F.modelo) + (F.sombra.empty() ? TEXT("") : TEXT("_sombra")); if (Mostrando[i] == Q) continue;
+		const double s = i ? 1 : -1; Mostrando[i] = Q; bVitrine = false; Bonecos[i]->Vestir(F); PoseDeMenu(Bonecos[i]); Bonecos[i]->SetActorLocation(No(4 * s, 0, 0)); Virar(Bonecos[i], -0.4 * s, 1);
+	}
+	bool bVem; for (ADKBoneco* B : Bonecos) B->Nitido(bVem);
+}
+void ADKPalco::Caras(float Dt, float T, const dk::Partida& L, int32 Vence)
+{
+	VestirCaras(L); Acordar(true); auto Vai01 = [T](float A, float B) { return FMath::SmoothStep(A, B, T); };
+	for (int32 i = 0; i < 2; i++)
+	{
+		ADKBoneco::FCareta C; const float s = i ? 1.f : -1.f, Pulsa = 0.5f + 0.5f * FMath::Sin(T * 47.f + i * 2.f); const dk::Lutador& Q = *L.l[i]; const bool bPerdeu = Vence >= 0 && Vence != i, bVenceu = Vence == i;
+		C.Dano = FMath::Pow(FMath::Clamp(1.f - static_cast<float>(Q.vida / FMath::Max(1.0, Q.cfg.vida)), 0.f, 1.f), 0.85f); C.OlhaX = -0.35f * s; C.OlhaY = 0.12f;
+		const bool bFrio = Q.cfg.id == "boris"; // cada um tem o seu jeito: o Boris é frio, cerra os dentes e sorri de canto; os outros berram
+		const float Leva = 1.f - Vai01(0.05f, 0.16f), Solta = Vai01(i ? 0.42f : 0.30f, i ? 0.54f : 0.42f), Volta = 1.f - Vai01(1.05f, 1.25f); // o tranco do impacto, o berro e a boca que torna a cerrar
+		if (bPerdeu) { const float Susto = 1.f - Vai01(0.16f, 0.30f); C.Arregala = Susto; C.Grito = 0.55f * Susto; C.Dor = (1.f - Susto) * (0.86f + 0.14f * FMath::Sin(T * 9.f)); C.Raiva = 0.4f; C.OlhaY = -0.15f; } // primeiro não acredita, depois a dor chega
+		else if (bVenceu && bFrio) { C.Raiva = 0.85f; C.Riso = 0.62f * Vai01(0.30f, 0.62f); C.Fecha = 0.75f * Vai01(0.10f, 0.30f); }
+		else if (bVenceu) { C.Raiva = 1.f; C.Grito = 0.9f * Vai01(0.02f, 0.12f) * (1.f - Vai01(0.55f, 0.75f)); C.Riso = 0.65f * Vai01(0.60f, 0.85f); }
+		else if (Vence == -1) { C.Raiva = 1.f; C.Dor = 0.35f * Leva; }
+		else if (bFrio) { C.Raiva = 0.8f + 0.2f * Vai01(0.2f, 0.4f); C.Dor = 0.8f * Leva; C.Fecha = 0.9f * (1.f - Leva) * (1.f - Vai01(0.62f, 0.78f)); C.Arregala = 0.35f * Vai01(0.62f, 0.72f) * (1.f - Vai01(0.85f, 1.f)); }
+		else { C.Raiva = 1.f; C.Dor = 0.8f * Leva; C.Grito = Solta * Volta; C.Arregala = 0.7f * Vai01(0.14f, 0.2f) * (1.f - Solta); }
+		C.Raiva *= 0.94f + 0.06f * Pulsa; C.Grito *= 0.9f + 0.1f * Pulsa; Bonecos[i]->Mostrar(Dt); Bonecos[i]->Careta(C);
+		// lente aberta e bem perto, um pouco acima dos olhos e torta: a testa pesa sobre o olhar. Vai chegando, e treme de esforço
+		const float Quadro = FMath::FloorToFloat(T * 24.f), Tx = 0.0035f * FMath::Sin(Quadro * 12.9f + i), Ty = 0.0035f * FMath::Sin(Quadro * 7.7f + i * 3.f); const double e = Bonecos[i]->Altura / 1.8, d = (0.60 - 0.07 * FMath::Min(T, 1.6f) + (bPerdeu ? 0.04 : 0)) * e; const FVector H = Bonecos[i]->Cabeca() + Vai(0, 0.055 * e, 0.05);
+		FTiro X; X.Fov = 32.f; X.Olho = H + Vai(Tx, (Bonecos[i]->TemRosto() ? 0.07 : -0.20) + Ty, d); // quem não tem formas de rosto descansa de cabeça baixa: a câmera vai buscar o olhar por baixo
+		 X.SolAlvo = H; X.SolDe = H + Vai(-1.6 * s, 2.2, 1.7); X.Sol = 3.0f; X.Ceu = 0.35f; X.bSombraContra = true; X.Contra = H + Vai(0.5 * s, 0.45, -0.75); X.CorContra = FMath::Lerp(DK::Cor(Q.cfg.corUI), FLinearColor::White, 0.35f); X.ForcaContra = (bPerdeu ? 2.f : 4.f) + 1.5f * Pulsa; X.X0 = -1.1f; X.X1 = 1.1f;
+		Preparar(i, 1188, 0.8f); Fotos[i]->SetScalarParameterValue("Cinza", bPerdeu ? 1.f : 0.f); FRotator G = (H + Vai(Tx, Ty, 0) - X.Olho).Rotation(); G.Roll = (bPerdeu ? 15.f : 8.f) * s; Camera->SetWorldLocationAndRotation(X.Olho, G); Tirar(Bonecos[i]->Pecas(), Alvos[i], X);
+	}
 }
 
 /* ===== escolha ===== */

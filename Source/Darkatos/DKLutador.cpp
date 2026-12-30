@@ -91,12 +91,7 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	Pasta = TEXT("/Game/") + Nome; Anims.Reset(); MatsMarcaoV2.Reset(); AnimVitoriaMarcao = AnimChuteGiratorioMarcao = nullptr;
 	if (UDKAnim* A = Cast<UDKAnim>(Malha->GetAnimInstance())) A->Camadas.Reset();
 	USkeletalMesh* Modelo = nullptr;
-	const bool bUsaMarcaoV2 = Nome == TEXT("Lee") || Nome == TEXT("Lee6") || Nome == TEXT("Lee8") || Nome == TEXT("Marcao_V2");
-	if (bUsaMarcaoV2)
-	{
-		Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Marcao_V2/SK_Marcao_Final.SK_Marcao_Final"));
-		if (Modelo) Pasta = TEXT("/Game/Marcao_V2");
-	}
+	// Usa diretamente /Game/Lee/SK_Lee (+ Lee6/Lee8) com a cabeca 3D real do Hyper3D (M_Rosto_Marco no slot 1)
 	if (!Modelo) Modelo = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome));
 	if (!Modelo) { UE_LOG(LogTemp, Error, TEXT("Falta importar %s: rode Ferramentas/montar.ps1"), *Nome); return; }
 	Malha->SetSkeletalMeshAsset(Modelo); Malha->SetAnimInstanceClass(UDKAnim::StaticClass()); if (UDKAnim* A = Cast<UDKAnim>(Malha->GetAnimInstance())) A->Ler(Modelo);
@@ -104,7 +99,7 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	if (const int32 i = R.FindBoneIndex("EspadaMao"); i != INDEX_NONE) CaboReto = R.GetRefBonePose()[i].GetRotation();
 	bOssoOlhos = R.FindBoneIndex("LeftEye") != INDEX_NONE && R.FindBoneIndex("RightEye") != INDEX_NONE;
 	bOssoOlhosFAC = R.FindBoneIndex("FAC_Eye_L") != INDEX_NONE && R.FindBoneIndex("FAC_Eye_R") != INDEX_NONE; Malha->EmptyOverrideMaterials();
-	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr; bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr; bRostoAtivo = false; bPiscaPar = Modelo->FindMorphTarget(TEXT("PiscaD")) != nullptr; Malha->SetForcedLOD(0); Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = 0.f;
+	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr; bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr; bRostoAtivo = false; bPiscaPar = Modelo->FindMorphTarget(TEXT("PiscaD")) != nullptr; Malha->SetForcedLOD(Nome.StartsWith(TEXT("Lee")) ? 1 : 0); Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = 0.f;
 	auto Peca = [&](const TCHAR* N) -> UMaterialInstanceDynamic* { const int32 i = (bRosto || bRostoARKit) ? Malha->GetMaterialIndex(N) : INDEX_NONE; return i == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(i); }; MatGlobo = Peca(TEXT("M_Olho")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Boris")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Lendario")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Marcao_Olho_Studio")); MatBoca = Peca(TEXT("M_Boca")); MatCabelo = nullptr;
 	AtualizarQualidade();
 	Malha->EmptyMaterialSlotsOverlayMaterial(); if (Malha->GetOverlayMaterial()) Cobrir(Malha->GetOverlayMaterial());
@@ -121,7 +116,12 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 		AnimVitoriaMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_Intro_Confident.AS_Intro_Confident"));
 		AnimChuteGiratorioMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_KonohaSenpu.AS_UniMate_KonohaSenpu"));
 	}
-	else if (Nome.StartsWith(TEXT("Lee"))) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); } // a cópia leva o desgaste da luta; // os outros já vêm vestidos do modelo ou ganham a cópia deles em Vestir
+	else if (Nome.StartsWith(TEXT("Lee")))
+	{
+		Malha->SetBoundsScale(2.0f);
+		Malha->StreamingDistanceMultiplier = 5.0f;
+		if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); }
+	}
 }
 
 void ADKLutador::AtualizarQualidade()
@@ -154,7 +154,7 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	if (!L || Dt <= 0.f) return; // com a imagem parada no impacto, a cara também para
 	enum { Abre, Dentes, Franze, Ergue, Pisca, Aperta, Sorri, Bico }; static const FName FORMAS[8] = { "Abre", "Dentes", "Franze", "Ergue", "Pisca", "Aperta", "Sorri", "Bico" };
 	const dk::Cena* C = L->jogo.cena.get();
-	const int32 AlvoLod = (C != nullptr || L->jogo.fase != dk::Fase::luta) ? 1 : 0; // em cenas/intro/vitória garante LOD0 no close mesmo com LODBias=1; em combate volta ao automático
+	const int32 AlvoLod = (C != nullptr || L->jogo.fase != dk::Fase::luta || L->estado == dk::Est::transformando || Pasta.StartsWith(TEXT("/Game/Lee"))) ? 1 : 0; // em cenas/intro/vitória/transformação (e sempre no Lee 2K) garante LOD0 sem derreter malha para LOD1/LOD2
 	if (Malha->GetForcedLOD() != AlvoLod) Malha->SetForcedLOD(AlvoLod);
 	bool bPerto = AlvoLod != 0 || Calor > 0.01f || FechaDAgora > 0.01f || FechaEAgora > 0.01f;
 	if (!bPerto) // longe da câmera, desliga os 8 morph targets para zerar o custo de GPU fora de close-ups
@@ -193,10 +193,13 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	else if (!C && bLenda && L->estado == dk::Est::livre && L->jogo.fase == dk::Fase::luta) Range = 0.35f; // a raiva nunca passa: ele anda de dentes à mostra
 	else if (!C && L->raio && !L->raio->fogo && !L->raio->choque) Range = 0.8f;
 	else if (!C && (L->estado == dk::Est::laser || L->estado == dk::Est::agarrando)) Range = 0.8f;
+	else if (L->jogo.troca.ativo) Range = 0.95f * (1.f - FMath::SmoothStep(0.3f, 0.8f, Bo));
 	else if (!C && L->estado == dk::Est::ataque) Range = 0.55f;
 	else if (!C && L->estado == dk::Est::defesa) Range = 0.45f;
+	const bool bTroca = L->jogo.troca.ativo;
 	Range *= (1.f - 0.6f * FMath::Min(1.f, Fala * 1.5f)) * (1.f - Do); // falando, a boca precisa abrir; apanhando, manda a dor
 	if (Range > 0.f) { Q[Abre] *= 1.f - Range; Q[Bico] *= 1.f - Range; Q[Ergue] *= 1.f - Range; Q[Dentes] = FMath::Max(Q[Dentes], Range); Q[Franze] = FMath::Max(Q[Franze], Range); Q[Aperta] = FMath::Max(Q[Aperta], 0.6f * Range); }
+	if (bTroca) { Q[Bico] = FMath::Max(Q[Bico], 0.30f * FMath::Min(1.f, Q[Abre] + Q[Dentes])); Q[Abre] = FMath::Min(Q[Abre], 0.5f); Q[Dentes] = FMath::Min(Q[Dentes], 0.55f); } // raiva de verdade: lábio tenso e colado no dente, com o canto puxado para dentro
 	if (bVence) { Q[Sorri] = 0.75f; Q[Aperta] = FMath::Max(Q[Aperta], 0.25f); Q[Franze] *= 0.35f; }
 	if (L->vida < L->cfg.vida * 0.25 && !L->derrotado() && !bVence) { Q[Abre] += (0.10f + 0.09f * Vivo) * (1.f - Range); Q[Ergue] += 0.22f * (1.f - Range); } // no fim das forças, respira pela boca
 	// a visão de calor dói em quem usa: enquanto carrega, a testa fecha e as pálpebras apertam e tremem; no disparo os olhos se abrem de vez
@@ -217,10 +220,19 @@ void ADKLutador::Expressao(float Dt, float Fala)
 		else if (C->i == 4 || C->i == 5) { Q[Abre] = 0.85f; Q[Franze] = 1.f; Q[Dentes] = 0.7f; }
 		else if (C->i == 6 && C->t >= 1.95) { Q[Sorri] = 0.58f; Q[Franze] = 0.25f; Q[Aperta] = 0.22f; }
 	}
-	if (bLenda && L->estado == dk::Est::transformando && L->t < R.lendaEstouro) // a poeira baixa e ele está de olhos fechados; abre, e só há branco
+	if (!bLenda && L->cfg.lendario && L->estado == dk::Est::transformando && L->t >= R.lendaGrito) // o berro de fúria: a boca escancara para baixo, com os cantos para dentro, a testa fecha e os olhos apertam. Sem isso parece riso
 	{
-		const float Abriu = FMath::SmoothStep(static_cast<float>(R.lendaTroca) + 0.85f, static_cast<float>(R.lendaTroca) + 1.05f, static_cast<float>(L->t)), Range_ = FMath::SmoothStep(static_cast<float>(R.lendaEstouro) - 0.75f, static_cast<float>(R.lendaEstouro) - 0.3f, static_cast<float>(L->t));
-		for (float& X : Q) X = 0.f; Q[Pisca] = 1.f - Abriu; Q[Franze] = 0.55f + 0.45f * Abriu; Q[Aperta] = 0.3f * Abriu + 0.3f * Range_; Q[Dentes] = Range_; EsperaPisca = 2.f;
+		const float Vibra = 0.5f + 0.5f * FMath::Sin(TRosto * 31.f) * FMath::Sin(TRosto * 13.f); for (float& X : Q) X = 0.f; Q[Abre] = 0.90f + 0.10f * Vibra; Q[Bico] = 0.42f; Q[Dentes] = 0.30f + 0.12f * Vibra; Q[Franze] = 1.f; Q[Aperta] = 0.55f + 0.15f * Vibra; EsperaPisca = 2.f;
+	}
+	if (bLenda && L->estado == dk::Est::transformando && L->t < R.lendaEstouro) // a forma nova surge de dentes cerrados, só branco nos olhos
+	{
+		for (float& X : Q) X = 0.f; Q[Franze] = 1.f; Q[Aperta] = 0.45f; Q[Dentes] = 0.95f; EsperaPisca = 2.f;
+	}
+	if (L->estado == dk::Est::transformando && !L->cfg.lendario && !L->cfg.soberano && !L->cfg.portoes) // o Boris desperta de boca fechada: a testa vai fechando com a força chegando e, só no raio, ele cerra os dentes. A câmera está a um palmo do rosto
+	{
+		const float t = static_cast<float>(L->t), Raio = static_cast<float>(R.transRaio), Junta = FMath::SmoothStep(static_cast<float>(R.transDois), Raio, t), Solto = t < Raio ? 0.f : 1.f - FMath::SmoothStep(Raio + 0.7f, Raio + 1.3f, t), Quieta = 1.f - 0.7f * FMath::Min(1.f, Fala * 1.5f);
+		for (float& X : Q) X = 0.f; Q[Franze] = FMath::Max(0.40f + 0.45f * Junta, Solto); Q[Aperta] = 0.20f + 0.20f * Junta; Q[Dentes] = 0.55f * Solto * Quieta;
+		Q[Abre] = 0.40f * Fala; Q[Bico] = 0.40f * Fala * FMath::Square(Silaba);
 	}
 	// piscar: a cada poucos segundos, nunca no meio de um golpe
 	TPisca += Dt; EsperaPisca -= Dt; if (EsperaPisca <= 0.f && !bMorto && Queima < 0.3f && L->estado != dk::Est::ataque) { TPisca = 0.f; EsperaPisca = Ale(0.f, 1.f) < 0.15f ? 0.28f : Ale(1.8f, 5.2f); }
@@ -245,7 +257,7 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	// os olhos procuram o rival, com os saltinhos que todo olho dá
 	TMira -= Dt; if (TMira <= 0.f) { TMira = Ale(0.5f, 1.9f); MiraSolta = FVector2f(Ale(-0.13f, 0.13f), Ale(-0.06f, 0.06f)); }
 	FVector2f Quer = MiraSolta;
-	if (bNoSol) Quer = MiraSolta * 0.12f; // só o sol na frente dele
+	if (bNoSol || (L->cfg.lendario && L->estado == dk::Est::transformando)) Quer = MiraSolta * 0.12f; // só o sol na frente dele; e o Raff berra encarando a câmera
 	else if (L->alvo && !bMorto && !bPesa && !bVence)
 	{
 		const FVector Vai = (DK::Lugar(L->alvo->meio()) + FVector(0, 0, 45) - Olho(0)).GetSafeNormal(), Aqui = GiroCabeca.RotateVector(Malha->GetSocketQuaternion("Head").UnrotateVector(Vai)); // na cabeça parada: X para a esquerda dele, Y para a frente, Z para cima
@@ -508,11 +520,22 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		const dk::Cena* Mata = L->jogo.cena.get(); if (Mata && (Mata->qual != dk::Cena::pescoco || L->estado != dk::Est::cine)) Mata = nullptr; // no mata-leão: a raiva de quem aperta, a dor de quem está preso e, no fim, a angústia
 		const bool bMata = Mata && &Mata->a == L, bAngustia = bMata && (Mata->final ? Mata->i == 0 : Mata->i == dk::Cena::pGrito) && Mata->t > 1.1 && Mata->t < 4.1, bPesar = bMata && (Mata->final || Mata->i >= dk::Cena::pEstrondo), bSufoca = Mata && !bMata && !Mata->final && (Mata->i < dk::Cena::pQuebra || (Mata->i == dk::Cena::pQuebra && Mata->t < dk::Cena::ESTALA));
 		const dk::Regras& Rg = L->jogo.R; const float BocaLenda = L->estado != dk::Est::transformando || !L->cfg.lendario ? -1.f : T < Rg.lendaVaza ? 0.45f : T < Rg.lendaGrito ? 0.65f : T < Rg.lendaTroca ? 1.f : T < Rg.lendaEstouro - 0.05 ? 0.f : 1.f; // geme, grita, mostra o rosto de boca fechada e ruge
-		const float BocaAlvo = BocaLenda >= 0.f ? FMath::Max(Fala, BocaLenda) : bAngustia ? 1.f : bSufoca && Mata->i >= dk::Cena::pPrende ? FMath::Max(Fala, 0.55f) : L->estado == dk::Est::congelado ? 0.f : FMath::Max(Fala, bNoCeu ? 0.f : bGritoForte ? 0.85f : bGritoMedio ? 0.65f : 0.f);
+		const bool bDesperta = L->estado == dk::Est::transformando && !L->cfg.lendario && !L->cfg.soberano && !L->cfg.portoes; // o Boris: os olhos é que mudam, e a boca só abre para falar
+		float BocaAlvo = BocaLenda >= 0.f ? FMath::Max(Fala, BocaLenda) : bDesperta ? Fala : bAngustia ? 1.f : bSufoca && Mata->i >= dk::Cena::pPrende ? FMath::Max(Fala, 0.55f) : L->estado == dk::Est::congelado ? 0.f : FMath::Max(Fala, bNoCeu ? 0.f : bGritoForte ? 0.85f : bGritoMedio ? 0.65f : 0.f);
 		const bool bRaivaForte = L->transformado() || L->furioso || E(L->estado, { dk::Est::ataque, dk::Est::ki, dk::Est::transformando, dk::Est::especial, dk::Est::bola, dk::Est::raio, dk::Est::laser, dk::Est::trovao, dk::Est::chidori, dk::Est::onda, dk::Est::sopro, dk::Est::negras, dk::Est::puxar, dk::Est::agarrando });
 		const bool bDescanso = E(L->estado, { dk::Est::vitoria, dk::Est::espera, dk::Est::caido });
-		const float RaivaAlvo = bNoSol ? 0.f : bMata ? (bPesar ? 0.25f : 1.f) : bRaivaForte ? 1.f : (bDescanso ? 0.f : (L->jogo.fase == dk::Fase::luta || L->estado == dk::Est::defesa ? 0.35f : 0.f));
-		const float DorAlvo = bAngustia || bSufoca ? 1.f : bPesar ? 0.7f : E(L->estado, { dk::Est::atingido, dk::Est::arremessado, dk::Est::caido }) ? 1.f : 0.f;
+		float RaivaAlvo = bNoSol ? 0.f : bMata ? (bPesar ? 0.25f : 1.f) : bRaivaForte ? 1.f : (bDescanso ? 0.f : (L->jogo.fase == dk::Fase::luta || L->estado == dk::Est::defesa ? 0.35f : 0.f));
+		float DorAlvo = bAngustia || bSufoca ? 1.f : bPesar ? 0.7f : E(L->estado, { dk::Est::atingido, dk::Est::arremessado, dk::Est::caido }) ? 1.f : 0.f;
+		if (const auto& Tc = L->jogo.troca; Tc.ativo) // no choque de socos: raiva o tempo todo, dor de quem leva e o berro ao armar o soco cruzado
+		{
+			using dk::Partida; RaivaAlvo = 1.f; const bool bEu = Tc.vence == L->lado;
+			if (Tc.etapa == 1) for (int32 n = 0; n < Partida::LANCES; n++)
+			{
+				const Partida::Lance& Q = Tc.lances[n]; const double J = Tc.t - Partida::LANCE_HORA[n] - Partida::LANCE_BATE; const bool bFim = n == Partida::LANCES - 1; if (bFim && J > -0.5 && J < 0) BocaAlvo = 1.f; if (J < -0.08 || J > (bFim ? 0.55 : 0.36)) continue;
+				if (Q.vence == L->lado) BocaAlvo = 0.9f; else if (Q.vence == 1 - L->lado && J >= 0) DorAlvo = 1.f;
+			}
+			else if (Tc.etapa == 3) { if (bEu) BocaAlvo = Tc.t > Partida::REMATE_SOME ? 1.f : 0.5f; else DorAlvo = 1.f; }
+		}
 		BocaAgora += (BocaAlvo - BocaAgora) * DK::Amort(26.f, DtRosto);
 		RaivaAgora += (RaivaAlvo - RaivaAgora) * DK::Amort(12.f, DtRosto);
 		DorAgora += (DorAlvo - DorAgora) * DK::Amort(18.f, DtRosto);
@@ -957,6 +980,41 @@ void ADKLutador::Pose(float DtLuta)
 		P.Limita(); return P;
 	};
 
+	if (const auto& Tc = L->jogo.troca; Tc.ativo && (Tc.etapa == 1 || Tc.etapa == 3)) // o choque de socos: quem encaixa bate, quem errou leva. A partitura se monta com o resultado de cada lance
+	{
+		using dk::Partida; const float Hora = static_cast<float>(FMath::Max(0.0, Tc.t - (1.0 - Entre) * Partida::PASSO)); const int32 Eu = L->lado; FDKSequencia S; auto Em = [&](double t, const TCHAR* N, bool bVira = false) { if (S.Chaves.Num() && t < S.Chaves.Last().T + 0.02f) return; S.Chaves.Add({ static_cast<float>(t), X.Pose(bVira ? *(FString(N) + TEXT("_m")) : N) }); };
+		static const TCHAR* Arma[] = { TEXT("tr_arma"), TEXT("tr_arma_gancho"), TEXT("tr_arma_corpo"), TEXT("tr_arma_upper"), TEXT("tr_arma_chute"), TEXT("tr_arma_joelho"), TEXT("tr_arma_cotovelo"), TEXT("tr_arma_lado"), TEXT("tr_arma_cabeca"), TEXT("tr_arma_marreta") }; // na ordem de Partida::GOLPE_TROCA
+		static const TCHAR* Bate[] = { TEXT("tr_direto"), TEXT("tr_gancho"), TEXT("tr_corpo"), TEXT("tr_upper"), TEXT("tr_chute"), TEXT("tr_joelho"), TEXT("tr_cotovelo"), TEXT("tr_lado"), TEXT("tr_cabeca"), TEXT("tr_marreta") };
+		static const TCHAR* Dor[] = { TEXT("tr_leva"), TEXT("tr_dor_lado"), TEXT("tr_dor_corpo"), TEXT("tr_dor_cima"), TEXT("tr_leva"), TEXT("tr_dor_corpo"), TEXT("tr_dor_lado"), TEXT("tr_dor_corpo"), TEXT("tr_dor_cima"), TEXT("tr_dor_baixo") };
+		static const TCHAR* Murro[2][4] = { { TEXT("tr_d"), TEXT("tr_e_alto"), TEXT("tr_d_baixo"), TEXT("tr_e") }, { TEXT("tr_e"), TEXT("tr_d_alto"), TEXT("tr_e_baixo"), TEXT("tr_d") } };
+		if (Tc.etapa == 1)
+		{
+			Em(0, TEXT("tr_g")); for (int32 n = 0; n < Partida::LANCES; n++)
+			{
+				const Partida::Lance& Q = Tc.lances[n]; const double H = Partida::LANCE_HORA[n], C = H + Partida::LANCE_BATE; const int32 G = Q.golpe[Eu], O = Q.golpe[1 - Eu]; const bool bFim = n == Partida::LANCES - 1; double M[6]; const int32 Ms = Partida::murros(n, M);
+				for (int32 i = 0; i < Ms; i++) Em(M[i], Murro[Eu][(i + n) % 4]);
+				if (bFim) { Em(H - 0.52, TEXT("tr_g")); Em(H - 0.24, TEXT("tr_carrega"), Eu == 0); Em(H + 0.12, TEXT("tr_carrega"), Eu == 0); } else { Em(H - 0.34, TEXT("tr_g")); Em(H - 0.15, Arma[G]); Em(H + 0.12, Arma[G]); }
+				if (Q.vence == Eu) { if (bFim) { Em(C, TEXT("tr_cruz_cima"), Eu == 0); Em(C + 0.16, TEXT("tr_cruz_cima_empurra"), Eu == 0); Em(C + 0.5, TEXT("tr_cruz_cima_empurra"), Eu == 0); } else { Em(C, Bate[G]); Em(C + 0.15, Bate[G]); Em(C + 0.40, TEXT("tr_g")); } }
+				else if (Q.vence == 1 - Eu) { if (bFim) { Em(C, TEXT("tr_carrega"), Eu == 0); Em(C + 0.05, TEXT("tr_leva"), Eu == 0); Em(C + 0.5, TEXT("tr_leva"), Eu == 0); } else { Em(C, Arma[G]); Em(C + 0.05, Dor[O]); Em(C + 0.22, Dor[O]); Em(C + 0.44, TEXT("tr_g")); } }
+				else if (Q.vence == -1 && bFim) { Em(C, Eu ? TEXT("tr_cruz") : TEXT("tr_cruz_cima"), Eu == 0); Em(C + 0.16, Eu ? TEXT("tr_cruz_empurra") : TEXT("tr_cruz_cima_empurra"), Eu == 0); Em(C + 0.5, Eu ? TEXT("tr_cruz_empurra") : TEXT("tr_cruz_cima_empurra"), Eu == 0); }
+				else if (Q.vence == -1 && Q.nota[0] > 0) { Em(C, Murro[Eu][n % 2 * 3]); Em(C + 0.10, Murro[Eu][n % 2 * 3]); Em(C + 0.24, TEXT("tr_bloqueou")); Em(C + 0.42, TEXT("tr_g")); } // punho contra punho, e os dois são jogados para trás
+				else if (Q.vence == -1) { if (n % 2 == Eu) { Em(C, Bate[G]); Em(C + 0.14, Bate[G]); } else { Em(C - 0.02, n % 4 < 2 ? TEXT("tr_abaixa") : TEXT("tr_tras")); Em(C + 0.16, n % 4 < 2 ? TEXT("tr_abaixa") : TEXT("tr_tras")); } Em(C + 0.40, TEXT("tr_g")); } // um bate no vazio, o outro escapa
+				else { Em(C, bFim ? TEXT("tr_carrega") : Arma[G], bFim && Eu == 0); break; } // daqui para a frente ainda não aconteceu
+			}
+		}
+		else if (Tc.vence == Eu)
+		{
+			Em(0, TEXT("tr_arma_corpo")); Em(Partida::REMATE_CORPO - 0.08, TEXT("tr_arma_corpo")); Em(Partida::REMATE_CORPO, TEXT("tr_corpo")); Em(Partida::REMATE_CORPO + 0.12, TEXT("tr_corpo")); Em(Partida::REMATE_SOBE - 0.09, TEXT("tr_arma_upper")); Em(Partida::REMATE_SOBE, TEXT("tr_upper")); Em(Partida::REMATE_SOME - 0.02, TEXT("tr_upper"));
+			Em(Partida::REMATE_SOME, TEXT("tr_arma_marreta")); Em(Partida::REMATE_DESCE - 0.07, TEXT("tr_arma_marreta")); Em(Partida::REMATE_DESCE, TEXT("tr_crava")); Em(Partida::REMATE_CHAO, TEXT("tr_crava")); Em(Partida::TROCA_REMATE, TEXT("tr_g"));
+		}
+		else
+		{
+			Em(0, TEXT("tr_grogue")); Em(Partida::REMATE_CORPO, TEXT("tr_grogue")); Em(Partida::REMATE_CORPO + 0.05, TEXT("tr_dor_corpo")); Em(Partida::REMATE_SOBE, TEXT("tr_dor_corpo")); Em(Partida::REMATE_SOBE + 0.06, TEXT("tr_dor_cima")); Em(Partida::REMATE_SOBE + 0.3, TEXT("tr_voa_alto")); Em(Partida::REMATE_DESCE, TEXT("tr_voa_alto"));
+			Em(Partida::REMATE_DESCE + 0.05, TEXT("arremesso")); Em(Partida::REMATE_CHAO, TEXT("arremesso")); Em(Partida::REMATE_CHAO + 0.05, TEXT("caido_bate")); Em(Partida::TROCA_REMATE, TEXT("caido_bate"));
+		}
+		S.Fechar(); FDKPose P = S.Em(Hora); const float Arme = static_cast<float>(Partida::LANCE_HORA[Partida::LANCES - 1]); Treme(P, Tc.etapa == 1 && Hora > Arme - 0.3f && Hora < Arme + 0.7f ? 1.2f : 0.35f); P.Limita(); Fisica.Parar(); VelVista = DK::Dir(L->vel); /* o choque tem o próprio movimento: a sacudida de antes não volta no fim dele */ X.Mostra(TEXT("troca"), P, 0.012f, Hora < 0.02f); P = X.Fim(DtLuta, false); Maos(DtLuta, &P); Tela->Mostrar(P, Piso()); return;
+	}
+
 	switch (L->estado)
 	{
 	case Est::livre: case Est::espera:
@@ -1096,13 +1154,20 @@ void ADKLutador::Pose(float DtLuta)
 	{
 		// uma peça só, do primeiro gemido à pose de depois do rugido (Ferramentas/animar/cmu/montar.py); no clarão da troca o corpo já é outro e a passagem é seca
 		const dk::Regras& R = L->jogo.R; const float t = static_cast<float>(T), Grito = static_cast<float>(R.lendaGrito), Vira = static_cast<float>(R.lendaTroca), Bate = static_cast<float>(R.lendaEstouro); const bool bNova = t >= Vira;
-		if (bNova && t < Vira + 0.03f) X.Esquece();
-		const FDKReacao* C = A.Reacao(TEXT("Lenda_Transforma")); if (!C) break;
-		FDKPose P = C->Em(FMath::Clamp(t, bNova ? Vira : 0.f, bNova ? (C->Quadros.Num() - 1.01f) / 30.f : Vira - 0.034f));
-		Treme(P, !bNova ? 0.25f + 0.35f * FMath::SmoothStep(0.5f, Grito, t) + 0.7f * FMath::SmoothStep(Grito, Grito + 0.4f, t) : t > Bate ? 1.1f * FMath::Exp(-(t - Bate) * 0.9f) : 0.f); // só o tremor de quem faz força: o resto é da captura
-		if (bNova) // a captura não traz o giro do pulso: na forma nova os punhos se fecham de palmas para cima, e assim ficam
+		if (t >= Vira && t < Vira + 0.03f) X.Esquece();
+		// cada plano da câmera tem a sua pose, parada e forte como um quadro desenhado; por cima, só a respiração e o tremor de quem faz força. A captura (Lenda_Transforma) abre a cena e a fecha, no rugido
+		const FDKReacao* C = A.Reacao(TEXT("Lenda_Transforma")); if (!C) break; const float Cai = FMath::Clamp(t / FMath::Max(Grito, 0.01f), 0.f, 1.f), Fim = (C->Quadros.Num() - 1.01f) / 30.f; FDKPose P = C->Em(t < Grito ? 1.25f * Cai : FMath::Min(10.9f + FMath::Max(0.f, t - Bate), Fim));
+		if (t >= Grito && t < Bate + 0.35f)
 		{
-			const FDKPose& Dele = X.Pose(TEXT("repouso_lendario")); const float K = FMath::SmoothStep(Vira + 0.75f, Vira + 1.5f, t); Descansa = 1.f; for (int32 l = 0; l < 2; l++) for (int32 i = MaoTorce; i <= MaoDobra; i++) P[i + l * PorLado] = Dele[i + l * PorLado] * K;
+			const float Plano = static_cast<float>(t < R.lendaPilar ? R.lendaGrito : t < R.lendaRosto ? R.lendaPilar : t < R.lendaLado ? R.lendaRosto : t < R.lendaColuna ? R.lendaLado : t < Vira ? R.lendaColuna : R.lendaTroca), Ja = t - Plano; if (Ja < 0.03f) X.Esquece(); // a imagem corta
+			FDKPose Dele = X.Pose(t < R.lendaPilar ? TEXT("lenda_berro") : t < R.lendaRosto ? TEXT("lenda_pilar") : t < R.lendaLado ? TEXT("lenda_berro") : t < Vira ? TEXT("lenda_leque") : TEXT("lenda_novo"));
+			const float Cresce = 1.f - FMath::Exp(-Ja * 2.2f), Ar = FMath::Sin(Relogio * 5.f); Dele[TroncoFrente] -= 4.f * Cresce + 0.8f * Ar; Dele[CabecaFrente] -= bNova ? 0.f : 3.f * Cresce; for (int32 l = 0; l < 2; l++) { Dele[OmbroSobe + l * PorLado] += 3.f * Cresce + Ar; Dele[BracoAbre + l * PorLado] += 5.f * Cresce; }
+			P.Rumo(Dele, 1.f - FMath::SmoothStep(Bate, Bate + 0.35f, t));
+		}
+		Treme(P, t < Grito ? 0.25f + 0.4f * Cai : !bNova ? 0.7f : t < Bate ? 0.45f : 1.1f * FMath::Exp(-(t - Bate) * 0.9f));
+		if (t >= Bate) // a captura não traz o giro do pulso: na forma nova os punhos se fecham de palmas para cima, e assim ficam
+		{
+			const FDKPose& Dele = X.Pose(TEXT("repouso_lendario")); const float K = FMath::SmoothStep(Bate, Bate + 0.35f, t); Descansa = 1.f; for (int32 l = 0; l < 2; l++) for (int32 i = MaoTorce; i <= MaoDobra; i++) P[i + l * PorLado] = Dele[i + l * PorLado] * K;
 		}
 		Poe(bNova ? TEXT("lenda1") : TEXT("lenda0"), P, 0.07f);
 		break;
@@ -1589,7 +1654,7 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	{
 	case Est::livre: case Est::espera:
 	{
-		const bool bVoa = L->noAr() || Mov.Rapido() > 0.15f || (L->passo > 0 && L->estado == Est::livre); if (Altivo > 0.6f) { Duas(M(TEXT("punho")), 10.f, 0.35f); break; }
+		const bool bVoa = L->noAr() || Mov.Rapido() > 0.15f || (L->passo > 0 && L->estado == Est::livre); if (Altivo > 0.6f || L->jogo.troca.ativo) { Duas(M(TEXT("punho")), 10.f, 0.35f); break; }
 		if (bVoa) { Voando(); NaBainha((1.f - FMath::SmoothStep(3.f, 14.f, static_cast<float>(Mov.VelDoVoo().Size()))) * (1.f - Mov.Rapido())); }
 		else
 		{
@@ -1641,8 +1706,8 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	[[fallthrough]];
 	case Est::onda: case Est::transformando: if (L->estado == Est::transformando && L->cfg.lendario) // os dedos cravam na cabeça, viram punho no chão, crispam no grito; no rosto novo, fecham devagar e não abrem mais
 		{
-			const dk::Regras& R = L->jogo.R; if (tE < R.lendaVaza - 0.2) Duas(Mistura(TEXT("rosto"), TEXT("garra"), 0.15f), 20.f, 0.7f + 0.2f * FMath::Sin(t * 5.f)); /* abertas, moldadas na cabeça */ else if (tE < R.lendaTroca) Duas(M(TEXT("garra")), 30.f, 1.5f);
-			else if (tE < R.lendaEstouro) Duas(Mistura(TEXT("relaxa"), TEXT("punho"), FMath::SmoothStep(static_cast<float>(R.lendaTroca) + 1.1f, static_cast<float>(R.lendaTroca) + 1.7f, tE)), 12.f, 0.4f); else Duas(M(TEXT("punho")), 36.f, 1.6f); break;
+			const dk::Regras& R = L->jogo.R; if (tE < R.lendaVaza) Duas(Mistura(TEXT("rosto"), TEXT("garra"), 0.15f), 20.f, 0.7f + 0.2f * FMath::Sin(t * 5.f)); /* abertas, moldadas na cabeça */ else if (tE < R.lendaTroca) Duas(M(TEXT("garra")), 30.f, 1.5f);
+			else if (tE < R.lendaEstouro) Duas(M(TEXT("punho")), 40.f, 1.4f); else Duas(M(TEXT("punho")), 36.f, 1.6f); break;
 		}
 		if (L->naOrbita() && T < L->jogo.R.soberOrbita) { Duas(Mistura(TEXT("punho"), TEXT("relaxa"), FMath::SmoothStep(static_cast<float>(L->jogo.R.soberEspaco) + 1.35f, static_cast<float>(L->jogo.R.soberOrbita) - 0.1f, tE)), 14.f, 0.6f); break; } // a subida
 		if (L->naOrbita() && T < L->jogo.R.soberDesce) { Duas(Mistura(TEXT("relaxa"), TEXT("aberta"), FMath::SmoothStep(static_cast<float>(L->jogo.R.soberAbre), static_cast<float>(L->jogo.R.soberAbre) + 1.1f, tE)), 14.f, 0.4f); Respira(0.9f, 1.4f); break; } // de braços abertos, recebendo o sol
@@ -2035,6 +2100,19 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 	}
 }
 
+/** o grito do Raff, de perto: quando o rosto se inunda, a luz que sai da boca clareando a pele. Os olhos em branco, o leque, a coluna e o negativo são luz na imagem (ADKModo::Berrar, berro.hlsl) */
+void ADKLutador::Berro(float t, float DtLuta, const V3& Tom)
+{
+	ADKEfeitos& Fx = *Efeitos; const dk::Regras& R = L->jogo.R; const float E = static_cast<float>(Escala), Inunda = FMath::SmoothStep(static_cast<float>(R.lendaInunda), static_cast<float>(R.lendaLado), t), Pulso = 0.86f + 0.14f * FMath::Sin(Relogio * 39.f) * FMath::Sin(Relogio * 17.f);
+	if (Inunda > 0.f) Fx.Luz(BocaMundo() + V3(Rosto()).GetSafeNormal() * 0.10f, Tom, 0.4f * Inunda * Pulso, 1.f);
+}
+
+/** o meio da boca aberta, em metros */
+FVector3f ADKLutador::BocaMundo() const
+{
+	const FQuat Cab = Malha->GetSocketQuaternion("Head") * GiroCabeca.Inverse(); return Metros(Olho(0)) + (V3(Rosto()).GetSafeNormal() * 0.022f - V3(Cab.RotateVector(FVector(0, 0, 1))) * 0.070f) * static_cast<float>(Escala);
+}
+
 /** o Raff Lendário. Os estouros, os anéis e o que quebra vêm das regras (Lutador::despertar); aqui, o que corre sem parar de um quadro para o outro */
 void ADKLutador::Furor(const V3& Pes, float DtLuta)
 {
@@ -2042,7 +2120,7 @@ void ADKLutador::Furor(const V3& Pes, float DtLuta)
 	const float Vaza = static_cast<float>(R.lendaVaza), Grito = static_cast<float>(R.lendaGrito), Coluna = static_cast<float>(R.lendaColuna), Vira = static_cast<float>(R.lendaTroca), Bate = static_cast<float>(R.lendaEstouro);
 	// os olhos e o cabelo: apagados até ele erguer o rosto, no máximo no rugido, e daí em diante pulsando conforme a força que ele faz
 	float Quer = 0.f; if (bLenda && !L->derrotado() && L->estado != Est::congelado)
-		Quer = bLigando ? (t < Vira + 0.85f ? 0.f : t < Bate - 0.1f ? 0.45f : 1.3f) : E(L->estado, { Est::ki, Est::especial, Est::raio, Est::bola }) ? 1.f : E(L->estado, { Est::ataque, Est::segurando, Est::agarrando }) ? 0.6f : Ce && &Ce->a == L ? 0.8f : L->estado == Est::vitoria ? (t < 2.8f ? 1.f : 0.4f) : 0.3f;
+		Quer = bLigando ? (t < Bate - 0.1f ? 0.9f : 1.3f) : E(L->estado, { Est::ki, Est::especial, Est::raio, Est::bola }) ? 1.f : E(L->estado, { Est::ataque, Est::segurando, Est::agarrando }) ? 0.6f : Ce && &Ce->a == L ? 0.8f : L->estado == Est::vitoria ? (t < 2.8f ? 1.f : 0.4f) : 0.3f;
 	PoderOlho += (Quer - PoderOlho) * DK::Amort(Quer > PoderOlho ? 12.f : 3.f, DtLuta); for (UMaterialInstanceDynamic* M : { MatGlobo.Get(), MatLenda.Get() }) if (M) M->SetScalarParameterValue("Poder", PoderOlho);
 	if (Ce || L->estado == Est::cine || L->derrotado() || (!bLigando && !bLenda)) return;
 	const bool bVilao = !L->cfg.sombra.empty(); /* o chefão da Torre é a sombra dele: em brasa, não em verde */ const FLinearColor Claro = DK::Cor(bVilao ? "#ffc4a0" : "#d6ffb8"), Verde = DK::Cor(bVilao ? "#ff3414" : "#3dff2e"); const V3 Meio = Pes + V3(0, 0, Alt * 0.55f), Solo(Pes.X, Pes.Y, Fx.Chao(Pes)), Tom = bVilao ? V3(1.f, 0.22f, 0.08f) : V3(0.24f, 1.f, 0.18f); const float Longe = Pes.Z - Solo.Z;
@@ -2060,22 +2138,19 @@ void ADKLutador::Furor(const V3& Pes, float DtLuta)
 	}
 	if (bLigando && t < Vira)
 	{
-		const float K = FMath::Min(1.f, (t - Grito) / FMath::Max(Coluna - Grito, 0.01f)), Cl = FMath::SmoothStep(Coluna, Coluna + 0.35f, t); Fx.Levitar(L->lado, Solo, 1.f, DtLuta);
-		Fx.Vibra(Meio, 4.f + 3.f * K, 0.55f, false, Verde, 0.37f); Fx.Entorta(Meio, 2.5f + 2.f * K, 0.5f); Fx.Luz(Meio, Tom, (14.f + 26.f * Cl) * (0.88f + 0.12f * FMath::Sin(Relogio * 47.f)), 20.f + 26.f * Cl); Descarga(0.4f, 5.f, 0.026f); Sobem(0.7f, 7.f + 6.f * K, 8.f);
-		for (int32 i = Vezes(0.45f, DtLuta); i > 0; i--) { const float G = Ale(0, UE_TWO_PI), D = Ale(3.5f, 6.f + 10.f * K); ADKEfeitos::FPontoOp O; O.Alfa = 0.2f; O.Cresce = 2.2f; O.Freio = 1.2f; Fx.Poeira(Solo + V3(FMath::Cos(G) * D, FMath::Sin(G) * D, 0.2f), V3(FMath::Cos(G) * 11.f, FMath::Sin(G) * 11.f, Ale(0.6f, 2.4f)), FLinearColor(0.34f, 0.28f, 0.2f), Ale(0.7f, 1.4f), Ale(0.6f, 1.2f), O); } // o vento da força varre o pó para longe
-		if (Cl > 0.f) // a coluna de luz: sai dele e fura as nuvens
-		{
-			const float Larg = (0.45f + 0.95f * FMath::SmoothStep(Vira - 0.45f, Vira, t)) * (0.35f + 0.65f * Cl); Fx.Raio(Solo - V3(0, 0, 0.4f), V3(0, 0, 1), 130.f * Cl, Larg, t - Coluna, Verde, L->lado * 0.37f, 0.f, true);
-			for (int32 i = Vezes(0.35f, DtLuta); i > 0; i--) { const float Z = Ale(3.f, 26.f), G = Ale(0, UE_TWO_PI), D = Larg * 1.3f + 0.6f; Fx.Relampago(Solo + V3(FMath::Cos(G) * D, FMath::Sin(G) * D, Z), Solo + V3(FMath::Cos(G + 1.8f) * D * 1.6f, FMath::Sin(G + 1.8f) * D * 1.6f, Z + Ale(2.f, 7.f)), i % 3 ? Verde : Claro, Ale(0.05f, 0.1f), Ale(0.08f, 0.15f), 0.16f); }
-		}
+		// a força é luz, não faísca: de perto nada passa na frente dele; na coluna as pedras flutuam em volta
+		const bool bPilar = t >= R.lendaPilar && t < R.lendaRosto, bLonge = t >= Coluna; const V3 Agua = bVilao ? Tom : V3(0.10f, 1.f, 0.85f), Atras = V3(GetActorForwardVector());
+		if (bPilar) Fx.Levitar(L->lado, Solo, 0.55f, DtLuta); else if (!bLonge) Fx.LascasSomem(0.02f);
+		if (!bLonge) Berro(t, DtLuta, Agua);
+		if (t < R.lendaPilar || (t >= R.lendaRosto && t < R.lendaLado)) Fx.Luz(Meio - Atras * 1.1f + V3(0, 0, 0.9f), Agua, 9.f, 9.f); // por trás: contorna o cabelo e os ombros
+		else if (bPilar) Fx.Luz(Solo + V3(0, 0, 0.6f) - Atras * 0.4f, Agua, 16.f, 9.f);
+		else if (!bLonge) Fx.Luz(BocaMundo() + Atras * 0.9f + V3(0, 0, 0.3f), V3(0.8f, 1.f, 0.96f), 10.f, 5.f); // o corpo aceso no escuro
+		else Fx.Luz(Meio, Agua, 60.f, 45.f);
 		return;
 	}
-	if (bLigando && t < Bate) // o silêncio: restam os raiozinhos no corpo; no fim, tudo volta para dentro dele
+	if (bLigando && t < Bate) // a forma nova, já em chamas verdes
 	{
-		const float Junta = FMath::SmoothStep(Bate - 0.6f, Bate - 0.1f, t); Fx.Levitar(L->lado, Solo, 0.3f + 0.4f * Junta, DtLuta); Descarga(0.05f + 0.25f * Junta, 1.2f + Junta, 0.014f);
-		if (t > Vira + 0.85f) { Fx.Luz((Metros(Olho(1)) + Metros(Olho(-1))) * 0.5f + V3(GetActorForwardVector()) * 0.45f, Tom, 0.9f + 0.7f * FMath::Sin(Relogio * 5.f), 2.6f); PontosNosOlhos(1.f); }
-		if (Junta > 0.f) { Fx.Vibra(Meio, 3.f, Junta, true, Verde, 0.21f); Fx.Luz(Meio, Tom, 16.f * Junta, 12.f); }
-		return;
+		Fx.LascasSomem(0.02f); Descarga(0.05f, 1.4f, 0.012f); Fx.Luz(Meio - V3(GetActorForwardVector()) * 0.9f + V3(0, 0, 0.7f), Tom, 9.f + 2.f * FMath::Sin(Relogio * 23.f), 6.f); Fx.Luz(V3(DK::Dir(L->jogo.camera)) + V3(0, 0, 0.6f), V3(0.8f, 1.f, 0.6f), 1.6f, 3.f); Sobem(0.5f, 1.8f, 7.f); PontosNosOlhos(1.f); return;
 	}
 	// transformado: um raio de vez em quando pelo corpo e um resto de luz verde. Quem aparece é ele
 	const float Rugido = bLigando ? FMath::Exp(-(t - Bate) * 1.3f) : 0.f, F = E(L->estado, { Est::ki, Est::raio, Est::especial, Est::bola }) ? 1.f : 0.45f;
@@ -2113,7 +2188,7 @@ void ADKLutador::CalorDosOlhos(float DtLuta)
 void ADKLutador::MaosProprias()
 {
 	using E = FDKEsqueleto; const float t = static_cast<float>(T); float Segura = 0.f, Olha = 0.f, Qual = 0.f; const dk::Cena* C = L->jogo.cena.get();
-	if (L->estado == dk::Est::transformando && L->cfg.lendario) { const float Vaza = static_cast<float>(L->jogo.R.lendaVaza); Segura = FMath::SmoothStep(0.2f, 0.75f, t) * (1.f - FMath::SmoothStep(Vaza - 0.3f, Vaza + 0.15f, t)); }
+	if (L->estado == dk::Est::transformando && L->cfg.lendario) { const float Vaza = static_cast<float>(L->jogo.R.lendaVaza); Segura = FMath::SmoothStep(0.08f, 0.32f, t) * (1.f - FMath::SmoothStep(Vaza - 0.05f, Vaza + 0.2f, t)); }
 	else if (L->estado == dk::Est::cine && C && &C->a == L && C->qual == dk::Cena::pescoco)
 	{
 		const float s = static_cast<float>(C->t); const bool bCai = C->final ? C->i == 0 : C->i == dk::Cena::pGrito;

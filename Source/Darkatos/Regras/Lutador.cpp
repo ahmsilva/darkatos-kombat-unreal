@@ -425,7 +425,7 @@ void Lutador::virarSoberano()
 	if (pos.y - piso < 4) { fx(Fx::Explosao, p, 3.2, 0, cr); fx(Fx::PoRasteiro, solo, 11, 1.3, "#a98663"); fx(Fx::Po, solo, 4); fx(Fx::Pedra, solo, 1, 16); fx(Fx::Marca, solo, 3); }
 	jogo.saida.tocar("barreira_forte"); jogo.saida.tocar("explosao"); jogo.saida.tocar("decola_forte"); tremor(1);
 }
-/** o Raff Lendário: cai de cabeça nas mãos, a energia vaza em raios, ele grita de braços abertos e a força arrebenta o chão em anéis cada vez maiores, uma coluna de luz sobe até o céu, o corpo muda no clarão,
+/** o Raff Lendário: cai de cabeça nas mãos, a energia vaza em raios, ele grita e a luz sai pela boca (de frente até lendaLado, de lado daí em diante) enquanto a força arrebenta o chão em anéis cada vez maiores, uma coluna de luz sobe até o céu, o corpo muda no clarão,
 	a poeira baixa em volta dos olhos brancos e o rugido joga o rival longe. O tempo fica parado para o rival até lendaEstouro; a defesa pula a cena. O que se vê a cada quadro está em ADKLutador::Furor e a câmera em FDKCamera */
 void Lutador::despertar(double dt, const Comandos& it)
 {
@@ -439,26 +439,26 @@ void Lutador::despertar(double dt, const Comandos& it)
 	if (t < R.lendaVaza) // a dor: de cabeça nas mãos, o chão treme e as pedrinhas sobem
 	{
 		const double k = t / R.lendaVaza; aura = 0.2 + 0.4 * k;
-		if (passou(0.12)) jogo.saida.fala(lado, "transforma_ira"); if (passou(0.2)) { jogo.saida.tocar("ar_suga"); jogo.saida.tocar("tremor"); }
+		if (passou(0.12)) jogo.saida.fala(lado, "transforma_ira"); // o som da cena inteira, até lendaEstouro, é a trilha lenda_cena, que UDKSom::Reger acompanha pelo relógio dela: aqui só soa o que é do cenário
 		if (passou(R.lendaCai)) { const bool queda = ergueu > piso + 1; tremor(queda ? 1 : 0.5); jogo.saida.tocar(queda ? "pouso_forte" : "punho_forte"); fx(Fx::Marca, solo, queda ? 3 : 2.3); fx(Fx::Pedra, solo, 0.9, queda ? 20 : 10); fx(Fx::PoRasteiro, solo, queda ? 5 : 3, 0.8, terra); } // os joelhos cravam no chão
-		if (cada(0.5, R.lendaVaza, 0.42)) { fx(Fx::Pedra, volta(entre(1, 3.5)), 0.6, 3); if (jogo.ale() < 0.5) jogo.saida.tocar("tremor"); }
+		if (cada(0.5, R.lendaVaza, 0.42)) fx(Fx::Pedra, volta(entre(1, 3.5)), 0.6, 3);
 		tremor(0.05 + 0.3 * k * k); return;
 	}
 	if (t < R.lendaGrito) // a energia vaza: raios verdes saltam dele, e o chão estoura onde encostam
 	{
 		const double k = (t - R.lendaVaza) / (R.lendaGrito - R.lendaVaza); aura = 1; emanar(1);
-		if (passou(R.lendaVaza)) { jogo.saida.tocar("carga"); jogo.saida.tocar("relampago_forte"); jogo.saida.efeito(Fx::Clarao, {}, {}, cr, 0.35, 0); fx(Fx::Onda, p, 7, 0.4, cr); }
-		if (cada(R.lendaVaza, R.lendaGrito, 0.52 - 0.14 * k)) { const V q = volta(entre(2.5, 5 + 5 * k)); fx(Fx::Raiao, p, 0.05 + 0.05 * k, 0.24, cr, q); fx(Fx::Pedra, q, 0.9, 6); fx(Fx::Marca, q, jogo.ale() < 0.35 ? 2.2 : 1.5); jogo.saida.tocar(jogo.ale() < 0.5 ? "relampago" : "eletrico"); }
-		if (cada(R.lendaVaza + 0.3, R.lendaGrito, 0.6)) { const V q = volta(entre(5, 10)); fx(Fx::Detritos, q, 0.5, 5, terra, q); jogo.saida.tocar("explosao"); }
+		if (passou(R.lendaVaza)) { jogo.saida.efeito(Fx::Clarao, {}, {}, cr, 0.35, 0); fx(Fx::Onda, p, 7, 0.4, cr); }
+		if (cada(R.lendaVaza, R.lendaGrito, 0.52 - 0.14 * k)) { const V q = volta(entre(2.5, 5 + 5 * k)); fx(Fx::Raiao, p, 0.05 + 0.05 * k, 0.24, cr, q); fx(Fx::Pedra, q, 0.9, 6); fx(Fx::Marca, q, jogo.ale() < 0.35 ? 2.2 : 1.5); }
+		if (cada(R.lendaVaza + 0.3, R.lendaGrito, 0.6)) { const V q = volta(entre(5, 10)); fx(Fx::Detritos, q, 0.5, 5, terra, q); }
 		tremor(0.3 + 0.35 * k); return;
 	}
 	if (t < R.lendaTroca) // o grito: os braços se abrem e a força sai em anéis. Depois, a coluna de luz
 	{
-		aura = 1; emanar(1); const double q = (t - R.lendaGrito) / (R.lendaColuna - R.lendaGrito); const auto alcance = [&](double x) { const double u = std::fmin(1.35, std::fmax(0.0, (x - R.lendaGrito) / (R.lendaColuna - R.lendaGrito))); return 3 + 23 * std::pow(u, 1.25); }; const double longe = alcance(t), antes = alcance(t - 0.26);
+		aura = 0; if (t > R.lendaColuna) emanar(1); const double q = (t - R.lendaGrito) / (R.lendaColuna - R.lendaGrito); const auto alcance = [&](double x) { const double u = std::fmin(1.35, std::fmax(0.0, (x - R.lendaGrito) / (R.lendaColuna - R.lendaGrito))); return 3 + 23 * std::pow(u, 1.25); }; const double longe = alcance(t), antes = alcance(t - 0.26);
 		if (passou(R.lendaGrito))
 		{
-			jogo.saida.fala(lado, "transforma"); for (const char* s : { "barreira_forte", "explosao", "decola_forte" }) jogo.saida.tocar(s); jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
-			fx(Fx::Onda, p, 12, 0.5, "#ffffff"); fx(Fx::Marca, solo, 4); fx(Fx::Detritos, solo, 0.9, 10, terra, solo); fx(Fx::PoRasteiro, solo, 11, 1.1, terra); jogo.arrasar(solo, 0, 3, 0.4, cfg.corRaio); jogo.soprarCarros(p, 16, 20, this);
+			jogo.saida.fala(lado, "transforma"); jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.5, 0);
+			fx(Fx::Marca, solo, 4); jogo.arrasar(solo, 0, 3, 0.4, cfg.corRaio); jogo.soprarCarros(p, 16, 20, this);
 			o.sopro.reset(); if (!o.derrotado() && e(o.estado, { Est::livre, Est::ataque, Est::segurando, Est::ki, Est::bola, Est::metralha, Est::agarrar, Est::percepcao, Est::onda, Est::sopro, Est::trovao, Est::palma })) { o.palma.reset(); o.muda(Est::defesa); o.altGuarda = 0; } // o rival só consegue cobrir o rosto
 		}
 		if (V f(o.pos.x - pos.x, 0, o.pos.z - pos.z); !o.derrotado() && f.tam() < 13.5) // e a força o empurra para trás, de pé
@@ -466,33 +466,33 @@ void Lutador::despertar(double dt, const Comandos& it)
 			const double l = f.tam(); if (l < 0.05) f = dir; f.normaliza(); const V novo = o.pos + f * (dt * (4 + 12 * (1 - l / 13.5))); if (l > 1.2) o.dir = -f; const bool chao_ = !o.noAr();
 			if (!jogo.pedraEm(novo, 0.6) && jogo.muro.em(novo.x, novo.z) > 0.7 && hipo(novo.x, novo.z) < R.raioArena - 2) { o.pos = novo; o.piso = jogo.pisoEm(o.pos); if (chao_) o.pos.y = o.piso; if (chao_ && cada(R.lendaGrito, R.lendaTroca, 0.22)) fx(Fx::Po, o.pos, 0.5); }
 		}
-		if (cada(R.lendaGrito + 0.2, R.lendaTroca, 0.26)) // cada anel arranca o chão, lasca as pedras e abre as fachadas por onde passa
+		if (cada(R.lendaColuna, R.lendaTroca, 0.26)) // cada anel arranca o chão, lasca as pedras e abre as fachadas por onde passa
 		{
 			jogo.arrasar(solo, antes, longe, 0.35 + 0.4 * std::fmin(1.0, q), cfg.corRaio); for (int i = 0; i < 3; i++) { const V x = volta(longe + entre(-1, 1)); fx(Fx::Detritos, x, 0.6 + 0.5 * std::fmin(1.0, q), 5, terra, x); if (i == 0) fx(Fx::Marca, x, entre(2.2, 3.4)); }
-			if (jogo.ale() < 0.4) fx(Fx::PoRasteiro, solo, longe + 4, 0.8, terra); jogo.saida.tocar(jogo.ale() < 0.5 ? "explosao" : "tremor");
+			if (jogo.ale() < 0.4) fx(Fx::PoRasteiro, solo, longe + 4, 0.8, terra);
 		}
-		if (cada(R.lendaGrito, R.lendaTroca, 0.5)) { const V x = volta(entre(3, longe)); fx(Fx::Raiao, p + V(0, 0.4, 0), 0.08, 0.22, jogo.ale() < 0.3 ? "#ffffff" : cr, x); if (jogo.ale() < 0.4) jogo.saida.tocar("relampago"); }
-		if (cada(R.lendaGrito + 0.55, R.lendaTroca, 0.9)) { fx(Fx::Onda, p, 7 + longe * 0.5, 0.5, "#ffffff"); jogo.saida.tocar("carga"); }
+		if (cada(R.lendaColuna, R.lendaTroca, 0.5)) { const V x = volta(entre(3, longe)); fx(Fx::Raiao, p + V(0, 0.4, 0), 0.05, 0.2, jogo.ale() < 0.3 ? "#ffffff" : cr, x); }
+		if (cada(R.lendaGrito + 0.55, R.lendaTroca, 0.9)) fx(Fx::Onda, p, 7 + longe * 0.5, 0.5, "#ffffff");
 		if (passou(R.lendaGrito + 0.7) || passou(R.lendaColuna + 0.1)) jogo.soprarVidros(p, 34); if (passou(R.lendaGrito + 1.5)) jogo.soprarCarros(p, 30, 24, this);
 		if (passou(R.lendaColuna)) // a coluna
 		{
-			for (const char* s : { "raio", "blast_forte", "estrondo", "sonico" }) jogo.saida.tocar(s); jogo.saida.efeito(Fx::Clarao, {}, {}, cr, 0.6, 0); fx(Fx::Onda, p, 18, 0.7, "#ffffff"); fx(Fx::Marca, solo, 5); fx(Fx::Detritos, solo, 1.2, 12, terra, solo); fx(Fx::PoRasteiro, solo, 14, 1.2, terra);
+			jogo.saida.efeito(Fx::Clarao, {}, {}, cr, 0.6, 0); fx(Fx::Onda, p, 18, 0.7, "#ffffff"); fx(Fx::Detritos, solo, 1.2, 12, terra, solo); fx(Fx::PoRasteiro, solo, 14, 1.2, terra);
 			if (const int i = jogo.predioPerto(pos, 70); i >= 0) { const Predio& c = jogo.D.predios[i]; jogo.predios[i].lado = V(pos.x - c.x, 0, pos.z - c.z); jogo.derrubarPredio(i); } // o prédio mais perto não aguenta e tomba para o lado dele
 		}
-		if (cada(R.lendaColuna + 0.1, R.lendaTroca, 0.45)) { const V x = volta(entre(9, 24)); fx(Fx::Raiao, x + V(entre(-9, 9), 55, entre(-9, 9)), 0.24, 0.3, cr, x); fx(Fx::Marca, x, 2.4); fx(Fx::Pedra, x, 1.2, 10); jogo.saida.tocar("relampago_forte"); } // a tempestade responde: raios verdes caem em volta
+		if (cada(R.lendaColuna + 0.1, R.lendaTroca, 0.45)) { const V x = volta(entre(9, 24)); fx(Fx::Raiao, x + V(entre(-9, 9), 55, entre(-9, 9)), 0.24, 0.3, cr, x); fx(Fx::Marca, x, 2.4); fx(Fx::Pedra, x, 1.2, 10); } // a tempestade responde: raios verdes caem em volta
 		tremor(t < R.lendaColuna ? 0.5 + 0.25 * q : 0.95); return;
 	}
 	if (t < R.lendaEstouro) // a poeira baixa e ele aparece: só os olhos acesos, depois o corpo, e o rugido que vem
 	{
-		if (!transformado()) virarLendario(); const double q = t - R.lendaTroca; aura = q < 0.5 ? 0.1 : 0.5;
-		if (passou(R.lendaTroca + 0.35)) jogo.saida.tocar("ar_solta"); if (passou(R.lendaTroca + 0.7)) { jogo.saida.tocar("olhos_abre"); jogo.saida.fala(lado, "transforma_olhos"); }
-		if (passou(R.lendaEstouro - 0.55)) { jogo.saida.tocar("carga"); jogo.saida.tocar("ar_suga"); fx(Fx::Suga, p, 6); } if (t > R.lendaEstouro - 0.55) { aura = 1; emanar(1); }
+		if (!transformado()) virarLendario(); aura = 1; emanar(1);
+		if (passou(R.lendaTroca + 0.3)) jogo.saida.fala(lado, "transforma_olhos");
+		if (passou(R.lendaEstouro - 0.55)) fx(Fx::Suga, p, 6); if (t > R.lendaEstouro - 0.55) { aura = 1; emanar(1); }
 		tremor(t > R.lendaEstouro - 0.55 ? 0.3 : 0.05); return;
 	}
 	if (!soltou)
 	{
 		soltou = true; const bool pulou_ = !transformado(); if (pulou_) virarLendario(); // pulou a cena: muda aqui mesmo, e o cenário sofre do mesmo jeito
-		jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "transforma_rugido"); for (const char* s : { "explosao", "barreira_forte", "sonico", "estrondo" }) jogo.saida.tocar(s); jogo.saida.efeito(Fx::Clarao, {}, {}, cr, 0.45, 0); fx(Fx::Quadro, p, 0); tremor(1); jogo.congelar(0.08);
+		jogo.saida.aviso(lado, maiusculas(cfg.transforma) + "!"); jogo.saida.fala(lado, "transforma_rugido"); jogo.saida.tocar("lenda_estouro"); jogo.saida.efeito(Fx::Clarao, {}, {}, cr, 0.45, 0); fx(Fx::Quadro, p, 0); tremor(1); jogo.congelar(0.08);
 		fx(Fx::Onda, p, 18, 0.65, "#ffffff"); fx(Fx::Marca, solo, 5.5); fx(Fx::Detritos, solo, 1.1, 12, terra, solo); fx(Fx::Pedra, solo, 1.6, 18); fx(Fx::PoRasteiro, solo, 14, 1.2, terra);
 		for (int i = 0; i < 4; i++) { const V x = volta(entre(5, 14)); fx(Fx::Detritos, x, 0.6, 4, terra, x); fx(Fx::Marca, x, entre(2.2, 3)); }
 		jogo.arrasar(solo, 0, pulou_ ? 32 : 20, 0.7, cfg.corRaio); jogo.soprarVidros(p, 40); jogo.soprarCarros(p, 26, 26, this); if (pulou_) if (const int i = jogo.predioPerto(pos, 70); i >= 0) jogo.derrubarPredio(i);
@@ -504,8 +504,7 @@ void Lutador::despertar(double dt, const Comandos& it)
 void Lutador::virarLendario()
 {
 	tTrans = jogo.R.transDura; cdPuxa = cdNegras = 0; nCorrente = 0; casca = couraca(); ki = std::fmin(jogo.R.ki, ki + 50); const V p = meio(), solo(pos.x, piso, pos.z); const char* cr = cfg.corRaio.c_str();
-	jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 1, 0); fx(Fx::Onda, p, 14, 0.6, "#ffffff"); fx(Fx::PoRasteiro, solo, 11, 1.3, "#a98663"); fx(Fx::Pedra, solo, 1.4, 16); fx(Fx::Marca, solo, 4.4);
-	for (const char* s : { "explosao", "barreira_forte", "gelo" }) jogo.saida.tocar(s); tremor(1);
+	jogo.saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 1, 0); fx(Fx::Onda, p, 14, 0.6, "#ffffff"); fx(Fx::PoRasteiro, solo, 11, 1.3, "#a98663"); fx(Fx::Pedra, solo, 1.4, 16); fx(Fx::Marca, solo, 4.4); tremor(1);
 }
 void Lutador::destransformar()
 {

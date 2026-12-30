@@ -1001,7 +1001,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         x = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -1400, len(ligas) * 120)
         x.set_editor_property('parameter_name', n)
         x.set_editor_property('default_value', unreal.LinearColor(*v))
-        ligas.append((n, x, 'RGBA' if n in BURACOS or n in ('Vento', 'Dim', 'Mossa0', 'Mossa1', 'Mossa2', 'Mossa3') or n.startswith(('Ferida', 'Poeira', 'Dano', 'Viz', 'Marca')) else ''))  # a saída comum só leva três números; buraco, vento, a medida dos carros, os rombos dos prédios e as nuvens de poeira usam os quatro
+        ligas.append((n, x, 'RGBA' if n in BURACOS or n in ('Foco', 'Partes', 'Medidas', 'Olhos', 'Vento', 'Dim', 'Mossa0', 'Mossa1', 'Mossa2', 'Mossa3') or n.startswith(('Ferida', 'Poeira', 'Dano', 'Viz', 'Marca')) else ''))  # a saída comum só leva três números; buraco, vento, a medida dos carros, os rombos dos prédios e as nuvens de poeira usam os quatro
     for n, faz in (extra or {}).items():
         ligas.append((n, faz(m), ''))
     ini = []
@@ -1657,6 +1657,12 @@ def material_da_velocidade():
          extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Perto': cena_pronta(unreal.SceneTextureId.PPI_SCENE_DEPTH)})  # Perto não entra na conta: só avisa o motor de que ela lê a distância
 
 
+def material_do_berro():
+    """a luz do grito do Raff na transformação; quem mexe nos números é ADKModo::Berrar"""
+    hlsl('M_Berro', ['berro'], ['Pixel'], [], [], dict(Tempo=0.0, Brilho=0.0, Raio=0.03, Breu=0.0), dict(Olhos=(0.5, 0.5, 0.5, 0.5), Foco=(0.5, 0.5, 1.78, 200), Partes=(0, 0, 0, 0), Medidas=(0, 0.05, 0.8, 0.2), Cor=(0.05, 0.93, 0.80, 0)), material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING,
+         extra={'Cena': cena_pronta(unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), 'Perto': cena_pronta(unreal.SceneTextureId.PPI_SCENE_DEPTH)})
+
+
 def repouso(face):
     """onde cada ponto do corpo fica quando ele está na pose de fábrica (ou para onde a pele olha nela)"""
     def faz(m):
@@ -2081,6 +2087,8 @@ if 'luz' in partes:  # só as luzes, os cortes e as ondas
     material_da_luz()
 if 'velocidade' in partes:  # só o borrão do fundo no voo rápido
     material_da_velocidade()
+if 'berro' in partes:  # só a luz do grito do Raff
+    material_do_berro()
 if 'musicas' in partes:
     # tocadas do disco, aos poucos: são onze minutos de som
     todas = sorted(glob.glob(os.path.join(FONTE, 'Musicas', '*.ogg')))

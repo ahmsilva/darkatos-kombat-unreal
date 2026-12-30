@@ -90,6 +90,9 @@ public:
 	/** a parte Uv do material, na caixa */
 	void Foto(UMaterialInterface* M, float X, float Y, float W, float H, const FBox2f& Uv = FBox2f(FVector2f(0, 0), FVector2f(1, 1)), float Claro = 1.f, float Alfa = 1.f);
 
+	/** só o pedaço da foto que cai dentro das quatro pontas (em cima à esquerda, em cima à direita, embaixo à esquerda, embaixo à direita); Caixa é onde a foto inteira ficaria */
+	void Recorte(UMaterialInterface* M, const FVector2f (&Q)[4], const FBox2f& Caixa, bool bEspelho = false, float Claro = 1.f, float Alfa = 1.f);
+
 	/** escreve com o meio da linha em Yc; devolve a largura. Símbolos que as letras não têm saem como desenho */
 	float Texto(const FString& S, float X, float Yc, const FDKLetra& L);
 	/** escreve quebrando em linhas dentro de W; Y é o alto da primeira. Devolve a altura */

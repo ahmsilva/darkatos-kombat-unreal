@@ -245,6 +245,13 @@ void FDKPincel::Foto(UMaterialInterface* M, float X, float Y, float W, float H, 
 	Tri(I, I + 1, I + 2); Tri(I + 1, I + 3, I + 2); Despeja();
 }
 
+void FDKPincel::Recorte(UMaterialInterface* M, const FVector2f (&Q)[4], const FBox2f& Caixa, bool bEspelho, float Claro, float Alfa)
+{
+	const TSharedPtr<FSlateBrush> B = FDKTintas::Pega().Para(M); if (!B) return; Despeja(); Agora = B.Get(); const int32 I = Vert.Num(); const FVector2f T = Caixa.GetSize();
+	for (const FVector2f& V : Q) { const float U = (V.X - Caixa.Min.X) / T.X; Ponto(V, FDKCor(bEspelho ? 1 - U : U, (V.Y - Caixa.Min.Y) / T.Y, Claro, Alfa)); }
+	Tri(I, I + 1, I + 2); Tri(I + 1, I + 3, I + 2); Despeja();
+}
+
 /* ===== letras ===== */
 bool FDKPincel::EhSimbolo(TCHAR C) { return FCString::Strchr(TEXT("∞◂▸✕○□△↑↓←→☰⧉♛"), C) != nullptr; }
 float FDKPincel::Mede(const FString& S, const FDKLetra& L)

@@ -61,7 +61,7 @@ struct V
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
 	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
 	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberPalmaDano) R(soberPalmaDescanso) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) R(soberEspecial) R(soberChoque) \
-	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeKi) R(lendaFeixeDur) R(lendaFeixeDano) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaBolaDano) R(lendaMarteloSoco) R(lendaMarteloDano) R(lendaMarteloDescanso) R(lendaEspecial) R(lendaChoque)
+	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaPilar) R(lendaRosto) R(lendaInunda) R(lendaLado) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeKi) R(lendaFeixeDur) R(lendaFeixeDano) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaBolaDano) R(lendaMarteloSoco) R(lendaMarteloDano) R(lendaMarteloDescanso) R(lendaEspecial) R(lendaChoque)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -573,10 +573,20 @@ public:
 	/** o raio de q encostou no Chidori do rival: os dois travam */
 	bool segurarNaMao(Lutador& q);
 	void iniciarChoque();
-	/** choque de socos: os dois atacaram juntos e trocam golpes em alta velocidade. Aparece um botão por vez; quem errar ou demorar leva o golpe final.
-	    etapa: 0 preparo, 1 esperando o botão, 2 os dois acertaram. botao: 0 soco, 1 chute, 2 ki, 3 passo. resp: 0 nada ainda, 1 certo, 2 errado, 3 tarde. vence: 0 ou 1; -1 empate */
-	static constexpr int TROCA_PASSOS = 8; static constexpr double TROCA_PREPARO = 1.1;
-	struct { bool ativo = false; int etapa = 0, passo = 0, botao = 0, vence = -1, resp[2] = { 0, 0 }, k[2] = { 0, 0 }; double t = 0, janela = 1, quando[2] = { 0, 0 }, soma[2] = { 0, 0 }, prox[2] = { 0, 0 }, cpu[2] = { 0, 0 }; bool cpuErra[2] = { false, false }; V centro, eixo; } troca;
+	/** choque de socos: os dois atacaram juntos e se lançam um contra o outro. São LANCES lances: em cada um aparece um botão, o mesmo para os dois, e vale apertar esse botão na hora em que o anel fecha.
+	    Quem aperta melhor encaixa o golpe e o outro leva; iguais, os golpes se chocam. Botão errado ou cedo demais queima o lance: apertar sem parar só perde.
+	    etapa: 0 arrancada e os rostos, 1 os lances, 2 os rostos de quem venceu e de quem perdeu, 3 o golpe final de quem venceu. pos vai de 0 (b ganha) a 1 (a ganha). vence: 0 ou 1; -1 empate */
+	static constexpr int LANCES = 6, GOLPES_TROCA = 10;
+	static constexpr double TROCA_ARRANCA = 0.5, TROCA_ROSTOS = 1.95, TROCA_TEMPO = 6.5, TROCA_FINAL = 1.25, TROCA_REMATE = 1.85, TROCA_FORCA = 0.08;
+	static constexpr double LANCE_HORA[LANCES] = { 1.0, 1.85, 3.05, 3.85, 4.6, 5.75 }; // a hora certa de cada aperto; o último vale por dois
+	static constexpr double LANCE_AVISO = 0.7, LANCE_CEDO = 0.5, LANCE_BOM = 0.15, LANCE_OTIMO = 0.065, LANCE_BATE = 0.22; // aparece tanto antes; a partir de quando apertar cedo queima; folga do bom e do perfeito; quanto depois o golpe chega
+	static constexpr double REMATE_CORPO = 0.34, REMATE_SOBE = 0.74, REMATE_SOME = 1.0, REMATE_DESCE = 1.36, REMATE_CHAO = 1.54;
+	struct Lance { int botao = 0, golpe[2] = { 0, 0 }, nota[2] = { -1, -1 }, vence = -2; double foi[2] = { 0, 0 }; }; // botao: 0 soco, 1 chute, 2 ki, 3 dash; nota: -1 ainda não, 0 errou, 1 bom, 2 perfeito; vence: -2 ainda não, -1 iguais; foi: quando apertou
+	struct { bool ativo = false; int etapa = 0, vence = -1; double t = 0, pos = 0.5, base = 0, longe = 0; V centro, eixo; Lance lances[LANCES]; } troca;
+	/** cada golpe do choque: a que distância do meio ele chega, em que altura e se pega no corpo. Os corpos estão em DKLutador.cpp, na mesma ordem */
+	struct GolpeTroca { double longe, alto; bool corpo; }; static const GolpeTroca GOLPE_TROCA[GOLPES_TROCA];
+	/** os socos rápidos entre um lance e outro, punho contra punho; devolve quantos */
+	static int murros(int lance, double (&quando)[6]);
 	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
@@ -665,8 +675,9 @@ private:
 	bool podeTrocar() const;
 	void iniciarTroca();
 	void passoTroca(double dt, const Comandos* cmd);
-	void pedirBotao();
-	void porNaTroca();
+	void porNaTroca(double longe);
+	void passoLances(double dt, const Comandos* cmd);
+	void passoRemate(double antes);
 	void fimDaTroca(int vence);
 	void pularConversa();
 	void disputa(double dt, const Comandos& ca, const Comandos& cb);

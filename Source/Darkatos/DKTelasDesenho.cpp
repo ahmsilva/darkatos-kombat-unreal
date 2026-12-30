@@ -351,7 +351,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(TEXT("Dragon Dash"), TEXT("Voa até o rival"), TEXT("U mais Shift"), TEXT("Num_5 mais Num_0"), M + TEXT("A"), Energia);
 	Um(TEXT("Z Burst Dash"), TEXT("Surge atrás do rival"), TEXT("U mais Shift Shift"), TEXT("Num_5 mais Num_0 Num_0"), M + TEXT("A A"), TEXT("1 barra"));
 	Um(TEXT("Investida Desaparecedora"), TEXT("Os dois botões juntos"), TEXT("J mais Shift"), TEXT("Num_1 mais Num_0"), TEXT("X mais A"), TEXT("1 estoque e ki"));
-	Um(TEXT("Choque de socos"), TEXT("Quando os dois atacam ao mesmo tempo"), TEXT("o da tela"), TEXT("o da tela"), TEXT("o da tela"));
+	Um(TEXT("Choque de socos"), TEXT("Quando os dois atacam ao mesmo tempo"), TEXT("o que aparecer, na hora em que o anel fechar"), TEXT("o que aparecer, na hora em que o anel fechar"), TEXT("o que aparecer, na hora em que o anel fechar"));
 	Titulo(TEXT("Jogo"));
 	Um(TEXT("Pausar"), FString(), TEXT("Esc ou Tab"), TEXT("Esc ou Tab"), TEXT("☰ ou CRUZ"));
 	if (bMenu || Modo->Luta->treino) { Um(TEXT("Recomeçar o Treino"), FString(), TEXT("R"), FString(), TEXT("⧉")); Um(TEXT("Voltar à posição"), TEXT("Só no Treino: os dois, sem recomeçar"), TEXT("B"), FString(), TEXT("CRUZ→")); }
