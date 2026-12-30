@@ -121,6 +121,7 @@ void ADKModo::StartPlay()
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
 	for (TObjectPtr<ACameraActor>& O : Olhos) { O = GetWorld()->SpawnActor<ACameraActor>(); O->GetCameraComponent()->SetConstraintAspectRatio(false); }
 	if (UMaterialInterface* M = DK::Material(TEXT("M_Velocidade"))) for (int32 i = 0; i < 2; i++) Velozes[i] = UMaterialInstanceDynamic::Create(M, this); else UE_LOG(LogTemp, Error, TEXT("Falta M_Velocidade: rode importar.py velocidade"));
+	if (UMaterialInterface* M = DK::Material(TEXT("M_Berro"))) for (int32 i = 0; i < 2; i++) Berros[i] = UMaterialInstanceDynamic::Create(M, this); else UE_LOG(LogTemp, Error, TEXT("Falta M_Berro: rode importar.py berro"));
 	for (TSharedPtr<FDKCamera>& C : Cams) C = MakeShared<FDKCamera>(); Visao = MakeShared<FDKVisao>(); Liga = MakeShared<FLiga>(this);
 	Palco = GetWorld()->SpawnActor<ADKPalco>(); Palco->Arena = Arena;
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) { Q->Efeitos = Efeitos; Q->Som = Som; Q->Malha->AddTickPrerequisiteActor(this); } // primeiro as regras, depois a animação do mesmo quadro
@@ -296,6 +297,25 @@ void ADKModo::Borrar(int32 i, float Proporcao, bool bParado)
 	M->SetVectorParameterValue("Alvo", Alvo);
 }
 
+/** a luz do grito do Raff, plano a plano: o rosto inundado, a coluna macia, o leque no escuro e o negativo que se abre em volta da cúpula */
+void ADKModo::Berrar(int32 i, float Proporcao)
+{
+	UMaterialInstanceDynamic* const M = Berros[i]; if (!M) return; const dk::Regras& R = Luta->R; const dk::Lutador* Q = nullptr; if (!Luta->cena) for (const dk::Lutador* L : Luta->l) if (L->cfg.lendario && L->estado == dk::Est::transformando && L->t >= R.lendaGrito && L->t < R.lendaEstouro + 0.5) Q = L;
+	Olhos[i]->GetCameraComponent()->AddOrUpdateBlendable(M, Q || !bPronto ? 1.f : 0.f); for (const TPair<FName, FLinearColor>& X : LuzBerro[i]) if (X.Key == "Tempo" || X.Key == "Brilho" || X.Key == "Raio" || X.Key == "Breu") M->SetScalarParameterValue(X.Key, X.Value.R); else M->SetVectorParameterValue(X.Key, X.Value); // a imagem usa a câmera do quadro passado: a luz espera um quadro para cair no mesmo corte
+	TMap<FName, FLinearColor>& Vai = LuzBerro[i]; Vai.Reset(); auto Poe = [&](FName Nome, const FLinearColor& V) { Vai.Add(Nome, V); }; auto Numero = [&](FName Nome, float V) { Vai.Add(Nome, FLinearColor(V, 0, 0)); }; if (!Q) { Poe("Partes", FLinearColor(0, 0, 0, 0)); Numero("Brilho", 0.f); Numero("Breu", 0.f); return; } // no preparo passa pela placa de vídeo sem mudar nada
+	const FDKCamera& C = *Cams[i]; const float t = static_cast<float>(Q->t), Meia = FMath::Tan(FMath::DegreesToRadians(C.Abertura * 0.5f)); const FRotationMatrix Eixos(C.Giro); auto Passo = [t](double De, double Ate) { return FMath::SmoothStep(static_cast<float>(De), static_cast<float>(Ate), t); };
+	auto Tela = [&](const FVector& P) { const FVector D = P - C.Lugar; const double F = FMath::Max(FVector::DotProduct(D, Eixos.GetUnitAxis(EAxis::X)), 1.0); return FVector(0.5 + 0.5 * FVector::DotProduct(D, Eixos.GetUnitAxis(EAxis::Y)) / (F * Meia), 0.5 - 0.5 * FVector::DotProduct(D, Eixos.GetUnitAxis(EAxis::Z)) * Proporcao / (F * Meia), F); }; // z: a distância, em cm
+	const ADKLutador& Dele = *(Q == Luta->l[0] ? Jogador : Rival); const FVector Pes = DK::Lugar(Q->pos), Boca = Tela(FVector(Dele.BocaMundo()) * 100.0), Chao = Tela(Pes), Corpo = Tela(Pes + FVector(0, 0, 100)); const bool bLonge = t >= R.lendaColuna && t < R.lendaTroca, bPilar = t >= R.lendaPilar && t < R.lendaRosto;
+	const FVector Foco = bLonge ? Chao : bPilar ? FVector(Corpo.X, Boca.Y, Boca.Z) : Boca; Poe("Foco", FLinearColor(Foco.X, Foco.Y, Proporcao, static_cast<float>(Corpo.Z) + 95.f));
+	const float Abre = bLonge ? t - static_cast<float>(R.lendaColuna) : 0.f, Meio = static_cast<float>(R.lendaTroca - R.lendaColuna);
+	Poe("Partes", FLinearColor(t >= R.lendaRosto && t < R.lendaLado ? Passo(R.lendaInunda, R.lendaLado - 0.25) : 0.f, t >= R.lendaLado && t < R.lendaColuna ? 1.f : 0.f, bPilar ? 1.f : 0.f, bLonge ? 1.f : 0.f));
+	Poe("Medidas", FLinearColor(0.10f + 1.5f * FMath::Pow(FMath::Clamp(Abre / (Meio * 0.62f), 0.f, 1.f), 2.2f), 0.05f + 0.03f * Abre / Meio + 0.9f * FMath::Pow(FMath::Clamp((Abre - Meio * 0.72f) / (Meio * 0.28f), 0.f, 1.f), 3.f), Chao.Y, 0.20f + 0.03f * Passo(R.lendaPilar, R.lendaRosto)));
+	const FVector OM = Dele.Olho(0), Sobe = (OM - FVector(Dele.BocaMundo()) * 100.0).GetSafeNormal() * (t < R.lendaPilar ? 2.7 : 1.7), OD = Tela(OM + (Dele.Olho(1) - OM) * 1.2 + Sobe), OE = Tela(OM + (Dele.Olho(-1) - OM) * 1.2 + Sobe); // o rosto novo tem os olhos um pouco mais altos e separados que os pontos do modelo
+	Numero("Breu", t >= R.lendaTroca ? 0.88f * (1.f - Passo(R.lendaEstouro, R.lendaEstouro + 0.45)) : 0.f); Poe("Olhos", FLinearColor(OD.X, OD.Y, OE.X, OE.Y)); Numero("Raio", static_cast<float>(1.75 * Proporcao / (Boca.Z * Meia) * 0.5)); // 1,75 cm: a meia largura do olho aberto
+	Numero("Brilho", t < R.lendaPilar ? Passo(R.lendaGrito + 0.15, R.lendaGrito + 0.4) : t < R.lendaRosto || t >= R.lendaLado ? 0.f : 0.8f * Passo(R.lendaInunda, R.lendaInunda + 0.4));
+	Numero("Tempo", t); if (!Q->cfg.sombra.empty()) Poe("Cor", FLinearColor(1.f, 0.22f, 0.08f)); else Poe("Cor", FLinearColor(0.05f, 0.93f, 0.80f));
+}
+
 /** um quadro da luta; Dt zero só mostra o que está parado */
 void ADKModo::Lutar(float Dt, float Real)
 {
@@ -321,7 +341,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	for (int32 i = 0; i < N; i++)
 	{
 		FDKCamera& C = *Cams[i]; if (i) C.TTremor = Cams[0]->TTremor - Dt; C.Atualizar(*Luta, i, Dt, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, bDividida); UCameraComponent* Olho = Olhos[i]->GetCameraComponent();
-		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Borrar(i, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, Luta->cena != nullptr || Ascende || bPlaneta); // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
+		Olhos[i]->SetActorLocationAndRotation(C.Lugar, C.Giro); Olho->SetFieldOfView(C.Abertura); Borrar(i, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N, Luta->cena != nullptr || Ascende || bPlaneta); Berrar(i, (Tela.Y > 0 ? Tela.X / Tela.Y : 16.0 / 9.0) / N); // nas cenas a câmera e os lutadores pulam de lugar: sem borrão
 		APlayerController* PC = UGameplayStatics::GetPlayerController(this, i); if (C.bCortou && PC && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 		Focar(C, *Olho, Real, bPlaneta || (Ascende && Ascende->naOrbita()));
 		Vistas[i] = { C.Lugar, DK::Lugar(Luta->fase == dk::Fase::ko && Luta->vencedor ? Luta->vencedor->alvo->pos : Luta->l[i]->pos) };
@@ -341,7 +361,7 @@ void ADKModo::Lutar(float Dt, float Real)
 		const FVector3f De(C0.Lugar / 100.0), D = FVector3f(DK::Lugar(Q->v.pos) / 100.0) + FVector3f(0, 0, 0.95f) - De; if (const float S = D.Size(); S > 1.5f) Efeitos->Livrar(De, De + D * ((S - 1.f) / S));
 	}
 	if (!Luta->cena && Luta->fase == dk::Fase::luta) for (const dk::Lutador* Q : Luta->l) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->pos) / 100.0) + FVector3f(0, 0, 1.2f), Q->estado == dk::Est::transformando ? 0.f : 0.2f); // pó e fumaça nunca escondem quem está lutando
-	Efeitos->Visao = Visao->bForte && Visao->bPerto ? Visao.Get() : nullptr;
+	Efeitos->Visao = (Visao->bForte || Visao->Berra) && Visao->bPerto ? Visao.Get() : nullptr;
 	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Olho = C0.Lugar; Efeitos->Atualizar(DtFx);
 	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->estado == dk::Est::transformando ? (Q->cfg.soberano ? (Q->t < Luta->R.soberCai ? 0.75f : 0.4f) : Q->cfg.lendario ? (Q->t < Luta->R.lendaTroca ? 0.9f : 0.6f) : 1.f) : Q->soberano() || Q->lendario() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;

@@ -37,7 +37,7 @@ public:
 	/** onde as regras acham mãos, olhos e espada */
 	dk::Corpo* Corpo();
 	FVector Osso(FName Nome) const;
-	FVector Olho(int32 Lado) const;
+	FVector Olho(int32 Lado) const; FVector3f BocaMundo() const;
 	/** para onde o rosto aponta */
 	FVector Rosto() const;
 	/** um ponto da lâmina; Longe em centímetros a partir do meio do cabo */
@@ -101,6 +101,8 @@ private:
 	void TrocarLenda(bool bVira);
 	/** a transformação do Raff: a energia que vaza, o grito, a coluna de luz e os olhos; depois, a força verde que nunca se acalma em volta dele */
 	void Furor(const FVector3f& Pes, float DtLuta);
+	/** a luz e os raios que saem da boca dele no grito */
+	void Berro(float t, float DtLuta, const FVector3f& Tom);
 	/** a capa certa para quem ele é agora: a da sombra do chefão, a do Soberano ou a de sempre */
 	UMaterialInterface* PanoDaCapa() const;
 	/** o quanto a capa cresce e para onde o vento dela sopra */

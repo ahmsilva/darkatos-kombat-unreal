@@ -10,15 +10,18 @@
 struct FDKVisao
 {
 	bool bAtiva = false, bForte = false, bPerto = false; // bPerto: há um lutador perto da câmera, e então até uma lasca tampa
+	const dk::Lutador* Berra = nullptr; // quem está virando Lendário agora
 	int32 Tomada = 1; FVector De = FVector::ZeroVector;
 
 	void Olhar(const dk::Partida& P, const FVector& Camera, const FVector& Frente, float Abertura, bool bCortou)
 	{
-		const dk::Cena* C = P.cena.get(); const bool bSim = C && (C->espaco == dk::Espaco::nenhum || C->espaco == dk::Espaco::noite), bEra = bForte; // no espaço não há cenário
-		bForte = bSim && (C->final || (C->qual == dk::Cena::aco && C->i >= 4)); // no Dedos vale desde que os olhos acendem: é o mesmo raio, e o rival afunda nele
+		const dk::Cena* C = P.cena.get(); Berra = nullptr; if (!C && P.fase == dk::Fase::luta) for (const dk::Lutador* L : P.l) if (L->cfg.lendario && L->estado == dk::Est::transformando) Berra = L; // a transformação do Raff também tem câmera de cena
+		const bool bSim = Berra || (C && (C->espaco == dk::Espaco::nenhum || C->espaco == dk::Espaco::noite)), bEra = bForte; // no espaço não há cenário
+		bForte = bSim && C && (C->final || (C->qual == dk::Cena::aco && C->i >= 4)); // no Dedos vale desde que os olhos acendem: é o mesmo raio, e o rival afunda nele
 		if (bCortou || bSim != bAtiva || bForte != bEra) Tomada++;
 		bAtiva = bSim; bPerto = false; Alvos.Reset(); if (!bSim) return;
 		De = Camera / 100.0; Abre = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(Abertura, 5.f, 150.f)) / 2); const double Canto = 1 / FMath::Sqrt(1 + FMath::Square(Abre * 1.15));
+		if (Berra) { const FVector A = DK::Dir(Berra->pos) + FVector(0, 0, Berra->cfg.altura * 0.6); Alvos.Add(A); Alvos.Add(A + FVector(0, 0, Berra->cfg.altura * 0.35)); bPerto = true; return; }
 		Alvos.Add(DK::Dir(C->cam.olha)); if (C->ruina.viva && bForte) Alvos.Add(DK::Dir(C->ruina.b));
 		for (const dk::Lutador* L : P.l) if (C->visivel[L->lado]) // só quem está na imagem
 		{
@@ -32,7 +35,7 @@ struct FDKVisao
 		if (bAtiva) for (const FVector& A : Alvos)
 		{
 			const FVector D = A - De; const double L = D.Size(); if (L < 0.1) continue; const FVector U = D / L; const double S = FVector::DotProduct(P - De, U);
-			if (S < -R || S - R * 0.6 > L - FMath::Min(0.8, L * 0.3)) continue; // atrás da câmera, ou atrás de quem ela filma
+			if (S < -R || S - R * (Berra && L < 4 ? 1.0 : 0.6) > L - (Berra && L < 4 ? 0.0 : FMath::Min(0.8, L * 0.3))) continue; // atrás da câmera, ou atrás de quem ela filma. No rosto do Raff vale até encostar nele
 			const double T = FMath::Clamp(S, 0.0, L); if (FVector::Dist(P, De + U * T) < R + Largo(T, L)) return true;
 		}
 		return false;
