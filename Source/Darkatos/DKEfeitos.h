@@ -110,7 +110,7 @@ public:
 	void Bola(const V3& P, float R, const FLinearColor& Cor);
 	/** esfera de energia: a bola que ferve, com o miolo claro e a luz dela no que estiver perto */
 	void Esfera(const V3& P, float R, const FLinearColor& Cor);
-	void Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor);
+	void Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor, bool bLuz = true); // bLuz: a luz dela fica dentro do corpo e não faz sombra; com o rosto em close, atravessa a pele e a mancha
 	/** a coroa do sol em volta do corpo, por trás dele. Eixo: do meio até a cabeça; Acende: 0 apagada, 1 forte; Carga: 0 a 1, os fios se alongam; Puxa: para onde o movimento a leva, em metros */
 	void AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa);
 	void Ponto(const V3& P, const FLinearColor& Cor, float Tam);

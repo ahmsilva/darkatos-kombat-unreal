@@ -7,7 +7,8 @@ import json,struct,sys,os,zlib,numpy as np
 ENTRA=sys.argv[1]; SAI=sys.argv[2]; FOTO=sys.argv[3] if len(sys.argv)>3 else None; rng=np.random.default_rng(43)
 OLHO_MAT=os.environ.get('DK_OLHO','M_Olho_Lendario') # raff/13_rosto.py leva o rosto do Raff sem transformação às medidas do Lendário e usa este mesmo arquivo
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from medidas import *
-EXPR=['Abre','Dentes','Franze','Ergue','Pisca','Aperta','Sorri','Bico']
+EXPR=['Abre','Dentes','Franze','Ergue','Pisca','Aperta','Sorri','Bico']; CILIO=(('Pisca',52,4),('Aperta',12,-6)); FORMAS=None # quantos graus o cílio de cima e o de baixo viram em cada uma
+if os.environ.get('DK_QUEM_ROSTO')=='Raff': sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','raff')); import formas as FORMAS; EXPR,CILIO=FORMAS.EXPR,FORMAS.CILIO # o Raff tem as 38 do ARKit, como o Marcão do Mal
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); g2=lambda dx,dz,rx,rz:np.exp(-(dx/rx)**2-(dz/rz)**2); un=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
 b=open(ENTRA,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; G=json.loads(b[20:20+n]); B=b[28+n:]
 assert 'rosto' not in G['asset'].get('extras',{}),'este modelo já tem o rosto novo'
@@ -107,6 +108,7 @@ def move(p,lado,J_=None,palp=None):
         for nome,fu,fl in(('Pisca',.90,.12),('Aperta',.22,.26)):
             dz=-ab_*fu*u+ab_*fl*l; r[nome][:,2]+=dz; r[nome][:,1]+=np.where(u+l>0,globo(xx,z+dz,e)-globo(xx,z,e),0)*np.maximum(u,l)
     q=r['Aperta']; q[:,2]+=.0022*mac+.0010*g2(ax-.034,z-1.579,.016,.009)*fr; return r
+if FORMAS: move=lambda p,lado,J_=None,palp=None:FORMAS.move(p,lado,globo,J_,palp)
 # ---- peças novas
 PECAS={}
 def poe(mat,pos,tri,uv,desl,uv1=None,nor=None,uv2=None):
@@ -140,8 +142,8 @@ for e,o in enumerate(OLHO):
         lat=un(np.cross(rumo,sobe)); v=np.concatenate([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],1).reshape(-1,3); f=np.concatenate([np.array([[a,a+1,a+4],[a,a+4,a+3]]) for a in range(2)]); tri=(f[None]+np.arange(nc)[:,None,None]*6).reshape(-1,3)
         m=move(np.repeat(r0,6,0),np.ones(nc*6),palp=np.full(nc*6,float(sinal))); des={kk:m[kk].copy() for kk in EXPR}
         rel=v-np.repeat(r0,6,0)
-        for nome,ang in(('Pisca',52 if sinal>0 else 4),('Aperta',12 if sinal>0 else -6)):
-            a=np.radians(ang); des[nome]+=np.stack([rel[:,0]*0,rel[:,1]*np.cos(a)-rel[:,2]*np.sin(a)-rel[:,1],rel[:,1]*np.sin(a)+rel[:,2]*np.cos(a)-rel[:,2]],1)
+        for nome,ac,ab_ in CILIO:
+            a=np.radians(ac if sinal>0 else ab_); des[nome+(('Left' if e else 'Right') if FORMAS else '')]+=np.stack([rel[:,0]*0,rel[:,1]*np.cos(a)-rel[:,2]*np.sin(a)-rel[:,1],rel[:,1]*np.sin(a)+rel[:,2]*np.cos(a)-rel[:,2]],1)
         poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(nc),6),np.tile(k,2*nc)],1),des,np.zeros((nc*6,2)),np.repeat(un(np.array([[0,-1,.35]])),nc*6,0))
     gx,gz=np.meshgrid(np.linspace(o[0]-.004,o[1]+.004,21),np.linspace(o[2]-o[4]-.0042,o[2]+o[3]+.0042,13)); x,z=gx.ravel(),gz.ravel(); y=globo(x,z,e); nn=un(np.stack([GLOBO[e][1]+28*(x-IRIS[e][0]),-np.ones(len(x)),68*(z-IRIS[e][1])],1)); xx=np.clip(x,o[0],o[1])
     poe(OLHO_MAT,np.stack([x,y,z],1),grade(13,21),np.stack([(x-IRIS[e][0])/R_IRIS,(z-IRIS[e][1])/R_IRIS],1),nada(len(x)),np.stack([(alto(xx,o)-z)*100,(z-baixo(xx,o))*100],1),nn,np.stack([np.full(len(x),float(e)),np.zeros(len(x))],1))
@@ -158,7 +160,7 @@ for lado,ks in((1,(0,1,2)),(-1,(2,1,0))):
     a=fim[lado][0]
     for k in ks: s=(0,.45,1)[k]; fundo.append(np.stack([X0+(a[:,0]-X0)*(1+.10*np.sin(np.pi*s)),a[:,1]*(1-s)+(-.010)*s,a[:,2]*(1-s)+(1.5325+(.0020+lado*.0032)*cheio)*s+lado*.0056*cheio*np.sin(np.pi*s)],1)); jj.append(.42+.58*cheio if lado<0 else .42*(1-cheio))
 pos=np.concatenate(fundo); m=move(pos,np.ones(len(pos)),J_=np.concatenate(jj))
-for lado,k in((1,0),(-1,5)): mm=move(fim[lado][1],np.full(37,lado)); [m[q].__setitem__(slice(k*37,k*37+37),mm[q]) for q in EXPR]; [m[q].__setitem__(slice(n_*37,n_*37+37),mm[q]*f_) for q in EXPR if q!='Abre' for n_,f_ in((1,.8),(2,.45)) for n_ in(n_ if lado>0 else 5-n_,)] # o fundo acompanha os cantos
+for lado,k in((1,0),(-1,5)): mm=move(fim[lado][1],np.full(37,lado)); [m[q].__setitem__(slice(k*37,k*37+37),mm[q]) for q in EXPR]; [m[q].__setitem__(slice(n_*37,n_*37+37),mm[q]*f_) for q in EXPR if q!='Abre' and not q.startswith('jaw') for n_,f_ in((1,.8),(2,.45)) for n_ in(n_ if lado>0 else 5-n_,)] # o fundo acompanha os cantos
 poe('M_Boca',pos,grade(6,37,True),np.stack([np.zeros(len(pos)),np.clip((pos[:,1]+.050)/.040,0,1)],1),m)
 def cabe(pos): return np.stack([X0+(pos[:,0]-X0)*.70,-.0462+(pos[:,1]+.1038)*.80,1.5312+(pos[:,2]-1.5880)*.80],1)
 arcada=lambda x,y0:np.stack([x,y0+36*x**2],1); LARG=[.0086,.0068,.0076,.0070,.0068,.0098]
@@ -178,12 +180,12 @@ poe('M_Boca',pos,grade(6,17),np.stack([np.full(len(a),3.),fu],1),move(pos,np.one
 # ---- pelos faciais (bigode, sobrancelha, mosca e barba do queixo): nascem onde a foto do modelo é escura
 luz=lambda uv:cor_uv(uv)@np.array([.3,.59,.11])
 P=D['POSITION'][:base]; T0=I[(I<base).all(1)]; c=P[T0].mean(1); fn=np.cross(P[T0[:,1]]-P[T0[:,0]],P[T0[:,2]]-P[T0[:,0]]); area=np.linalg.norm(fn,axis=1)/2; fn=un(fn)
-def fios(onde,densidade,escuro,comp,rumo,tipo,grosso,ergue,lim=-.12):
-    z=onde(c)&(c[:,1]<.010)&(D['VERDE'][:base,0][T0].max(1)<.5)&(fn[:,1]<lim); t=np.where(z)[0]; n=int(area[t].sum()*1e6*densidade); q=rng.choice(t,n,p=area[t]/area[t].sum()); u=rng.random((n,2)); u=np.where((u.sum(1)>1)[:,None],1-u,u); bw=np.c_[1-u.sum(1),u]; p=np.einsum('ni,nij->nj',bw,P[T0[q]]); uv=np.einsum('ni,nij->nj',bw,D['TEXCOORD_0'][T0[q]]); ok=onde(p)&(rng.random(n)<1-ss(escuro*.82,escuro*1.12,luz(uv))); p,no_=p[ok],fn[q[ok]]; n=len(p)
+def fios(onde,densidade,escuro,comp,rumo,tipo,grosso,ergue,lim=-.12,barba=1,fundo=.010): # barba (U1.y): 1 bigode e barba, 0 sobrancelha; pelo.hlsl pinta cada um de uma cor no Raff
+    z=onde(c)&(c[:,1]<fundo)&(D['VERDE'][:base,0][T0].max(1)<.5)&(fn[:,1]<lim); t=np.where(z)[0]; n=int(area[t].sum()*1e6*densidade); q=rng.choice(t,n,p=area[t]/area[t].sum()); u=rng.random((n,2)); u=np.where((u.sum(1)>1)[:,None],1-u,u); bw=np.c_[1-u.sum(1),u]; p=np.einsum('ni,nij->nj',bw,P[T0[q]]); uv=np.einsum('ni,nij->nj',bw,D['TEXCOORD_0'][T0[q]]); ok=onde(p)&(rng.random(n)<1-ss(escuro*.82,escuro*1.12,luz(uv))); p,no_=p[ok],fn[q[ok]]; n=len(p)
     r=rumo(p)+rng.normal(0,.16,(n,3)); r=un(r-no_*(r*no_).sum(1)[:,None]); L=comp(p)*rng.uniform(.65,1.12,n); k=np.array([0.,.5,1.]); cai=np.array([0,0,-1.])*(tipo>0)
     eixo=p[:,None]+r[:,None]*(L[:,None]*k)[...,None]+no_[:,None]*((L[:,None]*ergue*np.sin(k*2.2))[...,None]+.00015)+cai*((L[:,None]*.16*k**2)[...,None]); lat=un(np.cross(r,no_)); lg=np.array([1.,.80,.06])*grosso
     v=np.stack([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],2).reshape(-1,3); f=np.array([[0,1,3],[0,3,2],[2,3,5],[2,5,4]]); tri=(f[None]+np.arange(n)[:,None,None]*6).reshape(-1,3); raiz=np.repeat(p,6,0)
-    poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(n),6),np.tile(np.repeat(k,2),n)],1),move(raiz,np.where(raiz[:,2]>=vinco(raiz[:,0]),1,-1)),np.stack([np.full(n*6,float(tipo)),np.zeros(n*6)],1),un(np.repeat(no_,6,0)+np.tile(np.array([-.45,.45]*3),n)[:,None]*np.repeat(lat,6,0))); print('LOG fios',n)
+    poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(n),6),np.tile(np.repeat(k,2),n)],1),move(raiz,np.where(raiz[:,2]>=vinco(raiz[:,0]),1,-1)),np.stack([np.full(n*6,float(tipo)),np.full(n*6,float(barba))],1),un(np.repeat(no_,6,0)+np.tile(np.array([-.45,.45]*3),n)[:,None]*np.repeat(lat,6,0))); print('LOG fios',n)
 SO_SOB=os.environ.get('DK_QUEM_ROSTO')=='Mario' # do Mario só a sobrancelha ganha fios: o bigode e a barba dele, bem ralos, são os da foto
 # bigode (acima do lábio de cima)
 big=lambda p:(abs(p[:,0]-X0)<.030)&(p[:,2]>vinco(p[:,0])+.0050-.0048*ss(.017,.024,abs(p[:,0]-X0)))&(p[:,2]<1.5515-.16*abs(p[:,0]-X0))
@@ -191,10 +193,13 @@ if not SO_SOB: fios(big,1.0,.50,lambda p:.0026+.0014*ss(.004,.022,abs(p[:,0]-X0)
 # sobrancelhas: o desenho está em medidas.py, porque a foto do modelo tinha os óculos por cima
 sob=lambda p:sobrancelha(p[:,0],p[:,2])>rng.uniform(.25,.8,len(p))
 if SO_SOB: sob=lambda p:(p[:,2]>1.5985)&(p[:,2]<1.6100)&(abs(p[:,0]-X0)>.012)&(abs(p[:,0]-X0)<.062)
-fios(sob,1.15 if SO_SOB else 3.6,.40 if SO_SOB else 9.,lambda p:.0046+.0012*ss(.014,.030,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.35+.90*ss(.010,.024,abs(p[:,0]-X0))),p[:,0]*0,.70-.95*ss(.012,.046,abs(p[:,0]-X0))],1),0,.000070 if SO_SOB else .000105,.10)
+fios(sob,1.15 if SO_SOB else 3.6,.40 if SO_SOB else 9.,lambda p:.0046+.0012*ss(.014,.030,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.35+.90*ss(.010,.024,abs(p[:,0]-X0))),p[:,0]*0,.70-.95*ss(.012,.046,abs(p[:,0]-X0))],1),0,.000070 if SO_SOB else .000105,.10,barba=0)
 # barba: queixo e lados do rosto, seguindo a mandíbula
 qxo=lambda p:(p[:,2]>1.489)&(p[:,2]-(1.498+.24*p[:,1])>-.003)&(p[:,2]<1.545)&((p[:,2]<vinco(p[:,0])-.0085)|(abs(p[:,0]-X0)>.036))&(abs(p[:,0]-X0)<.062)&(rng.random(len(p))<1-.9*ss(1.510,1.545,p[:,2]))
 if not SO_SOB: fios(qxo,.80,.46,lambda p:.0042+.0016*(1-ss(1.495,1.520,p[:,2])),lambda p:np.stack([np.sign(p[:,0]-X0)*(.18+.25*ss(.008,.032,abs(p[:,0]-X0))),.30*ss(.02,.05,abs(p[:,0]-X0)),np.full(len(p),-1.0)],1),0,.000105,.16,.25)
+if FORMAS: # Raff: a barba dos lados e a costeleta, que no modelo são gomos escuros, também ganham fios
+    lad=lambda p:(p[:,2]>1.503)&(p[:,2]<1.592)&(p[:,1]>-.014)&(p[:,1]<.047)&(abs(p[:,0]-X0)>.040)&(rng.random(len(p))<1-.75*ss(1.570,1.592,p[:,2]))
+    fios(lad,.62,.40,lambda p:.0088-.0040*ss(1.525,1.585,p[:,2]),lambda p:np.stack([np.sign(p[:,0]-X0)*.10,-.34+.25*ss(1.52,1.56,p[:,2]),np.full(len(p),-1.0)],1),0,.000165,.20,.62,fundo=.047)
 # ---- formas da pele e as normais
 limpa_m=lambda a:np.where(np.linalg.norm(a,axis=1,keepdims=True)<5e-5,0.,a) # corta caudas gaussianas abaixo de 0,05 mm: invisíveis e pesavam 2/3 dos deltas de morph
 P=D['POSITION']; LADO=np.r_[LADO[:base],np.zeros(len(P)-base)]; des=move(P[:base],LADO[:base]); solto=1-ss(.05,.5,D['VERDE'][:base]); des={k:v*solto for k,v in des.items()}; des={k:np.concatenate([v,np.zeros((len(P)-base,3))]) for k,v in des.items()}
@@ -204,7 +209,7 @@ for k in EXPR: des[k]=limpa_m(des[k])
 _,sol=np.unique(np.c_[np.round(P*2e5),LADO*(abs(P[:,2]-vinco(P[:,0]))<3e-4)*(abs(P[:,0]-X0)<LARGO+.001)*(P[:,1]<-.030),np.arange(len(P))>=base],axis=0,return_inverse=True); sol=sol.ravel()
 # quem anda diferente no mesmo lugar começa 0,04 mm afastado para o Unreal não soldar os dois lábios
 _,mesmo=np.unique(np.round(P*2e5),axis=0,return_inverse=True); mesmo=mesmo.ravel(); anda=np.concatenate([des[k] for k in EXPR],1); media=np.zeros((mesmo.max()+1,anda.shape[1])); np.add.at(media,mesmo,anda); media/=np.bincount(mesmo)[:,None]; solta=np.linalg.norm(anda-media[mesmo],axis=1)>2e-5
-AFASTA=np.zeros((len(P),3)); AFASTA[solta]=un(((anda-media[mesmo])[solta].reshape(-1,len(EXPR),3)*np.array([1,.83,.71,.62,.53,.44,.37,.31,.27,.23])[:len(EXPR),None]).sum(1)+1e-12)*4e-5; print('LOG descolados',int(solta.sum()))
+AFASTA=np.zeros((len(P),3)); AFASTA[solta]=un(((anda-media[mesmo])[solta].reshape(-1,len(EXPR),3)*(np.linspace(1,.3,len(EXPR)) if FORMAS else np.array([1,.83,.71,.62,.53,.44,.37,.31,.27,.23])[:len(EXPR)])[:,None]).sum(1)+1e-12)*4e-5; print('LOG descolados',int(solta.sum()))
 def normais(p,tri,g):
     f=np.cross(p[tri[:,1]]-p[tri[:,0]],p[tri[:,2]]-p[tri[:,0]]); a=np.zeros((g.max()+1,3))
     for k in range(3): np.add.at(a,g[tri[:,k]],f)
@@ -224,11 +229,15 @@ def grava(x,tipo,comp=5126,alvo=34962,mm=False):
     if mm: a['min'],a['max']=np.asarray(x).astype('<f4').min(0).tolist(),np.asarray(x).astype('<f4').max(0).tolist()
     ACC.append(a); return len(ACC)-1
 def velho(i): x=ler(i); a=G['accessors'][i]; v=G['bufferViews'][a['bufferView']]; r=grava(x if x.shape[1]>1 else x[:,:1],a['type'],a['componentType'],v.get('target')); ACC[r].update({k:a[k] for k in('min','max') if k in a}); return r
+NULOS={}
+def nulo(n): # a expressão que não mexe a peça usa sempre os mesmos zeros
+    if n not in NULOS: NULOS[n]=grava(np.zeros((n,3)),'VEC3',mm=True)
+    return NULOS[n]
 def prim(p,n,u0,u1,u2,u3,w,tri,m,mn,mat):
     j=np.argsort(-w,1)[:,:4]; q=np.take_along_axis(w,j,1); q=q/q.sum(1)[:,None]; j=np.where(q>0,j,0)
     z0=None
     if m is None: z0=grava(np.zeros((len(p),3)),'VEC3',mm=True)
-    return {'attributes':{'POSITION':grava(volta(p),'VEC3',mm=True),'NORMAL':grava(volta(n),'VEC3'),'TEXCOORD_0':grava(u0,'VEC2'),'TEXCOORD_1':grava(u1,'VEC2'),'TEXCOORD_2':grava(u2,'VEC2'),'TEXCOORD_3':grava(u3,'VEC2'),'JOINTS_0':grava(j,'VEC4',5123),'WEIGHTS_0':grava(q,'VEC4')},'mode':4,'material':mat,'indices':grava(tri.reshape(-1,1),'SCALAR',5125,34963),'targets':[{'POSITION':z0,'NORMAL':z0} for _ in EXPR] if m is None else [{'POSITION':grava(volta(m[k]),'VEC3',mm=True),'NORMAL':grava(volta(mn[k]),'VEC3')} for k in EXPR]}
+    return {'attributes':{'POSITION':grava(volta(p),'VEC3',mm=True),'NORMAL':grava(volta(n),'VEC3'),'TEXCOORD_0':grava(u0,'VEC2'),'TEXCOORD_1':grava(u1,'VEC2'),'TEXCOORD_2':grava(u2,'VEC2'),'TEXCOORD_3':grava(u3,'VEC2'),'JOINTS_0':grava(j,'VEC4',5123),'WEIGHTS_0':grava(q,'VEC4')},'mode':4,'material':mat,'indices':grava(tri.reshape(-1,1),'SCALAR',5125,34963),'targets':[{'POSITION':z0,'NORMAL':z0} for _ in EXPR] if m is None else [{'POSITION':grava(volta(m[k]),'VEC3',mm=True),'NORMAL':grava(volta(mn[k]),'VEC3')} if m[k].any() else {'POSITION':nulo(len(p)),'NORMAL':nulo(len(p))} for k in EXPR] if FORMAS else [{'POSITION':grava(volta(m[k]),'VEC3',mm=True),'NORMAL':grava(volta(mn[k]),'VEC3')} for k in EXPR]}
 us=np.unique(I); mapa=np.full(len(P),-1); mapa[us]=np.arange(len(us)); nova=[]
 for k,p in enumerate(prims):
     nova.append(prim(P[us]+AFASTA[us],D['NORMAL'][us],D['TEXCOORD_0'][us],D['TEXCOORD_1'][us],D['TEXCOORD_2'][us],D['PLANO'][us],D['w'][us],mapa[I],{k_:v[us] for k_,v in des.items()},{k_:v[us] for k_,v in dn.items()},p['material']))

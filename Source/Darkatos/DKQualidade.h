@@ -7,6 +7,8 @@ namespace DKQualidade
 	void Iniciar();
 	void Usar(int32 Nivel, bool bGuardar);
 	int32 Atual();
+	/** a resolução desce sozinha para segurar 60 quadros por segundo; Cheia: a de quando está tudo calmo, em porcentagem da tela. -DKFixa desliga */
+	void Adaptar(float Cheia);
 	/** Quantos efeitos a placa de vídeo ainda está preparando. Até acabar, o que depende deles fica invisível. */
 	int32 Faltam();
 	const TCHAR* Nome(int32 Nivel);

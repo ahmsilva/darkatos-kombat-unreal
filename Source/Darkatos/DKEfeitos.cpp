@@ -641,10 +641,10 @@ void ADKEfeitos::Raio(const V3& P, const V3& Dir, float Comp, float Larg, float 
 void ADKEfeitos::Bola(const V3& P, float R) { Bola(P, R, CorFogo()); }
 void ADKEfeitos::Esfera(const V3& P, float R, const FLinearColor& Cor) { Bola(P, R, Cor); Raio(P, V3(0, 0, 1), 0.f, R * 0.5f, Relogio, Cor, 0.37f, 0.f); Luz(P, FDKPaleta(Cor).Quente, 10 + 24 * R, 14 + 7 * R); }
 void ADKEfeitos::Bola(const V3& P, float R, const FLinearColor& Cor) { const FDKPaleta C(Cor); FDKPeca X; X.Tipo = ETipo::Bola; X.P = P * 100.f; X.Tam = R * 100.f; X.Cor = C.Cor; X.Quente = C.Quente; X.N[0] = Relogio; Bolas.Add(X); }
-void ADKEfeitos::Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor)
+void ADKEfeitos::Aura(const V3& Pes, float Escala, float T, float Acende, const V3& Puxa, const FLinearColor& Cor, bool bLuz)
 {
 	const FDKPaleta C(Cor); FDKPeca X; X.Tipo = ETipo::Aura; X.P = Pes * 100.f; X.Q = Puxa; X.Tam = Escala; X.Cor = C.Cor; X.Quente = C.Quente; X.N[0] = T; X.N[1] = Acende; X.N[2] = C.bPreto; Auras.Add(X);
-	Luz(Pes + V3(0, 0, 1), C.bPreto ? C.Cor : C.Quente, Acende * (C.bPreto ? 4 : 9) * (0.85f + 0.15f * FMath::Sin(T * 31)), 16);
+	if (bLuz) Luz(Pes + V3(0, 0, 1), C.bPreto ? C.Cor : C.Quente, Acende * (C.bPreto ? 4 : 9) * (0.85f + 0.15f * FMath::Sin(T * 31)), 16);
 }
 void ADKEfeitos::AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa)
 {

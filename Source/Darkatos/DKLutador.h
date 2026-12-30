@@ -144,6 +144,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaMario; // a capa dele (M_Capa_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatEspada; // a espada dele, com o fogo pintado na lâmina (M_Espada_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMarcao; // pele/rosto do Marcão (M_Marcao)
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsLee; // rosto (sempre o primeiro), mãos e cabelo do Marcão do Mal
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsMarcaoV2; // 16 materiais PBR do novo SK_Marcao_Final (GateLevel 0..2)
 	UPROPERTY() TObjectPtr<UAnimSequence> AnimVitoriaMarcao; // AS_Intro_Confident (polegar no peito) do novo SK_Marcao_Final
 	UPROPERTY() TObjectPtr<UAnimSequence> AnimChuteGiratorioMarcao; // AS_UniMate_KonohaSenpu (60 FPS UniMate + Blender 4.5 + ARKit Lip-Sync)

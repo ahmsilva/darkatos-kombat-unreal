@@ -104,7 +104,7 @@ void ADKModo::StartPlay()
 	const dk::Dados* D = DK::Dados();
 	if (!D) return;
 	TArray<FString> Pastas = { TEXT("/Game/Sons"), TEXT("/Game/Arena"), TEXT("/Game/Materiais") };
-	for (const dk::Ficha& F : D->fichas) Pastas.Add(TEXT("/Game/") + DK::Texto(F.id).Left(1).ToUpper() + DK::Texto(F.id).Mid(1));
+	for (const dk::Ficha& F : D->fichas) { const FString Id = DK::Texto(F.modelo); Pastas.AddUnique(TEXT("/Game/") + Id.Left(1).ToUpper() + Id.Mid(1)); } // o corpo que ele usa na luta, que nem sempre tem o nome dele: o do Marcão é o Lee
 	for (const FString& Pasta : Pastas)
 	{
 		TArray<UObject*> Achados;

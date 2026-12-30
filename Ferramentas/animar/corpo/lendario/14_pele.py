@@ -3,7 +3,7 @@
 # As contas de sombra e ruga são as do Boris: o rosto do Raff é esticado (REGUA) até os olhos, o nariz e a boca caírem no mesmo lugar dos dele. A barba é a da foto do modelo.
 import json,struct,sys,os,zlib,numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import medidas as MD
-ARG=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]; ENTRA,PASTA=ARG[:2]; N=2048; M=1024; LADO=MD.LADO_JAN; X0=MD.X0; ZT=MD.ZT; rng=np.random.default_rng(41); f4=np.float32; QUEM=os.environ.get('DK_QUEM_ROSTO','Lendario')
+ARG=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]; ENTRA,PASTA=ARG[:2]; N=2048; M=1024; LADO=MD.LADO_JAN; X0=MD.X0; ZT=MD.ZT; rng=np.random.default_rng(41); f4=np.float32; QUEM=os.environ.get('DK_QUEM_ROSTO','Lendario'); RAFF=QUEM=='Raff' # o Raff: barba loira e pele mais viva
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 b=open(ENTRA,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; G=json.loads(b[20:20+n]); B=b[28+n:]
 def ler(i): a=G['accessors'][i]; v=G['bufferViews'][a['bufferView']]; c={'SCALAR':1,'VEC2':2,'VEC3':3}[a['type']]; return np.frombuffer(B,{5126:'<f4',5125:'<u4'}[a['componentType']],a['count']*c,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,c)
@@ -39,12 +39,17 @@ g2=lambda cx,cz,rx,rz:np.exp(-((ax-cx)/rx)**2-((z-cz)/rz)**2)
 base=base*.72+med*.28; q=np.clip(.75*g2(0,1.616,.016,.013)+.55*g2(.042,1.622,.022,.018)+.32*g2(0,1.556,.020,.012),0,1)[...,None]; base=base*(1-q*np.array([-.030,.072,.062],f4)); base*=1+.025*g2(0,1.698,.050,.022)[...,None]*np.array([1,1,.6],f4)
 q=(.75*np.exp(-((ax-.031)/.017)**2-((z-1.6435)/.0055)**2)+.52*np.exp(-((ax-.032)/.020)**2-((z-1.6615)/.006)**2))[...,None]; base*=1-q*np.array([.11,.19,.14],f4) # em volta dos olhos a pele é fina
 barba=np.clip(FB,0,1)*.55
-base=base*(1-FB[...,None])+(.5*cor+.5*borra(cor*ha[...,None],.0008*pm))*FB[...,None] # a barba é a da foto
+foto_b=.5*cor+.5*borra(cor*ha[...,None],.0008*pm) # a barba é a da foto
+if RAFF: # a da foto é preta: o claro e o escuro dela ficam, a cor vira loira
+    lb=foto_b@np.array([.3,.59,.11],f4); k=ss(.06,.42,lb)[...,None]; loira=np.array([.375,.268,.172],f4)*(1-k)+np.array([.640,.480,.335],f4)*k; w=(1-ss(.24,.46,borra(lb,.0006*pm)))[...,None]; foto_b=base*(1-w)+loira*w # onde não há pelo fica a pele, senão a bochecha amarela
+    v=np.clip(.55*g2(0,1.618,.013,.011)+.40*g2(.0125,1.612,.006,.006)+.42*g2(.046,1.619,.018,.013)+.22*g2(0,1.552,.018,.010),0,1)[...,None]; base=base*(1-v*np.array([-.018,.085,.070],f4)) # mais sangue na ponta e nas asas do nariz, nas maçãs e no queixo
+    v=np.clip(.6*g2(.022,1.6055,.013,.010)+.5*g2(0,1.571,.026,.010),0,1)[...,None]; base=base*(1-v*np.array([.045,.030,.012],f4)) # e um tom mais frio em volta da boca
+base=base*(1-FB[...,None])+foto_b*FB[...,None]
 # lábios: cor medida no modelo do Boris
 hc=.0046*np.sqrt(np.clip(1-(dx/.0290)**2,0,1))*(1-.14*np.exp(-(dx/.0030)**2)+.08*np.exp(-((ax-.007)/.004)**2)); hb=.0066*np.clip(1-(dx/.0275)**2,0,1)**.62; dz=z-vinco(x); lab=np.where(dz>0,1-ss(.72,1.12,dz/np.maximum(hc,1e-4)),1-ss(.72,1.15,-dz/np.maximum(hb,1e-4)))*(ax<.0295); lab=borra(lab.astype(f4),.00045*pm)
 clb=np.array([.630,.405,.360],f4); clb=np.where((dz>0)[...,None],clb*.90,clb*1.03); base=base*(1-.85*lab[...,None])+clb*.85*lab[...,None]; base*=1-.32*np.exp(-(dz/.0009)**2)[...,None]*(ax<.031)[...,None]; base*=1-.12*np.exp(-((dz+.0095)/.0028)**2-(dx/.013)**2)[...,None]
 # a sobrancelha é dos fios (13_rosto.py): embaixo deles, só a sombra
-sb=MD.sobrancelha(xr,zr); pelo=np.clip(borra(np.clip(sb,0,1).astype(f4),.0009*pm),0,1); base=base*(1-.62*pelo[...,None])+np.array([.150,.092,.066],f4)*(.62*pelo)[...,None]
+sb=MD.sobrancelha(xr,zr); pelo=np.clip(borra(np.clip(sb,0,1).astype(f4),.0009*pm),0,1); base=base*(1-.62*pelo[...,None])+np.array([.330,.225,.135] if RAFF else [.150,.092,.066],f4)*(.62*pelo)[...,None]
 # a raiz dos cílios, o vinco da pálpebra e as narinas
 for o in MD.OLHO: # contornos de medidas.py
     m=(xr>o[0]-.001)&(xr<o[1]+.001); cto=ss(0,.45,MD.arco(xr,o)); c,d=zr-MD.alto(xr,o),MD.baixo(xr,o)-zr; base*=1-(.60*np.exp(-(abs(c)/.0009)**2)*m*cto+.30*np.exp(-(abs(d)/.0009)**2)*m*cto)[...,None]*np.array([.9,1.05,1.05],f4); base*=1-(.26*np.exp(-((c-.0030)/.0016)**2)*m*cto)[...,None] # a sombra debaixo da testa pesada
@@ -72,7 +77,11 @@ for k,zz in enumerate((1.690,1.698,1.706)): fixas+=(-.038*np.exp(-((z-zz-.0012*n
 for o in MD.OLHO: fixas+=(-.20*np.exp(-((zr-MD.alto(xr,o)-.0030)/.0006)**2)*ss(0,.35,MD.arco(xr,o))).astype(f4)
 h+=grande(borra(fixas,.00022*pm)); INC=.9 # inclinação máxima que cabe na imagem
 incl=lambda h,esc=mm:(np.clip((np.roll(h,-1,1)-np.roll(h,1,1))/2*esc/INC*.5+.5,0,1),np.clip((np.roll(h,1,0)-np.roll(h,-1,0))/2*esc/INC*.5+.5,0,1)) # x cresce para a direita da imagem e z para cima
-C=grande(base); C*=(1-.13*poro-.05*poro2+.008*malha*(1-LB)+.009*onda+.05*sulco)[...,None]; C*=1+(mancha*.012)[...,None]*np.array([.25,-1,-1],f4); C*=1-sarda[...,None]*np.array([.10,.17,.20],f4); C=C*(1-.58*np.clip(toco,0,1)[...,None])+np.array([.13,.10,.09],f4)*.58*np.clip(toco,0,1)[...,None]
+C=grande(base); C*=(1-.13*poro-.05*poro2+.008*malha*(1-LB)+.009*onda+.05*sulco)[...,None]; C*=1+(mancha*.012)[...,None]*np.array([.25,-1,-1],f4); C*=1-sarda[...,None]*np.array([.10,.17,.20],f4); C=C*(1-.58*np.clip(toco,0,1)[...,None])+np.array([.50,.37,.23] if RAFF else [.13,.10,.09],f4)*.58*np.clip(toco,0,1)[...,None]
+if RAFF: # manchas de vários tamanhos, vasos bem finos no nariz e nas maçãs e sardas claras: pele de verdade nunca tem uma cor só
+    larga=norma(borra(branco[::-1,::-1],5*mm)-borra(branco[::-1,::-1],16*mm)); C*=1+((mancha*.010+larga*.014)*grande(t_))[...,None]*np.array([.30,-1,-1.1],f4); vaso=norma(borra(branco.T,.22*mm,.55*mm)-borra(branco.T,.7*mm,1.6*mm)); vaso=np.clip(1-abs(vaso)*4.5,0,1)*grande(t_*np.clip(.9*g2(.013,1.613,.008,.009)+.55*g2(.044,1.620,.017,.012),0,1)); C*=1-vaso[...,None]*np.array([.005,.060,.050],f4)
+    s2=pinga(1.7*t_*np.clip(mac+.55*g2(0,1.622,.014,.012)+.25*testa,0,1),.24*mm,.23*mm); C*=1-s2[...,None]*np.array([.050,.100,.125],f4)
+
 asp=.56-.13*nariz-.07*testa-.05*mac+.04*barba-.20*lab; A_=np.clip(grande(asp)+.10*poro+.012*malha+.03*onda+.10*PL,.2,.95)
 fz=ruga(.0050,1.6650,.0022,.017,.0012,.62)+ruga(.0105,1.6680,.0035,.012,.0010,.30)-(.40*np.exp(-((z-1.6605+.05*ax)/.0011)**2)*(1-ss(.006,.012,ax))).astype(f4)+ruga(.0125,1.628,.007,.006,.0008,.32)+ruga(.022,1.617,.014,-.025,.0015,.72)+ruga(.047,1.6535,.012,.006,.0006,.24)+ruga(.047,1.6505,.013,.000,.0006,.26)+ruga(.047,1.6475,.012,-.005,.0006,.22)+ruga(.019,1.643,.022,-.005,.0007,.22)
 er=np.zeros_like(x)

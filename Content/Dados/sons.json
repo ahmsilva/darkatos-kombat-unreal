@@ -116,10 +116,8 @@
   "marcao_especial_fim": 0.89, "marcao_especial_grito": 1.11, "marcao_especial_inicio": 1.26, "marcao_forte_1": 1.22, "marcao_forte_2": 0.76, "marcao_habilidade": 1.26,
   "marcao_habilidade_acerto": 1.26, "marcao_ki": 1.09, "marcao_provocacao_1": 1.26, "marcao_provocacao_2": 1.18, "marcao_provocacao_dedos": 0.88, "marcao_raio_fogo": 1.18,
   "marcao_rajadas": 1.1, "marcao_vida_baixa": 1.26, "marcao_vinganca": 0.87, "marcao_vitoria_1": 1.26, "marcao_vitoria_2": 1.26, "marcao_vitoria_dedos": 1.26,
-  "narrador_boris": 0.79, "narrador_dedos": 0.75, "narrador_empate": 0.74, "narrador_ko": 0.82, "narrador_lutem": 0.83, "narrador_marcao": 0.85,
-  "narrador_perfeito": 0.75, "narrador_prontos": 0.85, "narrador_round_dois": 0.8, "narrador_round_final": 0.9, "narrador_round_quatro": 0.8, "narrador_round_tres": 0.76,
-  "narrador_round_um": 0.72, "narrador_tempo": 0.74, "narrador_ult_boris": 0.74, "narrador_ult_dedos": 0.73, "narrador_ult_marcao": 0.75, "narrador_ultimate": 0.69,
-  "narrador_vence_boris": 0.71, "narrador_vence_dedos": 0.81, "narrador_vence_marcao": 0.76
+  "narrador_ko": 1.2, "narrador_lutem": 1.09, "narrador_perfeito": 1.11, "narrador_ult_boris": 0.74, "narrador_ult_marcao": 1.26, "narrador_ult_raff": 1.26,
+  "narrador_ult_sem_escolha": 1.26, "narrador_ult_tengai": 1.26, "narrador_ultimate": 1.09, "narrador_vence_mario": 1.26
  },
  "falas": {
   "dedos": {
@@ -1306,6 +1304,21 @@
     "espera": 0
    },
    "ult_dedos": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_sem_escolha": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_olhar_negro": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_tengai": {
     "chance": 1,
     "prio": 7,
     "espera": 0

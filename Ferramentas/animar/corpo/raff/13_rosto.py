@@ -57,13 +57,20 @@ amb=dict(os.environ,DK_OLHO='M_Olho',DK_CABELO=T+'/cabelo.npy',DK_QUEM_ROSTO='Ra
 a=subprocess.Popen([sys.executable,LEN+'/14_pele.py',T+'/ida.glb',PASTA,T+'/foto.npy'],env=amb); r=subprocess.run([sys.executable,LEN+'/13_rosto.py',T+'/ida.glb',T+'/rosto.glb',T+'/foto.npy'],env=amb); assert a.wait()==0 and r.returncode==0
 # ---- traz de volta e põe os óculos
 G2,B2=le(T+'/rosto.glb'); vistos=set()
+NOMES=G2['meshes'][0].get('extras',{}).get('targetNames') or [str(i) for i in range(len(G2['meshes'][0]['primitives'][0]['targets']))]
+ch=lambda i:np.unique(np.round(P[np.unique(i)]*1e5).astype(int),axis=0); a_,b_=ch(I[OC]),ch(I[~OC]); BEIRA=a_[(a_[:,None]==b_[None]).all(2).any(1)] if len(a_)*len(b_)<4e7 else np.array(sorted(set(map(tuple,a_))&set(map(tuple,b_)))); BEIRA=BEIRA/1e5; print('LOG pontos em que a pele encosta nos óculos',len(BEIRA))
+def preso(q): # junto dos óculos, que são duros, a pele se mexe menos, senão abre uma fenda
+    d=np.full(len(q),1.); m=np.where((q[:,2]>1.58)&(q[:,2]<1.68))[0]
+    for k in range(0,len(m),2000): i=m[k:k+2000]; d[i]=np.linalg.norm(q[i][:,None]-BEIRA[None],axis=2).min(1)
+    k=np.clip((d-.0003)/.0070,0,1); return k*k*(3-2*k)
 for k,p in enumerate(G2['meshes'][0]['primitives']):
     A=p['attributes']; L=vira(ler(G2,B2,A['POSITION'])); n=vira(ler(G2,B2,A['NORMAL'])); q=vem(L); nr=grad(q,n)
-    for t in p['targets']:
+    solta=preso(q) if G2['materials'][p['material']]['name'] not in('M_Olho','M_Boca') else np.ones(len(q))
+    for nome,t in zip(NOMES,p['targets']):
         if t['POSITION'] in vistos: continue # zeros repartidos
         vistos.add(t['POSITION']); d=vira(ler(G2,B2,t['POSITION'])); dn=vira(ler(G2,B2,t['NORMAL'])); m=np.linalg.norm(d,axis=1)>0
         if not m.any(): continue
-        d[m]=vem(L[m]+d[m])-q[m]; dn[m]=grad(q[m],un(n[m]+dn[m]))-nr[m]; poe(G2,B2,t['POSITION'],volta(d)); poe(G2,B2,t['NORMAL'],volta(dn))
+        d[m]=vem(L[m]+d[m])-q[m]; dn[m]=grad(q[m],un(n[m]+dn[m]))-nr[m]; e=1. if nome.startswith('eye') else solta[:,None]; d=d*e; dn=dn*e; poe(G2,B2,t['POSITION'],volta(d)); poe(G2,B2,t['NORMAL'],volta(dn))
     if G2['materials'][p['material']]['name']=='M_Olho': # a íris continua redonda
         e=ler(G2,B2,A['TEXCOORD_2'])[:,0]>.5; uv=ler(G2,B2,A['TEXCOORD_0']).astype(float).copy(); r_=.0058
         for l in(0,1): c=vem(np.array([[(MD.OLHO[l][0]+MD.OLHO[l][1])/2,0,MD.OLHO[l][2]]]))[0]; c[2]+=.0006; m=e==bool(l); uv[m]=np.stack([(q[m,0]-c[0])/r_,(q[m,2]-c[2])/r_],1); print('LOG olho',l,c.round(4),'frente',q[m,1].min().round(4))

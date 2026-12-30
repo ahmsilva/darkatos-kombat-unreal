@@ -1047,11 +1047,11 @@ void Cena::passoTerra(double dt, double racha, double ex)
 /** "ULTIMATE!", o nome do ultimate e, por fim, quem venceu; começa no segundo t1 do último trecho. Quem venceu não diz nada: até lá é só a pose dele, em silêncio */
 void Cena::encerramento(double t1)
 {
-	const bool mudo = qual == olhar_ || qual == tengai || qual == pescoco; // a voz do narrador com o nome é a do outro Ultimate de cada um
-	const std::string ult = "ult_" + a.cfg.id; const double t2 = t1 + std::fmax(1.1, jogo.saida.duracaoNarrador("ultimate") - 0.35), t3 = t2 + (mudo ? 2.2 : std::fmax(2.2, jogo.saida.duracaoNarrador(ult) + 0.3));
+	const std::string ult = qual == pescoco ? "ult_sem_escolha" : qual == olhar_ ? "ult_olhar_negro" : qual == tengai ? "ult_tengai" : "ult_" + a.cfg.id; // quem tem mais de um Ultimate tem uma gravação para cada nome
+	const double t2 = t1 + std::fmax(1.1, jogo.saida.duracaoNarrador("ultimate") - 0.35), t3 = t2 + std::fmax(2.2, jogo.saida.duracaoNarrador(ult) + 0.3);
 	const int nn = (t >= t1) + (t >= t2) + (t >= t3); if (nn == passoF) return; passoF = nn;
 	if (nn == 1) { jogo.saida.calar(); cartao = 1; tocar("gongo"); tocar("explosao"); clarao(0.5); jogo.saida.abafar(t3 - t1); jogo.saida.narrador("ultimate"); }
-	if (nn == 2) { cartao = 2; jogo.saida.narrador(!mudo ? ult : qual == pescoco ? "ult_sem_escolha" : qual == olhar_ ? "ult_olhar_negro" : "ult_tengai"); }
+	if (nn == 2) { cartao = 2; jogo.saida.narrador(ult); }
 	if (nn == 3) { cartao = 3; jogo.encerrarFinal(&a); jogo.saida.narrador("vence_" + a.cfg.id); }
 }
 

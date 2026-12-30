@@ -19,6 +19,7 @@ namespace
 	int32 Escolhido = 3, AlturaVista = 0;
 	int32 AlturaTela() { return FMath::Max(360, GSystemResolution.ResY); }
 	void Poe(const TCHAR* Qual, int32 V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Qual)) C->Set(V, ECVF_SetByCode); }
+	void Quanto(const TCHAR* Qual, float V) { if (IConsoleVariable* C = IConsoleManager::Get().FindConsoleVariable(Qual)) C->Set(V, ECVF_SetByCode); }
 
 	/** de que tamanho o jogo desenha, em porcentagem da tela. O TSR junta os quadros anteriores e completa o resto: em 2K, 77% são 1972 x 1109 pontos, quase metade do trabalho, e a imagem que chega à tela é 2560 x 1440. Em 1080p não vale a pena: há pontos de menos para ele completar */
 	float Escala(int32 Nivel, int32 Altura)
@@ -55,6 +56,15 @@ void DKQualidade::Conferir()
 	if (UGameUserSettings* G = Leve() ? UGameUserSettings::GetGameUserSettings() : nullptr) { G->SetResolutionScaleValueEx(Escala(Escolhido, AlturaVista)); G->ApplyNonResolutionSettings(); }
 }
 
+/** para segurar os 60 quadros: quando a placa não dá conta (prédios caindo, vários carros explodindo), o jogo desenha menos pontos por alguns instantes e o TSR completa; assim que alivia, volta ao Cheia, em porcentagem da tela. Na luta comum quase não desce (90 a 98% na Praça Sete, numa RX 7600 em 1080p); com vários prédios caindo juntos, vai a 60%. A épica fica de fora: quem a escolhe quer a imagem inteira. Os testes e as fotos também, para saírem sempre iguais */
+void DKQualidade::Adaptar(float Cheia)
+{
+	const bool bLiga = !Leve() && Escolhido < 3 && (!FDKAjustes::Teste() || FParse::Param(FCommandLine::Get(), TEXT("DKMedir"))) && !FParse::Param(FCommandLine::Get(), TEXT("DKFixa"));
+	Quanto(TEXT("r.DynamicRes.MaxScreenPercentage"), Cheia); Quanto(TEXT("r.DynamicRes.MinScreenPercentage"), Cheia * 0.6f);
+	Quanto(TEXT("r.DynamicRes.FrameTimeBudget"), 1000.f / 60.f); Quanto(TEXT("r.DynamicRes.TargetedGPUHeadRoomPercentage"), 16.f); // a conta do Unreal não vê uns 2,3 ms de cada quadro (medido numa RX 7600): para fechar em 16,7 ms, ela precisa mirar em 14
+	Poe(TEXT("r.DynamicRes.OperationMode"), bLiga ? 2 : 0);
+}
+
 void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 {
 	Escolhido = FMath::Clamp(Nivel, 0, 3);
@@ -78,6 +88,7 @@ void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 	Poe(TEXT("r.SkeletalMeshLODBias"), CabeloLeve() ? 1 : 0); // na baixa e em placa integrada (baixa/média), começa no LOD1 para cortar metade do cabelo/rosto e tirar pelos subpixel
 	G->SetResolutionScaleValueEx(Escala(Escolhido, Leve() ? AlturaVista : G->GetScreenResolution().Y));
 	G->ApplyNonResolutionSettings();
+	Adaptar(Escala(Escolhido, Leve() ? AlturaVista : G->GetScreenResolution().Y));
 	if (!bGuardar) return;
 	GConfig->SetInt(Secao, TEXT("Qualidade"), Escolhido, GGameUserSettingsIni);
 	G->SaveSettings();

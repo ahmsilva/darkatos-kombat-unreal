@@ -39,6 +39,7 @@ private:
 	UPROPERTY() TObjectPtr<UDKCapa> Capa;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Espada;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Bainha;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatRosto; // só o Marcão do Mal tem o rosto separado do corpo
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatPele;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGlobo;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBoca;

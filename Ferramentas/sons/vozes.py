@@ -1,7 +1,7 @@
 """Masteriza as vozes: lê as gravações de Fonte/Vozes/gravadas (nunca mexe nelas) e escreve as prontas em Fonte/Vozes.
 Uso: python Ferramentas/sons/vozes.py [começo do nome ...]   (precisa de numpy, scipy e soundfile; sem nome, faz todas)
      python Ferramentas/sons/vozes.py nivelar   põe em `ganhos`, de Content/Dados/sons.json, quanto o jogo sobe ou desce cada voz que não
-     tem gravação em gravadas (Boris, Marcão e narrador), para todos falarem no mesmo volume. Não mexe nos .wav nem pede importação
+     tem gravação em gravadas (Boris e Marcão) e as do narrador, em que o pico de uma consoante segura o volume, para todos falarem no mesmo volume. Não mexe nos .wav nem pede importação
 Gravação nova entra em gravadas. Depois apague de Content/Sons as que mudaram e rode importar.py com `sons`: ele só importa as que faltam.
 
 A ordem: tira o ronco, abaixa um pouco o chiado entre as palavras, corrige o tom de leve, segura os "s", comprime pouco, leva ao volume
@@ -203,7 +203,7 @@ def nivelar():
     ganhos = {}
     for w in sorted(glob.glob(os.path.join(VOZES, '*.wav'))):
         nome = os.path.basename(w)[:-4]
-        if os.path.exists(os.path.join(VOZES, 'gravadas', nome + '.wav')):
+        if not nome.startswith('narrador') and os.path.exists(os.path.join(VOZES, 'gravadas', nome + '.wav')):
             continue
         d = float(np.clip(alvo_de(nome) - volume(abre(w)), -5, 2))  # sobe pouco: o pico delas já está no teto, e sussurro continua mais baixo que fala
         if abs(d) >= 0.7:

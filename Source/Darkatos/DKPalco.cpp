@@ -104,8 +104,9 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	Malha->ClearMorphTargets();
 	bRosto = Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("Abre")) != nullptr;
 	bRostoARKit = !bRosto && Malha->GetSkeletalMeshAsset() && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("jawOpen")) != nullptr && Malha->GetSkeletalMeshAsset()->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr;
-	const int32 iGlobo = (bRosto || bRostoARKit) ? FMath::Max3(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Olho_Boris"), Malha->GetMaterialIndex("M_Marcao_Olho_Studio")) : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
-	const int32 iBoca = bRosto ? Malha->GetMaterialIndex("M_Boca") : INDEX_NONE; MatBoca = iBoca == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iBoca);
+	const int32 iGlobo = (bRosto || bRostoARKit) ? FMath::Max(FMath::Max3(Malha->GetMaterialIndex("M_Olho"), Malha->GetMaterialIndex("M_Olho_Boris"), Malha->GetMaterialIndex("M_Marcao_Olho_Studio")), Malha->GetMaterialIndex("M_Olho_Lee")) : INDEX_NONE; MatGlobo = iGlobo == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iGlobo);
+	const int32 iBoca = (bRosto || bRostoARKit) ? Malha->GetMaterialIndex("M_Boca") : INDEX_NONE; MatBoca = iBoca == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iBoca);
+	const int32 iRosto = bRostoARKit ? Malha->GetMaterialIndex("M_Rosto_Marco") : INDEX_NONE; MatRosto = iRosto == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iRosto);
 	if (Nome == TEXT("Boris")) for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx) { Mx->SetScalarParameterValue("Poder", 1.f); Mx->SetScalarParameterValue("FechaD", 0.f); Mx->SetScalarParameterValue("FechaE", 0.f); Mx->SetScalarParameterValue("Sangue", 0.f); }
 	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : Nome == TEXT("Soberano") ? 1 : 0); Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
@@ -158,15 +159,17 @@ void ADKBoneco::Mostrar(float Dt)
 		const float Ciclo = FMath::Fmod(TempoVivo + 1.3f, 3.7f); BateMenu = Ciclo < 0.18f ? FMath::Sin(Ciclo / 0.18f * UE_PI) : 0.f;
 		Malha->SetMorphTarget("Pisca", BateMenu); Malha->SetMorphTarget("Franze", 0.32f + 0.08f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("Aperta", 0.18f * (1.f - BateMenu)); Malha->SetMorphTarget("Sorri", 0.14f + 0.08f * FMath::Sin(TempoVivo * 0.43f));
 	}
-	else if (bRostoARKit) // novo Marcao no menu/selecao: olhar vivo, piscada natural e sorriso confiante sutil!
+	else if (bRostoARKit) // novo Marcao no menu/selecao: olhar vivo, piscada natural e sorriso confiante sutil! O Raff encara sério, de testa mais fechada
 	{
+		const bool bRaff = Pasta == TEXT("/Game/Raff"); UMaterialInstanceDynamic* const Rugas = bRaff ? MatPele.Get() : MatRosto.Get();
 		const float Ciclo = FMath::Fmod(TempoVivo + 1.1f, 3.9f), Bate = Ciclo < 0.17f ? FMath::Sin(Ciclo / 0.17f * UE_PI) : 0.f;
-		const float Sorri = 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f);
+		const float Sorri = bRaff ? 0.09f + 0.05f * FMath::Sin(TempoVivo * 0.43f) : 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f), Testa = (bRaff ? 0.32f : 0.14f) + 0.06f * FMath::Sin(TempoVivo * 0.7f);
 		Malha->SetMorphTarget("eyeBlinkLeft", Bate); Malha->SetMorphTarget("eyeBlinkRight", Bate);
 		Malha->SetMorphTarget("eyeSquintLeft", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("eyeSquintRight", 0.18f * (1.f - Bate));
-		Malha->SetMorphTarget("browDownLeft", 0.14f + 0.06f * FMath::Sin(TempoVivo * 0.7f)); Malha->SetMorphTarget("browDownRight", 0.14f + 0.06f * FMath::Sin(TempoVivo * 0.7f));
+		Malha->SetMorphTarget("browDownLeft", Testa); Malha->SetMorphTarget("browDownRight", Testa);
 		Malha->SetMorphTarget("mouthSmileLeft", Sorri); Malha->SetMorphTarget("mouthSmileRight", Sorri * 0.78f);
 		Malha->SetMorphTarget("cheekSquintLeft", Sorri * 0.45f); Malha->SetMorphTarget("cheekSquintRight", Sorri * 0.38f);
+		if (Rugas) { Rugas->SetScalarParameterValue(bRaff ? "Franze" : "Raiva", Testa); Rugas->SetScalarParameterValue("Riso", Sorri); Rugas->SetScalarParameterValue("Fecha", 0.6f * Sorri); if (MatGlobo) { MatGlobo->SetScalarParameterValue("FechaD", Bate); MatGlobo->SetScalarParameterValue("FechaE", Bate); } }
 	}
 	if (MatPele)
 	{
@@ -216,6 +219,11 @@ void ADKBoneco::Careta(const FCareta& C)
 			auto Um = [&](const TCHAR* N, float V) { Poe(*(FString(N) + L), V); }; const float Lado = L[0] == TEXT('L') ? 1.f : 0.72f; // nenhuma cara de raiva é igual dos dois lados
 			Um(TEXT("browDown"), Franze); Um(TEXT("browOuterUp"), 0.35f * C.Raiva * Lado); Um(TEXT("eyeBlink"), C.Dor * (Lado == 1.f ? 1.f : 0.45f)); Um(TEXT("eyeSquint"), FMath::Max(Aperta, 0.6f * C.Riso)); Um(TEXT("eyeWide"), FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala)); Um(TEXT("noseSneer"), FMath::Max(C.Raiva, C.Grito) * Lado);
 			Um(TEXT("mouthUpperUp"), 0.95f * Dentes * Lado); Um(TEXT("mouthLowerDown"), 0.6f * Dentes); Um(TEXT("mouthStretch"), 0.5f * Dentes); Um(TEXT("mouthSmile"), 0.65f * C.Riso); Um(TEXT("mouthFrown"), 0.35f * C.Raiva * (1.f - C.Riso)); Um(TEXT("cheekSquint"), 0.6f * Dentes);
+		}
+		if (UMaterialInstanceDynamic* const Rugas = MatRosto ? MatRosto.Get() : Pasta == TEXT("/Game/Raff") ? MatPele.Get() : nullptr) // no Raff o rosto é do mesmo material do corpo
+		{
+			Rugas->SetScalarParameterValue(MatRosto ? "Raiva" : "Franze", FMath::Clamp(Franze, 0.f, 1.f)); Rugas->SetScalarParameterValue("Dor", C.Dor); Rugas->SetScalarParameterValue("Dano", C.Dano); Rugas->SetScalarParameterValue("Ergue", 0.25f * C.Dor); Rugas->SetScalarParameterValue("Fecha", FMath::Clamp(FMath::Max3(Aperta, 0.8f * C.Dor, 0.7f * C.Riso), 0.f, 1.f)); Rugas->SetScalarParameterValue("Nariz", FMath::Clamp(FMath::Max(C.Raiva, C.Grito), 0.f, 1.f)); Rugas->SetScalarParameterValue("Riso", C.Riso);
+			if (MatGlobo) { MatGlobo->SetScalarParameterValue("FechaE", FMath::Clamp(C.Dor, 0.f, 1.f)); MatGlobo->SetScalarParameterValue("FechaD", FMath::Clamp(0.45f * C.Dor, 0.f, 1.f)); MatGlobo->SetScalarParameterValue("Arregala", FMath::Clamp(FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala), 0.f, 1.f)); }
 		}
 		Poe(TEXT("jawOpen"), 0.72f * Abre); Poe(TEXT("mouthClose"), 0.f); Poe(TEXT("mouthFunnel"), 0.35f * Bico); Poe(TEXT("browInnerUp"), 0.25f * C.Dor);
 	}

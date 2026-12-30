@@ -20,7 +20,7 @@ private:
 	Scalability::FQualityLevels Antes; // o Unreal guarda a qualidade ao sair: no fim volta a que estava
 	int32 Atual = -1;
 	float T = 0.f;
-	double Relogio = 0.0, SomaGpu = 0.0;
+	double Relogio = 0.0, SomaGpu = 0.0, SomaPontos = 0.0;
 	TArray<float> Tempos;
 	FString Relatorio;
 };

@@ -2,6 +2,7 @@
 #include "DKModo.h"
 #include "DKPonte.h"
 #include "DKQualidade.h"
+#include "DynamicResolutionState.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
@@ -27,8 +28,8 @@ ADKMedir::ADKMedir() { PrimaryActorTick.bCanEverTick = true; }
 void ADKMedir::Aplicar()
 {
 	DKQualidade::Usar(Casos[Atual].Nivel, false); // a mesma qualidade que o jogador escolhe no menu
-	if (Casos[Atual].Resolucao < 100.f) { Scalability::FQualityLevels N = Scalability::GetQualityLevels(); N.ResolutionQuality = Casos[Atual].Resolucao; Scalability::SetQualityLevels(N, true); }
-	T = 0.f; SomaGpu = 0.0; Tempos.Reset();
+	if (Casos[Atual].Resolucao < 100.f) { Scalability::FQualityLevels N = Scalability::GetQualityLevels(); N.ResolutionQuality = Casos[Atual].Resolucao; Scalability::SetQualityLevels(N, true); DKQualidade::Adaptar(Casos[Atual].Resolucao); }
+	T = 0.f; SomaGpu = SomaPontos = 0.0; Tempos.Reset();
 	Modo->MudarNivel(TEXT("normal"));
 	Modo->Preparar(); // cada qualidade usa efeitos diferentes: espera ficarem prontos antes de medir
 }
@@ -67,13 +68,14 @@ void ADKMedir::Tick(float Dt)
 #endif
 	if (T < 2.f && T + Dt >= 2.f && FParse::Param(FCommandLine::Get(), TEXT("DKFoto"))) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Medir") / Casos[Atual].Nome + TEXT(".png"), false, false);
 	T += Dt;
-	if (T > Assenta) { Tempos.Add((Agora - Relogio) * 1000.0); SomaGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); }
+	if (T > Assenta) { Tempos.Add((Agora - Relogio) * 1000.0); SomaGpu += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()); FDynamicResolutionStateInfos R; GEngine->GetDynamicResolutionCurrentStateInfos(R); SomaPontos += R.Status == EDynamicResolutionStatus::Enabled ? R.ResolutionFractionApproximations[GDynamicPrimaryResolutionFraction] * 100.0 : Casos[Atual].Resolucao; }
+	if (T > Assenta && (Agora - Relogio) > 0.025) { int32 Abertos = 0; for (const auto& Q : P.predios) Abertos += !Q.foi.empty(); UE_LOG(LogTemp, Display, TEXT("MEDIR lento: %.0f ms aos %.2f s, placa %.1f ms, predios quebrados %d, golpes %d e %d"), (Agora - Relogio) * 1000.0, T, FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), Abertos, int32(P.l[0]->estado), int32(P.l[1]->estado)); }
 	Relogio = Agora;
 	if (T < Assenta + Mede) return;
 	Tempos.Sort();
 	double Soma = 0.0; for (float V : Tempos) Soma += V;
-	UE_LOG(LogTemp, Display, TEXT("MEDIR: %s media %.0f qps, 1%% pior %.0f qps, placa de video %.1f ms, memoria do jogo %.1f GB"), Casos[Atual].Nome,
-		1000.0 * Tempos.Num() / Soma, 1000.f / Tempos[FMath::Min(Tempos.Num() - 1, Tempos.Num() * 99 / 100)], SomaGpu / Tempos.Num(), FPlatformMemory::GetStats().UsedPhysical / 1073741824.0);
+	UE_LOG(LogTemp, Display, TEXT("MEDIR: %s media %.0f qps, 1%% pior %.0f qps, placa de video %.1f ms, resolucao media %.0f%%, memoria do jogo %.1f GB"), Casos[Atual].Nome,
+		1000.0 * Tempos.Num() / Soma, 1000.f / Tempos[FMath::Min(Tempos.Num() - 1, Tempos.Num() * 99 / 100)], SomaGpu / Tempos.Num(), SomaPontos / Tempos.Num(), FPlatformMemory::GetStats().UsedPhysical / 1073741824.0);
 	Relatorio += FString::Printf(TEXT("%-10s %4.0f quadros por segundo, nos piores momentos %4.0f\r\n"), Casos[Atual].Nome, 1000.0 * Tempos.Num() / Soma, 1000.f / Tempos[FMath::Min(Tempos.Num() - 1, Tempos.Num() * 99 / 100)]);
 	if (++Atual < static_cast<int32>(UE_ARRAY_COUNT(Casos)) && !FParse::Param(FCommandLine::Get(), TEXT("DKSoUm"))) { Aplicar(); return; }
 	Scalability::SetQualityLevels(Antes, true);

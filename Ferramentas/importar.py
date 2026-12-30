@@ -72,15 +72,15 @@ def ligar_rosto_wpo(m, nome_mat):
         erros.append(f'{nome_mat}: WPO facial não ligou')
 
 
-def perfil_da_pele():
-    """SSP_Pele: como a luz anda por dentro da pele. O vermelho vai mais longe, e é ele que aparece na divisa entre a luz e a sombra"""
-    c = '/Game/Materiais/SSP_Pele'
-    p = E.load_asset(c) if E.does_asset_exist(c) else FERR.create_asset('SSP_Pele', '/Game/Materiais', unreal.SubsurfaceProfile, unreal.SubsurfaceProfileFactory())
+def perfil_da_pele(nome='SSP_Pele', **muda):
+    """SSP_Pele: como a luz anda por dentro da pele. O vermelho vai mais longe, e é ele que aparece na divisa entre a luz e a sombra. SSP_Marcao, com o que muda: a do rosto e das mãos do Marcão do Mal"""
+    c = '/Game/Materiais/' + nome
+    p = E.load_asset(c) if E.does_asset_exist(c) else FERR.create_asset(nome, '/Game/Materiais', unreal.SubsurfaceProfile, unreal.SubsurfaceProfileFactory())
     if not p:
-        erros.append('SSP_Pele não foi criado')
+        erros.append(nome + ' não foi criado')
         return None
     s = p.get_editor_property('settings')
-    for k, v in dict(surface_albedo=unreal.LinearColor(0.88, 0.47, 0.36, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.30, 0.16, 1), mean_free_path_distance=1.35, world_unit_scale=0.1, enable_burley=True, enable_mean_free_path=True, roughness0=0.80, roughness1=1.25, lobe_mix=0.80).items():
+    for k, v in {**dict(surface_albedo=unreal.LinearColor(0.88, 0.47, 0.36, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.30, 0.16, 1), mean_free_path_distance=1.35, world_unit_scale=0.1, enable_burley=True, enable_mean_free_path=True, roughness0=0.80, roughness1=1.25, lobe_mix=0.80), **muda}.items():
         s.set_editor_property(k, v)
     p.set_editor_property('settings', s)
     E.save_asset(c, only_if_is_dirty=False)
@@ -112,7 +112,8 @@ def acabamento(m, no, fotos, nome, rosto=False):
     for a in ('T_Detalhe_Pele_N', 'T_Detalhe_Pano_N', dano):
         if mais_nova(a):
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
-    perfil = perfil_da_pele()
+    vivo = rosto == 'Raff'  # a pele com rugas, sangue e luz que atravessa (materiais/vivo_*.hlsl)
+    perfil = perfil_da_pele('SSP_Raff', surface_albedo=unreal.LinearColor(0.90, 0.48, 0.35, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.28, 0.14, 1), mean_free_path_distance=1.55, roughness0=0.75, roughness1=1.22, lobe_mix=0.78) if vivo else perfil_da_pele()
     F = unreal.CustomMaterialOutputType
     x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 200, 0)
     x.set_editor_property('description', nome + ' Acabamento')
@@ -128,10 +129,12 @@ def acabamento(m, no, fotos, nome, rosto=False):
     for n, h in zip(('PeleBase', 'Forro'), BAIXO[quem]):
         fixos += vetor('float3', n, [((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)])
     texto = le['comum'] + fixos + le['olhos'] + le['acabamento'].replace('//DESGASTE', le['desgaste'])
+    if vivo:
+        texto = '#define ROSTO_VIVO\n' + texto.replace(le['comum'], le['comum'] + le_material('rugas') + '\n', 1)
     if rosto:
         for marca in ('rosto_cor', 'rosto_relevo', 'rosto_fim'):
-            with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', marca + '.hlsl'), encoding='utf-8') as f:
-                texto = texto.replace('//' + marca.upper() + '\n', f.read())
+            assert '//' + marca.upper() + '\n' in texto, marca
+            texto = texto.replace('//' + marca.upper() + '\n', le_material(marca) + '\n' + (le_material(marca.replace('rosto', 'vivo')) + '\n' if vivo else ''))
     crua = foto(m, fotos['Cor'], 2400)
     da_cor = MEL.create_material_expression(m, unreal.MaterialExpressionTextureObject, -200, 1700)
     da_cor.set_editor_property('texture', fotos['Cor'])
@@ -169,12 +172,14 @@ def acabamento(m, no, fotos, nome, rosto=False):
                   ('tO', imagem('T_Olhos'), ''), ('U1', canal(1, 3600), ''),
                   ('PesoCalor', canal(2, 3700, 'r') if quem_rosto == 'Dedos' else constante(m, 0.0), ''),
                   ('Grisalho', constante(m, 1.0 if quem == 'Rosto_Soberano' else 0.0), '')]
+        if vivo:
+            ligas += [(n, parametro(m, n, 0.0, 3800 + 100 * i), '') for i, n in enumerate(('Franze', 'Ergue', 'Fecha', 'Nariz', 'Riso'))]
     ini, fora = [], []
     for n, _, _ in ligas:
         i = unreal.CustomInput()
         i.set_editor_property('input_name', n)
         ini.append(i)
-    saidas = [('Relevo', F.CMOT_FLOAT3, PROP.MP_NORMAL), ('Aspereza', F.CMOT_FLOAT1, PROP.MP_ROUGHNESS), ('Oclusao', F.CMOT_FLOAT1, PROP.MP_AMBIENT_OCCLUSION), ('Metal', F.CMOT_FLOAT1, PROP.MP_METALLIC), ('Passa', F.CMOT_FLOAT1, PROP.MP_OPACITY)]
+    saidas = [('Relevo', F.CMOT_FLOAT3, PROP.MP_NORMAL), ('Aspereza', F.CMOT_FLOAT1, PROP.MP_ROUGHNESS), ('Oclusao', F.CMOT_FLOAT1, PROP.MP_AMBIENT_OCCLUSION), ('Metal', F.CMOT_FLOAT1, PROP.MP_METALLIC), ('Passa', F.CMOT_FLOAT1, PROP.MP_OPACITY)] + ([('Espelho', F.CMOT_FLOAT1, PROP.MP_SPECULAR), ('Brilho', F.CMOT_FLOAT3, PROP.MP_EMISSIVE_COLOR)] if vivo else [])
     for n, q, _ in saidas:
         o = unreal.CustomOutput()
         o.set_editor_property('output_name', n)
@@ -196,15 +201,76 @@ def acabamento(m, no, fotos, nome, rosto=False):
 
 def pele_do_lee():
     """M_Lee, M_Lee6 e M_Lee8: o Marcão do Mal e os portões dele. Quem veste é DKLutador e DKPalco, pelo nome"""
+    pecas_do_lee()
     for quem in ('Lee', 'Lee6', 'Lee8'):
-        fotos = fotos_de(quem)
-        if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        fotos, rosto = fotos_de(quem, f'T_{quem}_'), fotos_de(quem, 'T_RostoMarco_')  # o rosto e o corpo têm cada um o seu relevo
+        if not {'Cor', 'Normal', 'ORM'} <= set(fotos) or not {'Diffuse', 'Normal', 'ORM'} <= set(rosto):
             erros.append(f'M_{quem}: faltam as texturas')
             continue
-        m, no = hlsl('M_' + quem, [], [], [('Aspereza', 1, PROP.MP_ROUGHNESS)], extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500)}, depois=f'Aspereza = Orm.g * {0.88 if quem == "Lee8" else 0.92}; return Pele;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True)
+        m, no = hlsl('M_' + quem, [], [], [('Aspereza', 1, PROP.MP_ROUGHNESS)], extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500)}, depois=f'Aspereza = Orm.g * {0.88 if quem == "Lee8" else 0.92}; return Pele;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, used_with_morph_targets=True)
         acabamento(m, no, fotos, 'M_' + quem)
         MEL.recompile_material(m)
         E.save_asset('/Game/Materiais/M_' + quem)
+        if rosto['Diffuse'].get_editor_property('compression_settings') != unreal.TextureCompressionSettings.TC_BC7:  # a compressão comum quebra o vermelho dos portões em quadradinhos
+            rosto['Diffuse'].set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_BC7)
+            E.save_loaded_asset(rosto['Diffuse'])
+        rosto_do_lee(quem, rosto)
+
+
+TOM_DA_MAO = {'Lee': (1.44, 1.35, 1.26), 'Lee6': (1.85, 1.20, 1.33), 'Lee8': (1.94, 0.65, 0.78)}  # leva a foto das mãos (T_Marcao_Maos_Cor) à cor do rosto de cada portão, medidas uma contra a outra
+
+
+def pecas_do_lee():
+    """o que os três portões dividem: a íris calculada (materiais/iris.hlsl), a boca e os fios"""
+    if not all(E.does_asset_exist('/Game/Materiais/' + a) for a in ('M_Boca', 'M_Pelo_Boris')):
+        pecas_do_rosto()
+    hlsl('M_Olho_Lee', ['iris'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, FechaD=0.0, FechaE=0.0, Arregala=0.0, Luz=0.0, Brasa=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(0.064, 0.028, 0.0115, 0), IrisB=(0.027, 0.0115, 0.0058, 0)), liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
+
+
+def rosto_do_lee(quem, fotos):
+    """M_Rosto_*, M_Cabelo_* e M_Mao_* de um portão, e cada um no seu lugar do modelo. Os números quem manda é DKLutador (Expressao) e DKPalco"""
+    asp, ocl, esp, rel, bri, passa = ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Passa', 1, PROP.MP_OPACITY)
+    corpo = dict(liga=PROP.MP_BASE_COLOR, uvs=2, used_with_skeletal_mesh=True, used_with_morph_targets=True)
+    viva = dict(shading_model=unreal.MaterialShadingModel.MSM_SUBSURFACE_PROFILE, subsurface_profile=perfil_da_pele('SSP_Marcao', surface_albedo=unreal.LinearColor(0.90, 0.46, 0.32, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.27, 0.13, 1), mean_free_path_distance=1.6, roughness0=0.74, roughness1=1.22, lobe_mix=0.78), normal_curvature_to_roughness=True)
+    def pele(cor, normal, orm):
+        return {'Foto': lambda m: foto(m, cor, 1500), 'Nb': lambda m: foto(m, normal, 1800), 'Orm': lambda m: foto(m, orm, 2100), 'Antes': em_repouso}
+    luta, poros, rubra = dict(Dano=0.0, Queimado=0.0, Corte=0.0), [('tP', 'T_Detalhe_Pele_N')], 1 if quem == 'Lee8' else 0
+    hlsl('M_Rosto_' + quem, ['rugas', 'pele_viva'], ['Fundo'], [asp, ocl, esp, rel, bri, passa], poros, dict(Raiva=0.0, Dor=0.0, Ergue=0.0, Fecha=0.0, Nariz=0.0, Riso=0.0, **luta), antes=f'const float Mede = 101.5, Rubra = {rubra}, Tinge = {0 if quem == "Lee" else 1};', extra=pele(fotos['Diffuse'], fotos['Normal'], fotos['ORM']), **corpo, **viva)
+    hlsl('M_Cabelo_' + quem, ['cabelo_cacho'], [], [asp, ocl, esp, rel, bri], [], dict(Dano=0.0), extra=pele(fotos['Diffuse'], fotos['Normal'], fotos['ORM']), two_sided=True, **corpo)
+    maos = [E.load_asset('/Game/Marcao_V2/Textures/T_Marcao_Maos_' + a) for a in ('Cor', 'Normal', 'ORM')]
+    if not all(maos):
+        erros.append(f'M_Mao_{quem}: faltam as texturas das mãos em Content/Marcao_V2/Textures')
+        return
+    hlsl('M_Mao_' + quem, ['pele_mao'], ['Fundo'], [asp, ocl, rel, bri, passa], poros, luta, antes='const float Mede = 216; const float3 Tom = float3(%g, %g, %g);' % TOM_DA_MAO[quem], extra=pele(*maos), **corpo, **viva)
+    modelo = E.load_asset(f'/Game/{quem}/SK_{quem}')
+    if not modelo:
+        erros.append(f'{quem}: falta o modelo')
+        return
+    veste = {f'M_{quem}_Corpo': 'M_' + quem, 'M_Rosto_Marco': 'M_Rosto_' + quem, 'M_Cabelo_Lee': 'M_Cabelo_' + quem, 'M_Olho_Lee': 'M_Olho_Lee', 'M_Boca': 'M_Boca', 'M_Pelo_Boris': 'M_Pelo_Boris', 'M_Mao_Lee': 'M_Mao_' + quem}
+    pecas, vistas = [], []
+    for p in modelo.get_editor_property('materials'):  # cada peça vem como cópia: muda e devolve a lista inteira
+        slot = str(p.get_editor_property('material_slot_name'))
+        if slot in veste:
+            p.set_editor_property('material_interface', E.load_asset('/Game/Materiais/' + veste[slot]))
+            vistas.append(slot)
+        pecas.append(p)
+    modelo.set_editor_property('materials', pecas)
+    if set(veste) - set(vistas):
+        erros.append(f'{quem}: peças que não vieram no modelo: ' + ', '.join(sorted(set(veste) - set(vistas))))
+    sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+    for s in sub.list_sections(modelo, 0):  # fio e boca não fazem sombra; o olho faz, senão o sol entra por ele e atravessa a cabeça
+        if str(s.material_slot_name) in ('M_Boca', 'M_Pelo_Boris'):
+            sub.set_section_cast_shadow(modelo, 0, s.index, False)
+            sub.set_section_visible_in_ray_tracing(modelo, 0, s.index, False)
+    formas = [str(x) for x in modelo.get_all_morph_target_names()] if hasattr(modelo, 'get_all_morph_target_names') else [x.get_name() for x in modelo.get_editor_property('morph_targets')]
+    if len(formas) != 38 or 'jawOpen' not in formas:
+        erros.append(f'{quem}: vieram {len(formas)} expressões, e são 38')
+    guarda = E.load_asset(f'/Game/{quem}/Anim/Guarda')
+    for osso in ('LeftEye', 'RightEye', 'LeftForeArmTwist', 'RightArmTwist', 'LeftHandThumb3', 'RightHandPinky3', 'FaixaA3', 'FaixaB3'):
+        if guarda and not unreal.AnimationLibrary.does_bone_name_exist(guarda, osso):
+            erros.append(f'{quem}: falta o osso {osso}')
+    unreal.log(f'IMPORTAR: {quem} com {len(formas)} expressões e as peças ' + ', '.join(f'{s.material_slot_name}:{s.num_triangles}' for s in sub.list_sections(modelo, 0)))
+    E.save_asset(f'/Game/{quem}/SK_{quem}', only_if_is_dirty=False)
 
 
 FINO = unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE  # pano, folha e capim: a luz atravessa
@@ -280,29 +346,32 @@ def pele_do_boris():
     E.save_asset('/Game/Boris/SK_Boris', only_if_is_dirty=False)
 
 
-IRIS = {'Raff': ((0.120, 0.053, 0.021), (0.036, 0.015, 0.0078)), 'Mario': ((0.235, 0.080, 0.018), (0.080, 0.018, 0.006))}  # a cor da íris junto da pupila e na beira: castanho; âmbar escuro, que acende na luta
+IRIS = {'Raff': ((0.098, 0.043, 0.0165), (0.036, 0.0155, 0.0075)), 'Mario': ((0.235, 0.080, 0.018), (0.080, 0.018, 0.006))}  # a cor da íris junto da pupila e na beira: castanho; âmbar escuro, que acende na luta
 
 
 def olho_real(quem):
-    """M_Olho_Raff e M_Olho_Mario (materiais/olho_real.hlsl): íris funda, reflexo do céu e linha d'água"""
+    """M_Olho_Raff (materiais/iris.hlsl, a íris calculada, como a do Marcão do Mal) e M_Olho_Mario (materiais/olho_real.hlsl): íris funda, reflexo do céu e linha d'água"""
     perto, beira = IRIS[quem]
+    if quem == 'Raff':
+        hlsl('M_Olho_Raff', ['iris'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, FechaD=0.0, FechaE=0.0, Arregala=0.0, Luz=0.0, Brasa=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
+        return E.load_asset('/Game/Materiais/M_Olho_Raff')
     hlsl('M_Olho_' + quem, ['olho_real'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, Olhos=0.0, Luz=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), has_pixel_animation=True, liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True)
     return E.load_asset('/Game/Materiais/M_Olho_' + quem)
 
 
-def vestir_rosto(corpo, quem, m, quantas=4):
-    """Raff e Mario: cada peça do rosto com o material dela (o olho é o de cada um), confere as expressões e faz os LODs"""
+def vestir_rosto(corpo, quem, m, quantas=4, expressoes=8, veste={}):
+    """Raff e Mario: cada peça do rosto com o material dela (o olho é o de cada um; veste: a peça que usa um material só dele), confere as expressões e faz os LODs"""
     olho = olho_real(quem)
     pecas = []
     for p in corpo.get_editor_property('materials'):
         slot = str(p.get_editor_property('material_slot_name'))
-        p.set_editor_property('material_interface', olho if slot == 'M_Olho' else E.load_asset('/Game/Materiais/' + slot) if slot in ('M_Boca', 'M_Pelo', 'M_Cabelo_Boris') else m)
+        p.set_editor_property('material_interface', olho if slot == 'M_Olho' else E.load_asset('/Game/Materiais/' + veste.get(slot, slot)) if slot in ('M_Boca', 'M_Pelo', 'M_Cabelo_Boris') else m)
         pecas.append(p)
     corpo.set_editor_property('materials', pecas)
     formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
     unreal.log(f'IMPORTAR: {quem} com as expressões {formas} e as peças {[str(p.get_editor_property("material_slot_name")) for p in pecas]}')
-    if len(formas) < 8 or len(pecas) < quantas:
-        erros.append(f'{quem}: faltam expressões ou peças no modelo')
+    if len(formas) < expressoes or len(pecas) < quantas:
+        erros.append(f'{quem}: faltam expressões ou peças no modelo ({len(formas)} de {expressoes}, {len(pecas)} de {quantas})')
     otimizar_rosto_lods(corpo, quem)
 
 
@@ -317,11 +386,11 @@ def pele_do_raff():
         if mais_nova(a):
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
     if E.does_asset_exist('/Game/Materiais/M_Boca') and E.does_asset_exist('/Game/Materiais/M_Pelo'):
-        pass  # a boca, os pelos e os cachos são os mesmos do Dedos e do Boris
+        pass  # a boca e as mechas são as mesmas do Dedos e do Boris
     else:
         pecas_do_rosto()
     c = '/Game/Materiais/M_Raff'
-    m, no = hlsl('M_Raff', ['dano_corpo'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float tom = dot(Pele, float3(0.3, 0.59, 0.11)); float3 Base = lerp(Pele, float3(0.62, 0.38, 0.18) * (0.16 + 2.6 * tom), K.sv(0.12, 0.05, tom) * max(K.sv(168.0, 169.5, Antes.z), K.sv(-1.0, -2.5, Antes.y) * K.sv(156.5, 158.5, Antes.z))); /* a nuca raspada e o fundo do cabelo, louros como as mechas */ float asp = Orm.g; float3 cor = DanoCorpo.Aplicar(Base, Antes, Dano, Queimado, Corte, 0.0, asp); Brilho = 0; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
+    m, no = hlsl('M_Raff', ['dano_corpo'], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Dano=0.0, Queimado=0.0, Corte=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, depois='float tom = dot(Pele, float3(0.3, 0.59, 0.11)); float3 Base = lerp(Pele, float3(0.62, 0.38, 0.18) * (0.16 + 2.6 * tom), K.sv(0.12, 0.05, tom) * max(K.sv(168.0, 169.5, Antes.z), K.sv(-1.0, -2.5, Antes.y) * K.sv(156.5, 158.5, Antes.z))); /* a nuca raspada e o fundo do cabelo, louros como as mechas */ Base = lerp(Base, float3(0.60, 0.36, 0.165) * (0.17 + 2.4 * tom), K.sv(0.17, 0.06, tom) * K.sv(148.0, 149.5, Antes.z) * K.sv(162.4, 161.2, Antes.z) * K.sv(lerp(0.8, 2.4, K.sv(157.0, 160.0, Antes.z)), lerp(1.8, 3.4, K.sv(157.0, 160.0, Antes.z)), Antes.y) * K.sv(8.4, 7.9, abs(Antes.x))); /* a barba dos lados, loira como os fios que nascem nela */ float asp = Orm.g; float3 cor = DanoCorpo.Aplicar(Base, Antes, Dano, Queimado, Corte, 0.0, asp); Brilho = 0; Aspereza = asp; return cor;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
     acabamento(m, no, fotos, 'M_Raff', 'Raff')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Raff Roupa Vento')
@@ -365,7 +434,9 @@ def pele_do_raff():
         erros.append('M_Raff: o vento da roupa não ligou')
     MEL.recompile_material(m)
     E.save_asset(c)
-    vestir_rosto(corpo, 'Raff', m, 5)
+    asp, ocl, esp = ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR)
+    hlsl('M_Pelo_Raff', ['pelo'], [], [asp, ocl, esp], [], dict(Grisalho=0.0, Escuro=0.0, Louro=1.0), two_sided=True, liga=PROP.MP_BASE_COLOR, uvs=2, used_with_skeletal_mesh=True, used_with_morph_targets=True)  # barba, bigode e sobrancelha loiros
+    vestir_rosto(corpo, 'Raff', m, 5, 38, {'M_Pelo': 'M_Pelo_Raff'})
     E.save_asset('/Game/Raff/SK_Raff', only_if_is_dirty=False)
 
 
@@ -599,6 +670,9 @@ def lutador(quem):
         E.delete_asset('/Game/Materiais/M_Raff')
     if quem in ('Lee', 'Lee6', 'Lee8', 'Lendario') and E.does_asset_exist('/Game/Materiais/M_' + quem):  # idem, com pele_do_lee e pele_do_lendario
         E.delete_asset('/Game/Materiais/M_' + quem)
+    for m in ('M_Rosto_' + quem, 'M_Cabelo_' + quem) if quem in ('Lee', 'Lee6', 'Lee8') else ():  # estes usam a foto do rosto, que também vai sair
+        if E.does_asset_exist('/Game/Materiais/' + m):
+            E.delete_asset('/Game/Materiais/' + m)
     if E.does_directory_exist(pasta):
         E.delete_directory(pasta)
     importar([os.path.join(FONTE, 'Modelos', f'SK_{quem}.glb')], pasta + '/Bruto')
@@ -691,11 +765,12 @@ def clipe(quem, nome):
 
 
 def relevo(quem):
-    """o mapa de relevo dos lutadores já vem com o verde para baixo, como o Unreal usa; o importador supõe o contrário e inverte, e aí a luz quebra nas emendas do rosto"""
+    """o mapa de relevo dos lutadores já vem com o verde para baixo, como o Unreal usa; o importador supõe o contrário e inverte, e aí a luz quebra nas emendas do rosto. Os do Lee são a exceção: vêm com o verde para cima (medido pela derivada cruzada da imagem) e precisam dessa inversão"""
+    vira = quem.startswith('Lee')
     for c in E.list_assets(f'/Game/{quem}/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
-        if isinstance(o, unreal.Texture2D) and o.get_name().endswith('_Normal') and o.get_editor_property('flip_green_channel'):
-            o.set_editor_property('flip_green_channel', False)
+        if isinstance(o, unreal.Texture2D) and o.get_name().endswith('_Normal') and o.get_editor_property('flip_green_channel') != vira:
+            o.set_editor_property('flip_green_channel', vira)
             E.save_loaded_asset(o)
 
 
@@ -709,12 +784,12 @@ def foto(m, t, y):
     return x
 
 
-def fotos_de(quem):
-    """as texturas que vieram dentro do modelo: Cor, Normal e ORM"""
+def fotos_de(quem, comeco=''):
+    """as texturas que vieram dentro do modelo: Cor, Normal e ORM. comeco: só as que têm esse nome, quando o modelo traz mais de um jogo delas"""
     fotos = {}
     for c in E.list_assets(f'/Game/{quem}/Bruto', recursive=True):
         o = E.load_asset(c.split('.')[0])
-        if isinstance(o, unreal.Texture2D):
+        if isinstance(o, unreal.Texture2D) and o.get_name().startswith(comeco):
             fotos[o.get_name().rsplit('_', 1)[1]] = o
     return fotos
 
@@ -757,7 +832,7 @@ def pecas_do_rosto():
         olho_do_lendario()
     hlsl('M_Boca', ['boca'], [], [asp, ocl, esp], [], dict(Abre=0.0), extra={'Antes': em_repouso}, two_sided=True, **corpo)
     for nome, grisalho, escuro in (('M_Pelo', 0.0, 0.0), ('M_Pelo_Soberano', 1.0, 0.0), ('M_Pelo_Boris', 0.0, 1.0)):
-        hlsl(nome, ['pelo'], [], [asp, ocl, esp], [], dict(Grisalho=grisalho, Escuro=escuro), two_sided=True, **corpo)
+        hlsl(nome, ['pelo'], [], [asp, ocl, esp], [], dict(Grisalho=grisalho, Escuro=escuro, Louro=0.0), two_sided=True, **corpo)
     cabelos()
     # a geada e a sombra cobrem o corpo inteiro com outro material; nas fitas do cabelo vai este, mascarado em 0 para sair fora sem entrar no passe de transparência
     hlsl('M_Nada', ['nada'], [], [('Mascara', 1, PROP.MP_OPACITY_MASK)], used_with_skeletal_mesh=True, used_with_morph_targets=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
