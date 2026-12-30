@@ -70,7 +70,7 @@ void ADKBoneco::LuzDosOlhos(float Quanto) { if (MatGlobo) MatGlobo->SetScalarPar
 void ADKBoneco::AtualizarQualidade()
 {
 	if (!Malha) return;
-	if (!(bRosto || bRostoARKit)) { Malha->SetForcedLOD(0); return; }
+	if (!(bRosto || bRostoARKit)) { Malha->SetForcedLOD(Pasta.StartsWith(TEXT("/Game/Lee")) ? 1 : 0); return; }
 	const int32 iD = Malha->GetMaterialIndex("M_Cabelo"), iS = Malha->GetMaterialIndex("M_Cabelo_Soberano"), iB = Malha->GetMaterialIndex("M_Cabelo_Boris");
 	if (const int32 i = iS != INDEX_NONE ? iS : iB != INDEX_NONE ? iB : iD; i != INDEX_NONE)
 	{
@@ -95,11 +95,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 {
 	const FString Id = DK::Texto(F.modelo), Nome = Id.Left(1).ToUpper() + Id.Mid(1); Pasta = TEXT("/Game/") + Nome; Quem = DK::Texto(F.id) + TEXT("_") + Id; Altura = F.altura; bSombra = !F.sombra.empty(); TempoVivo = 0.f;
 	USkeletalMesh* Modelo = nullptr;
-	if (Nome == TEXT("Lee") || F.portoes)
-	{
-		Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Marcao_V2/SK_Marcao_Final.SK_Marcao_Final"));
-		if (Modelo) Pasta = TEXT("/Game/Marcao_V2");
-	}
+	// Usa diretamente /Game/Lee/SK_Lee com a cabeca 3D real do Hyper3D (M_Rosto_Marco no slot 1)
 	if (!Modelo) Modelo = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome));
 	if (Modelo) Malha->SetSkeletalMeshAsset(Modelo);
 	Malha->EmptyOverrideMaterials(); MatPele = nullptr;

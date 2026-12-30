@@ -91,12 +91,7 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	Pasta = TEXT("/Game/") + Nome; Anims.Reset(); MatsMarcaoV2.Reset(); AnimVitoriaMarcao = AnimChuteGiratorioMarcao = nullptr;
 	if (UDKAnim* A = Cast<UDKAnim>(Malha->GetAnimInstance())) A->Camadas.Reset();
 	USkeletalMesh* Modelo = nullptr;
-	const bool bUsaMarcaoV2 = Nome == TEXT("Lee") || Nome == TEXT("Lee6") || Nome == TEXT("Lee8") || Nome == TEXT("Marcao_V2");
-	if (bUsaMarcaoV2)
-	{
-		Modelo = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Marcao_V2/SK_Marcao_Final.SK_Marcao_Final"));
-		if (Modelo) Pasta = TEXT("/Game/Marcao_V2");
-	}
+	// Usa diretamente /Game/Lee/SK_Lee (+ Lee6/Lee8) com a cabeca 3D real do Hyper3D (M_Rosto_Marco no slot 1)
 	if (!Modelo) Modelo = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("%s/SK_%s.SK_%s"), *Pasta, *Nome, *Nome));
 	if (!Modelo) { UE_LOG(LogTemp, Error, TEXT("Falta importar %s: rode Ferramentas/montar.ps1"), *Nome); return; }
 	Malha->SetSkeletalMeshAsset(Modelo); Malha->SetAnimInstanceClass(UDKAnim::StaticClass()); if (UDKAnim* A = Cast<UDKAnim>(Malha->GetAnimInstance())) A->Ler(Modelo);
@@ -104,7 +99,7 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 	if (const int32 i = R.FindBoneIndex("EspadaMao"); i != INDEX_NONE) CaboReto = R.GetRefBonePose()[i].GetRotation();
 	bOssoOlhos = R.FindBoneIndex("LeftEye") != INDEX_NONE && R.FindBoneIndex("RightEye") != INDEX_NONE;
 	bOssoOlhosFAC = R.FindBoneIndex("FAC_Eye_L") != INDEX_NONE && R.FindBoneIndex("FAC_Eye_R") != INDEX_NONE; Malha->EmptyOverrideMaterials();
-	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr; bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr; bRostoAtivo = false; bPiscaPar = Modelo->FindMorphTarget(TEXT("PiscaD")) != nullptr; Malha->SetForcedLOD(0); Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = 0.f;
+	bRosto = Modelo->FindMorphTarget(TEXT("Abre")) != nullptr; bRostoARKit = !bRosto && Modelo->FindMorphTarget(TEXT("jawOpen")) != nullptr && Modelo->FindMorphTarget(TEXT("mouthSmileLeft")) != nullptr; bRostoAtivo = false; bPiscaPar = Modelo->FindMorphTarget(TEXT("PiscaD")) != nullptr; Malha->SetForcedLOD(Nome.StartsWith(TEXT("Lee")) ? 1 : 0); Malha->ClearMorphTargets(); FMemory::Memzero(Rosto8); FMemory::Memzero(RostoEnviado); FechaDAgora = FechaEAgora = FechaDEnviado = FechaEEnviado = 0.f;
 	auto Peca = [&](const TCHAR* N) -> UMaterialInstanceDynamic* { const int32 i = (bRosto || bRostoARKit) ? Malha->GetMaterialIndex(N) : INDEX_NONE; return i == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(i); }; MatGlobo = Peca(TEXT("M_Olho")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Boris")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Olho_Lendario")); if (!MatGlobo) MatGlobo = Peca(TEXT("M_Marcao_Olho_Studio")); if (MatGlobo && Nome == TEXT("Raff")) MatGlobo->SetScalarParameterValue("Claro", 2.2f); /* castanho que se vê atrás dos óculos */ MatBoca = Peca(TEXT("M_Boca")); MatCabelo = nullptr;
 	AtualizarQualidade();
 	Malha->EmptyMaterialSlotsOverlayMaterial(); if (Malha->GetOverlayMaterial()) Cobrir(Malha->GetOverlayMaterial());
@@ -121,7 +116,12 @@ void ADKLutador::VestirCorpo(const FString& Nome)
 		AnimVitoriaMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_Intro_Confident.AS_Intro_Confident"));
 		AnimChuteGiratorioMarcao = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Marcao_V2/Animations/AS_UniMate_KonohaSenpu.AS_UniMate_KonohaSenpu"));
 	}
-	else if (Nome.StartsWith(TEXT("Lee"))) if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); } // a cópia leva o desgaste da luta; // os outros já vêm vestidos do modelo ou ganham a cópia deles em Vestir
+	else if (Nome.StartsWith(TEXT("Lee")))
+	{
+		Malha->SetBoundsScale(2.0f);
+		Malha->StreamingDistanceMultiplier = 5.0f;
+		if (UMaterialInterface* M = DK::Material(*(TEXT("M_") + Nome))) { Malha->SetMaterial(0, M); MatMarcao = Malha->CreateDynamicMaterialInstance(0, M); }
+	}
 }
 
 void ADKLutador::AtualizarQualidade()
@@ -154,7 +154,7 @@ void ADKLutador::Expressao(float Dt, float Fala)
 	if (!L || Dt <= 0.f) return; // com a imagem parada no impacto, a cara também para
 	enum { Abre, Dentes, Franze, Ergue, Pisca, Aperta, Sorri, Bico }; static const FName FORMAS[8] = { "Abre", "Dentes", "Franze", "Ergue", "Pisca", "Aperta", "Sorri", "Bico" };
 	const dk::Cena* C = L->jogo.cena.get();
-	const int32 AlvoLod = (C != nullptr || L->jogo.fase != dk::Fase::luta || L->estado == dk::Est::transformando) ? 1 : 0; // em cenas/intro/vitória/transformação garante LOD0 no close mesmo com LODBias=1; em combate volta ao automático
+	const int32 AlvoLod = (C != nullptr || L->jogo.fase != dk::Fase::luta || L->estado == dk::Est::transformando || Pasta.StartsWith(TEXT("/Game/Lee"))) ? 1 : 0; // em cenas/intro/vitória/transformação (e sempre no Lee 2K) garante LOD0 sem derreter malha para LOD1/LOD2
 	if (Malha->GetForcedLOD() != AlvoLod) Malha->SetForcedLOD(AlvoLod);
 	bool bPerto = AlvoLod != 0 || Calor > 0.01f || FechaDAgora > 0.01f || FechaEAgora > 0.01f;
 	if (!bPerto) // longe da câmera, desliga os 8 morph targets para zerar o custo de GPU fora de close-ups
