@@ -19,6 +19,7 @@
    "raio": "Heat Vision",
    "cor": "#9fc4ff",
    "corRaio": "#ff2414",
+   "corTema": "#000000",
    "espada": false,
    "capa": true,
    "poderes": {

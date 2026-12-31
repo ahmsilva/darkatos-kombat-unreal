@@ -10,7 +10,7 @@ struct Noite {
 float2 uv = U0.xy;
 float t = Tempo;
 float2 p = float2((uv.x - Meio) * Asp, uv.y);
-float3 brasa = float3(1.0, 0.52, 0.18);
+float3 brasa = float3(0.80, 0.85, 0.93); // as fagulhas, em prata; a luz que vem do chão é da cor da fumaça
 
 // a fumaça se dobra sobre ela mesma e sobe devagar
 float2 dobra = float2(N.fb(p * 1.25 + float2(t * 0.018, t * 0.030)), N.fb(p * 1.25 + float2(5.2 - t * 0.014, 1.3 + t * 0.036)));
@@ -35,9 +35,9 @@ if (Frente > 0.5)
   }
   luz *= passa(0.10, 0.75, uv.y);
   float baixa = passa(0.60, 1.02, uv.y + (f - 0.5) * 0.42);
-  float3 cf = lerp(float3(0.042, 0.028, 0.028), brasa * 0.55, 0.75 * fumo * passa(0.70, 1.0, uv.y) * exp(-p.x * p.x * 0.9));
+  float3 cf = lerp(float3(0.042, 0.028, 0.028), Cor.rgb * 0.60, 0.75 * fumo * passa(0.70, 1.0, uv.y) * exp(-p.x * p.x * 0.9));
   float af = baixa * 0.86, al = saturate(luz);
-  float3 cl = lerp(brasa, float3(1.0, 0.82, 0.52), saturate(miolo));
+  float3 cl = lerp(brasa, float3(1.0, 1.0, 1.0), saturate(miolo));
   Alfa = al + af * (1.0 - al);
   float3 frente = (cl * al + cf * af * (1.0 - al)) / max(Alfa, 0.001);
   return pow(max(frente, 0.0), 2.2);
@@ -50,7 +50,7 @@ float chao = passa(0.30, 1.02, uv.y) * exp(-p.x * p.x * 0.85);
 float3 cor = Cor.rgb;
 float3 base = float3(0.034, 0.022, 0.024) * (0.7 + 0.6 * fumo);
 base += cor * halo * (0.10 + 0.95 * fumo * (0.35 + 0.65 * fumo));
-base += brasa * chao * (0.12 + 0.95 * fumo * fumo);
+base += cor * chao * (0.12 + 0.95 * fumo * fumo);
 
 // relâmpago dentro das nuvens: clareia a fumaça por trás, sem traço na tela
 float clarao = Raio;
@@ -60,7 +60,7 @@ for (int i = 0; i < 2; i++)
   float pulso = exp(-fase * 26.0) + 0.7 * exp(-abs(fase - 0.05) * 70.0) * step(0.03, fase);
   float2 onde = float2(-0.55 + 1.2 * N.h2(float2(vez, fi + 2.0)), 0.10 + 0.22 * N.h2(float2(vez, fi + 6.0)));
   float2 dl = (p - onde) * float2(1.5, 2.1);
-  base += (cor * 0.75 + float3(0.24, 0.12, 0.08)) * pulso * exp(-dot(dl, dl) * 2.2) * (0.10 + 1.05 * fumo);
+  base += (cor * 0.75 + float3(0.16, 0.13, 0.15)) * pulso * exp(-dot(dl, dl) * 2.2) * (0.10 + 1.05 * fumo);
 }
 base += cor * clarao * (0.08 + 0.55 * fumo) * halo;
 

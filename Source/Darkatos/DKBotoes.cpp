@@ -19,8 +19,8 @@ float DKBotoes::Botao(FDKPincel* P, const FString& Q, float X, float Yc, bool bP
 	const float Cx = X + W / 2, Y = Yc - H / 2;
 	if (Tipo == 0) { P->Circulo(Cx, Yc, 13, Fundo.Mistura("#000000", 0.27f)); P->Circulo(Cx, Yc - 1, 12.6f, Fundo.Mistura("#ffffff", 0.25f)); P->Circulo(Cx, Yc + 0.2f, 12.2f, Fundo); }
 	else if (Tipo == 1 || Tipo == 2) { const FVector4f R = Tipo == 1 ? FVector4f(10, 10, 4, 4) : FVector4f(12, 12, 5, 5); P->Redondo(X, Y, W, H, R, Fundo.Mistura("#000000", 0.27f)); P->Redondo(X, Y, W, H - 2, R, Fundo.Mistura("#ffffff", 0.25f)); P->Redondo(X, Y + 2, W, H - 4, R, Fundo); }
-	else if (Tipo == 3) { if (Q.EndsWith(TEXT("3"))) P->Anel(Cx, Yc, 14, 2, "#ff8a3c"); P->Circulo(Cx, Yc, 13, "#1b1b22"); P->Circulo(Cx, Yc, 10, "#4a4a55"); }
-	else { P->Redondo(X, Y, W, H, FVector4f(4, 4, 4, 4), Fundo); P->Ret(Cx - 4.5f, Y + 3, 9, 20, "#1b1b22"); P->Ret(X + 3, Yc - 4.5f, 20, 9, "#1b1b22"); const TCHAR Lado = Q.Len() > 4 ? Q[4] : TEXT('↑'); if (Lado == TEXT('←')) P->Seta(Cx - 8, Yc, 8, 0, "#ff8a3c"); else if (Lado == TEXT('→')) P->Seta(Cx + 8, Yc, 8, 1, "#ff8a3c"); else if (Lado == TEXT('↓')) P->Seta(Cx, Yc + 8, 8, 3, "#ff8a3c"); else P->Seta(Cx, Yc - 8, 8, 2, "#ff8a3c"); return W; }
+	else if (Tipo == 3) { if (Q.EndsWith(TEXT("3"))) P->Anel(Cx, Yc, 14, 2, "#ff4a5c"); P->Circulo(Cx, Yc, 13, "#1b1b22"); P->Circulo(Cx, Yc, 10, "#4a4a55"); }
+	else { P->Redondo(X, Y, W, H, FVector4f(4, 4, 4, 4), Fundo); P->Ret(Cx - 4.5f, Y + 3, 9, 20, "#1b1b22"); P->Ret(X + 3, Yc - 4.5f, 20, 9, "#1b1b22"); const TCHAR Lado = Q.Len() > 4 ? Q[4] : TEXT('↑'); if (Lado == TEXT('←')) P->Seta(Cx - 8, Yc, 8, 0, "#ff4a5c"); else if (Lado == TEXT('→')) P->Seta(Cx + 8, Yc, 8, 1, "#ff4a5c"); else if (Lado == TEXT('↓')) P->Seta(Cx, Yc + 8, 8, 3, "#ff4a5c"); else P->Seta(Cx, Yc - 8, 8, 2, "#ff4a5c"); return W; }
 	P->Texto(T, Cx, Yc, L); return W;
 }
 

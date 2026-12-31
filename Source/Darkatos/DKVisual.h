@@ -1,13 +1,13 @@
 #pragma once
 // A cara do jogo num lugar só: cores e formas que o menu, as janelas, a torre e o placar dividem.
-// Sangue e Ouro: a maior parte é preto quente, o apoio é osso e couro, e o carmesim (Brasa) só aparece no que está escolhido, com o ouro de par.
-// Nas telas a cor é do lado, não do lutador: carmesim para o jogador 1, ouro para o 2. Os poderes, na luta, continuam com a cor de cada um.
+// Sangue e Prata: a maior parte é preto quente, o apoio é branco e cinza de aço, e o carmesim (Brasa) só aparece no que está escolhido, com a prata de par.
+// Nas telas a cor é do lado, não do lutador: carmesim para o jogador 1, prata para o 2. Os poderes, na luta, continuam com a cor de cada um.
 #include "DKPincel.h"
 
 namespace DKVisual
 {
-	inline const FDKCor Noite("#0a0607"), Aco("#170d0f"), Aco2("#2a171a"), Fio("#50332f"), Nevoa("#b5a08c"), Osso("#f5ead8"), Brasa("#d3122c"), Sangue("#6a0814"), Ouro("#e8b85c"), Fogo("#f0913a"), Branco("#ffffff"), Preto("#000000");
-	inline const FDKCor& CorLado(int32 i) { return i ? Ouro : Brasa; }
+	inline const FDKCor Noite("#0a0607"), Aco("#170d0f"), Aco2("#2a171a"), Fio("#4a3639"), Nevoa("#a9adb5"), Osso("#f1f3f6"), Brasa("#d3122c"), Sangue("#6a0814"), Prata("#cdd5df"), Rubro("#e0596b"), Branco("#ffffff"), Preto("#000000");
+	inline const FDKCor& CorLado(int32 i) { return i ? Prata : Brasa; }
 	constexpr float Pende = -12.f, PendeLetra = -8.f; // inclinação das placas e das letras, em graus
 
 	FDKLetra Letra(EDKFonte F, float Tam, const FDKCor& C, float Lado = 0.f, float Contorno = 0.f, float Espaco = 0.f);
