@@ -120,6 +120,7 @@ public:
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
+	static constexpr double NUCLEO = 0.56; // o núcleo que fica aceso depois da explosão, em raios da Terra: tem de passar dos ombros do Dedos na tela
 	static constexpr double RT = 60, RL = 8.5, RS = 55, GALAXIA = 110; // raios da Terra, da lua, do sol e metade da chapa da galáxia
 	static constexpr double RLUA = 45, RMARTE = 70, SOLTA_GIRO = 1.3; // a lua e Marte do Raff, em tamanho de astro perto dele; e a hora em que ele larga o rival depois de girar
 	static V longe() { return { 0, 3000, 0 }; }

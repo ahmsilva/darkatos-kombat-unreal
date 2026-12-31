@@ -1,8 +1,10 @@
 // O fogo da Terra no Fim do Mundo: o ponto em brasa por onde o raio entrou, o que jorra do outro lado, por onde ele sai, a luz que vaza das rachaduras e a explosão em volume, com a casca de choque. Anda pelo raio de visão até o pedaço mais próximo, então os destroços furam o fogo e aparecem dentro dele. A placa só diz onde calcular
 // eixo = para onde o raio vai; entra, sai e vaza = 0 a 1; raioF e fogo = tamanho e calor da explosão, ex = segundos depois dela
+// nucleo = raio do núcleo derretido que sobra no meio, em raios da Terra; 0 = não há
 // golpe = 0 a 1, o clarão que nasce atrás do planeta ainda inteiro; ar = 0 a 1, a atmosfera se descolando, e 1 dali em diante
-Alfa = 0; float poeira = 0.32 * exp(-ex * 0.24) * K.sv(0.05, 0.6, ex); if (fogo + poeira < 0.012 && entra + sai + vaza + golpe < 0.01 && (ar < 0.01 || ex > 6)) return 0;
+Alfa = 0; float poeira = 0.32 * exp(-ex * 0.24) * K.sv(0.05, 0.6, ex); if (nucleo < 0.01 && fogo + poeira < 0.012 && entra + sai + vaza + golpe < 0.01 && (ar < 0.01 || ex > 6)) return 0;
 float3 o = (WSDemote(Olho) - WSDemote(Centro)).xzy / ASTRO, l = (WSDemote(Lugar) - WSDemote(Centro)).xzy / ASTRO - o; float pl = length(l); float3 d = l / pl; float ate = pl * FundoCena / max(Fundo, 1), b = dot(o, d); float3 m = o - d * b, um = m / max(length(m), 1e-3), c = 0; float perto = length(m), T = 1, sorte = frac(sin(dot(d.xy * 913 + frac(t) * 7, float2(12.9898, 78.233))) * 43758.5453);
+float meiaCorda = nucleo * nucleo - perto * perto, kn = -b - sqrt(max(meiaCorda, 0)); bool noNucleo = ex > 0 && meiaCorda > 0 && kn > 0 && kn < ate; float ateNucleo = ate; if (noNucleo) ate = kn; // o fogo para na superfície dele
 if (entra > 0.01) // por onde ele entrou: um ponto em brasa no chão, e o ar quente em volta. O raio nasce lá embaixo: nada vem de fora
 {
 	float3 q = -eixo * 1.004 - o; float kq = dot(q, d), rq = length(q - d * kq), treme = 0.85 + 0.15 * sin(t * 9) + 0.25 * (E.n3(float3(um.xy * 40, t * 3)) - 0.5);
@@ -42,6 +44,18 @@ if (ex > 0 && s > 0 && fogo + poeira > 0.012)
 		float arde = saturate(fogo * (1.14 - r * 0.6) + (f - 0.5) * 1.25 * sqrt(fogo)), cobre = 1 - exp(-corpo * (5.8 * fogo + poeira) * passo * 2.4); // perto do centro branco, na beira vermelho e fumaça
 		float3 po_ = float3(0.2, 0.135, 0.1) * (0.3 + 0.7 * saturate(0.5 + 0.5 * dot(u, E.sol()))) + float3(1, 0.24, 0.05) * exp(-r * 2.4) * exp(-ex * 0.4) * 1.3; c += T * cobre * (E.calor(arde * 0.96) * saturate(fogo * 3) + po_ * (1 - arde * 0.7)); T *= 1 - cobre;
 	}
+}
+if (ex > 0 && nucleo > 0.01) // o núcleo: uma bola de metal derretido que continua acesa depois que o fogo se apaga
+{
+	float vivo = 0.62 + 0.38 * exp(-ex * 0.25), pulsa = 1 + 0.05 * sin(t * 1.7) + 0.03 * sin(t * 4.3);
+	if (noNucleo)
+	{
+		float3 q = E.gira(normalize(o + d * kn), float3(0, 1, 0), t * 0.05); float frente = saturate(-dot(normalize(o + d * kn), d)), turvo = E.fb(q * 4 + t * 0.05), placa = E.fb(q * 7 + turvo * 2.6 - t * 0.04), veia = pow(1 - abs(2 * E.n3(q * 9 + turvo * 3 + t * 0.07) - 1), 5);
+		float h = 0.30 + 0.42 * K.sv(0.36, 0.66, placa) + 0.22 * veia - 0.12 * (1 - frente); // crosta escura boiando, com veias claras entre as placas
+		c += T * E.calor(saturate(h * (0.72 + 0.28 * vivo))) * (0.55 + 0.5 * vivo) * pulsa * lerp(0.75, 1, frente); T = 0;
+	}
+	float beira = max(0, perto - nucleo), frio = K.sv(-0.25, 0.1, ateNucleo + b); // o ar aceso em volta; some na frente do que está mais perto do que ele
+	c += float3(1, 0.36, 0.09) * (exp(-beira * 9) * 0.75 + exp(-beira * 2.4) * (0.16 + raios * 0.22)) * (1 - (noNucleo ? 0.7 : 0)) * vivo * pulsa * K.sv(0, 0.8, ex) * frio;
 }
 if (ar > 0)
 {

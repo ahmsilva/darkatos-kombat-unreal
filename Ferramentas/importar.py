@@ -2134,7 +2134,7 @@ def materiais_da_terra():
     """a Terra das cenas do espaço e o fogo dela no Ultimate do Dedos"""
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro', 'Face', 'Olho'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [('tC', 'T_Planeta_Cor'), ('tF', 'T_Planeta'), ('tFn', 'T_Planeta_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0, sai=0.0, inteira=0.0, golpe=0.0), uvs=5, has_pixel_animation=True, two_sided=True, **solido)
-    hlsl('M_Fogo_Terra', ['espaco', 'explosao_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, entra=0.0, sai=0.0, vaza=0.0, golpe=0.0, ar=0.0), dict(eixo=(0, 0, -1, 1)), disable_depth_test=True, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    hlsl('M_Fogo_Terra', ['espaco', 'explosao_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, entra=0.0, sai=0.0, vaza=0.0, golpe=0.0, ar=0.0, nucleo=0.0), dict(eixo=(0, 0, -1, 1)), disable_depth_test=True, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
     hlsl('M_Cascalho', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=2, two_sided=True, has_pixel_animation=True, **solido)
 
 

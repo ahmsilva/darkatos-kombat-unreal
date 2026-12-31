@@ -47,11 +47,21 @@ struct FEspaco
 		float junta = fica(dP) * step(0.86, r), e = hora(dP, ex), g = 1 - 0.35 * exp(-e * 2.6) - 0.65 * exp(-e * 0.35), solta = max(0, e - 0.4 - 1.3 * sS), gs = (1 - exp(-solta * 0.5)) * (1 - 0.85 * junta); // um tranco, e depois a deriva lenta de coisa do tamanho de um continente
 		dP = normalize(lerp(dP, float3(0.294, 0.309, 0.904), 0.6 * junta)); sP = lerp(sP, 0.2, 0.75 * junta); // as placas da África vão quase juntas
 #endif
-		float aP = foi * 0.09 * (lS - 0.5) + (g * (0.2 + 0.9 * frac(sP * 5.7)) + e * 0.03) * (1 - 0.8 * junta), aS = gs * (0.5 + 2.8 * frac(sS * 7.3)) + solta * 0.1 * (sS + 0.2);
+		float aP = foi * 0.09 * (lS - 0.5) + (g * (0.2 + 0.9 * frac(sP * 5.7)) + e * 0.03) * (1 - 0.8 * junta), aS = gs * (0.5 + 2.8 * frac(sS * 7.3)) + solta * 0.1 * (sS + 0.2) * (1 - 0.9 * junta);
 		float3 x = gira(p - S, kS, aS) + (S - P) * (1 + gs * (0.6 + 1.3 * sS)) + (dS * (sS - 0.25) + h * 0.8) * gs * 0.55; n = gira(n, kS, aS);
 		x = gira(x, kP, aP); n = gira(n, kP, aP);
 		return x + P + lP * foi * (0.008 + 0.045 * lS) + dP * (g * (0.4 + 0.95 * sP) * (0.3 + 0.95 * r) + e * 0.018) + float3(-0.30, 0.24, 0.10) * g * junta; // e saem para o alto, à esquerda: o núcleo aceso aparece no meio
 	}
+#ifndef LUA
+	/** no Fim do Mundo, o que se soma a cada pedaço (já com o giro) para ele abrir para os lados e para trás: vindo para a câmera, ele tamparia o núcleo e o Dedos */
+	float3 abre(float3 P, float sP, float ex, float giro)
+	{
+		float r = length(P), e = hora(P / r, ex), l = 1 - exp(-max(0, e - 0.25) * 0.55), longe = frac(sP * 7.7); float3 w = gira(P / r, float3(0, 1, 0), giro);
+		float2 lado = normalize(w.xy + 0.35 * (float2(longe, frac(sP * 23.1)) - 0.5) + 1e-3);
+		float3 v = float3(lado * float2(1.35, 0.8) * (0.55 + 0.95 * longe + 0.35 * sv(0.86, 0.5, r)), -1.15 * max(0, w.z) - 0.5 * frac(sP * 13.3));
+		return lerp(v, float3(-0.63, -0.29, -1.6), fica(P / r) * step(0.86, r)) * l; // a África para à esquerda dele, inteira e no quadro
+	}
+#endif
 	/** as tempestades e as faixas de Saturno no ponto q do mapa: sem elas não se vê que ele gira */
 	float3 manchas(float3 c, float3 q)
 	{
