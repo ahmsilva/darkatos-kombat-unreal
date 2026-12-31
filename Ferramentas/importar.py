@@ -1941,7 +1941,7 @@ def material_do_ceu(nome='M_Ceu'):
     de, para = os.path.join(FONTE, 'Arena', 'T_Ceu_HDR.exr'), os.path.join(RAIZ, 'Content', 'Arena', 'T_Ceu_HDR.uasset')
     if nome == 'M_Ceu' and (not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para)):
         textura(de)
-    hlsl(nome, ['atmosfera', 'nuvens', 'ceu'], ['Lugar', 'Meio', 'T', 'Pixel'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0, Luto=0.0, Nuvens=0.0, Passos=18.0), dict(RumoSol=RUMO_SOL, Furo=(0, 0, 0, 0), CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    hlsl(nome, ['atmosfera', 'nuvens', 'ceu'], ['Lugar', 'Olho', 'T', 'Pixel'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0, Luto=0.0, Nuvens=0.0, Passos=18.0), dict(RumoSol=RUMO_SOL, Furo=(0, 0, 0, 0), CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
 
 
 def material_da_chuva():
@@ -2120,7 +2120,6 @@ def materiais_das_cenas(so_lua=False):
     material_da_fera('M_Fera')
     material_das_estrelas()
     materiais_da_terra()
-    hlsl('M_Cascalho', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], vai, [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=2, two_sided=True, has_pixel_animation=True, **solido)
     hlsl('M_Halo', ['espaco', 'halo'], ['Lugar', 'Centro', 'Olho'], cobre, [], dict(racha=0.0, ex=0.0), **luz)
     hlsl('M_Anel', ['espaco', 'anel'], [], cobre, [], dict(onda=0.0), uvs=1, **luz)
     hlsl('M_Lua', ['espaco', 'lua'], ['Lugar', 'Centro', 'Olho'], [], [('tF', 'T_Lua'), ('tFn', 'T_Lua_N')], dict(giro=0.0), **solido)
@@ -2134,8 +2133,9 @@ def materiais_das_cenas(so_lua=False):
 def materiais_da_terra():
     """a Terra das cenas do espaço e o fogo dela no Ultimate do Dedos"""
     solido = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
-    hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro', 'Face', 'Olho'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [('tC', 'T_Planeta_Cor'), ('tF', 'T_Planeta'), ('tFn', 'T_Planeta_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0, sai=0.0), uvs=5, has_pixel_animation=True, two_sided=True, **solido)
-    hlsl('M_Fogo_Terra', ['espaco', 'explosao_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, entra=0.0, sai=0.0, vaza=0.0), dict(eixo=(0, 0, -1, 1)), disable_depth_test=True, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    hlsl('M_Terra', ['espaco', 'terra'], ['Solto', 'Centro', 'Face', 'Olho'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [('tC', 'T_Planeta_Cor'), ('tF', 'T_Planeta'), ('tFn', 'T_Planeta_N'), ('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N'), ('tLe', 'T_Lava_E')], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0, sai=0.0, inteira=0.0, golpe=0.0), uvs=5, has_pixel_animation=True, two_sided=True, **solido)
+    hlsl('M_Fogo_Terra', ['espaco', 'explosao_terra'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [], dict(t=0.0, ex=0.0, fogo=0.0, raioF=0.0, entra=0.0, sai=0.0, vaza=0.0, golpe=0.0, ar=0.0), dict(eixo=(0, 0, -1, 1)), disable_depth_test=True, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, **solido)
+    hlsl('M_Cascalho', ['espaco', 'cascalho'], ['Solto', 'Centro', 'Face'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], [], dict(t=0.0, racha=0.0, ex=0.0, giro=0.96, fogo=0.0), uvs=2, two_sided=True, has_pixel_animation=True, **solido)
 
 
 def material_das_estrelas():

@@ -558,6 +558,7 @@ void ADKArena::Acender(bool bForcar)
 	}
 	else if (U > 0.f) { bSolFora = true; Sol->SetWorldRotation((-Agora.Rumo).Rotation()); Sol->SetBloomScale(ForcaRaiosSol * (1.f - U)); }
 	else if (bSolFora || bSolAlto != bFora) { bSolFora = false; bSolAlto = bFora; Sol->SetRelativeRotation(RumoSol(bFora).Rotation()); Sol->SetBloomScale(ForcaRaiosSol); } // fora da ilha o sol continua no lugar em que cada cena foi composta
+	if (!Agora.bOrbita) { const float Some = Agora.bFim ? 1.f : 1.f - B; Sol->SetBloomScale(ForcaRaiosSol * (1.f - U) * Some); Sol->SetVolumetricScatteringIntensity(2.7f * FMath::Lerp(0.35f, 1.f, Some)); } // com o chão em brasa (raio colossal, cratera, fogo) quem manda na cena é o golpe: o sol continua no céu, sem raios
 	if (MatCeu) { MatCeu->SetScalarParameterValue("Tempestade", K); MatCeu->SetScalarParameterValue("Luto", U); MatCeu->SetScalarParameterValue("Brasa", B); MatCeu->SetVectorParameterValue("CorBrasa", Agora.Cor); }
 	if (MatBruma && !Agora.bFim) { MatBruma->SetScalarParameterValue("Tempestade", K); MatBruma->SetScalarParameterValue("Fogo", B); MatBruma->SetVectorParameterValue("CorFogo", Agora.Cor); MatBruma->SetVectorParameterValue("OndeFogo", FLinearColor(Agora.Onde / 100.0)); }
 	const bool bBrasa = B > 0.f; if (LuzBrasa->IsVisible() != bBrasa) LuzBrasa->SetVisibility(bBrasa);

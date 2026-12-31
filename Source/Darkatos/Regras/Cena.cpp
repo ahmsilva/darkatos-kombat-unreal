@@ -13,9 +13,10 @@ double lim(double x) { return std::fmin(1.0, std::fmax(0.0, x)); }
 V no(const V& p, double y) { return { p.x, y, p.z }; }
 V soma(V p, const V& d, double k) { return p.soma(d, k); }
 constexpr double SEMPRE = 1e300; // o último trecho das cenas finais fica no ar até o jogador sair da tela de resultado
+constexpr double EXPLODE = 5.4, SOLTA = 0.95; // o Fim do Mundo: quanto dura a explosão da Terra, e quando a crosta se solta. SOLTA é a hora do segundo tranco de astro_terra (Ferramentas/sons/planeta.py): mudou um, mude o outro
 const std::vector<double>& duracoes(Cena::Qual q, bool final)
 {
-	static const std::vector<double> D[2][11] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.7, 2.4, 0.75, 2.6, 0.9, 4.6, 5.2 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 }, { 0.75, 1.25, 2.4, 4, 1.5, 1.7, 1.7, 3.6 }, { 1.15, 1.3, 3.1, 1.6, 1.3, 1, 4.3 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, 3.4, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE }, { 6.4, SEMPRE }, { 5.2, SEMPRE }, { 3.4, SEMPRE }, { 1 }, { 4.6, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do pescoço, os do dragão e os do aviso são os mesmos das sequências cena_... de movimentos.json
+	static const std::vector<double> D[2][11] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2, 2, 2.6, 3.4, 3.2, 6, 6.4 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.7, 2.4, 0.75, 2.6, 0.9, 4.6, 5.2 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 }, { 0.75, 1.25, 2.4, 4, 1.5, 1.7, 1.7, 3.6 }, { 1.15, 1.3, 3.1, 1.6, 1.3, 1, 4.3 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, EXPLODE, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { 5.7, SEMPRE }, { 6.4, SEMPRE }, { 5.2, SEMPRE }, { 3.4, SEMPRE }, { 1 }, { 4.6, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do pescoço, os do dragão e os do aviso são os mesmos das sequências cena_... de movimentos.json
 	return D[final][q];
 }
 /** quanto da animação gravada passa em cada trecho. Só muda nos trechos em que ela não aparece: eles podem durar mais do que no clipe. Os cinco do Dedos somam 8,1 s, que é a hora em que ele aparece pairando */
@@ -25,7 +26,7 @@ struct Lenta { Cena::Qual q; bool final; int i; double de, ate, quanto; };
 constexpr double FIM = 1e3;
 const Lenta LENTAS[] = {
 	{ Cena::aco, false, 0, -1, 0.6, 0.55 }, { Cena::aco, false, 3, 0.3, 0.85, 0.5 }, { Cena::aco, false, 4, 0.1, FIM, 0.62 }, { Cena::aco, false, 5, 2.3, FIM, 0.5 }, { Cena::aco, false, 6, 0.06, 0.85, 0.4 }, // o soco, o rival no ar, os olhos acendendo, o último instante do raio e a explosão
-	{ Cena::aco, true, Cena::dRaio, 0.33, 1.3, 0.42 }, { Cena::aco, true, Cena::dAtravessa, 0.26, 0.95, 0.42 }, { Cena::aco, true, Cena::dExplode, 0.03, 0.8, 0.38 }, // o raio pega o rival; sai do outro lado; a Terra explode
+	{ Cena::aco, true, Cena::dRaio, 0.33, 1.3, 0.42 }, { Cena::aco, true, Cena::dAtravessa, 0.26, 0.95, 0.42 }, // o raio pega o rival; sai do outro lado. A explosão da Terra já é lenta sozinha, e corre junto com o som
 	{ Cena::flash, false, 0, -1, 0.55, 0.55 }, { Cena::flash, false, 2, 1.4, FIM, 0.7 }, { Cena::flash, false, 3, -1, FIM, 0.42 }, { Cena::flash, false, 4, 2.25, FIM, 0.55 }, { Cena::flash, false, 5, 0.06, 0.85, 0.4 }, // o chute, o fim da carga, as mãos se juntando e a explosão
 	{ Cena::flash, true, 0, 0.06, 0.7, 0.45 }, { Cena::flash, true, 1, 2.42, 3.1, 0.4 }, // o raio entra no sol
 	{ Cena::tempestade, false, 0, -1, 0.55, 0.55 }, { Cena::tempestade, false, 1, 1.62, FIM, 0.35 }, { Cena::tempestade, false, 3, 1.12, 1.5, 0.45 }, { Cena::tempestade, false, 4, 1.1, 1.5, 0.35 }, { Cena::tempestade, false, 5, 0.75, FIM, 0.65 }, { Cena::tempestade, false, 6, 0.06, 0.9, 0.42 }, // o último corte, o raio na espada, o maior de todos, a espada na bainha e a explosão
@@ -780,7 +781,7 @@ void Cena::bateTudo()
 	const V n = ondeCai(), p = longe() + n * RT; for (auto& m : meteoros) m.ativo = false; guarda(); brasa.forca = 0; cacos.ativo = cacos.noEspaco = true; cacos.p = p; cacos.n = n; cacos.t = 0;
 	quadroForte(p); clarao(1.8); jogo.tremor = 1.4; explosao(p + n * 3, "#ff5a1a", 13); explosao(p + n * 9, "#ff8a3a", 9); explosao(p + n * 2 + V(0, 7, 0), "#ff6a1a", 8); onda(p, "#ffffff", 80, 2.4); onda(p, "#ff7a3a", 50, 1.7);
 	for (int x = 0; x < 70; x++) brilho(p, (n * ale(0.3, 1.2) + solto(0.8)) * ale(8, 28), x % 3 ? "#ff7a2a" : "#ffe0b0", ale(0.2, 0.8), ale(0.9, 2.2));
-	tocar("explosao"); tocar("tempestade_explosao"); tocar("astro_estouro");
+	tocar("astro_planeta");
 }
 /** de volta ao chão: no lugar da ilha há um buraco, com o que sobrou das pedras fincado na beira dele */
 void Cena::abreCratera()
@@ -1045,7 +1046,7 @@ void Cena::fixa(double z, double x) { cam.pos = longe() + V{ ale(-x, x), ale(-x,
 /** O raio atravessa a Terra do alto, à esquerda, para baixo, à direita, como na tomada de longe do chão (dRaio): é o tombo da câmera que faz isso. Ela começa perto da ilha, em brasa, vai até o outro lado, por onde ele sai, chega mais perto enquanto a Terra racha e é empurrada para trás pela explosão, até parar onde ele aparece pairando */
 void Cena::tomadaTerra(double T)
 {
-	const double segue = suave(lim((T - 0.6) / 3.4)), cerca = suave(lim((T - 4.2) / 5.2)), apruma = suave(lim((T - 9.75) / 3)), sopro = 1 - std::pow(1 - lim((T - 9.62) / 2.4), 3); const V o = longe(), n_ = ondeCai();
+	const double segue = suave(lim((T - 0.6) / 3.4)), cerca = suave(lim((T - 4.2) / 5.2)), apruma = suave(lim((T - 9.75) / 3)), sopro = 1 - std::pow(1 - lim((T - 9.62) / 3.2), 3); const V o = longe(), n_ = ondeCai();
 	const double g = mix(mix(-0.74, -0.02, segue), -0.09, cerca) * (1 - apruma), d = mix(mix(mix(118, 188, segue), 172, cerca), 205, sopro);
 	cam.pos = o + V(std::sin(g) * d, mix(10, 16, segue) * (1 - apruma), std::cos(g) * d); cam.olha = o + n_ * (RT * mix(0.82, -0.12, segue) * (1 - apruma)); cam.fov = mix(50, 45, segue); cam.rola = mix(mix(66, 48, segue), 38, cerca) * (1 - apruma); cam.k = 40;
 }
@@ -1053,7 +1054,7 @@ void Cena::tomadaTerra(double T)
 void Cena::passoTerra(double dt, double racha, double ex)
 {
 	terra.t += dt; terra.racha = racha; if (ex < 0) terra.giro -= dt * 0.02; const double e = std::fmax(0.0, ex);
-	terra.ex = e; terra.raioF = e ? 0.6 + 2.1 * (1 - expo(-e * 2.4)) : 0; terra.fogo = e ? std::fmin(1.0, e * 12) * expo(-std::fmax(0.0, e - 0.6) * 1.15) : 0; terra.onda = e ? 1 - expo(-e * 1.1) : 0;
+	terra.ex = e; terra.raioF = e ? 0.55 + 1.15 * (1 - expo(-e * 0.6)) : 0; terra.fogo = e ? std::fmin(1.0, e * 5) * expo(-std::fmax(0.0, e - 0.8) * 0.5) : 0; terra.onda = e ? 1 - expo(-e * 0.6) : 0;
 }
 /** "ULTIMATE!", o nome do ultimate e, por fim, quem venceu; começa no segundo t1 do último trecho. Quem venceu não diz nada: até lá é só a pose dele, em silêncio */
 void Cena::encerramento(double t1)
@@ -1337,8 +1338,7 @@ void Cena::iniFinal()
 		else if (i == dRacha) { tick = tickR = 0; som = false; tocar("astro_racha"); } // o raio continua: quem racha a Terra é ele
 		else if (i == dExplode)
 		{
-			rv.ativo = rv2.ativo = false; clarao(0.9); jogo.tremor = 1.4; tocar("astro_estouro"); tocar("tempestade_explosao");
-			for (int x = 0; x < 90; x++) { V q = solto(); q.normaliza(); brilho(longe() + q * RT, q * ale(25, 110), x % 3 ? "#ff8a40" : "#ffe2b0", ale(0.4, 1.7), ale(0.9, 1.8)); }
+			rv.ativo = rv2.ativo = false; clarao(0.25); bateu = false; tocar("astro_terra"); // o golpe: só luz, com a Terra inteira na frente dela. A crosta se solta em passoFinal
 		}
 		else { visivel[a.lado] = true; passoF = 0; a.pos = longe() + V(0, -4.4, 201.6); a.dir.set(0, 0, 1); tocar("vento"); }
 	}
@@ -1446,9 +1446,15 @@ void Cena::passoFinal(double k, double dt)
 	case dExplode: // até ele não aguentar
 	{
 		constexpr double SAI = 0.3; const double antes = i == dEntra ? 0 : i == dAtravessa ? 2.8 : i == dRacha ? 6.4 : 9.6; // os segundos dos trechos que já passaram, em duracoes()
-		const double r = i == dEntra ? mix(0.015, 0.05, k) : i == dAtravessa ? mix(0.05, 0.34, k) : i == dRacha ? mix(0.34, 1, std::pow(k, 1.4)) : 1; passoTerra(dt, r, i == dExplode ? t : -1); tomadaTerra(antes + t);
+		const double r = i == dEntra ? mix(0.015, 0.05, k) : i == dAtravessa ? mix(0.05, 0.34, k) : i == dRacha ? mix(0.34, 1, std::pow(k, 1.4)) : 1; passoTerra(dt, r, i == dExplode ? t - SOLTA : -1); tomadaTerra(antes + (i == dExplode ? std::fmax(0.0, t - SOLTA) : t)); // a câmera só é empurrada quando a crosta se solta
 		const V o = longe(), n_ = ondeCai(), entra = o + n_ * RT, sai = o - n_ * RT; terra.eixo = -n_;
-		if (i == dExplode) { terra.entra = terra.sai = 0; terra.vaza = expo(-t * 1.2); cam.pos = cam.pos + solto(2.2 * expo(-t * 3)); tremor(0.9 * expo(-t * 1.4)); break; }
+		if (i == dExplode) // três tempos: o golpe, a crosta se soltando em volta do planeta e a deriva
+		{
+			const double f = t - SOLTA; terra.entra = terra.sai = 0; terra.golpe = suave(lim(t / 0.3)) * (1 - suave(lim((f + 0.05) / 0.7))); terra.ar = lim(t / SOLTA); terra.vaza = f < 0 ? 1 : expo(-f * 0.9);
+			if (f < 0) { tremor(0.12); break; }
+			if (!bateu) { bateu = true; clarao(0.45); jogo.tremor = 1.4; for (int x = 0; x < 45; x++) { V q = solto(); q.normaliza(); brilho(o + q * RT, q * ale(12, 60), x % 3 ? "#ff8a40" : "#ffe2b0", ale(0.4, 1.4), ale(1.2, 2.4)); } }
+			cam.pos = cam.pos + solto(1.6 * expo(-f * 2.4)); tremor(0.9 * expo(-f * 1.2)); break;
+		}
 		const double e = i == dEntra ? 0 : i == dAtravessa ? std::fmax(0.0, t - SAI) : 9, resta = i == dRacha ? std::fmax(0.12, lim((3.18 - t) * 3.2)) : 1, pulsa = (1 + 0.06 * std::sin(terra.t * 41)) * resta, grosso = i == dRacha ? 1 + 0.45 * k : 1; // no fim o raio afina: o fôlego antes da explosão
 		terra.entra = suave(lim(i == dEntra ? t / 0.6 : 1)) * resta; terra.sai = suave(lim(e / 0.4)) * resta; terra.vaza = i == dRacha ? suave(lim((k - 0.3) / 0.7)) : 0;
 		{ const double arde = (1 + 0.14 * std::sin(terra.t * 9) + 0.06 * std::sin(terra.t * 23)) * terra.entra; brilho(entra + n_ * 0.6, {}, "#ff4a14", 4.2 * arde, 0.08); brilho(entra + n_ * 0.6, {}, "#ffd9a0", 1.5 * arde, 0.08); if (sorte(0.35)) { V q = solto(); q = q - n_ * q.ponto(n_); brilho(entra + n_ * 0.5 + q, q * 2 + n_ * ale(0.4, 1.6), "#ff7a30", ale(0.12, 0.35), 0.7); } } // o ponto em brasa: pequeno, pulsando, com fagulhas rente ao chão
@@ -1477,7 +1483,7 @@ void Cena::passoFinal(double k, double dt)
 	}
 	default: // sobe com as mãos na cintura, com a câmera parada
 	{
-		const double q = 1 - std::fmin(1.0, t / 2.2), s = 1 - q * q * q; passoTerra(dt, 1, 3.4 + t); terra.vaza = expo(-(3.4 + t) * 1.2); a.pos.y = longe().y + mix(-4.4, -1.32, s) + std::sin(t * 1.5) * 0.035 * s; a.dir.set(0, 0, 1); a.aura = 0; tomadaTerra(13 + t); encerramento(4.2); break;
+		const double q = 1 - std::fmin(1.0, t / 2.2), s = 1 - q * q * q; passoTerra(dt, 1, EXPLODE - SOLTA + t); terra.vaza = expo(-(EXPLODE - SOLTA + t) * 0.9); terra.golpe = 0; terra.ar = 1; a.pos.y = longe().y + mix(-4.4, -1.32, s) + std::sin(t * 1.5) * 0.035 * s; a.dir.set(0, 0, 1); a.aura = 0; tomadaTerra(13 + t); encerramento(4.2); break;
 	}
 	}
 	else if (qual == purgatorio) switch (i)
@@ -1568,7 +1574,7 @@ void Cena::passoFinal(double k, double dt)
 		astro.racha = std::pow(fura, 1.3); astro.ex = e; astro.raioF = e ? 0.6 + 2.1 * (1 - expo(-e * 2.4)) : 0; astro.fogo = e ? std::fmin(1.0, e * 12) * expo(-std::fmax(0.0, e - 0.5) * 1.5) : 0; astro.clarao = !bateu; astro.suga = lim((t - PUXA) / 2.5);
 		if (t >= TOCA && !foi) { foi = true; visivel[v.lado] = false; clarao(0.7); tocar("explosao"); tocar("astro_racha"); const V m = soma(p, u, ESFERA); onda(m, cor, 80, 1); onda(m, "#ffffff", 44, 0.6); jogo.tremor = 1.1; tick = 0.2; for (int x = 0; x < 40; x++) brilho(m, (-u * 0.7 + solto(1)) * 50, x % 2 ? cor : "#d8ffc4", ale(0.7, 2.2), 1); } // o rival some aqui, entre a esfera e o chão da lua
 		if (foi && !bateu) { for (int x = 0; x < 3; x++) brilho(soma(p, u, ESFERA * 0.6) + solto(9), (-u * 0.8 + solto(1)) * 40, x % 2 ? cor : "#e8e4d8", ale(0.6, 1.8), 0.9); if ((tick -= dt) <= 0) { tick = 0.24; tocar("tremor"); } }
-		if (t >= PARTE && !bateu) { bateu = true; quadroForte(c); clarao(1.2); tocar("astro_estouro"); tocar("explosao"); jogo.tremor = 1.3; onda(c, cor, 260, 2); onda(c, "#ffffff", 140, 1.3); for (int x = 0; x < 60; x++) brilho(c, (u * 0.5 + solto(1)) * 110, x % 2 ? cor : "#d8ffc4", ale(1.2, 3.6), 1.4); }
+		if (t >= PARTE && !bateu) { bateu = true; quadroForte(c); clarao(1.2); tocar("astro_planeta"); jogo.tremor = 1.3; onda(c, cor, 260, 2); onda(c, "#ffffff", 140, 1.3); for (int x = 0; x < 60; x++) brilho(c, (u * 0.5 + solto(1)) * 110, x % 2 ? cor : "#d8ffc4", ale(1.2, 3.6), 1.4); }
 		if (t >= PUXA) { if (!caiu) { caiu = true; tocar("ar_suga"); tocar("puxao_rinnegan"); tick = 0.4; } espiral(15, 80, "#e8e4d8", 6); if ((tick -= dt) <= 0) { tick = 0.5; tocar(vez++ % 3 ? "tremor" : "ar_suga"); onda(p, cor, massa.r * 1.9, 0.6); } } // os pedaços voltam, em espiral
 		const int nn = t > TOCA - 0.25; if (!nn) { cam.pos = soma(soma(p, l, 38), u, -26) + V(0, 8, 0); cam.olha = soma(soma(cam.pos, u, 40), l, -31) - V(0, 6, 0); cam.fov = 56; cam.k = 400; } // ao lado deles: ele empurrando, o rival na frente, e a lua crescendo
 		else { const double w = suave(lim((t - PUXA) / 2.6)); cam.pos = soma(soma(c, l, 150 + 14 * w), u, -78 + 30 * w) + V(0, 28, 0) + solto(1.6 * expo(-e * 2) * bateu + 0.3 * fura * !bateu); cam.olha = soma(c, u, -14 + 8 * lim(e)); cam.fov = 48; cam.k = 40; }
@@ -1625,7 +1631,7 @@ void Cena::passoFinal(double k, double dt)
 		if (t >= TOCA && !foi) { foi = true; clarao(0.8); tocar("explosao"); tocar("astro_racha"); tocar("punho_forte"); jogo.tremor = 1.2; const V m = o + V(RMARTE, 0, 0); onda(m, cor, 130, 1.2); onda(m, "#ffffff", 70, 0.7); tick = 0.3; for (int x = 0; x < 50; x++) brilho(m, solto(1) * 70, x % 2 ? cor : "#ffb080", ale(1, 3), 1); }
 		if (foi && !bateu) { tremor(0.25 + 0.45 * aperta); if ((tick -= dt) <= 0) { tick = 0.42 - 0.22 * aperta; tocar("tremor"); onda(M.p, cor, 60 + 40 * aperta, 0.6); if (vez++ == 2) tocar("astro_racha"); } }
 		if (t >= PARTE - 0.3 && !som) { som = true; jogo.saida.abafar(0.32); } // silêncio, e então o estouro
-		if (t >= PARTE && !bateu) { bateu = true; clarao(1.4); tocar("astro_estouro"); tocar("explosao"); tocar("tempestade_explosao"); jogo.tremor = 1.4; onda(o, "#ffffff", 420, 2.2); onda(o, cor, 280, 1.6); for (int x = 0; x < 70; x++) brilho(o, solto(1) * 130, x % 3 ? "#ffb080" : cor, ale(1.6, 5), 1.7); }
+		if (t >= PARTE && !bateu) { bateu = true; clarao(1.4); tocar("astro_planeta"); jogo.tremor = 1.4; onda(o, "#ffffff", 420, 2.2); onda(o, cor, 280, 1.6); for (int x = 0; x < 70; x++) brilho(o, solto(1) * 130, x % 3 ? "#ffb080" : cor, ale(1.6, 5), 1.7); }
 		if (t >= PUXA) // o que foi para fora volta: riscos em espiral, cada vez de mais longe
 		{
 			if (!caiu) { caiu = true; tocar("ar_suga"); tocar("puxao_rinnegan"); tick = 0.4; }
@@ -1658,7 +1664,7 @@ void Cena::passoFinal(double k, double dt)
 		if (!foi) for (int x = 0; x < 8 && t > 0.5; x++) { V q = u * ale(0.4, 1.1) + solto(0.75); q.normaliza(); const V p = o + q * (RS * astro.tam); brilho(p, (massa.p - p) * 1.45, x % 4 == 0 ? cor : x % 2 ? "#ffb060" : "#fff0c0", ale(1.2, 3.4), 0.64); }
 		if (t >= PUXA && !bateu) { bateu = true; clarao(0.5); tocar("astro_racha"); tocar("ar_suga"); onda(soma(o, u, RS), "#ffb060", 60, 1); }
 		if (bateu && !foi && (tick -= dt) <= 0) { tick = 0.42 - 0.2 * come; tocar(vez++ % 4 == 3 ? "ar_suga" : "tremor"); onda(massa.p, cor, massa.r * 1.7, 0.6); } tremor(0.1 + 0.4 * come);
-		if (t >= SOME && !foi) { foi = true; astro.sol = false; clarao(1.3); tocar("astro_estouro"); tocar("explosao"); tocar("tempestade_explosao"); jogo.tremor = 1.2; onda(massa.p, cor, 300, 1.5); onda(massa.p, "#fff0c0", 170, 1); }
+		if (t >= SOME && !foi) { foi = true; astro.sol = false; clarao(1.3); tocar("astro_planeta"); jogo.tremor = 1.2; onda(massa.p, cor, 300, 1.5); onda(massa.p, "#fff0c0", 170, 1); }
 		cam.pos = o + V(-52, 20 - 0.5 * t, 261 - 1.5 * t) + solto(0.5 * come * !foi); cam.olha = o + V(-58, -2, 0); cam.fov = 52; cam.k = 40; corta(t < 0.03); break;
 	}
 	case fGalaxia: // a câmera se afasta até caber a galáxia. A massa fica no lugar onde era o sol, e os braços escorrem em espiral para dentro dela, até a tela ficar preta

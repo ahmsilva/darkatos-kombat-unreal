@@ -30,16 +30,27 @@ struct FEspaco
 	float frente(float3 q) { return acos(clamp(dot(q, float3(-0.735913, -0.139173, 0.662619)), -1, 1)); }
 #endif
 	/** segundos desde que a explosão chegou a este lado do planeta */
+#ifdef LUA
 	float hora(float3 q, float ex) { return max(0, ex - 0.1 * frente(q)); }
+#else
+	float hora(float3 q, float ex) { return max(0, ex - 0.42 * frente(q)); } // na Terra ela leva 1,3 s para dar a volta: é a demora que mostra o tamanho
+	/** a África e o sul da Europa, o lado que fica de frente para a câmera: 1 = placa que não se esfarela, para se reconhecer a Terra até o fim */
+	float fica(float3 q) { return sv(0.78, 0.92, dot(q, float3(0.294, 0.309, 0.904))); }
+#endif
 	/** onde está, agora, um ponto da Terra partida. P e sP = meio da placa e a sorte dela; S e sS = do pedaço. As placas saem inteiras e se desfazem no caminho. n gira junto */
 	float3 anda(float3 p, float3 P, float sP, float3 S, float sS, float racha, float ex, inout float3 n)
 	{
-		float r = length(P); float3 dP = P / r, dS = normalize(S), h = float3(frac(sS * 17.3), frac(sS * 41.7), frac(sS * 73.1)) - 0.5, kP = normalize(cross(dP, float3(0.3, 0.9, 0.2) + sP)), kS = normalize(h + 0.01);
-		float e = hora(dP, ex), g = 1 - exp(-e * 1.9), solta = max(0, e - 0.12 - 0.4 * sS), gs = 1 - exp(-solta * 1.1), foi = sv(0, 0.5, racha * 3.6 - frente(dP)) * racha * racha * step(0.86, r);
-		float aP = foi * 0.09 * (sP - 0.5) + g * (0.2 + 0.9 * frac(sP * 5.7)) + e * 0.03, aS = gs * (0.5 + 2.8 * frac(sS * 7.3)) + solta * 0.1 * (sS + 0.2);
+		float r = length(P); float3 dP = P / r, dS = normalize(S), h = float3(frac(sS * 17.3), frac(sS * 41.7), frac(sS * 73.1)) - 0.5, kP = normalize(cross(dP, float3(0.3, 0.9, 0.2) + sP)), kS = normalize(h + 0.01), lP = dP; float lS = sP, foi = sv(0, 0.5, racha * 3.6 - frente(dP)) * racha * racha * step(0.86, r); // lP e lS: a placa enquanto só racha
+#ifdef LUA
+		float e = hora(dP, ex), g = 1 - exp(-e * 1.9), solta = max(0, e - 0.12 - 0.4 * sS), gs = 1 - exp(-solta * 1.1), junta = 0;
+#else
+		float junta = fica(dP) * step(0.86, r), e = hora(dP, ex), g = 1 - 0.35 * exp(-e * 2.6) - 0.65 * exp(-e * 0.35), solta = max(0, e - 0.4 - 1.3 * sS), gs = (1 - exp(-solta * 0.5)) * (1 - 0.85 * junta); // um tranco, e depois a deriva lenta de coisa do tamanho de um continente
+		dP = normalize(lerp(dP, float3(0.294, 0.309, 0.904), 0.6 * junta)); sP = lerp(sP, 0.2, 0.75 * junta); // as placas da África vão quase juntas
+#endif
+		float aP = foi * 0.09 * (lS - 0.5) + (g * (0.2 + 0.9 * frac(sP * 5.7)) + e * 0.03) * (1 - 0.8 * junta), aS = gs * (0.5 + 2.8 * frac(sS * 7.3)) + solta * 0.1 * (sS + 0.2);
 		float3 x = gira(p - S, kS, aS) + (S - P) * (1 + gs * (0.6 + 1.3 * sS)) + (dS * (sS - 0.25) + h * 0.8) * gs * 0.55; n = gira(n, kS, aS);
 		x = gira(x, kP, aP); n = gira(n, kP, aP);
-		return x + P + dP * (foi * (0.008 + 0.045 * sP) + g * (0.4 + 0.95 * sP) * (0.3 + 0.95 * r) + e * 0.018);
+		return x + P + lP * foi * (0.008 + 0.045 * lS) + dP * (g * (0.4 + 0.95 * sP) * (0.3 + 0.95 * r) + e * 0.018) + float3(-0.30, 0.24, 0.10) * g * junta; // e saem para o alto, à esquerda: o núcleo aceso aparece no meio
 	}
 	/** as tempestades e as faixas de Saturno no ponto q do mapa: sem elas não se vê que ele gira */
 	float3 manchas(float3 c, float3 q)

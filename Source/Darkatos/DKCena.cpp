@@ -141,7 +141,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 	if (E != Espaco::nenhum)
 	{
 		SetActorLocation(DK::Lugar(C->centro)); const double Falta = (1 - Entre) / 60; // o espaço anda liso entre dois passos
-		Numero(Estrelas, "t", bTerra ? C->terra.t : C->astro.t); Numero(Estrelas, "brilho", bTerra ? 1 : C->astro.brilho); Numero(Estrelas, "puxa", bTerra ? 0 : C->astro.poco); if (Mats[Estrelas]) Mats[Estrelas]->SetVectorParameterValue("poco", FLinearColor(C->astro.paraOnde.x, C->astro.paraOnde.y, C->astro.paraOnde.z));
+		Numero(Estrelas, "t", bTerra ? C->terra.t : C->astro.t); Numero(Estrelas, "brilho", bTerra ? 1 - 0.95 * C->terra.golpe : C->astro.brilho); Numero(Estrelas, "puxa", bTerra ? 0 : C->astro.poco); if (Mats[Estrelas]) Mats[Estrelas]->SetVectorParameterValue("poco", FLinearColor(C->astro.paraOnde.x, C->astro.paraOnde.y, C->astro.paraOnde.z));
 		if (bTerra)
 		{
 			const auto& T = C->terra; const double Ex = T.ex > 0 ? FMath::Max(T.ex - Falta, 0.002) : 0; // segundos desde a explosão
@@ -154,7 +154,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 				Pecas[Halo]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(Para, FVector::UpVector).ToQuat(), Onde - Para * 800, FVector(dk::Cena::RT * 3 * Abre)));
 			}
 			Numero(FogoTerra, "ex", Ex); Numero(FogoTerra, "raioF", T.raioF); Numero(Anel, "onda", T.onda);
-			Numero(FogoTerra, "entra", T.entra); Numero(FogoTerra, "sai", T.sai); Numero(FogoTerra, "vaza", T.vaza); Numero(Terra, "sai", T.sai); if (Mats[FogoTerra]) Mats[FogoTerra]->SetVectorParameterValue("eixo", FLinearColor(T.eixo.x, T.eixo.y, T.eixo.z)); // o ponto em brasa da entrada, o jorro da saída e a luz das rachaduras
+			Numero(FogoTerra, "entra", T.entra); Numero(FogoTerra, "sai", T.sai); Numero(FogoTerra, "vaza", T.vaza); Numero(Terra, "sai", T.sai); Numero(Terra, "inteira", C->qual == dk::Cena::aco ? 1 : 0); for (int32 i : { Terra, FogoTerra }) Numero(i, "golpe", T.golpe); Numero(FogoTerra, "ar", T.ar); if (Mats[FogoTerra]) Mats[FogoTerra]->SetVectorParameterValue("eixo", FLinearColor(T.eixo.x, T.eixo.y, T.eixo.z)); // o ponto em brasa da entrada, o jorro da saída e a luz das rachaduras
 		}
 		Numero(Lua, "giro", C->astro.giro); if (bLua) { const double R = V ? dk::Cena::RLUA : dk::Cena::RL; Pecas[Lua]->SetRelativeScale3D(FVector(R)); Pecas[ClaraoLua]->SetRelativeScale3D(FVector(R * 4)); Pecas[ClaraoLua]->SetRelativeLocation(DK::Lugar({ 0, 0, -R })); }
 		if (bSol)

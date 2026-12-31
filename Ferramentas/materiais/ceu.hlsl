@@ -1,5 +1,5 @@
 // céu físico: o azul, o horizonte e a cor do sol saem da altura do sol (RumoSol, de DKArena), pela luz que o ar, a poeira e o ozônio espalham. As nuvens são as do HDRI original (Ferramentas/arena/ceu.py), acesas pelo sol daqui. Tempestade, Raio e Brasa por cima. A conta do ar está em atmosfera.hlsl; a das nuvens com volume que o Dedos fura, em nuvens.hlsl
-float3 v = normalize(WSDemote(Lugar) - WSDemote(Meio)).xzy, solDir = normalize(RumoSol.xzy); float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
+float3 v = normalize(WSDemote(Lugar) - WSDemote(Olho)).xzy /* a partir da câmera, e não do meio da bola: nas tomadas de longe o disco saía do lugar da luz do sol, e os raios viravam um facho só */, solDir = normalize(RumoSol.xzy); float y = max(v.y, 0); float2 p = v.xz / (y + 0.12) * 1.1;
 float mu = dot(v, solDir), frente = saturate(mu); float3 corSol = Ar.passa(0, solDir.y); corSol /= max(corSol.r, 1e-3);
 float3 c = Ar.ceu(y, solDir.y, mu) * 13; float baixa = 1 - K.sv(-0.01, 0.17, v.y), lum = dot(c, float3(0.2126, 0.7152, 0.0722));
 c = c * (1 - baixa * 0.55) + lum * (float3(1.03, 1.0, 0.97) + float3(0.10, 0, -0.12) * frente * frente * frente) * baixa * 0.55; // a umidade do mar clareia o horizonte
@@ -10,8 +10,8 @@ float3 nuvem = tC.SampleLevel(tCSampler, float2(u, (0.5 - el) * 2048.0 / 1060.0)
 float3 corNuvem = float3(0.80, 0.92, 1.10) * 0.31 * (0.95 + 0.45 * ilum) + corSol * float3(1, 0.97, 0.92) * (0.98 * pow(ilum, 1.1) * (0.68 + 0.32 * frente * frente) + 0.07 + 0.75 * pow(frente, 14.0) * (0.25 + 0.75 * fina)); // sombra azulada, topo dourado, e a beira que acende contra o sol
 c += (corSol * 0.07 + 0.03) * nuvem.b * (1 - nuvem.g) * some * (0.5 + 0.9 * pow(frente, 4.0));
 c = lerp(c, corNuvem, saturate(nuvem.g) * some);
-c += corSol * (pow(frente, 380.0) * 2.6 + pow(frente, 48.0) * 0.22) * (1 - 0.6 * nuvem.g); // o clarão em volta do sol
-if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * smoothstep(0.99980, 0.99992, mu); // o disco do sol; a luz do céu não o conta, porque o sol já é uma luz à parte
+c += corSol * (pow(frente, 380.0) * 2.6 + pow(frente, 48.0) * 0.22) * (1 - 0.6 * nuvem.g) * (1 - 0.5 * saturate(Brasa)); // o clarão em volta do sol
+if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * (1 - 0.7 * saturate(Brasa)) * smoothstep(0.99980, 0.99992, mu); // o disco do sol; a luz do céu não o conta, porque o sol já é uma luz à parte
 if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo da cidade por baixo. Quem mede a luz recebe um céu mais claro do que se vê, para os lutadores não sumirem
 {
 	// o clarão da cidade no horizonte, mais forte para o lado do centro; a lua cheia onde a luz dela nasce; e, no alto, as estrelas e um resto de Via Láctea
@@ -40,7 +40,7 @@ if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o 
 	float3 z = lerp(float3(0.02, 0.012, 0.05), float3(0.17, 0.09, 0.34), K.sv(0.35, 0.75, w)); z += float3(0.55, 0.3, 1) * K.sv(0.93, 1, y) * 0.7 * step(0.45, w); z = lerp(z, float3(0.32, 0.14, 0.55), (1 - K.sv(0, 0.12, y)) * 0.6); z *= 0.82 + 0.36 * fino;
 	if (Raio > 0) // o clarão nasce dentro da nuvem, em volta de onde o raio saiu: o miolo fino estoura e o grosso fica recortado na frente
 	{
-		float perto = saturate(dot(v, normalize(OndeRaio.xyz - WSDemote(Meio)).xzy)), grosso = K.sv(0.3, 0.72, w * 0.6 + fino * 0.4);
+		float perto = saturate(dot(v, normalize(OndeRaio.xyz - WSDemote(Olho)).xzy)), grosso = K.sv(0.3, 0.72, w * 0.6 + fino * 0.4);
 		z += (float3(0.42, 0.3, 1) * pow(perto, 5) * lerp(1.1, 0.25, grosso) + float3(0.85, 0.8, 1) * pow(perto, 42) * lerp(2.6, 0.7, grosso) + float3(0.05, 0.035, 0.12)) * Raio * K.sv(-0.02, 0.1, v.y);
 	}
 	c = lerp(c, z, Tempestade);
@@ -49,7 +49,7 @@ if (Nuvens > 0 && y > 0.05 && View.RenderingReflectionCaptureMask < 0.5) // o ba
 {
 	float3 luzN = lerp(corSol * 1.15, float3(0.70, 0.82, 1) * 0.11, Noite), altoN = lerp(float3(0.80, 0.92, 1.10) * 0.40, float3(0.026, 0.028, 0.042), Noite), baixoN = lerp(float3(0.80, 0.90, 1.04) * 0.25, float3(0.100, 0.058, 0.044), Noite); // de noite: a lua por cima e a cidade por baixo
 	float escuro = lerp(1, 0.62, Noite), fecha = saturate(Tempestade * 1.7); luzN = lerp(luzN, float3(0.200, 0.170, 0.310) * escuro, fecha); altoN = lerp(altoN, float3(0.080, 0.064, 0.135) * escuro, fecha); baixoN = lerp(baixoN, float3(0.030, 0.025, 0.050) * escuro + float3(0.022, 0.011, 0.006) * Noite, fecha); // fecha: na luta a Tempestade é metade, e as nuvens já estão quase negras
-	if (Raio > 0) { float junto = saturate(dot(v, normalize(OndeRaio.xyz - WSDemote(Meio)).xzy)); altoN += Raio * (float3(0.42, 0.30, 1) * pow(junto, 5) * 0.8 + float3(0.85, 0.80, 1) * pow(junto, 30) * 2.4 + float3(0.05, 0.035, 0.12)); baixoN += Raio * (float3(0.42, 0.30, 1) * pow(junto, 5) * 0.25 + float3(0.85, 0.80, 1) * pow(junto, 30) * 0.8 + float3(0.03, 0.02, 0.07)); } // o raio acende o miolo da nuvem, e a base fica recortada na frente
+	if (Raio > 0) { float junto = saturate(dot(v, normalize(OndeRaio.xyz - WSDemote(Olho)).xzy)); altoN += Raio * (float3(0.42, 0.30, 1) * pow(junto, 5) * 0.8 + float3(0.85, 0.80, 1) * pow(junto, 30) * 2.4 + float3(0.05, 0.035, 0.12)); baixoN += Raio * (float3(0.42, 0.30, 1) * pow(junto, 5) * 0.25 + float3(0.85, 0.80, 1) * pow(junto, 30) * 0.8 + float3(0.03, 0.02, 0.07)); } // o raio acende o miolo da nuvem, e a base fica recortada na frente
 	float grao = frac(52.9829189 * frac(dot(floor(Pixel) + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))), restaN = 1, longeN = 0;
 	float3 n = Nv.marcha(float3(0, 0, 0), v, solDir, float4(Furo.xyz, 1 - Nuvens - 0.16 * Tempestade), luzN, altoN, baixoN, T * 0.012, (int)Passos, grao, restaN, longeN);
 	float veu = K.sv(0.05, 0.22, y) * (1 - Luto); c = lerp(c, c * restaN + n, veu); // perto do horizonte ficam só as da foto

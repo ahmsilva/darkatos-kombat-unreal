@@ -88,6 +88,7 @@ void UDKSom::Tocar(const FString& Nome)
 		if (C) C->FadeIn(0.05f, 1.f, S->GetDuration() < 100.f ? FMath::FRand() * S->GetDuration() : 0.f);
 		return;
 	}
+	if (Nome == TEXT("astro_terra") || Nome == TEXT("astro_planeta")) FimAbafado = -9.0; // o silêncio de antes acaba de uma vez: voltando aos poucos, ele comia o golpe da explosão
 	const int32* Quantos = Sons.Find(Nome);
 	const double Vao = Nome == TEXT("explosao") || Nome == TEXT("pouso") || Nome == TEXT("pouso_forte") ? 0.1 : Nome == TEXT("estrondo") || Nome == TEXT("tremor") ? 0.22 : 0.04; // os compridos e de poucas gravações, um em cima do outro, viravam metralhadora
 	if (!Quantos || T - Quando.FindOrAdd(Nome, -9.0) < Vao) return; // dois iguais no mesmo instante só somam volume

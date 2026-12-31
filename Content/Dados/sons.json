@@ -41,6 +41,8 @@
   "passo": 6,
   "astro_racha": 1,
   "astro_estouro": 1,
+  "astro_terra": 1,
+  "astro_planeta": 1,
   "blast": 3,
   "blast_rapido": 3,
   "blast_forte": 1,
