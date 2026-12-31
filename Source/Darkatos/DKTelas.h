@@ -52,6 +52,7 @@ public:
 	bool bMenu = true, bPainel = false, bOpcoes = false, bFim = false, bDois = false, bEscolhaTorre = false, bLutaDaTorre = false;
 	int32 TelaTorre = 0; // 1 escolher a torre, 2 a subida
 	dk::Subida Subida; dk::Subida Ofertas[3]; // Ofertas: as três torres da tela de escolha, já com os rivais sorteados
+	bool bDupla = false; int32 Par[2] = { 2, 3 }, Vez = 0; // luta de duplas: o parceiro de cada lado; Vez: 0 escolhendo o primeiro, 1 o parceiro
 	int32 P[2] = { 0, 1 }; FString Controles = TEXT("tt"); bool bControlesNaMao = false;
 	int32 CaiuDe = -1; /* o controle deste jogador desligou e a pausa ainda não abriu */ int32 PadDe[2] = { -2, -1 }; bool bTeclado[2] = { true, false }; // -1: sem controle; -2: o último que foi tocado
 	bool bAbaTreino = false; int32 LadoProva = 0, UltimaProva = 0; // a aba de testes, só na pausa do Treino
@@ -76,7 +77,9 @@ private:
 	bool LutaMontada() const { return Etapa == 3; }
 	void Som(const TCHAR* N);
 	void Focar(EDKJanela J, int32 Id, bool bSom);
-	void AbrirModo(bool bDoisJogadores, bool bTorre, bool bTreino);
+	void AbrirModo(bool bDoisJogadores, bool bTorre, bool bTreino, bool bDuplas = false);
+	/** onde o item aparece na lista do menu principal */
+	int32 LugarNoMenu(int32 Id);
 	void IrEtapa(int32 E);
 	void Apontar(int32 i);
 	void Confirmar();

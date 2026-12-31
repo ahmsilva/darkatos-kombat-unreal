@@ -1037,6 +1037,10 @@ void ADKLutador::Pose(float DtLuta)
 				else { Em(C, bFim ? TEXT("tr_carrega") : Arma[G], bFim && Eu == 0); break; } // daqui para a frente ainda não aconteceu
 			}
 		}
+		else if (const dk::Remate* Rm = Tc.vence >= 0 ? dk::Remate::de(L->jogo.l[Tc.vence]->cfg) : nullptr) // o golpe final próprio de quem venceu
+		{
+			for (const dk::Remate::Pose& K : Tc.vence == Eu ? Rm->eu : Rm->ele) { FDKPose Q = X.Pose(*DK::Texto(K.nome)); if (bAr && Q[dkp::Planta] + Q[dkp::Planta + dkp::PorLado] > 0.5f) X.PernasNoAr(Q); Q[dkp::QuadrilGira] += K.gira; Q[dkp::QuadrilFrente] += K.tomba; S.Chaves.Add({ static_cast<float>(K.t), Q }); }
+		}
 		else if (Tc.vence == Eu)
 		{
 			Em(0, TEXT("tr_arma_corpo")); Em(Partida::REMATE_CORPO - 0.08, TEXT("tr_arma_corpo")); Em(Partida::REMATE_CORPO, TEXT("tr_corpo")); Em(Partida::REMATE_CORPO + 0.12, TEXT("tr_corpo")); Em(Partida::REMATE_SOBE - 0.09, TEXT("tr_arma_upper")); Em(Partida::REMATE_SOBE, TEXT("tr_upper")); Em(Partida::REMATE_SOME - 0.02, TEXT("tr_upper"));
@@ -1886,6 +1890,7 @@ void ADKLutador::UsarEspada(float DtLuta)
 	if (L->estado == Est::ataque && L->golpe && L->golpe->esp && !(L->aprox > 0.05 && T < 0.05)) { bQuer = true; bRisca = T > L->golpe->bate * 0.45 && T < L->golpe->bate + 0.14; Forca = L->golpe->lanca > 0 ? 0.8f : 0.3f; }
 	else if (L->estado == Est::raio) { bQuer = true; Forca = 1.f; }
 	else if (L->estado == Est::trovao && L->golpeT) { bQuer = L->golpeT->fase > 0 && !(L->golpeT->fase == 2 && L->golpeT->t > 0.38); bRisca = bQuer && L->golpeT->fase == 2 && L->golpeT->t < 0.12; Forca = 1.f; }
+	else if (const auto& Tc = L->jogo.troca; Tc.ativo && Tc.etapa == 3 && Tc.vence == L->lado) { if (const dk::Remate* Rm = dk::Remate::de(L->cfg)) { bQuer = Tc.t < Rm->espada; Forca = bQuer ? 1.f : 0.f; for (const dk::Remate::Risco& K : Rm->risca) bRisca |= Tc.t > K.de && Tc.t < K.ate; } }
 	else if (L->estado == Est::cine && L->jogo.cena) { const auto& S = L->jogo.cena->espada[L->lado]; bQuer = S.fora; bRisca = S.risca; Forca = S.carga; }
 	if (L->cfg.chamas) // a do Mario passa a luta inteira na mão: só volta para a bainha depois de vencer
 	{

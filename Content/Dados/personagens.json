@@ -1,5 +1,5 @@
 {
- "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido. vida; forca = dano dos golpes comuns (poderes e Ultimate não mudam); ritmo = velocidade dos golpes; velocidade = de se mover; avanco = de quantos metros o golpe corre até o rival; errou = segundos a mais, exposto, quando o golpe não pega; jeito = a personalidade do computador (1 é o comum): ataca, atira, foge, habil (habilidade), some (teleporte), defende, desvia e longe (distância que mantém).",
+ "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido. chakra: true troca o nome Ki por Chakra na tela. vida; forca = dano dos golpes comuns (poderes e Ultimate não mudam); ritmo = velocidade dos golpes; velocidade = de se mover; avanco = de quantos metros o golpe corre até o rival; errou = segundos a mais, exposto, quando o golpe não pega; jeito = a personalidade do computador (1 é o comum): ataca, atira, foge, habil (habilidade), some (teleporte), defende, desvia e longe (distância que mantém).",
  "personagens": [
   {
    "id": "dedos",
@@ -41,6 +41,7 @@
    "id": "marcao",
    "modelo": "lee",
    "usaKi": true,
+   "chakra": true,
    "nome": "Marcão do Mal",
    "estilo": "Oito Portões Internos (Taijutsu)",
    "altura": 1.78,
@@ -73,6 +74,7 @@
   {
    "id": "boris",
    "usaKi": true,
+   "chakra": true,
    "nome": "Boris",
    "estilo": "Espadachim da tempestade",
    "altura": 1.78,

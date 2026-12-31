@@ -93,7 +93,7 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	const float Wk = Col * 0.72f, Xk = X(110, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 93); P.Brilho(Xk, 86, Wk, 14, 3, 12, Osso); P.Volta(); }
 	const FCheio Ki[1] = { { float(Q.ki / R.ki), "#ffffff", Q.cfg.usaKi ? "#a9b0ba" : "#a9adb5" } }; Barra(P, Xk, 86, Wk, 14, 2, -24, bCheio ? Branco : Tinta, Ki, bD);
 	P.Inclina(-24, 93); for (int32 k = 1; k < 5; k++) P.Ret(Xk + 2 + (Wk - 4) * k / 5 - 2, 86, 4, 14, Tinta); P.Volta();
-	P.Texto(Q.cfg.usaKi ? TEXT("KI") : TEXT("CONCENTRAÇÃO"), bD ? Fora - 110 - Wk - 12 : Fora + 110 + Wk + 12, 93, Letra(EDKFonte::RajdhaniForte, 14, bCheio ? Branco : Osso, 3, bD));
+	P.Texto(Q.cfg.chakra ? TEXT("CHAKRA") : Q.cfg.usaKi ? TEXT("KI") : TEXT("CONCENTRAÇÃO"), bD ? Fora - 110 - Wk - 12 : Fora + 110 + Wk + 12, 93, Letra(EDKFonte::RajdhaniForte, 14, bCheio ? Branco : Osso, 3, bD));
 	/* habilidades */
 	for (int32 k = 0; k < int32(R.habMax); k++)
 	{
@@ -113,6 +113,13 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 		const FCheio Lz[1] = { { float(Q.cargaL), bSeco ? "#7f838b" : "#ff8a70", bSeco ? "#7f838b" : "#ff2414" } }; Barra(P, Xl, Ym - 5.5f, 92, 11, 2, -24, bNega ? Branco : Tinta, Lz, bD); De += 92 + 8;
 	}
 	const bool bTem = Q.temEspecial(); FDKLetra T = Letra(EDKFonte::RajdhaniForte, 15, bTem ? Sol : Nevoa, 3, bD); const float Wt = P.Texto(TEXT("ESPECIAL"), bD ? Fora - De : Fora + De, Ym, T); if (!bTem && Q.usouEsp) P.Ret(X(De, Wt), Ym, Wt, 1.5f, T.Cor); // riscado: já foi; só apagado: ainda não é o round final
+	/* nas duplas, quem está no banco: rosto, vida e se a troca já pode sair */
+	if (!L.op.dupla() || !L.reserva[i].quem) return;
+	const auto& B = L.reserva[i]; const bool bVivo = B.vida > 0, bPode = bVivo && L.cdReveza[i] <= 0 && L.caiu[i] <= 0; const float Yb = 150, Xb = X(88, 190), Vb = float(B.vida / B.quem->vida), Al = bVivo ? bPode ? 1.f : 0.7f : 0.3f;
+	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Icone(*B.quem, i)) P.Foto(F, X(18, 62), Yb - 8, 62, 62, FBox2f(FVector2f(0.f), FVector2f(1.f)), 1.f, Al);
+	DKVisual::Dito(P, DK::Maiusculas(DK::Texto(B.quem->nome)), bD ? Fora - 92 : Fora + 92, Yb + 7, Letra(EDKFonte::Teko, 18, Osso.Com(Al), 3, bD));
+	const FCheio Vb1[1] = { { Vb, Vb > T2 ? "#7be356" : Vb > T1 ? "#ffa62e" : "#ff4a4a", Vb > T2 ? "#1f9430" : Vb > T1 ? "#e06a00" : "#a80c1e" } }; Barra(P, Xb, Yb + 20, 190, 11, 2, -24, Tinta, Vb1, bD);
+	const FString Diz = !bVivo ? FString(TEXT("FORA")) : bPode ? FString(TEXT("TROCA")) : FString::Printf(TEXT("TROCA EM %d"), FMath::Max(1, FMath::CeilToInt32(L.cdReveza[i]))); P.Texto(Diz, bD ? Fora - 86 : Fora + 86, Yb + 42, Letra(EDKFonte::RajdhaniForte, 14, bPode ? Branco : Nevoa, 3, bD));
 }
 
 /** seta em cima do rival, com a distância */
@@ -137,7 +144,8 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("Z"), TEXT("andar")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("T"), Cam), FPar(TEXT("G"), Voo), FPar(TEXT("B"), TEXT("volta à posição")), FPar(TEXT("Esc"), TEXT("TESTES")), FPar(TEXT("R"), TEXT("recomeça")) };
 	if (!F.transforma.empty()) T.Insert(FPar(bPad ? TEXT("R3") : TEXT("F"), TEXT("transformação (3 losangos)")), T.Num() - 2);
 	if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = F.soberano ? TEXT("raio ilimitado") : F.lendario ? TEXT("canhão lendário") : TEXT("chamas negras"); else if (X.Value == Hab) X.Value = F.soberano ? TEXT("palma sônica") : F.lendario ? TEXT("martelo lendário") : TEXT("puxão"); }
-	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = L.a.soberano() ? TEXT("volta ao mundo (segurar: laser)") : TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }
+	if (F.chakra) for (FPar& X : T) if (X.Value == TEXT("ki")) X.Value = TEXT("chakra");
+	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }
 	FDKLetra A = Letra(EDKFonte::RajdhaniForte, 20, Sol, 0), B = Letra(EDKFonte::Rajdhani, 20, Branco, 0); A.Halo = B.Halo = 6; A.SombraY = B.SombraY = 2; A.CorHalo = B.CorHalo = A.CorSombra = B.CorSombra = Tinta;
 	auto Um = [&](FDKPincel* Q, const FPar& X, float x, float Y) { const float W = bPad ? DKBotoes::Frase(Q, X.Key, x + 15, Y, A, bPS) : Q ? Q->Texto(X.Key, x + 15, Y, A) : P.Mede(X.Key, A); if (Q) Q->Texto(X.Value, x + 20 + W, Y, B); return 20 + W + P.Mede(X.Value, B); };
 	TArray<TArray<int32>> Linhas; float X = 0; for (int32 i = 0; i < T.Num(); i++) { const float W = Um(nullptr, T[i], 0, 0); if (!Linhas.Num() || X + W > P.Larg * 0.94f) { Linhas.AddDefaulted(); X = 0; } Linhas.Last().Add(i); X += W; }
@@ -334,7 +342,7 @@ void FDKPlacar::Desenha(FDKPincel& P, const ADKModo& M) const
 		if (!bLimpa) for (int32 i = 0; i < (L.op.dois ? 2 : 1); i++) Alvo(P, M, i);
 		if (!bCena) { Choque(P, M); Socos(P, M); }
 	}
-	if (Letreiro.Vale()) { Pula(Letreiro.Idade / Letreiro.Dura, E, A); const float Tam = FMath::Clamp(0.13f * P.Larg, 60.f, 190.f); P.Aumenta(E, Cx, P.Alt / 2, A); FDKLetra T = Letra(EDKFonte::Metal, Tam, Osso, Tam * 0.06f, 0.5f); T.Halo = Tam * 0.12f; T.CorHalo = Brasa; P.Texto(Letreiro.Texto, Cx, P.Alt / 2, T); P.Volta(); }
+	if (Letreiro.Vale()) { Pula(Letreiro.Idade / Letreiro.Dura, E, A); const float Tam = FMath::Clamp(0.13f * P.Larg, 60.f, 190.f); P.Aumenta(E, Cx, P.Alt / 2, A); FDKLetra T = Letra(EDKFonte::Metal, Tam, Osso, Tam * 0.06f, 0.5f); T.Tam = FMath::Min(Tam, Tam * 0.92f * P.Larg / FMath::Max(1.f, P.Mede(Letreiro.Texto, T))); T.Halo = Tam * 0.12f; T.CorHalo = Brasa; P.Texto(Letreiro.Texto, Cx, P.Alt / 2, T); P.Volta(); }
 }
 
 void FDKPlacar::Cena(FDKPincel& P, const ADKModo& M) const

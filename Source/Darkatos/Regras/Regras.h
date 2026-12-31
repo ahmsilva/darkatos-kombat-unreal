@@ -2,6 +2,7 @@
 // Regras da luta, traduzidas do jogo do navegador (src/lutador.js, golpes.js, ia.js, entrada.js e main.js).
 // Aqui não entra nada do Unreal: metros, segundos, Y para cima, passos fixos de 1/60 s. Assim dá para
 // rodar este código sozinho ao lado do original e comparar os dois número a número (Ferramentas/comparar).
+#include "Remates.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -118,6 +119,7 @@ struct Ficha // um personagem
 	double emenda = 1;                // no combo, quanto da volta do golpe ele espera para emendar o próximo: 1 espera o corpo voltar inteiro, 0,5 sai na metade
 	double errou = 0;                 // segundos a mais, exposto, quando o golpe não pega
 	bool usaKi = false;               // só quem vem de anime, ou quem o criador quiser: os outros enchem a mesma barra concentrando
+	bool chakra = false;              // a energia dele se chama Chakra, como em Naruto: o Marcão e o Boris
 	bool olhos = false, heroi = false, investida = false, metralha = false, duasMaos = false, fogo = false, espada = false, capa = false, chidori = false;
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
 	bool peito = false;               // o raio sai do peito, com os braços abertos
@@ -129,7 +131,7 @@ struct Ficha // um personagem
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
 	std::string transforma;           // nome da transformação, que gasta transCusto losangos e fica até o fim do round; vazio = não tem
-	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica, a Volta ao Mundo e a Fúria de Aço no lugar do resto: a do Dedos
+	bool soberano = false;            // a transformação troca o corpo, amplia o raio e o laser e põe a Palma Sônica e a Fúria de Aço no lugar do resto: a do Dedos
 	bool lendario = false;            // a transformação troca o corpo e o estilo de luta (o "lendario" de golpes.json), solta três bolas de ki por vez, amplia o raio do peito e põe o Martelo no lugar do agarrão: a do Raff
 	bool portoes = false;             // Oito Portões Internos (Rock Lee): 1ª transformação = 6º Portão, 2ª = 8º Portão
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
@@ -215,11 +217,11 @@ struct Comandos
 	bool temZs = false; // direção no instante do aperto, mesmo que já tenha soltado
 	bool subir = false, descer = false, carregar = false, andar = false; // andar: no passo, sem correr
 	bool soco = false, chute = false, ki = false, defesa = false, dash = false, raio = false, esp2 = false, percep = false, vinga = false, dragao = false, sumir = false, ult = false;
-	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false;
+	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false, revezaP = false; // revezaP: na luta de duplas, chama o parceiro
 	double dirAtaque() const { return temZs ? zs : z; }
 	/** soma os apertos que as regras ainda não leram: com mais de 60 quadros por segundo há quadro sem passo */
-	void juntaApertos(const Comandos& v) { socoP |= v.socoP; chuteP |= v.chuteP; kiP |= v.kiP; defesaP |= v.defesaP; dashP |= v.dashP; raioP |= v.raioP; esp2P |= v.esp2P; percepP |= v.percepP; vingaP |= v.vingaP; dragaoP |= v.dragaoP; sumirP |= v.sumirP; ultP |= v.ultP; burstP |= v.burstP; }
-	void soltaApertos() { socoP = chuteP = kiP = defesaP = dashP = raioP = esp2P = percepP = vingaP = dragaoP = sumirP = ultP = burstP = false; }
+	void juntaApertos(const Comandos& v) { socoP |= v.socoP; chuteP |= v.chuteP; kiP |= v.kiP; defesaP |= v.defesaP; dashP |= v.dashP; raioP |= v.raioP; esp2P |= v.esp2P; percepP |= v.percepP; vingaP |= v.vingaP; dragaoP |= v.dragaoP; sumirP |= v.sumirP; ultP |= v.ultP; burstP |= v.burstP; revezaP |= v.revezaP; }
+	void soltaApertos() { socoP = chuteP = kiP = defesaP = dashP = raioP = esp2P = percepP = vingaP = dragaoP = sumirP = ultP = burstP = revezaP = false; }
 };
 
 struct Controle { bool ligado = false; bool b[16] = {}; double eixo[4] = {}; };
@@ -382,6 +384,8 @@ public:
 	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
 	bool temHabilidade() const;
 	void sumirAtras(const char* txt = "Z COUNTER!");
+	/** entrou no meio do combo do parceiro: aparece nas costas do rival e emenda o primeiro golpe */
+	void entrarBatendo(const char* txt);
 	void soltarRaio() { mirar(1); iniciarRaio(); } // para os testes
 	/** no choque de socos: mais um golpe rápido, que não tira vida */
 	void trocar(int k);
@@ -398,7 +402,7 @@ public:
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
 	double ergueu = 0, tGelo = 0; V decolou, rumoSol{ 0, 0, 1 }; // de que altura e de onde ele saiu na transformação do Soberano, e para onde olhava; e quanto dura o gelo em que está preso
-	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0, portao = 0; // transformação: quantos segundos a forma ainda dura, e acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica e a Volta ao Mundo) e golpes seguidos que acertaram; portao: 0=base, 1=6º Portão, 2=8º Portão
+	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0, portao = 0; // transformação: quantos segundos a forma ainda dura, e acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica) e golpes seguidos que acertaram; portao: 0=base, 1=6º Portão, 2=8º Portão
 	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	double castigo = 0; // quanto este combo já bateu nele: cada golpe pesa 1, e rajada e raio, que acertam muitas vezes, bem menos. Ver abate
@@ -409,7 +413,7 @@ public:
 	struct { bool ativo = false; int que = 0; V de, para, alvo; double vel = 0; } joga; double tJogado = -9; // de, para: o rumo antes e depois de virar; tJogado: quando este corpo foi arremessado assim
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0, toque = 0; // toque: quantos dos vários toques do golpe já saíram
-	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false, passeia = false; // passeia: anda no passo, sem correr; toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
+	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, passeia = false; // passeia: anda no passo, sem correr; se soltar logo, é a Volta ao Mundo
 	const Golpe* golpe = nullptr; Golpe forteG; bool temForte = false; // golpe aponta para um da lista ou para forteG
 	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
 	bool subiu = false; std::string ultimoCombo; // subiu: já seguiu o rival no ar neste combo; ultimoCombo: repetir o mesmo não rende losango
@@ -476,7 +480,6 @@ private:
 	void baterPalma();
 	void atualizarPalma(double dt);
 	void levarPalma(double dt);
-	bool darAVolta();
 	void atualizarVolta(double dt);
 	void congelar(Lutador* de, const V& dir, double dura);
 	void quebrarGelo();
@@ -530,7 +533,7 @@ private:
 enum class Fase { intro, luta, ko, fim };
 const char* nome(Fase);
 /** o que o menu do Treino põe para acontecer na hora; volta: só recomeça sem a entrada */
-enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans, mundo };
+enum class Prova { nada, volta, especial, ultimate, ultimateTrans, transformar, transformado, choque, chamas, puxao, socos, especialTrans };
 enum class RivalTreino { parado, defende, raio, luta };
 struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal", arena = "ilha"; /* ou "praca" */ int rounds = 3; double tempo = 99; bool dois = false, demo = false;
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
@@ -540,6 +543,8 @@ struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal", arena 
 	bool chefe = false;          // o segundo lutador é o vilão da torre: o Raff
 	bool troca = false;          // golpes ao mesmo tempo viram choque de socos; a comparação com o original não tem
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem
+	std::string p1b, p2b;        // luta de duplas: o parceiro de cada um; vazios, a luta é de um contra um
+	bool dupla() const { return !p1b.empty() && !p2b.empty(); }
 };
 /** uma fala da conversa antes da luta */
 struct Conversa { std::string evento, texto; };
@@ -594,6 +599,7 @@ public:
 
 	const Dados& D; const Regras& R; Opcoes op; Saida& saida;
 	const bool praca; const std::vector<Pedra>& deFabrica() const { return praca ? D.pedrasPraca : D.pedras; } // as pedras desta arena, inteiras e no lugar
+	Ficha ficha[2]; // na luta de duplas, quem está em campo de cada lado: a e b apontam para cá, e a troca muda o que está escrito
 	Ficha sombra; // o chefão, quando op.chefe; antes de a e b, que apontam para ela
 	Lutador a, b; Lutador* l[2];
 	std::unique_ptr<Rival> ia[2];
@@ -619,7 +625,7 @@ public:
 	static constexpr double LANCE_AVISO = 0.7, LANCE_CEDO = 0.5, LANCE_BOM = 0.15, LANCE_OTIMO = 0.065, LANCE_BATE = 0.22; // aparece tanto antes; a partir de quando apertar cedo queima; folga do bom e do perfeito; quanto depois o golpe chega
 	static constexpr double REMATE_CORPO = 0.34, REMATE_SOBE = 0.74, REMATE_SOME = 1.0, REMATE_DESCE = 1.36, REMATE_CHAO = 1.54;
 	struct Lance { int botao = 0, golpe[2] = { 0, 0 }, nota[2] = { -1, -1 }, vence = -2; double foi[2] = { 0, 0 }; }; // botao: 0 soco, 1 chute, 2 ki, 3 dash; nota: -1 ainda não, 0 errou, 1 bom, 2 perfeito; vence: -2 ainda não, -1 iguais; foi: quando apertou
-	struct { bool ativo = false; int etapa = 0, vence = -1; double t = 0, pos = 0.5, base = 0, longe = 0; V centro, eixo; Lance lances[LANCES]; } troca;
+	struct { bool ativo = false; int etapa = 0, vence = -1; double t = 0, pos = 0.5, base = 0, longe = 0; V centro, eixo, joga; /* para onde o golpe final manda o rival; zero: para a frente de quem bateu */ Lance lances[LANCES]; } troca;
 	/** cada golpe do choque: a que distância do meio ele chega, em que altura e se pega no corpo. Os corpos estão em DKLutador.cpp, na mesma ordem */
 	struct GolpeTroca { double longe, alto; bool corpo; }; static const GolpeTroca GOLPE_TROCA[GOLPES_TROCA];
 	/** os socos rápidos entre um lance e outro, punho contra punho; devolve quantos */
@@ -640,6 +646,12 @@ public:
 	void chaoFirme(V& p, double folga) const;
 	void congelar(double s) { gelo = std::fmax(gelo, s); }
 	void nocaute(Lutador* quem, Lutador* de);
+	/** luta de duplas. O lado continua sendo um Lutador só; a troca muda quem ele é e guarda o outro no banco, onde ele recupera um pouco da vida (até teto) e da energia */
+	struct Reserva { const Ficha* quem = nullptr; double vida = 0, teto = 0, ki = 0, hab = 0; bool usouEsp = false, oitavo = false; } reserva[2];
+	static constexpr double REVEZA_ESPERA = 5, REVEZA_CAIU = 1.7, REVEZA_CURA = 6, REVEZA_VOLTA = 0.08; // segundos entre as trocas; quanto o corpo fica no chão antes de o parceiro entrar; vida por segundo no banco e até quanto da vida inteira ele recupera de cada vez
+	double cdReveza[2] = { 0, 0 }, caiu[2] = { 0, 0 }; int trocas[2] = { 0, 0 }; // caiu: acima de zero, este lado perdeu um há tantos segundos e o parceiro está vindo; trocas: muda quando muda quem está em campo, e aí a imagem veste o corpo novo
+	bool temParceiro(int i) const { return op.dupla() && reserva[i].vida > 0; }
+	bool podeRevezar(int i) const;
 	/** no especial, no Ultimate e na transformação só quem os faz fala: o outro fica mudo até a cena mandar */
 	bool mudo(int q) const;
 	/** empurra para a rua, mesmo de dentro de um prédio aberto */
@@ -711,7 +723,8 @@ public:
 	void mudarRival(RivalTreino r);
 	/** o round que decide a luta (1 a 1 na melhor de 3, 2 a 2 na de 5) ou a luta de um round só: é onde o ataque especial e o Ultimate aparecem */
 	bool roundFinal() const { return vitAlvo <= 1 || (vit[0] >= vitAlvo - 1 && vit[1] >= vitAlvo - 1); }
-	bool decide(const Lutador* q) const { return (!treino || provaFinal) && vit[q->lado] + 1 >= vitAlvo; }
+	bool decide(const Lutador* q) const { return ultimoPonto(q) && !temParceiro(1 - q->lado); }
+	bool ultimoPonto(const Lutador* q) const { return (!treino || provaFinal) && vit[q->lado] + 1 >= vitAlvo; } // no fim do tempo a luta acaba mesmo com parceiro no banco
 	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */
 	void encerrarFinal(Lutador* q) { ganhou(q); fase = Fase::fim; }
 private:
@@ -727,14 +740,20 @@ private:
 	double descansoTroca = 0; // para o choque de socos não virar rotina
 	bool podeTrocar() const;
 	void iniciarTroca();
+public:
+	/** só o ensaio: pula os lances e vai direto ao golpe final de quem é do lado v */
+	void rematarJa(int v) { if (!troca.ativo) iniciarTroca(); troca.etapa = 3; troca.t = 0; troca.vence = v; troca.base += 4.4; troca.centro.y = troca.base; }
+private:
 	void passoTroca(double dt, const Comandos* cmd);
 	void porNaTroca(double longe);
 	void passoLances(double dt, const Comandos* cmd);
-	void passoRemate(double antes);
+	void passoRemate(double antes); void passoRemateProprio(double antes, const Remate& r);
 	void fimDaTroca(int vence);
 	void pularConversa();
 	void disputa(double dt, const Comandos& ca, const Comandos& cb);
-	void ganhou(Lutador* q) { vencedor = q; acabou = decide(q); vit[q->lado]++; }
+	/** quem está no banco entra. emenda: no meio do combo, aparece nas costas do rival já batendo */
+	void revezar(int i, bool emenda); void passoDupla(double dt, Comandos* cmd); bool iaReveza(int i); double tPensa[2] = { 0, 0 };
+	void ganhou(Lutador* q) { vencedor = q; acabou = ultimoPonto(q); vit[q->lado]++; }
 	void esgotou();
 };
 }

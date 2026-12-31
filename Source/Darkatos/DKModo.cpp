@@ -160,7 +160,7 @@ void ADKModo::EndPlay(const EEndPlayReason::Type Motivo)
 void ADKModo::Comecar()
 {
 	bPausado = false; if (Telas) { Telas->bMenu = Telas->bFim = false; Telas->Placar.Zerar(); } if (Palco) Palco->Fechar();
-	Som->Calar(); Luta->comecar(); RoundVisto = -1; if (Palco && Luta->op.troca) Palco->VestirCaras(*Luta);
+	Som->Calar(); Luta->comecar(); VestirQuemEntrou(); RoundVisto = -1; if (Palco && Luta->op.troca) Palco->VestirCaras(*Luta);
 }
 
 void ADKModo::Montar(const dk::Opcoes& Op)
@@ -170,13 +170,22 @@ void ADKModo::Montar(const dk::Opcoes& Op)
 	Arena->Escolher(Luta->praca); Ruina->Asfalto(Luta->praca, false); if (Arvores) Arvores->Montar(*Luta);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) ADKBoneco::EnsombrarLutador(Q, Q->Malha, !Q->L->cfg.sombra.empty());
+	if (Luta->op.dupla()) // o parceiro veste antes, uma vez, para tudo dele já estar na memória na hora da troca
+	{
+		for (int32 i = 0; i < 2; i++) if (const dk::Ficha* F = DK::Dados()->ficha(i ? Op.p2b : Op.p1b)) { ADKLutador* const Q = i ? Rival : Jogador; Q->Vestir(*F); Q->Vestir(Luta->l[i]->cfg); }
+	}
+	for (int32 i = 0; i < 2; i++) TrocaVista[i] = Luta->trocas[i];
 	for (dk::Entrada& E : Luta->entradas) E.classico = Telas->Aj.bClassico;
 }
-void ADKModo::Parar() { dk::Opcoes Op = Luta->op; Op.dois = Op.chefe = Op.demo = false; Op.bate = -1; Op.couro = 1; Montar(Op); }
+void ADKModo::VestirQuemEntrou()
+{
+	for (int32 i = 0; i < 2; i++) if (TrocaVista[i] != Luta->trocas[i]) { TrocaVista[i] = Luta->trocas[i]; ADKLutador* const Q = i ? Rival : Jogador; Q->Vestir(Luta->l[i]->cfg); ADKBoneco::EnsombrarLutador(Q, Q->Malha, !Q->L->cfg.sombra.empty()); }
+}
+void ADKModo::Parar() { dk::Opcoes Op = Luta->op; Op.p1b = Op.p2b = ""; Op.dois = Op.chefe = Op.demo = false; Op.bate = -1; Op.couro = 1; Montar(Op); }
 
 void ADKModo::Escalar(const FString& Eu, const FString& Outro)
 {
-	const dk::Dados* D = DK::Dados(); dk::Opcoes Op = Luta->op; if (!D->ficha(DK::Simples(Eu)) || !D->ficha(DK::Simples(Outro))) return;
+	const dk::Dados* D = DK::Dados(); dk::Opcoes Op = Luta->op; Op.p1b = Op.p2b = ""; if (!D->ficha(DK::Simples(Eu)) || !D->ficha(DK::Simples(Outro))) return;
 	Op.p1 = DK::Simples(Eu); Op.p2 = DK::Simples(Outro); Som->Calar(); Montar(Op); Preparar();
 }
 
@@ -331,7 +340,7 @@ void ADKModo::Lutar(float Dt, float Real)
 {
 	const double Antes = Luta->gelo, Ritmo = Luta->cena ? Luta->cena->ritmo() : 1.0; // a câmera lenta das cenas
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
-	if (Dt > 0.f) Luta->quadro(Dt);
+	if (Dt > 0.f) { Luta->quadro(Dt); VestirQuemEntrou(); }
 	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Arena->Reiniciar(); if (Luta->nova) { Pedras->Limpar(); Destrocos->Limpar(); Estruturas->Limpar(); if (Arvores) Arvores->Montar(*Luta); Ruina->Limpar(); } } } // de um round para o outro o cenário continua quebrado: só a luta nova o devolve inteiro
 	if (Dt > 0.f && Luta->gelo > FMath::Max(Antes, 0.0) + 0.02) for (int32 i = 0; i < 2; i++) // o impacto vibra no controle de quem bateu e, mais forte, no de quem apanhou
 	{

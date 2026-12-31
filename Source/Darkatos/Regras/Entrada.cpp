@@ -4,8 +4,8 @@
 
 namespace dk
 {
-static const char* const PADRAO[] = { "dash", "chute", "soco", "ki", "subir", "defesa", "descer", "carregar", nullptr, nullptr, "percep", "vinga" };
-static const char* const CLASSICO[] = { "dash", "chute", "soco", "ki", "defesa", "subir", "carregar", "descer", nullptr, nullptr, "percep", "vinga" };
+static const char* const PADRAO[] = { "dash", "chute", "soco", "ki", "subir", "defesa", "descer", "carregar", "reveza", nullptr, "percep", "vinga" };
+static const char* const CLASSICO[] = { "dash", "chute", "soco", "ki", "defesa", "subir", "carregar", "descer", "reveza", nullptr, "percep", "vinga" };
 
 Entrada::Entrada()
 {
@@ -17,12 +17,12 @@ void Entrada::usarMapa(Mapa qual)
 	if (qual == Mapa::j2)
 	{
 		teclas = { { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" }, { "Numpad1", "soco" }, { "Numpad2", "chute" }, { "Numpad3", "ki" }, { "Numpad0", "dash" }, { "Numpad4", "defesa" }, { "Numpad5", "carregar" },
-			{ "Numpad6", "raio" }, { "Numpad7", "esp2" }, { "Numpad8", "percep" }, { "Numpad9", "ult" }, { "NumpadAdd", "subir" }, { "NumpadEnter", "descer" }, { "NumpadDecimal", "vinga" }, { "NumpadMultiply", "anda" } };
+			{ "Numpad6", "raio" }, { "Numpad7", "esp2" }, { "Numpad8", "percep" }, { "Numpad9", "ult" }, { "NumpadAdd", "subir" }, { "NumpadEnter", "descer" }, { "NumpadDecimal", "vinga" }, { "NumpadMultiply", "anda" }, { "NumpadSubtract", "reveza" } };
 		return;
 	}
 	teclas = { { "KeyW", "frente" }, { "KeyS", "tras" }, { "KeyA", "esq" }, { "KeyD", "dir" }, { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" },
 		{ "Space", "subir" }, { "KeyC", "descer" }, { "ShiftLeft", "dash" }, { "ShiftRight", "dash" }, { "KeyJ", "soco" }, { "KeyN", "chute" }, { "KeyK", "ki" }, { "KeyL", "defesa" }, { "KeyU", "carregar" },
-		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" }, { "KeyZ", "anda" } };
+		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" }, { "KeyZ", "anda" }, { "KeyX", "reveza" } };
 	if (qual == Mapa::j1) { for (const char* s : { "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" }) teclas.erase(s); teclas["KeyV"] = "dash"; }
 }
 void Entrada::tecla(const std::string& qual, bool desce)
@@ -78,7 +78,7 @@ Comandos Entrada::ler()
 	if (mod && bate["chute"]) it.ultP = true;
 	if (pend["ult"]) it.ultP = true;
 	auto borda = [&](const char* a) { const bool v = pend[a] || (s[a] && !antes[a]); antes[a] = s[a]; return v; };
-	it.defesaP = borda("defesa"); it.raioP = borda("raio"); it.esp2P = borda("esp2"); it.percepP = borda("percep"); it.vingaP = borda("vinga");
+	it.defesaP = borda("defesa"); it.raioP = borda("raio"); it.esp2P = borda("esp2"); it.percepP = borda("percep"); it.vingaP = borda("vinga"); it.revezaP = borda("reveza"); if (borda("subir") && mod) it.revezaP = true; // no controle: carregar mais subir, ou o botão do meio
 	if (mod)
 	{
 		it.percep = false;

@@ -77,7 +77,6 @@ Comandos Rival::pensar(double dt, Lutador& eu)
 			else t = 0;
 		}
 	}
-	else if (plano == "atirar" && eu.soberano()) { it.ki = true; novo("cercar", 1); } // um toque só: a Volta ao Mundo
 	else if (plano == "atirar") { it.x = lado * 0.6; if (apertar <= 0) { apertar = 0.19 * n.ritmo; it.ki = true; } if (eu.ki < 8) t = 0; }
 	else if (plano == "olhar") it.x = lado * 0.35;
 	else if (plano == "ult") { it.ult = true; if (eu.estado == Est::especial) novo("bater", 1); }
@@ -127,10 +126,9 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 	const bool aberto = o.estado == Est::ki || o.estado == Est::atingido || o.estado == Est::arremessado || o.estado == Est::caido || o.estado == Est::congelado;
 	if (jogo.temEntorno() && d > 45) return novo("avancar", 2); // o mapa é grande: longe assim, a primeira coisa é chegar
 	const bool pronto = !junta && (eu.lendario() ? eu.temHabilidade() : eu.hab >= R.habCusto), longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
-	const bool sober = eu.soberano(), volta = sober && eu.cdNegras <= 0 && eu.ki >= R.soberVoltaKi;
+	const bool sober = eu.soberano();
 	if (sober && eu.temHabilidade() && !longe && d < 20 && r < 0.2 * j.habil) return novo("sopro", 0.6);
 	if (eu.lendario() && eu.temHabilidade() && !longe && d > 1.5 && d < 14 && r < (o.estado == Est::defesa ? 0.55 : 0.34) * j.habil) return novo("sopro", 0.6); // o Martelo
-	if (volta && !longe && d > 4 && r > 1 - 0.14 * j.atira) return novo("atirar", 0.3);
 	if (!sober && sopro && pronto && o.cdGelo <= 0 && d > 2.5 && d < 12 && r < 0.24 * j.habil) return novo("sopro", 0.6);
 	if (agarra && pronto && d > 1.5 && d < 11 && !longe && r < (o.estado == Est::defesa ? 0.5 : 0.24) * j.habil) return novo("sopro", 0.6);
 	if (trovao && pronto && d > 4 && d < 21 && !longe && r < (aberto ? 0.45 : 0.22) * j.habil) return novo("sopro", 0.6);
@@ -144,7 +142,7 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 		const double chega = std::min(0.85, 0.5 * j.ataca), bola = chega + 0.1 * j.atira;
 		if (r < chega) return novo("avancar", 2);
 		if (r < bola && eu.ki > 30 && !eu.recarga) { viuL = false; return novo("bola", eu.cfg.olhos ? 3 : 1.6); }
-		if (r < bola + 0.18 * j.atira && (sober ? volta : eu.ki > 20)) return novo("atirar", ale(0.6, 1.3));
+		if (r < bola + 0.18 * j.atira && eu.ki > 20) return novo("atirar", ale(0.6, 1.3));
 		return novo("cercar", ale(0.4, 0.9) * k);
 	}
 	if (r < 0.66 * j.ataca / std::sqrt(k)) return novo("bater", ale(0.9, 1.8));
