@@ -14,6 +14,7 @@
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Regras/Acaso.h"
 
 namespace
 {
@@ -29,6 +30,12 @@ namespace
 	const FLinearColor& Po() { static const FLinearColor C = DK::Cor("#9c978e"); return C; }
 	float VolumeDe(const E_::Peca& Q) { return 8 * Q.mx * Q.my * Q.mz; }
 	int32 Chave(int32 V, int32 X, int32 Y, int32 N) { return V << 24 | (X & 255) << 16 | (Y & 255) << 8 | (N & 255); }
+	/** em que pedaço do desabamento está a peça em P (metros): blocos de Voronoi de tamanho L, outros a cada vez. Sal desloca o desenho inteiro */
+	int64 PedacoDe(const FVector& P, const dk::V& Sal, double L)
+	{
+		const double X = P.X / L + Sal.x, Y = P.Y / L + Sal.y, Z = P.Z / (L * 0.8) + Sal.z; const int32 I = FMath::FloorToInt32(X), J = FMath::FloorToInt32(Y), K = FMath::FloorToInt32(Z); double Perto = 1e9; int64 Qual = 0;
+		for (int32 c = K - 1; c <= K + 1; c++) for (int32 b = J - 1; b <= J + 1; b++) for (int32 a = I - 1; a <= I + 1; a++) if (const double D = FMath::Square(a + dk::acasoEm(a, b, c) - X) + FMath::Square(b + dk::acasoEm(b, c, a + 71) - Y) + FMath::Square(c + dk::acasoEm(c, a + 37, b) - Z); D < Perto) { Perto = D; Qual = static_cast<int64>(a & 1023) << 20 | (b & 1023) << 10 | (c & 1023); } return Qual;
+	}
 	int32 CelaDe(double M) { return FMath::FloorToInt32(M / CELA) + 128; }
 }
 
@@ -179,16 +186,16 @@ void ADKEstruturas::Leve(const dk::Partida& P, int32 i, uint16 k, const FTransfo
 	const FVector Ate = Q.P + FVector(Q.Vel.X, Q.Vel.Y, 0) * FMath::Sqrt(FMath::Max(0.0, Q.P.Z) / 490.0) * 0.8; dk::V D = DK::DeLugar(Ate); Q.Solo = FMath::Max3(0.0, P.monteEm(D.x, D.z), P.pisoDoPredio(D)) * 100;
 }
 
-/** as peças que as regras soltaram desde o quadro passado. A que levou o golpe sai sozinha; as que ficaram sem apoio caem juntas, num bloco só por pedaço grande */
+/** as peças que as regras soltaram desde o quadro passado. A que levou o golpe sai sozinha; as que ficaram sem apoio caem juntas, em blocos grandes que se separam cada vez num lugar */
 void ADKEstruturas::Soltar(dk::Partida& P)
 {
-	if (P.soltas.empty()) return; TMap<int64, int32> Blocos;
+	if (P.soltas.empty()) return; TMap<int64, int32> Blocos; const dk::V Sal = dk::sorteiaLugar(); const double Largo = FMath::FRandRange(8.0, 15.0);
 	for (const dk::Partida::Solta& S : P.soltas)
 	{
 		const int32 i = Vivos.IndexOfByPredicate([&S](const FVivo& V) { return V.Predio == S.predio; }); if (i < 0) continue; Abrir(i, P); FVivo& V = Vivos[i]; if (V.Estado[S.peca] != Inteiro) continue; const E_::Peca& Q = V.E->pecas[S.peca]; const FVector Vel = DK::Dir(S.vel) * 100;
 		if (Q.tipo == E_::laje || Q.tipo == E_::parede || Q.tipo == E_::pilar) Acordar(P, V.Pe + MeioDe(i, S.peca), FMath::Max(Q.mx, Q.mz) * 100 + 60);
 		if (!S.caiu || Q.tipo == E_::movel) { Fila.Add({ i, { S.peca }, Vel }); continue; }
-		const int64 B = static_cast<int64>(i) << 32 | static_cast<int64>(Q.bloco) << 1 | (Q.tipo == E_::fachada); if (const int32* k = Blocos.Find(B)) { Fila[*k].Pecas.Add(S.peca); continue; } Blocos.Add(B, Fila.Num()); Fila.Add({ i, { S.peca }, Vel });
+		const int64 B = static_cast<int64>(i) << 32 | PedacoDe(MeioDe(i, S.peca) / 100, Sal, Largo) << 1 | (Q.tipo == E_::fachada); if (const int32* k = Blocos.Find(B)) { Fila[*k].Pecas.Add(S.peca); continue; } Blocos.Add(B, Fila.Num()); Fila.Add({ i, { S.peca }, Vel });
 	}
 	P.soltas.clear();
 }
@@ -264,7 +271,7 @@ void ADKEstruturas::Paredes(const dk::Partida& P)
 		const dk::Predio& Q = D->predios[i]; if (Muros[i]) continue; const int32 V = Vivos.IndexOfByPredicate([i](const FVivo& X) { return X.Predio == static_cast<int32>(i); }); if (V >= 0 && Vivos[V].bAberto && !P.predios[i].caiu) continue; if (P.predios[i].tCai >= 0 && !P.predios[i].caiu) continue;
 		bool bPerto = false; for (const FCorpo& C : Corpos) if (C.Parado <= 0.f && FVector::DistXY(C.C->GetComponentLocation(), FVector(Q.x, Q.z, 0) * 100) < (Q.raio + 14) * 100) { bPerto = true; break; } if (!bPerto) continue; TArray<UDKCorpo::FCaixa> L;
 		if (!P.predios[i].caiu) for (size_t k = 0; k < Q.p.size(); k++) { const dk::V &A = Q.p[k], &B = Q.p[(k + 1) % Q.p.size()]; const double T = (B - A).tam(); if (T < 0.4) continue; const FVector U((B.x - A.x) / T, (B.z - A.z) / T, 0); FVector N(U.Y, -U.X, 0); const FVector M((A.x + B.x) / 2, (A.z + B.z) / 2, Q.alto / 2); if (Q.fora(M.X + N.X * 0.3, M.Y + N.Y * 0.3) > 0) N = -N; L.Add({ (M + N * 0.6 - FVector(Q.x, Q.z, 0)) * 100, FVector(T / 2, 0.6, Q.alto / 2) * 100, static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(U.Y, U.X))) }); }
-		else if (P.subiuMonte(static_cast<int>(i)) < 1) continue; else { const double S = 3.2; const int32 N = FMath::CeilToInt32((Q.raio + dk::Predio::BEIRA) / S); for (int32 a = -N; a <= N; a++) for (int32 b = -N; b <= N; b++) if (const double H = Q.monte(Q.x + a * S, Q.z + b * S); H > 0.5) L.Add({ FVector(a * S, b * S, H / 2 - 0.15) * 100, FVector(S / 2, S / 2, H / 2) * 100, 0.f }); }
+		else if (P.subiuMonte(static_cast<int>(i)) < 1) continue; else { const double S = 3.2; const int32 N = FMath::CeilToInt32((Q.raio + dk::Predio::BEIRA) / S); for (int32 a = -N; a <= N; a++) for (int32 b = -N; b <= N; b++) if (const double H = Q.monte(Q.x + a * S, Q.z + b * S, P.predios[i].sorte); H > 0.5) L.Add({ FVector(a * S, b * S, H / 2 - 0.15) * 100, FVector(S / 2, S / 2, H / 2) * 100, 0.f }); }
 		UDKCorpo* C = Novo(); C->Formar(L, FTransform(FVector(Q.x, Q.z, 0) * 100), false, Concreto); Muros[i] = C; return;
 	}
 }
@@ -312,7 +319,7 @@ void ADKEstruturas::Desabar(int32 i, const dk::Partida& P, float Dt)
 	if (const int32 Devia = FMath::CeilToInt32(Lim.Blocos * Parte * FMath::Clamp((K - 0.08) / 0.6, 0.0, 1.0)); V.Blocos < Devia) // e um pedaço grande da fachada por vez
 	{
 		V.Blocos++; int32 Acha = -1; for (int32 t = 0; t < 80 && Acha < 0; t++) { const int32 k = FMath::RandHelper(E.pecas.size()); const E_::Peca& W = E.pecas[k]; if (W.tipo == E_::fachada && !W.vazia && !W.cega && V.Estado[k] == Inteiro && Altura(W) > 8) Acha = k; }
-		if (Acha >= 0) { FNovo N; N.V = i; const E_::Peca& W = E.pecas[Acha]; const FVector F = Fora(W); N.Vel = F * Ale(180, 520) + FVector(0, 0, -250 * Q.tCai); for (int32 k = 0; k < static_cast<int32>(E.pecas.size()); k++) { const E_::Peca& Z = E.pecas[k]; if (Z.bloco == W.bloco && Z.tipo == E_::fachada && !Z.vazia && V.Estado[k] == Inteiro && FVector::DotProduct(Fora(Z), F) > 0.7) N.Pecas.Add(static_cast<uint16>(k)); } if (N.Pecas.Num()) Fila.Add(MoveTemp(N)); }
+		if (Acha >= 0) { FNovo N; N.V = i; const E_::Peca& W = E.pecas[Acha]; const FVector F = Fora(W); N.Vel = F * Ale(180, 520) + FVector(0, 0, -250 * Q.tCai); const FVector Meio = MeioDe(i, static_cast<uint16>(Acha)) / 100; const dk::V Sal = dk::sorteiaLugar(); const double Ate = Ale(2.5f, 5.5f); for (int32 k = 0; k < static_cast<int32>(E.pecas.size()); k++) { const E_::Peca& Z = E.pecas[k]; if (Z.tipo == E_::fachada && !Z.vazia && V.Estado[k] == Inteiro && FVector::Dist(MeioDe(i, static_cast<uint16>(k)) / 100, Meio) < Ate * (1 + 0.6 * dk::ruido(dk::V(Z.x, Z.y, Z.z) * 0.3 + Sal)) && FVector::DotProduct(Fora(Z), F) > 0.7) N.Pecas.Add(static_cast<uint16>(k)); } if (N.Pecas.Num()) Fila.Add(MoveTemp(N)); }
 	}
 }
 

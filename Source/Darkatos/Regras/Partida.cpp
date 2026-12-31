@@ -162,13 +162,13 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte)
 }
 Ficha chefao(const Ficha& p)
 {
-	Ficha c = p; c.obj = novoObj(); c.id = "darkatos"; c.nome = "Darkatos"; c.estilo = "A sombra no topo da torre"; c.altura *= 1.28; c.forca *= 1.08;
+	Ficha c = p; c.obj = novoObj(); c.id = "darkatos"; c.nome = "Darkatos"; c.estilo = "A sombra no topo da torre"; c.altura *= 1.28; c.forca *= 1.08; c.forma *= 1.08;
 	c.cor = c.corUI = c.corTema = c.corMenu = "#ff3a10"; c.corRaio = c.sombra = "#ff2a08"; c.frase = "Você subiu até aqui... só para cair."; return c;
 }
 Ficha vilaoDaTorre(const Dados& D, const std::string& eu)
 {
 	const Ficha& r = *D.ficha("raff"); if (eu == "raff") return chefao(r);
-	Ficha c = r; c.obj = novoObj(); c.estilo = "O vilão no topo da torre"; c.altura *= 1.12; c.forca *= 1.08; return c;
+	Ficha c = r; c.obj = novoObj(); c.estilo = "O vilão no topo da torre"; c.altura *= 1.12; c.forca *= 1.08; c.forma *= 1.08; return c;
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
@@ -322,7 +322,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 	const double antes = choque.t; choque.t += dt; auto forca = [&](const Lutador& q, const Comandos& k)
 	{
 		const double n = k.forca ? k.forca * dt * (0.7 + ale() * 0.6) : k.socoP || k.chuteP || k.raioP || k.kiP || k.esp2P ? 1 : 0; double& j = choque.junta[q.lado]; // o computador aperta em pedaços: junta até dar um aperto inteiro
-		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia * (q.soberano() ? R.soberChoque : q.lendario() ? R.lendaChoque : 1);
+		for (j += n; j >= 1; j--) choque.apertos[q.lado]++; return n * 0.03 * q.cfg.energia * (q.transformado() ? R.transChoque : 1);
 	};
 	const double fa = forca(a, ca), fb = forca(b, cb); choque.pos += fa - fb; const bool ma = !a.raio, mb = !b.raio; // ma e mb: quem segura com a mão
 	V &p = choque.p, pa = ma ? a.corpo->mao(false) : a.raio->orig, pb = mb ? b.corpo->mao(false) : b.raio->orig; const double d = std::fmax(1.0, (pa - pb).tam());
@@ -540,7 +540,7 @@ void Partida::simular(double dt)
 		Projetil p = projeteis[i]; Lutador& o = *p.de->alvo; p.t += dt; bool fim = p.t > 2.2;
 		for (int k = 0; k < 2 && !fim; k++)
 		{
-			const double cheia = 0.4 + 0.6 * std::fmin(1.0, std::fmax(0.0, (p.bola - 0.5) / (p.esfera ? 1.1 : 1))); // quanto a bola foi carregada: o tamanho muda de um para outro, o dano não
+			const double maior = p.de->transformado() ? R.transKi : 1; const double cheia = 0.4 + 0.6 * std::fmin(1.0, std::fmax(0.0, (p.bola - 0.5) / (p.esfera ? 1.1 : 1))); // quanto a bola foi carregada: o tamanho muda de um para outro, o dano não
 			p.pos.soma(p.vel, dt / 2); const std::string cor = p.negro ? "#050506" : p.fogo ? (p.de->cfg.chamas ? "#ff9a3c" : "#ff7a1a") : p.de->cfg.corRaio;
 			auto estoura = [&]
 			{
@@ -557,7 +557,7 @@ void Partida::simular(double dt)
 			if (!p.desviado && (o.meio() - p.pos).tam() < 0.95 + p.bola * 0.45)
 			{
 				Pancada h; h.dir = p.vel; h.dir.normaliza(); h.de = p.de; h.poder = true;
-				if (p.bola) { h.dano = R.bolaDano * cheia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = p.dano >= 0 ? p.dano : R.rajadaDano; h.tipo = Tipo::rajada; }
+				if (p.bola) { h.dano = R.bolaDano * maior * cheia; h.tipo = Tipo::forte; h.lanca = 26; } else { h.dano = p.dano >= 0 ? p.dano : R.rajadaDano * maior; h.tipo = Tipo::rajada; }
 				const Deu r = o.receber(h); if (r == Deu::refletiu) { p.desviado = true; p.t = 0.8; p.vel = o.paraOLado(p.vel) * p.vel.tam(); } // segue para o lado e estoura no que encontrar
 				if (r == Deu::acertou || r == Deu::defendeu) { fim = true; if (p.bola) estoura(); else if (p.negro) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); }
 			}
@@ -569,7 +569,7 @@ void Partida::simular(double dt)
 				if (praca && !rocha && p.pos.y > 0.3 && muroNo(p.pos, 0) < 0.4 && !noTelhado(p.pos) && (predioAberto(p.pos, 0.3) < 0 || tiroNaParede(p.pos))) { const V n = costasDaParede(p.pos, p.vel); baterPredio(p.pos, n, p.bola ? 1.0 + 1.1 * p.bola : p.fogo ? 1.3 : 0.4, p.bola || p.fogo ? 0.9 : 0.3); }
 				if (rocha) { const std::string brasa = p.negro ? "#c2200a" : cor; V d = p.vel; d.normaliza(); const double e = p.de->cfg.energia; const V pe = p.pos; if (p.bola) ferir(*rocha, pe, pe + d * (0.4 + p.bola * 0.8), (0.9 + p.bola * 0.8) * e, 1, 0.7, d * 7, brasa); else ferir(*rocha, pe, pe + d * 0.2, (p.larg > 1 ? 0.95 : p.dano >= 0 ? 0.42 : 0.55) * e, 0.6, 0, d * 3, brasa); } // o ki comum tira uma lasca; a bola, um rombo
 				if (!p.negro) saida.efeito(Fx::Impacto, p.pos, {}, cor, 0.3, 0); else if (!p.bola) saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 0.5, 0); if (p.pos.y < 0.4 + terraEm(p.pos.x, p.pos.z)) saida.efeito(Fx::Po, p.pos, {}, "#a98d6c", 0.6, 0); fim = true;
-				if (const V d = o.meio() - p.pos; p.esfera && !p.desviado && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
+				if (const V d = o.meio() - p.pos; p.esfera && !p.desviado && d.tam() < 1.6 + p.bola * 1.3) { Pancada h; h.poder = true; h.dano = R.bolaDano * maior * cheia * 0.35; h.dir = d; h.dir.normaliza(); h.tipo = Tipo::forte; h.lanca = 18; h.de = p.de; o.receber(h); } } // errou por pouco: a explosão ainda pega
 		}
 		if (fim) projeteis.erase(projeteis.begin() + i); else projeteis[i] = p;
 	}

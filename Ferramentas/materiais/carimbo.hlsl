@@ -16,7 +16,7 @@ FTrinca TR;
 float2 p = (UV - 0.5) * 2 * DanoOnde.z + DanoOnde.xy; float3 d = tD.SampleLevel(tDSampler, UV, 0).rgb;
 if (Racha > 0.05 || Queimado > 0.01)
 {
-	float4 l = RU.longe(p, Buraco0); float x = max(0, l.z - RU.corte(l.w, Buraco1, Buraco3) * 0.9), alcance = max(Racha, 0.01), onde = RU.fb(float3(p * 0.21, Buraco1.w)), f = 1 - x / alcance + (onde - 0.5) * 0.5 * saturate(x * 0.3);
+	float4 l = RU.longe(p, Buraco0); float x = max(0, l.z - RU.beira(l, Buraco0, Buraco1, Buraco3).x * 0.9), alcance = max(Racha, 0.01), onde = RU.fb(float3(p * 0.21, Buraco1.w)), f = RU.racho(l, x, alcance, onde, Buraco1.w);
 	if (f > 0) // três tamanhos de fenda: as finas só perto, as grandes vão até o fim. A largura muda pelo caminho
 	{
 		float2 torto = (float2(RU.n3(float3(p * 0.7, 1)), RU.n3(float3(p * 0.7, 9))) - 0.5) * 0.7 + (float2(RU.n3(float3(p * 3.1, 4)), RU.n3(float3(p * 3.1, 13))) - 0.5) * 0.16; float gordo = 0.35 + 1.3 * RU.n3(float3(p * 0.55, Buraco1.w + 2));
@@ -29,16 +29,18 @@ if (Racha > 0.05 || Queimado > 0.01)
 float4 marcas[8] = { Marca0, Marca1, Marca2, Marca3, Marca4, Marca5, Marca6, Marca7 };
 for (int i = 0; i < 8; i++)
 {
-	float2 v = p - marcas[i].xy; float raio = marcas[i].z, r = length(v) / max(raio, 0.01); if (raio < 0.05 || r > 1.35) continue;
-	float s = frac(marcas[i].x * 0.37 + marcas[i].y * 0.73) * 40, n = RU.n3(float3(p * 1.7, s)) - 0.5, bo = r + n * 0.5, an = atan2(v.y, v.x), q = abs(marcas[i].w);
-	float cova = 1 - RU.sv(0.1, 0.8, bo), beira = RU.sv(0.62, 0.85, bo) * (1 - RU.sv(0.85, 1.1, bo)), bloco = TR.acha(p * 1.35 + s).y;
-	float raia = abs(frac(an * 1.1141 + (RU.n3(float3(p * 1.1, s + 5)) - 0.5) * 0.9 + s) - 0.5) / 1.1141 * r * raio, miudo = TR.acha((p + n * 0.3) * 1.35 + s).x / 1.35;
-	float racha = max(TR.corta(raia, 0.085 * q * (1 - RU.sv(0.45, 1.15, r)) * RU.sv(0.08, 0.3, r)), TR.corta(miudo, 0.06 * q * (1 - RU.sv(0.3, 0.75, bo))));
+	float2 v = p - marcas[i].xy; float raio = marcas[i].z, r = length(v) / max(raio, 0.01); if (raio < 0.05 || r > 1.9) continue;
+	// cada pancada tem a sua forma, tirada do lugar exato em que pegou: oval, lóbulos, de quatro a nove raios de comprimentos diferentes e fundo torto
+	float s = frac(marcas[i].x * 7.37 + marcas[i].y * 5.73) * 40, n = RU.n3(float3(p * 1.7, s)) - 0.5, an = atan2(v.y, v.x), q = abs(marcas[i].w); float2 para = v / max(length(v), 1e-3);
+	r /= clamp(1 + cos(2 * (an - s * 5.1)) * 0.24 * frac(s * 1.7) + (RU.n3(float3(para * 1.4, s + 21)) - 0.5) * 0.75, 0.6, 1.3); float bo = r + n * 0.5, raios = 4 + floor(frac(s * 0.913) * 5.99), volta = raios * 0.15915494;
+	float cova = (1 - RU.sv(0.1, 0.8, bo)) * (0.55 + 0.9 * RU.n3(float3(p * 1.3 / max(raio, 0.5), s + 9))), beira = RU.sv(0.62, 0.85, bo) * (1 - RU.sv(0.85, 1.1, bo)), bloco = TR.acha(p * 1.35 + s).y;
+	float giro = an * volta + (RU.n3(float3(p * 1.1, s + 5)) - 0.5) * 1.1 + s, vai = 0.55 + 0.95 * RU.h3(float3(fmod(floor(giro) + raios * 20, raios), floor(s * 9), 3)), raia = abs(frac(giro) - 0.5) / volta * length(v), miudo = TR.acha((p + n * 0.3) * 1.35 + s).x / 1.35;
+	float racha = max(TR.corta(raia, 0.085 * q * (1 - RU.sv(0.35 * vai, vai, r)) * RU.sv(0.08, 0.3, r)), TR.corta(miudo, 0.06 * q * (1 - RU.sv(0.3, 0.75, bo))));
 	float vale = 1 - RU.sv(0.9, 1.2, bo); d.b = lerp(d.b, saturate(0.5 - 0.42 * cova * q + 0.2 * beira * q + bloco * 0.12 * q), vale); d.r = max(d.r, min(max(racha, 0.32 * vale), 0.86)); if (marcas[i].w < 0) d.g = max(d.g, 0.85 * vale * (0.75 + n)); // força negativa: queimou
 }
 if (Abre > 0.5 && Buraco1.x > 0.01) // o buraco fica: a mesma borda de buraco.hlsl
 {
-	float2 pb = p - Buraco0.xy, eb = Buraco0.zw - Buraco0.xy; float db = length(pb - eb * saturate(dot(pb, eb) / max(dot(eb, eb), 1e-4)));
-	if (db < Buraco1.x + (K.rn(pb * 0.9 + Buraco1.w + 40) - 0.5) * min(1.4, Buraco1.x)) d.r = 1;
+	float2 pb = p - Buraco0.xy; float4 lb = RU.longe(p, Buraco0);
+	if (lb.z < RU.beira(lb, Buraco0, Buraco1, Buraco3).y + (K.rn(pb * 0.9 + Buraco1.w + 40) - 0.5) * min(1.4, Buraco1.x)) d.r = 1;
 }
 return d;

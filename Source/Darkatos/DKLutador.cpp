@@ -814,7 +814,7 @@ void ADKLutador::Campo(const V3& Pes, float F, float DtLuta)
 	using dk::Est; ADKEfeitos& Fx = *Efeitos; const dk::Cena* C = L->jogo.cena.get(); const bool bCena = C && &C->a == L && C->qual == dk::Cena::pescoco && !C->final && C->i == dk::Cena::pCarga; // no Ultimate dele a concentração é a mesma da luta
 	const float Alt = L->cfg.altura, Cheio = FMath::Clamp(static_cast<float>(bCena ? C->t / 2.0 : L->ki / L->jogo.R.ki), 0.f, 1.f), t = Relogio; const V3 Meio = Pes + V3(0, 0, Alt * 0.5f); const FLinearColor Cor = DK::Cor(L->cfg.cor);
 	const bool bJunta = L->estado == Est::ki || bCena, bRaiva = L->estado == Est::especial && T < 0.8, bAr = L->noAr();
-	if (F > 0.02f && L->estado != Est::transformando) /* na cena da transformação ela acendia, azul, dentro do peito: sem sombra, atravessava o corpo e pintava de lilás as pálpebras, o nariz e o queixo por baixo */ Fx.Luz(Meio + V3(0, 0, 0.3f), V3(Cor.R, Cor.G, Cor.B), (bCena ? 0.35f : 1.f) * F * (2.f + 2.5f * Cheio) * (0.85f + 0.15f * FMath::Sin(t * 23.f)), 11);
+	// aqui não vai luz: ela nascia dentro do peito e, sem sombra, atravessava o corpo e virava uma mancha azul nas costas dele em pleno voo
 	if ((bJunta || bRaiva) && !bAr)
 	{
 		const float K = F * (bRaiva ? 1.f : (0.45f + 0.55f * Cheio) * FMath::SmoothStep(0.1f, 0.5f, static_cast<float>(bCena ? C->t : T))); if (K < 0.02f) return; // só depois de a mão encostar
@@ -2078,12 +2078,12 @@ void ADKLutador::Ascensao(const V3& Pes, float DtLuta)
 {
 	ADKEfeitos& Fx = *Efeitos; const dk::Regras& R = L->jogo.R; const FLinearColor C = DK::Cor(L->cfg.corRaio); static const FLinearColor Ouro = DK::Cor("#ffb45a"), Claro = DK::Cor("#ffe2ae"), Fogo = DK::Cor("#ff7a2a");
 	const float t = static_cast<float>(T), Alt = L->cfg.altura; const V3 Meio = Pes + V3(0, 0, Alt * 0.6f), F = V3(DK::Dir(L->rumoSol));
-	// luz de retrato: a principal, clara e quase sem cor, de frente e do lado oposto ao da câmera; por trás, um contraluz da cor do raio dele, que cresce com a raiva, e outro frio. As luzes de efeito não fazem sombra: nenhuma pode ficar dentro do corpo nem rente ao rosto, senão a pele mancha
+	// luz de retrato: a principal, clara e quase sem cor, de frente e do lado oposto ao da câmera; por trás, um contraluz da cor do raio dele, que cresce com a raiva. O frio, azul, saiu: manchava a capa. As luzes de efeito não fazem sombra: nenhuma pode ficar dentro do corpo nem rente ao rosto, senão a pele mancha
 	auto Retrato = [&](float Chave, float Raiva, float Longe)
 	{
 		const V3 Rosto_ = (Metros(Olho(1)) + Metros(Olho(-1))) * 0.5f, S(F.Y, -F.X, 0.f); // S: a esquerda dele
 		Fx.Luz(Rosto_ + F * (1.1f * Longe) - S * (0.62f * Longe) + V3(0, 0, 0.40f * Longe), V3(1.f, 0.84f, 0.72f), Chave * Longe * Longe, 7.f);
-		Fx.Luz(Rosto_ - F * 0.95f + S * 0.60f + V3(0, 0, 0.30f), V3(1.f, 0.11f, 0.055f), Raiva, 7.f); Fx.Luz(Rosto_ - F * 0.85f - S * 0.70f + V3(0, 0, 0.45f), V3(0.42f, 0.58f, 1.f), 4.f, 6.f);
+		Fx.Luz(Rosto_ - F * 0.95f + S * 0.60f + V3(0, 0, 0.30f), V3(1.f, 0.11f, 0.055f), Raiva, 7.f);
 	};
 	if (t < R.soberEspaco) // a raiva pesa em volta: as pedras sobem. Do sol, ainda nada
 	{
@@ -2101,7 +2101,7 @@ void ADKLutador::Ascensao(const V3& Pes, float DtLuta)
 		auto Volta = [](float De, float Ate, float Alto) { const float A = Ale(0, UE_TWO_PI), D = Ale(De, Ate); return V3(FMath::Cos(A) * D, FMath::Sin(A) * D, Alto); };
 		for (int32 i = Vezes(2.6f * Nuvem, DtLuta); i > 0; i--) { ADKEfeitos::FPontoOp O; O.Alfa = 0.2f; O.Cresce = 1.5f; Fx.Poeira(Pes + Volta(1.6f, 5.f, Ale(5.f, 13.f)), V3(0, 0, -6.f), L->jogo.praca ? FLinearColor(0.16f, 0.18f, 0.22f) : FLinearColor(0.92f, 0.95f, 1.f), Ale(0.9f, 2.1f), Ale(0.25f, 0.45f), O); }
 		for (int32 i = Vezes(4.f * Ar, DtLuta); i > 0; i--) { ADKEfeitos::FFagulhaOp O; O.Vida = Ale(0.16f, 0.3f); O.Larg = Ale(0.004f, 0.010f); O.G = 0.f; O.Brilho = 2.6f; Fx.Fagulha(Pes + Volta(1.3f, 4.6f, Ale(4.f, 12.f)), V3(0, 0, -45.f), FLinearColor(0.72f, 0.86f, 1.f), O); }
-		Fx.Luz(Meio + F * 1.3f, FMath::Lerp(V3(0.55f, 0.72f, 1.f), V3(1.f, 0.62f, 0.28f), Nasce), 3.f * Falta + 2.5f * Nasce, 6.f); return;
+		Fx.Luz(Meio + F * 1.3f, V3(1.f, 0.62f, 0.28f), 2.5f * Nasce, 6.f); return; // só o sol, quando nasce
 	}
 	if (t < R.soberDesce) // em órbita: fios de luz saem do sol e entram no peito, cada vez mais; no clarão, tudo volta para fora
 	{

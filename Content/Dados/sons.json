@@ -270,7 +270,7 @@
    "forte": {
     "chance": 0.7,
     "prio": 1,
-    "espera": 1
+    "espera": 1, "quais": [1, 2, 3, 4, 6, 7]
    },
    "ataque": {
     "chance": 0.35,

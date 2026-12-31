@@ -154,7 +154,7 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 	if (!n.mole && vale && eu.temEspecial() && eu.ki >= 99.5 && d < 40 && o.estado != Est::caido) return novo("ult", 0.5);
 	const bool aberto = o.estado == Est::ki || o.estado == Est::atingido || o.estado == Est::arremessado || o.estado == Est::caido || o.estado == Est::congelado;
 	if (jogo.temEntorno() && d > 45) return novo("avancar", 2); // o mapa é grande: longe assim, a primeira coisa é chegar
-	const bool pronto = !junta && (eu.lendario() ? eu.temHabilidade() : eu.hab >= R.habCusto), longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
+	const bool pronto = !junta && (eu.transformado() ? eu.temHabilidade() : eu.hab >= R.habCusto), longe = o.estado == Est::caido || o.estado == Est::arremessado, sopro = !eu.cfg.sopro.empty(), agarra = !eu.cfg.agarrao.empty(), trovao = !eu.cfg.trovao.empty();
 	const bool sober = eu.soberano(), volta = sober && eu.cdNegras <= 0 && eu.ki >= R.soberVoltaKi;
 	if (sober && eu.temHabilidade() && !longe && d < 20 && r < 0.2 * j.habil) return novo("sopro", 0.6);
 	if (eu.lendario() && eu.temHabilidade() && !longe && d > 1.5 && d < 14 && r < (o.estado == Est::defesa ? 0.55 : 0.34) * j.habil) return novo("sopro", 0.6); // o Martelo
@@ -166,12 +166,12 @@ void Rival::escolher(Lutador& eu, Lutador& o, double d)
 		bool vem = false; for (const Projetil& p : jogo.projeteis) if (p.de != &eu && (p.pos - eu.meio()).tam() < 24) vem = true;
 		if (!junta && eu.ki >= R.rodaKi + 12 && (vem ? sorte() < 0.35 + 0.5 * n.defende : d < 4 && r < 0.12 * j.habil)) return novo("bola", 2.4);
 		if (!junta && eu.temHabilidade() && !longe && d > 5 && d < 34 && r < (aberto ? 0.5 : eu.solar() ? 0.34 : 0.2) * j.habil) return novo("sopro", 0.6);
-		if (eu.ki >= R.mareKi && (!eu.solar() || eu.cdNegras <= 0) && !longe && d > 4 && d < 26 && o.pos.y - eu.pos.y < 11 && r > 1 - (aberto ? 0.5 : 0.26)) return novo("raio", 0.3);
+		if (eu.ki >= eu.custoPoder() && (!eu.solar() || eu.cdNegras <= 0) && !longe && d > 4 && d < 26 && o.pos.y - eu.pos.y < 11 && r > 1 - (aberto ? 0.5 : 0.26)) return novo("raio", 0.3);
 	}
 	else if (trovao && pronto && d > 4 && d < 21 && !longe && r < (aberto ? 0.45 : 0.22) * j.habil) return novo("sopro", 0.6);
 	if (!junta && !sopro && !agarra && !trovao && eu.hab >= R.habCusto + 1 && d < 4.5 && r < 0.2 * j.habil) return novo("sopro", 0.6);
 	if (!n.mole && !junta && eu.ki >= 45 && o.estado != Est::caido && sorte() < (0.3 * n.combo * n.combo - 0.08) * j.some) return novo("sumir", 0.3);
-	if (!eu.cfg.chamas && eu.ki >= R.raioKi && d > 8 && r < (aberto ? 0.6 : 0.26)) return novo("raio", 0.3);
+	if (!eu.cfg.chamas && eu.ki >= eu.custoPoder() && (!eu.transformado() || eu.soberano() || eu.cdNegras <= 0) && d > 8 && r < (aberto ? 0.6 : 0.26)) return novo("raio", 0.3);
 	if (eu.ki < (querUlt && r < 0.5 ? 99 : 25) && d > (querUlt ? 12 : 15) && r < 0.75) return novo("carregar", ale(0.8, 2));
 	if (eu.ki < 18 && d < 10 && r < 0.3 * j.foge) return novo("fugir", 1);
 	if (d > 9)

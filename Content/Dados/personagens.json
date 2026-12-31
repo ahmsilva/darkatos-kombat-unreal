@@ -1,5 +1,5 @@
 {
- "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido. vida; forca = dano dos golpes comuns (poderes e Ultimate não mudam); ritmo = velocidade dos golpes; velocidade = de se mover; avanco = de quantos metros o golpe corre até o rival; errou = segundos a mais, exposto, quando o golpe não pega; jeito = a personalidade do computador (1 é o comum): ataca, atira, foge, habil (habilidade), some (teleporte), defende, desvia e longe (distância que mantém).",
+ "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido. vida; forca = dano dos golpes comuns (poderes e Ultimate não mudam); forma = a mesma coisa, transformado: os números acertam ritmo e tamanho dos combos, para todos tirarem o mesmo; ritmo = velocidade dos golpes; velocidade = de se mover; avanco = de quantos metros o golpe corre até o rival; errou = segundos a mais, exposto, quando o golpe não pega; jeito = a personalidade do computador (1 é o comum): ataca, atira, foge, habil (habilidade), some (teleporte), defende, desvia e longe (distância que mantém).",
  "personagens": [
   {
    "id": "dedos",
@@ -9,6 +9,7 @@
    "altura": 1.9,
    "vida": 1580,
    "forca": 1.17,
+   "forma": 1.255,
    "ritmo": 0.93,
    "emenda": 0.62,
    "velocidade": 1.0,
@@ -46,6 +47,7 @@
    "altura": 1.78,
    "vida": 1450,
    "forca": 0.92,
+   "forma": 1.057,
    "ritmo": 1.08,
    "emenda": 0.42,
    "velocidade": 1.12,
@@ -83,6 +85,7 @@
    "altura": 1.78,
    "vida": 1420,
    "forca": 1.1,
+   "forma": 1.1,
    "ritmo": 1.06,
    "emenda": 0.46,
    "velocidade": 1.1,
@@ -120,6 +123,7 @@
    "altura": 2.08,
    "vida": 1620,
    "forca": 0.9,
+   "forma": 1.152,
    "ritmo": 0.87,
    "emenda": 0.66,
    "velocidade": 0.88,
@@ -157,6 +161,7 @@
    "altura": 1.8,
    "vida": 1520,
    "forca": 1.1,
+   "forma": 1.1,
    "ritmo": 0.96,
    "emenda": 0.5,
    "velocidade": 1.0,

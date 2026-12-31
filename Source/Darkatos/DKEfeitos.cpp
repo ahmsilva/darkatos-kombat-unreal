@@ -651,7 +651,6 @@ void ADKEfeitos::Aura(const V3& Pes, float Escala, float T, float Acende, const 
 void ADKEfeitos::AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa)
 {
 	FDKPeca X; X.Tipo = ETipo::Solar; X.P = Meio * 100.f; X.Q = Eixo * 100.f; X.Tam = 320.f; X.N[0] = T; X.N[1] = Acende; X.N[2] = Carga; X.N[3] = Puxa.X; X.N[4] = Puxa.Y; X.N[5] = Puxa.Z; Solares.Add(X);
-	Luz(Meio, V3(1.f, 0.66f, 0.30f), Acende * (2.2f + 2.f * Carga) * (0.88f + 0.08f * FMath::Sin(T * 2.3f) + 0.04f * FMath::Sin(T * 5.7f)), 8.f);
 }
 void ADKEfeitos::Ponto(const V3& P, const FLinearColor& Cor, float Tam) { FDKPeca X; X.Tipo = Escura(Cor) ? ETipo::Sombra : ETipo::Ponto; X.P = P * 100.f; X.Cor = Tom(Cor); X.Tam = Tam * (Escura(Cor) ? 80.f : 100.f); X.N[0] = 1; Agora.Add(X); }
 void ADKEfeitos::Entorta(const V3& P, float Raio, float Forca) { FDKPeca X; X.Tipo = ETipo::Onda; X.P = P * 100.f; X.Tam = Raio * 100.f; X.N[0] = Forca; Dobras.Add(X); }

@@ -1,6 +1,7 @@
 // Os oito prédios em volta da Praça Sete por dentro: cada caco de fachada, placa de laje, pilar, divisória e móvel é uma peça que apanha, se solta e deixa de segurar o que está em cima (Ferramentas/arena/predios.mjs faz o arquivo).
 // Aqui fica o que vale para a luta: onde se passa, em que se pisa e o que cai. As peças soltas vão para DKEstruturas, que as entrega à física do Unreal
 #include "Cena.h"
+#include "Acaso.h"
 #include <algorithm>
 #include <cstring>
 
@@ -113,25 +114,38 @@ void Partida::tirarPeca(int i, int k, const V& vel, bool caiu)
 int Partida::romper(int i, const V& onde, double raio, const V& empurra)
 {
 	const Estrutura* e_ = estrutura(i); if (!e_ || predios[i].tCai >= 0) return 0; const Estrutura& q = *e_; PredioVivo& e = predios[i]; if (e.dor.empty()) e.dor.assign(q.pecas.size(), 0.f);
-	static constexpr double DURO[] = { 0.9, 1.5, 2.4, 0.5, 0.25, 0.9 }; const double R = raio * 1.15 + 0.35, F = raio * 1.1, x = onde.x - D.predios[i].x, y = onde.y, z = onde.z - D.predios[i].z; int saiu = 0;
+	/* o rombo é uma mancha de ruído em volta do golpe, outra a cada vez: aqui vai longe, ali quase nada, e mais comprido para um lado. O meio sai sempre, para quem bate abrir passagem */
+	const V sal = sorteiaLugar(); const double gira = sorteio(0, 3.1416), gc = std::cos(gira), gs = std::sin(gira), oval = sorteio(0.8, 1.25), empe = sorteio(0.82, 1.22); const int vez = static_cast<int>(sal.x * 100);
+	static constexpr double DURO[] = { 0.9, 1.5, 2.4, 0.5, 0.25, 0.9 }, LONGE = 1.45; const double R0 = raio * 1.15 + 0.35, R = R0 * LONGE, F = raio * 1.1, x = onde.x - D.predios[i].x, y = onde.y, z = onde.z - D.predios[i].z; int saiu = 0;
 	for (size_t k = 0; k < q.pecas.size(); k++)
 	{
 		const Estrutura::Peca& w = q.pecas[k]; const double dy = std::fabs(y - w.y) - w.my * 0.8; if (dy > R || w.vazia || (!e.foi.empty() && e.foi[k])) continue; const double dx = x - w.x, dz = z - w.z; if (std::fabs(dx) > R + w.mx + w.mz || std::fabs(dz) > R + w.mx + w.mz) continue;
-		const double a = std::fmax(0.0, std::fabs(dx * w.co + dz * w.se) - w.mx * 0.8), b = std::fmax(0.0, std::fabs(-dx * w.se + dz * w.co) - w.mz * 0.8), c = std::fmax(0.0, dy), d = std::sqrt(a * a + b * b + c * c); if (d >= R) continue;
-		if ((e.dor[k] += static_cast<float>(F * std::fmin(1.0, 2 * (1 - d / R)))) < DURO[w.tipo]) continue; V fora(w.x - x, w.y - y, w.z - z); fora.normaliza(); const double g = 0.55 + 0.6 * acaso(static_cast<int>(k)); // no meio do golpe vai com ele; na beirada, espirra
-		tirarPeca(i, static_cast<int>(k), (empurra * (1 - 0.55 * d / R) + fora * (1.2 + empurra.tam() * 0.22)) * g + V(0, 0.8 * g, 0), false); saiu++;
+		const double a = std::fmax(0.0, std::fabs(dx * w.co + dz * w.se) - w.mx * 0.8), b = std::fmax(0.0, std::fabs(-dx * w.se + dz * w.co) - w.mz * 0.8), c = std::fmax(0.0, dy), reto = std::sqrt(a * a + b * b + c * c); if (reto >= R) continue;
+		const double solta = std::fmin(1.0, std::fmax(0.0, (reto / R0 - 0.3) / 0.4)), h = hipo(dx, dz), o = h > 1e-3 ? (dx * gc + dz * gs) / h : 0, sobe = std::fabs(w.y - y) / (h + std::fabs(w.y - y) + 1e-3), estica = (oval + (1 / oval - oval) * o * o) * (1 + (empe - 1) * sobe) * (1 + 0.42 * ruido(V(w.x, w.y, w.z) * 0.55 + sal) + 0.2 * ruido(V(w.x, w.y, w.z) * 1.6 + sal));
+		const double d = reto / (1 + (std::fmin(LONGE, std::fmax(0.45, estica)) - 1) * solta); if (d >= R0) continue;
+		if ((e.dor[k] += static_cast<float>(F * std::fmin(1.0, 2 * (1 - d / R0)))) < DURO[w.tipo] * (1 + (0.6 * acaso(static_cast<int>(k) + static_cast<int>(e.sorte * 100)) - 0.25) * solta)) continue; V fora(w.x - x, w.y - y, w.z - z); fora.normaliza(); const double g = 0.55 + 0.6 * acaso(static_cast<int>(k) + vez); // no meio do golpe vai com ele; na beirada, espirra
+		tirarPeca(i, static_cast<int>(k), (empurra * (1 - 0.55 * d / R0) + fora * (1.2 + empurra.tam() * 0.22)) * g + V(0, 0.8 * g, 0), false); saiu++;
 	}
 	return saiu;
 }
-/** refaz a conta do apoio: da rua para cima, cada peça segura a vizinha até um tanto de metros em balanço; o que ficou sem caminho até o chão cai */
+/** refaz a conta do apoio: da rua para cima, cada peça segura a vizinha até um tanto de metros em balanço; o que ficou sem caminho até o chão cai. O tanto muda de um canto do prédio para outro, e de uma luta para outra: o mesmo golpe no mesmo lugar não derruba sempre o mesmo pedaço */
 void Partida::firmar(int i)
 {
-	const Estrutura& q = *estrutura(i); PredioVivo& e = predios[i]; e.sujo = false; if (e.foi.empty()) return; const size_t n = q.pecas.size(); static thread_local std::vector<float> custo; static thread_local std::vector<uint32_t> fila; custo.assign(n, 99.f); fila.clear(); double tinha = 0, tem = 0;
-	for (size_t k = 0; k < n; k++) { const Estrutura::Peca& w = q.pecas[k]; if (!w.preso || w.vazia) continue; if (w.preso == 1 && w.nivel == 0 && w.tipo != Estrutura::parede && w.tipo != Estrutura::movel) { const double peso = w.tipo == Estrutura::pilar ? 1 : 0.35; tinha += peso; if (!e.foi[k]) tem += peso; } if (!e.foi[k]) { custo[k] = 0; fila.push_back(static_cast<uint32_t>(k)); } }
-	for (size_t j = 0; j < fila.size() && j < 400000; j++) { const Estrutura::Peca& w = q.pecas[fila[j]]; const float c = custo[fila[j]]; for (uint32_t a = w.de; a < w.de + w.quantas; a++) { const Estrutura::Fio& f = q.fios[a]; if (!e.foi[f.para] && c + f.custo < custo[f.para] - 1e-4f) { custo[f.para] = c + f.custo; fila.push_back(f.para); } } }
-	std::vector<int> cai; double y = 0; for (size_t k = 0; k < n; k++) if (!e.foi[k] && !q.pecas[k].vazia && custo[k] >= Estrutura::LIMITE) { cai.push_back(static_cast<int>(k)); y += q.pecas[k].y; }
+	const Estrutura& q = *estrutura(i); PredioVivo& e = predios[i]; e.sujo = false; if (e.foi.empty()) return; const size_t n = q.pecas.size(); static thread_local std::vector<float> custo; static thread_local std::vector<uint32_t> fila; double tinha = 0, tem = 0;
+	auto espalha = [&](bool inteiro) // quantos metros em balanço cada peça está; inteiro: a conta do prédio de fábrica
+	{
+		custo.assign(n, 99.f); fila.clear(); for (size_t k = 0; k < n; k++) if (q.pecas[k].preso && !q.pecas[k].vazia && (inteiro || !e.foi[k])) { custo[k] = 0; fila.push_back(static_cast<uint32_t>(k)); }
+		for (size_t j = 0; j < fila.size() && j < 400000; j++) { const uint32_t eu = fila[j]; const Estrutura::Peca& w = q.pecas[eu]; const float c = custo[eu]; if (!inteiro && c >= e.limite[eu]) continue; /* esta vai cair: não segura ninguém */ for (uint32_t a = w.de; a < w.de + w.quantas; a++) { const Estrutura::Fio& f = q.fios[a]; if ((inteiro || !e.foi[f.para]) && c + f.custo < custo[f.para] - 1e-4f) { custo[f.para] = c + f.custo; fila.push_back(f.para); } } }
+	};
+	if (e.limite.empty()) // nunca menos do que ela já aguentava com o prédio inteiro: nada cai longe do golpe
+	{
+		espalha(true); e.limite.resize(n); for (size_t k = 0; k < n; k++) { const Estrutura::Peca& w = q.pecas[k]; const V p(w.x, w.y, w.z); const double L = Estrutura::LIMITE * (1 + 0.36 * ruido(p * 0.16 + V(e.sorte, 0, 3)) + 0.16 * ruido(p * 0.6 + V(0, e.sorte, 8))); e.limite[k] = static_cast<float>(std::fmax(L, std::fmin(custo[k] + 0.5, Estrutura::LIMITE))); }
+	}
+	for (size_t k = 0; k < n; k++) { const Estrutura::Peca& w = q.pecas[k]; if (!w.preso || w.vazia) continue; if (w.preso == 1 && w.nivel == 0 && w.tipo != Estrutura::parede && w.tipo != Estrutura::movel) { const double peso = w.tipo == Estrutura::pilar ? 1 : 0.35; tinha += peso; if (!e.foi[k]) tem += peso; } }
+	espalha(false);
+	std::vector<int> cai; double y = 0; for (size_t k = 0; k < n; k++) if (!e.foi[k] && !q.pecas[k].vazia && custo[k] >= e.limite[k]) { cai.push_back(static_cast<int>(k)); y += q.pecas[k].y; }
 	if ((tem < tinha * 0.55 || cai.size() > n * 0.28) && fase == Fase::luta && !cena) { derrubarPredio(i); return; }
-	for (const int k : cai) tirarPeca(i, k, V((acaso(k) - 0.5) * 0.8, -0.4 - acaso(k + 7), (acaso(k + 3) - 0.5) * 0.8), true); e.sujo = false; if (cai.size() < 6) return;
+	const int sal = static_cast<int>(sorteio(0, 90000)); for (const int k : cai) tirarPeca(i, k, V((acaso(k + sal) - 0.5) * 0.8, -0.4 - acaso(k + sal + 7), (acaso(k + sal + 3) - 0.5) * 0.8), true); e.sujo = false; if (cai.size() < 6) return;
 	const double g = std::fmin(1.0, static_cast<double>(cai.size()) / 90); saida.quebra(g > 0.35 ? "laje" : "bloco", 0.45 + 0.55 * g, V(D.predios[i].x, y / static_cast<double>(cai.size()), D.predios[i].z)); tremor = std::fmax(tremor, 0.25 + 0.5 * g); e.dano += 3 + 14 * g; e.tConfere = t + 0.35; // o andar que despenca também castiga o resto
 }
 double Partida::pisoDoPredio(const V& p) const

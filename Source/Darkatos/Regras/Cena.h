@@ -62,7 +62,7 @@ public:
 	bool acabou = false;
 
 	Partida& jogo; Lutador &a, &v; Qual qual = aco;
-	int i = -1; double t = 0, relogio = 0, relogioAntes = 0, dado = 0; /** o que falta para a Ultimate somar ultDano, igual para todos */ double resto() const; void fere(double d); void arremata(); // relogio: segundos desde o começo do especial ou, depois da troca, do final; é o tempo das animações gravadas
+	int i = -1; double t = 0, relogio = 0, relogioAntes = 0, dado = 0, forcaUlt = 1; /** o que falta para a Ultimate somar ultDano, igual para todos */ double resto() const; void fere(double d); void arremata(); // relogio: segundos desde o começo do especial ou, depois da troca, do final; é o tempo das animações gravadas
 	 bool final = false, matou = false;
 	V dir, lado;
 	struct { V pos, olha, posAntes, olhaAntes; double fov = 50, k = 8; bool corte = true; double rola = 0, rolaAntes = 0; } cam; // rola: a câmera tombada, em graus; o que está à esquerda da tela sobe

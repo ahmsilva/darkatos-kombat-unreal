@@ -55,15 +55,15 @@ struct V
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(chidoriVel) R(chidoriAlcance) R(chidoriDano) R(chidoriGira) R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
 	R(soproAlcance) R(soproAngulo) R(soproDano) R(geloDur) R(geloDescanso) R(custoKiCombo) R(raioArena) R(teto) \
-	R(transPrep) R(transRaio) R(transCusto) R(transDura) R(transVel) R(transDano) R(habPorDano) R(correnteGolpes) R(correnteDano) \
-	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(escolhaVida) R(cacoDano) R(cacoMax) R(comboLivre) R(comboCai) R(comboMin) R(pedraDano) R(pedraPreso) R(pedraVara) R(puxaTonto) R(puxaDescanso) \
-	R(negrasPrep) R(negrasAlcance) R(negrasKi) R(negrasGolpe) R(negrasDano) R(negrasDur) R(negrasDescanso) \
+	R(transPrep) R(transRaio) R(transCusto) R(transDura) R(transVel) R(transDano) R(transCaca) R(transSome) R(transKi) R(transHab) R(transHabDescanso) R(transPoder) R(transPoderKi) R(transPoderDescanso) R(transEspecial) R(transChoque) R(habPorDano) R(correnteGolpes) R(correnteDano) \
+	R(transOlhoD) R(transOlhoE) R(transDois) R(puxaPrep) R(puxaAlcance) R(puxaVel) R(puxaDur) R(puxaDano) R(ultDano) R(escolhaVida) R(cacoDano) R(cacoMax) R(comboLivre) R(comboCai) R(comboMin) R(pedraDano) R(pedraPreso) R(pedraVara) R(puxaTonto) \
+	R(negrasPrep) R(negrasAlcance) R(negrasGolpe) R(negrasDur) \
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
-	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
-	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberPalmaDano) R(soberPalmaDescanso) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) R(soberEspecial) R(soberChoque) \
-	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaPilar) R(lendaRosto) R(lendaInunda) R(lendaLado) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeKi) R(lendaFeixeDur) R(lendaFeixeDano) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaBolaDano) R(lendaMarteloSoco) R(lendaMarteloDano) R(lendaMarteloDescanso) R(lendaEspecial) R(lendaChoque) \
+	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeDur) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
+	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) \
+	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaPilar) R(lendaRosto) R(lendaInunda) R(lendaLado) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeDur) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaMarteloSoco) \
 	R(gravidade) R(salto) R(saltoAr) R(saltoForte) R(chaoDash) R(quedaVel) R(quedaMin) R(quedaKi) R(quedaDano) R(quedaRaio) R(abateDur) R(abateFolga) R(escapaKi) R(escapaFolga) R(escapaAperta) \
-	R(rodaKi) R(rodaGasta) R(rodaDur) R(rodaDano) R(rodaRaio) R(rodaPuxa) R(mareKi) R(mareVel) R(mareAlcance) R(mareDano) R(mareAltura) R(tigreVel) R(tigreDur) R(tigreDano) R(tigresDescanso) R(erupDano) R(erupDescanso) R(solPulsa) R(solOlhos) R(solErgue) R(solAcende) R(solPrep) R(solEspecial)
+	R(rodaKi) R(rodaGasta) R(rodaDur) R(rodaDano) R(rodaRaio) R(rodaPuxa) R(mareKi) R(mareVel) R(mareAlcance) R(mareDano) R(mareAltura) R(tigreVel) R(tigreDur) R(tigreDano) R(solPulsa) R(solOlhos) R(solErgue) R(solAcende) R(solPrep)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -120,7 +120,7 @@ struct Passo
 	bool quadro = false;
 	std::string jeito;               // como ele vai: sonico, vento, folha (some e aparece), raio, bruto, fogo; cortes: todos os cortes se abrem de uma vez
 };
-struct Cacada { std::string nome; std::vector<std::vector<Passo>> etapas; };
+struct Cacada { std::string nome; std::vector<std::vector<Passo>> etapas; double soma = 1; }; // soma: o dano da sequência inteira, já com o desconto de combo longo (Lutador::abate)
 struct Cacadas { Cacada soco, chute, some; }; // some: a investida pelas costas, um passo só
 
 /** a personalidade de quem o computador controla: multiplica a chance de cada escolha; 1 é o comum. longe: a distância que gosta de manter */
@@ -130,6 +130,7 @@ struct Ficha // um personagem
 	std::string id, nome, raio, golpes, cor, corRaio, corUI, especial, cena, postura, repouso, especialAlto; // especialAlto: o nome do Ultimate enquanto o rival ainda tem muita vida; só o Dedos tem
 	uint64_t obj = 0;
 	double altura = 1.8, forca = 1, velocidade = 1, energia = 1;
+	double forma = 1;                 // o lugar de forca enquanto está transformado: iguala o dano de soco e chute de todos, já contando o ritmo e o tamanho dos combos de cada um
 	double vida = 1500;               // sem ela em personagens.json, vale a das regras
 	double ritmo = 1;                 // velocidade dos golpes: 1,1 é 10% mais rápido, na batida e na volta
 	double avanco = 13;               // de quantos metros o primeiro golpe ainda corre até o rival
@@ -180,7 +181,7 @@ struct Predio
 	double x = 0, z = 0, alto = 10, raio = 1; std::vector<V> p; // o meio, a altura, até onde vai e o contorno
 	double fora(double px, double pz) const; // metros até a parede; negativo: dentro
 	double aguenta() const; double dura() const; // quanto dano na base e quantos segundos leva para cair
-	double monte(double px, double pz) const; // a altura do entulho que sobra
+	double monte(double px, double pz, double sorte) const; // a altura do entulho que sobra; sorte: PredioVivo::sorte, cada desabamento faz o seu
 };
 
 /** um dos oito prédios que quebram de verdade, peça por peça (Content/Dados/predios.bin). Metros contados do pé do prédio */
@@ -410,6 +411,10 @@ public:
 	int couraca() const;
 	/** quanto do dano ainda entra neste combo: os primeiros golpes inteiros, depois cada vez menos, até comboMin */
 	double abate() const;
+	/** quanto o soco e o chute dele pesam agora: forca ou, transformado, forma */
+	double braco() const { return transformado() ? cfg.forma : cfg.forca; }
+	/** quanto ki o RT + Y custa agora */
+	double custoPoder() const;
 	bool podeTransformar() const;
 	/** a habilidade sai: há estoque ou, transformado, o Puxão já descansou (não gasta nada) */
 	bool temHabilidade() const;
@@ -632,6 +637,8 @@ struct Ruina
 	int numero = 0; bool tapada = false;                                        // conta das que ficaram na arena; tapada: só rachou, ou é antiga demais e o entulho a encheu
 	/** assentar não fecha o buraco: as paredes desabam um pouco, o fundo sobe até dar para descer andando e as placas da beira se acomodam. Estas dizem como ele está agora, em metros */
 	double boca() const, fundura() const, area() const, levanta() const; V torto() const;
+	/** a boca não é redonda: o raio muda para cada lado (fx, fz) neste ponto do corte (x, z), conforme o sorteio. forma: quantas vezes o raio de boca(), até MAIOR; raioEm: em metros, u de 0 a 1 no corte; ladeira: o jeito da parede dali. As mesmas contas de ruina.hlsl */
+	static constexpr double MAIOR = 1.25; double forma(double x, double z, double fx, double fz) const, raioEm(double x, double z, double fx, double fz, double u) const, ladeira(double x, double z, double fx, double fz) const;
 	/** altura do chão neste ponto: a mesma forma de ruina.hlsl. Negativa dentro do buraco, um pouco acima de zero na beira levantada */
 	double terra(double x, double z) const;
 	static Ruina entre(const Ruina& x, const Ruina& y, double u);
@@ -721,7 +728,7 @@ public:
 	void varar(Pedra& q, const V& p, const V& dir, double raio, double vel);
 	void quebrar(Pedra& p);
 	/** os prédios da praça: o que cada um já apanhou e, depois que perde a base, há quanto tempo cai. Só uma luta nova os devolve inteiros */
-	struct PredioVivo { double dano = 0, tCai = -1; bool caiu = false; V lado; std::vector<uint8_t> foi; std::vector<float> dor; bool sujo = false; double tConfere = 0; }; std::vector<PredioVivo> predios; // foi: as peças que já se soltaram, vazio enquanto ele está inteiro; dor: quanto cada uma já apanhou; sujo: falta refazer a conta do apoio
+	struct PredioVivo { double dano = 0, tCai = -1; bool caiu = false; V lado; std::vector<uint8_t> foi; std::vector<float> dor, limite; bool sujo = false; double tConfere = 0, sorte = 0; }; std::vector<PredioVivo> predios; // foi: as peças que já se soltaram, vazio enquanto ele está inteiro; dor: quanto cada uma já apanhou; limite: quantos metros em balanço cada uma aguenta nesta luta; sorte: o que muda de uma luta para outra no jeito de este prédio quebrar; sujo: falta refazer a conta do apoio
 	/** peças que acabaram de se soltar; quem desenha leva embora. caiu: perdeu o apoio, ninguém bateu nela */
 	struct Solta { int predio; uint16_t peca; V vel; bool caiu; }; std::vector<Solta> soltas;
 	const Estrutura* estrutura(int i) const; int predioAberto(const V& p, double folga) const; bool emPe(int i, uint16_t k) const; // predioAberto: o prédio já furado em que p está; -1: nenhum

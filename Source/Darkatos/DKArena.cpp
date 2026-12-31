@@ -349,16 +349,17 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, 
 	}
 }
 
+float ADKArena::MonteDe(int32 i, float X, float Y) const { const dk::Dados* D = DK::Dados(); return D && Vistos.IsValidIndex(i) ? float(D->predios[i].monte(X, Y, Vistos[i].Sorte)) : 0.f; }
 float ADKArena::Monte(float X, float Y) const
 {
-	const dk::Dados* D = DK::Dados(); float H = 0.f; if (D) for (int32 i = 0; i < Vistos.Num(); i++) if (Vistos[i].Subiu > 0.f) H = FMath::Max(H, float(D->predios[i].monte(X, Y)) * Vistos[i].Subiu); return H;
+	const dk::Dados* D = DK::Dados(); float H = 0.f; if (D) for (int32 i = 0; i < Vistos.Num(); i++) if (Vistos[i].Subiu > 0.f) H = FMath::Max(H, float(D->predios[i].monte(X, Y, Vistos[i].Sorte)) * Vistos[i].Subiu); return H;
 }
 /** a malha do entulho, com o mesmo relevo em que se pisa */
 void ADKArena::FazerMonte(int32 i)
 {
 	const dk::Predio& Q = DK::Dados()->predios[i]; UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this); C->SetupAttachment(RootComponent); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->bAffectDistanceFieldLighting = false; C->SetRelativeLocation(FVector(Q.x, Q.z, 0) * 100); C->SetVisibility(false); C->RegisterComponent(); Montes[i] = C;
 	const float Lado = Q.raio + dk::Predio::BEIRA + 1.f, Passo = FMath::Clamp(Lado / 34.f, 0.6f, 1.6f); const int32 N = FMath::CeilToInt32(Lado * 2 / Passo) + 1; TArray<float> H; H.SetNum(N * N); auto L = [&](int32 k) { return k * Passo - Lado; };
-	for (int32 y = 0; y < N; y++) for (int32 x = 0; x < N; x++) H[y * N + x] = Q.monte(Q.x + L(x), Q.z + L(y));
+	for (int32 y = 0; y < N; y++) for (int32 x = 0; x < N; x++) H[y * N + x] = Q.monte(Q.x + L(x), Q.z + L(y), Vistos[i].Sorte);
 	TArray<FVector> P, F; TArray<int32> T, Id; Id.Init(-1, N * N); auto Em = [&](int32 x, int32 y) { return H[FMath::Clamp(y, 0, N - 1) * N + FMath::Clamp(x, 0, N - 1)]; };
 	auto Ponto = [&](int32 x, int32 y) { int32& K = Id[y * N + x]; if (K < 0) { K = P.Add(FVector(L(x), L(y), Em(x, y) > 0.f ? Em(x, y) : -0.3) * 100); F.Add(FVector(Em(x - 1, y) - Em(x + 1, y), Em(x, y - 1) - Em(x, y + 1), 2 * Passo).GetSafeNormal()); } return K; };
 	for (int32 y = 0; y + 1 < N; y++) for (int32 x = 0; x + 1 < N; x++)
@@ -387,13 +388,14 @@ void ADKArena::MostrarPredios(const dk::Partida& P, bool bAqui)
 	for (int32 i = 0; i < Predios.Num(); i++)
 	{
 		static const dk::Partida::PredioVivo Inteiro; const dk::Partida::PredioVivo& E = i < static_cast<int32>(P.predios.size()) ? P.predios[i] : Inteiro; const dk::Predio& Q = D->predios[i]; FPredioVisto& V = Vistos[i]; const float T = Q.dura(), Queda = E.tCai < 0 ? -1.f : FMath::Min(E.tCai / T, 1.2), Subiu = E.tCai < 0 ? 0.f : P.subiuMonte(i); UStaticMeshComponent* X = Predios[i];
+		if (V.Sorte != E.sorte) { V.Sorte = E.sorte; if (Montes[i]) { Montes[i]->DestroyComponent(); Montes[i] = nullptr; } } // luta nova: o entulho dela é outro
 		if (const float R = FMath::Clamp(E.dano / Q.aguenta(), 0.0, 1.0); FMath::Abs(R - V.Ruina) > 0.004f || (R == 0.f && V.Ruina != 0.f)) { V.Ruina = R; if (MatsPredio[i]) MatsPredio[i]->SetScalarParameterValue("Ruina", R); if (MatsQuebra.IsValidIndex(i) && MatsQuebra[i]) MatsQuebra[i]->SetScalarParameterValue("Ruina", R); }
 		if (Queda != V.Queda)
 		{
 			V.Queda = Queda; const FVector Pe = FVector(Q.x, Q.z, 0) * 100; if (Queda < 0.f) X->SetRelativeLocationAndRotation(Pe, FQuat::Identity);
 			else // primeiro treme e estala, depois a base some por baixo e ele desce inteiro, cada vez mais inclinado
 			{
-				const float Seg = E.tCai, Cai = FMath::Max(0.f, Seg - 0.55f), Desce = FMath::Min(Q.alto + 4.0, 4.5 * Cai * Cai * (1 + 0.15 * Cai)), Treme = 0.05f * FMath::Min(1.f, Seg * 3); const FVector Lado(E.lado.x, E.lado.z, 0); const float Vira = FMath::DegreesToRadians(FMath::Min(13.0, 5 + Q.alto * 0.09)) * FMath::Square(FMath::Clamp(Seg / T, 0.f, 1.f));
+				const float Seg = E.tCai, Cai = FMath::Max(0.f, Seg - 0.55f), Desce = FMath::Min(Q.alto + 4.0, 4.5 * Cai * Cai * (1 + 0.15 * Cai)), Treme = 0.05f * FMath::Min(1.f, Seg * 3); const FVector Lado(E.lado.x, E.lado.z, 0); const float Vira = FMath::DegreesToRadians(FMath::Min(13.0, 5 + Q.alto * 0.09) * (0.75 + 0.45 * FMath::Frac(E.sorte * 0.731))) * FMath::Square(FMath::Clamp(Seg / T, 0.f, 1.f));
 				X->SetRelativeLocationAndRotation(Pe + FVector(FMath::PerlinNoise1D(Agora_ * 19 + i) * Treme, FMath::PerlinNoise1D(Agora_ * 23 + i + 50) * Treme, -Desce) * 100, FQuat(FVector::CrossProduct(FVector::UpVector, Lado).GetSafeNormal(1e-6, FVector(1, 0, 0)), Vira));
 			}
 		}

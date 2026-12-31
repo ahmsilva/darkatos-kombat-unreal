@@ -1,4 +1,4 @@
-// O chão que os especiais abriram e que ficou aberto: onde se pisa dentro dele. A forma é a mesma de Ferramentas/materiais/ruina.hlsl (FRuina::poco), conta por conta: mudou lá, mude aqui
+// O chão que os especiais abriram e que ficou aberto: onde se pisa dentro dele. A forma é a mesma de Ferramentas/materiais/ruina.hlsl (FRuina::forma, ladeira, beira e poco), conta por conta: mudou lá, mude aqui
 #include "Regras.h"
 
 namespace dk
@@ -24,18 +24,26 @@ double Ruina::area() const { return regiao <= 0 ? 0 : mix(regiao, std::fmin(regi
 double Ruina::levanta() const { return arranca * mix(1, 0.28, sv(0, 1, fecha)); }
 V Ruina::torto() const { V t = tomba * mix(1, 0.4, sv(0, 1, fecha)); const double l = t.tam(), m = mix(l, std::fmin(l, boca() * 0.25), sv(0, 1, fecha)); if (l > 1e-6) t *= m / l; return t; }
 
+double Ruina::forma(double x, double z, double fx, double fz) const
+{
+	const double g = semente * 7.3, o = fx * std::cos(g) + fz * std::sin(g), q = semente * 3.17; const float se = static_cast<float>(semente); auto f = [](double v) { return static_cast<float>(v); };
+	return std::fmax(0.68, std::fmin(MAIOR, 1 + (o * o - 0.5) * 0.42 * (q - std::floor(q)) + (n3(f(x * 0.11 + fx * 1.15), f(z * 0.11 + fz * 1.15), se) - 0.5) * 0.62 + (n3(f(x * 0.5 + fx * 3.2), f(z * 0.5 + fz * 3.2), se + 11) - 0.5) * 0.24));
+}
+double Ruina::raioEm(double x, double z, double fx, double fz, double u) const { const double m = boca() * mix(mix(raso, 1, 0.3), 1, sv(0, 0.35, u)), A = area(); return std::fmin(m * forma(x, z, fx, fz), std::fmax(m, A - 1 + 99 * sv(15, 17, A))); }
+double Ruina::ladeira(double x, double z, double fx, double fz) const { return 1 + 1.5 * n3(static_cast<float>(x * 0.09 + fx * 0.9), static_cast<float>(z * 0.09 + fz * 0.9), static_cast<float>(semente) + 23); }
+
 double Ruina::terra(double x, double z) const
 {
 	const double B = boca(); if (tapada || B < 0.6 || regiao <= 0) return 0;
 	const double dx = b.x - a.x, dz = b.z - a.z; double vx = x - a.x, vz = z - a.z; const double u = lim((vx * dx + vz * dz) / std::fmax(dx * dx + dz * dz, 1e-4)); vx -= dx * u; vz -= dz * u;
-	const double l = hipo(vx, vz), R = B * mix(mix(raso, 1, 0.3), 1, sv(0, 0.35, u)), borda = std::exp(-std::fmax(l - R, 0.0) / 2.3) * levanta() * 0.8; if (l >= R) return l > R + 8 ? 0 : borda * (1 - sv(area() - 3, area() - 0.5, l)); // a beira de placas levantadas
-	const double F = std::fmax(0.5, fundura() * mix(raso, 1, sv(0, 0.45, u))), r0 = std::fmin(piso, R * 0.8), solta = std::fmin(1.0, R * 0.35), cx = a.x + dx * u, cz = a.z + dz * u; const V T = torto(); const float se = static_cast<float>(semente);
+	const double l = hipo(vx, vz); if (l > B * MAIOR + 8) return 0; const double cx = a.x + dx * u, cz = a.z + dz * u, fx = l > 1e-3 ? vx / l : 1, fz = l > 1e-3 ? vz / l : 0, R = raioEm(cx, cz, fx, fz, u), borda = std::exp(-std::fmax(l - R, 0.0) / 2.3) * levanta() * 0.8; if (l >= R) return l > R + 8 ? 0 : borda * (1 - sv(area() - 3, area() - 0.5, l)); // a beira de placas levantadas
+	const double F = std::fmax(0.5, fundura() * mix(raso, 1, sv(0, 0.45, u))), reto = ladeira(cx, cz, fx, fz), patamar = 0.15 + 0.7 * (semente * 5.71 - std::floor(semente * 5.71)); const V T = torto(); const float se = static_cast<float>(semente); const bool torce = T.tam2() > 1e-4; // poço reto: todos os andares olham para o mesmo lado
 	double fundoAqui = 0; auto fora = [&](double s) // positivo: neste andar da parede o ponto já está para fora dela
 	{
-		double r, y; if (s < 0.2) { r = r0 * s * 5; y = -F; } else { const double w = (s - 0.2) / 0.6; r = mix(r0, R, std::pow(w, 1.6)); y = mix(-F, -0.5, w); }
-		const double k = lim((-y - 0.5) / std::fmax(F - 0.5, 0.01)), px = x - cx - T.x * k, pz = z - cz - T.z * k, d = std::fmax(hipo(px, pz), 1e-3); const float qx = static_cast<float>(cx + px / d * r), qz = static_cast<float>(cz + pz / d * r), qy = static_cast<float>(y);
+		const double w = std::fmax(0.0, (s - 0.2) / 0.6), y = s < 0.2 ? -F : mix(-F, -0.5, w), k = lim((-y - 0.5) / std::fmax(F - 0.5, 0.01)), px = x - cx - T.x * k, pz = z - cz - T.z * k, d = std::fmax(hipo(px, pz), 1e-3);
+		const double Q = torce ? raioEm(cx, cz, px / d, pz / d, u) : R, r0 = std::fmin(piso, Q * 0.8), solta = std::fmin(1.0, Q * 0.35); double r = s < 0.2 ? r0 * s * 5 : mix(r0, Q, std::pow(w, torce ? ladeira(cx, cz, px / d, pz / d) : reto)); const float qx = static_cast<float>(cx + px / d * r), qz = static_cast<float>(cz + pz / d * r), qy = static_cast<float>(y);
 		const double parede = sv(0.2, 0.32, s) * (1 - sv(0.76, 0.88, s)), f = fb(qx * 0.5f + se, qz * 0.5f + se, qy * 0.7f + se) - 0.5, m = n3(qx * 1.9f + se, qz * 1.9f + se, qy * 1.9f + se) - 0.5, g = y * 0.8 + f * 1.6, degrau = std::fabs(g - std::floor(g) - 0.5) * 2 - 0.5;
-		r += parede * solta * (f * 2.4 + m * 0.6 + degrau * 0.4); fundoAqui = y + (1 - parede) * (s < 0.5 ? m * 0.2 : f * 0.5 + m * 0.3); return d - std::fmax(r, 0.0);
+		r += parede * solta * (f * 2.4 + m * 0.6 + degrau * patamar); fundoAqui = y + (1 - parede) * (s < 0.5 ? m * 0.2 + f * 0.9 * sv(0.03, 0.16, s) * std::fmin(1.0, F * 0.3) : f * 0.5 + m * 0.3); return d - std::fmax(r, 0.0);
 	};
 	double de = 0, ate = 0.8; if (fora(ate) >= 0) return borda; for (int i = 0; i < 14; i++) { const double m = (de + ate) / 2; (fora(m) >= 0 ? de : ate) = m; } fora(ate);
 	return mix(fundoAqui, borda, sv(R - 1, R, l)); // junto da boca ainda há placa por cima do vão
@@ -51,7 +59,7 @@ double Partida::terraEm(double x, double z) const
 {
 	double alto = 0; for (size_t i = crateras.size(); i-- > 0;) // a mais nova manda
 	{
-		const Ruina& r = crateras[i]; if (r.tapada) continue; const double longe = r.boca() + 9; if ((x < std::fmin(r.a.x, r.b.x) - longe) || x > std::fmax(r.a.x, r.b.x) + longe || z < std::fmin(r.a.z, r.b.z) - longe || z > std::fmax(r.a.z, r.b.z) + longe) continue;
+		const Ruina& r = crateras[i]; if (r.tapada) continue; const double longe = r.boca() * Ruina::MAIOR + 9; if ((x < std::fmin(r.a.x, r.b.x) - longe) || x > std::fmax(r.a.x, r.b.x) + longe || z < std::fmin(r.a.z, r.b.z) - longe || z > std::fmax(r.a.z, r.b.z) + longe) continue;
 		double h = r.terra(x, z); if (h < 0) { for (const auto& [e, f] : { std::pair{ 0.3, 0.0 }, { -0.3, 0.0 }, { 0.0, 0.3 }, { 0.0, -0.3 } }) h += r.terra(x + e, z + f); return h / 5; } // a planta do pé tira a média das lascas
 		alto = std::fmax(alto, h);
 	}
@@ -60,7 +68,7 @@ double Partida::terraEm(double x, double z) const
 void Partida::chaoFirme(V& p, double folga) const
 {
 	if (crateras.empty()) return; const double alcance = praca ? 46 : R.raioArena - 6;
-	auto livre = [&](double x, double z) { for (const Ruina& r : crateras) if (!r.tapada) { const double dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, u = lim(((x - r.a.x) * dx + (z - r.a.z) * dz) / std::fmax(dx * dx + dz * dz, 1e-4)); if (hipo(x - r.a.x - dx * u, z - r.a.z - dz * u) < r.boca() + folga) return false; } return true; };
+	auto livre = [&](double x, double z) { for (const Ruina& r : crateras) if (!r.tapada) { const double dx = r.b.x - r.a.x, dz = r.b.z - r.a.z, u = lim(((x - r.a.x) * dx + (z - r.a.z) * dz) / std::fmax(dx * dx + dz * dz, 1e-4)); if (hipo(x - r.a.x - dx * u, z - r.a.z - dz * u) < r.boca() * Ruina::MAIOR + folga) return false; } return true; };
 	if (livre(p.x, p.z)) return;
 	for (double d = 1; d < 90; d += 1) for (int i = 0; i < 24; i++) { const double g = i * 0.2617994, x = p.x + std::cos(g) * d, z = p.z + std::sin(g) * d; if (hipo(x, z) < alcance && (!praca || muro.em(x, z) > 1.2) && livre(x, z)) { p.x = x; p.z = z; return; } }
 }

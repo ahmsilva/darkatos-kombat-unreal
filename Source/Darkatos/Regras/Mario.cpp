@@ -24,7 +24,7 @@ void Lutador::girarRoda()
 }
 void Lutador::atualizarRoda(double dt, const Comandos& it)
 {
-	const Regras& R = jogo.R; Lutador& o = *alvo; const bool g = transformado(); const double r = raioRoda(); const V c = meio() + d3 * 0.5;
+	const Regras& R = jogo.R; Lutador& o = *alvo; const bool g = transformado(); const double r = raioRoda(), corte = g ? R.bolaDano * R.transKi / 6.4 : R.rodaDano; const V c = meio() + d3 * 0.5; // corte: os cinco (o último vale 2,4) somam, no Sol Carmesim, o ki segurado de qualquer transformado
 	aura = 0.4; giroRoda += dt * (g ? 27 : 22); ki = std::fmax(0.0, ki - R.rodaGasta * dt);
 	{ const double vy = vel.y; const V f = frente(); V q = f.cruz(UP); q *= it.x; q.soma(f, it.z); if (q.tam() > 1) q.normaliza(); q *= R.laserAndar * (g ? 1.35 : 1); q.y = vel.y; vel.rumo(q, amort(9, dt)); vel.y = noAr() ? std::fmax(-6.0, vy - 14 * dt) : vy; }
 	if ((tKi -= dt) <= 0) { tKi = 0.24; jogo.saida.tocar("fogo"); if (static_cast<int>(giroRoda) % 2) jogo.saida.tocar("esp_vento"); }
@@ -39,7 +39,7 @@ void Lutador::atualizarRoda(double dt, const Comandos& it)
 	tRoda -= dt; bool acaba = false;
 	if (tRoda <= 0 && longe < r + 0.7 && alto < r + 0.8 && dir.ponto(deitado(vai, dir)) > -0.2)
 	{
-		tRoda = 0.17; nRoda++; const bool fecha = nRoda >= 5; Pancada h; h.poder = true; h.dano = R.rodaDano * (fecha ? 2.4 : 1) * (g ? 1.25 : 1); h.dir = d3; h.tipo = fecha ? Tipo::forte : Tipo::leve; h.lanca = fecha ? (g ? 26 : 18) : 0; h.de = this; h.fim = fecha;
+		tRoda = 0.17; nRoda++; const bool fecha = nRoda >= 5; Pancada h; h.poder = true; h.dano = corte * (fecha ? 2.4 : 1); h.dir = d3; h.tipo = fecha ? Tipo::forte : Tipo::leve; h.lanca = fecha ? (g ? 26 : 18) : 0; h.de = this; h.fim = fecha;
 		if (const Deu q = o.receber(h); q == Deu::acertou) { fx(Fx::FogoGolpe, o.meio(), fecha ? 1.7 : 0.55, 0, FOGO); jogo.saida.tocar(fecha ? "esp_forte" : "esp_corte"); jogo.congelar(fecha ? 0.09 : 0.03); tremor(fecha ? 0.7 : 0.15); if (fecha) { jogo.saida.tocar("explosao"); jogo.saida.fala(lado, "habilidade_acerto"); } }
 		else if (q == Deu::defendeu) jogo.saida.tocar("esp_aco"); acaba = fecha; // cinco cortes e o rival sai voando: ninguém fica preso nela
 	}
@@ -47,7 +47,7 @@ void Lutador::atualizarRoda(double dt, const Comandos& it)
 	if (g && nRoda < 5) // solta sem ter fechado: tudo o que ela juntou estoura em volta
 	{
 		fx(Fx::FogoGolpe, meio(), 3.4, 0, FOGO); fx(Fx::Onda, meio(), 9, 0.45, "#ffc23d"); jogo.saida.tocar("fogao"); jogo.saida.tocar("explosao"); tremor(0.7); jogo.soprarCarros(pos, 8, 18, this); if (!noAr()) fx(Fx::Marca, pos, 3);
-		if (dist < 6.5) { Pancada h; h.poder = true; h.dano = R.rodaDano * 6; h.dir = d3; h.tipo = Tipo::forte; h.lanca = 26; h.de = this; o.receber(h); }
+		if (dist < 6.5) { Pancada h; h.poder = true; h.dano = corte * std::fmin(3.2, 6.4 - nRoda); h.dir = d3; h.tipo = Tipo::forte; h.lanca = 26; h.de = this; o.receber(h); }
 	}
 	cdKi = 0.35; tSeg = -0.4; tRajada = 9; muda(it.defesaP ? Est::defesa : Est::livre);
 }
@@ -56,9 +56,9 @@ void Lutador::atualizarRoda(double dt, const Comandos& it)
 bool Lutador::chamarMare()
 {
 	const Regras& R = jogo.R; const Lutador& o = *alvo; const bool g = transformado();
-	if ((o.raio || (o.estado == Est::chidori && o.golpeT && o.golpeT->fase == 0) || (o.estado == Est::negras && !o.soltou)) && ki >= R.raioKi) { iniciarRaio(); return true; }
-	if (ki < R.mareKi || (g && cdNegras > 0)) { negou = 0.4; if (g) jogo.saida.tocar("falhou"); return false; }
-	ki -= R.mareKi; if (g) cdNegras = R.erupDescanso; soltou = false; muda(Est::mare);
+	if ((o.raio || (o.estado == Est::chidori && o.golpeT && o.golpeT->fase == 0) || (o.estado == Est::negras && !o.soltou)) && ki >= (g ? R.transPoderKi : R.raioKi)) { iniciarRaio(); return true; }
+	if (ki < custoPoder() || (g && cdNegras > 0)) { negou = 0.4; if (g) jogo.saida.tocar("falhou"); return false; }
+	ki -= custoPoder(); if (g) cdNegras = R.transPoderDescanso; soltou = false; muda(Est::mare);
 	jogo.saida.tocar("carga"); jogo.saida.tocar("esp_saca"); jogo.saida.aviso(lado, g ? "Erupção Carmesim!" : cfg.raio + "!"); jogo.saida.fala(lado, "raio_carga"); return true;
 }
 void Lutador::atualizarMare(double dt)
@@ -68,7 +68,7 @@ void Lutador::atualizarMare(double dt)
 	{
 		soltou = true; const V f = deitado(d3, dir), pe(pos.x, piso, pos.z); jogo.saida.tocar("fogao"); jogo.saida.tocar("esp_forte"); jogo.saida.tocar("tremor"); jogo.saida.fala(lado, "raio_fogo"); jogo.congelar(0.04); tremor(0.6);
 		fx(Fx::FogoGolpe, pe + f * 1.1 + UP * 0.3, 1.5, 0, FOGO); fx(Fx::Marca, pe + f * 1.2, 1.8); if (!noAr()) fx(Fx::Pedra, pe + f * 1.2, 0.8, 8);
-		if (g) for (int i = 0; i < 4; i++) { BrasaE b; b.que = BrasaE::coluna; b.obj = novoObj(); b.grande = true; b.ultima = i == 3; b.t = -0.3 * i; b.larg = i == 3 ? 2.7 : 2.0; b.forca = R.erupDano * (i == 3 ? 1.6 : 1); b.dir = f; b.pos = b.antes = pe; brasas.push_back(b); }
+		if (g) for (int i = 0; i < 4; i++) { BrasaE b; b.que = BrasaE::coluna; b.obj = novoObj(); b.grande = true; b.ultima = i == 3; b.t = -0.3 * i; b.larg = i == 3 ? 2.7 : 2.0; b.forca = R.transPoder / 4.6 * (i == 3 ? 1.6 : 1); b.dir = f; b.pos = b.antes = pe; brasas.push_back(b); }
 		else { BrasaE b; b.que = BrasaE::onda; b.obj = novoObj(); b.larg = 5.2; b.forca = R.mareDano; b.dir = f; b.dura = R.mareAlcance / R.mareVel; b.pos = pe + f * 1.6; b.pos.y = jogo.terraEm(b.pos.x, b.pos.z); b.antes = b.pos; brasas.push_back(b); }
 	}
 	if (t > PREPARA_MARE + 0.42) muda(Est::livre);
@@ -87,7 +87,7 @@ void Lutador::atualizarTigre(double dt)
 		soltou = true; const V f = deitado(d3, dir), l = f.cruz(UP); jogo.saida.tocar("fera"); jogo.saida.tocar("fogao"); jogo.saida.tocar("esp_forte"); tremor(0.45); vel.soma(f, -5);
 		for (int i = 0; i < (g ? 2 : 1); i++)
 		{
-			BrasaE b; b.que = BrasaE::tigre; b.obj = novoObj(); b.grande = g; b.curva = g ? (i ? 1 : -1) : 0; b.dura = R.tigreDur; b.forca = g ? R.tigreDano * 0.7 : R.tigreDano; b.ultima = !g || i; b.dir = (f + l * (b.curva * 0.75)).normaliza(); b.pos = pos + f * 1.4 + l * (b.curva * 0.9); const double chao_ = jogo.terraEm(b.pos.x, b.pos.z); b.alto = std::fmin(3.0, std::fmax(0.0, pos.y - chao_)); b.pos.y = chao_ + b.alto; b.antes = b.pos; brasas.push_back(b);
+			BrasaE b; b.que = BrasaE::tigre; b.obj = novoObj(); b.grande = g; b.curva = g ? (i ? 1 : -1) : 0; b.dura = R.tigreDur; b.forca = g ? R.transHab / 2 : R.tigreDano; b.ultima = !g || i; b.dir = (f + l * (b.curva * 0.75)).normaliza(); b.pos = pos + f * 1.4 + l * (b.curva * 0.9); const double chao_ = jogo.terraEm(b.pos.x, b.pos.z); b.alto = std::fmin(3.0, std::fmax(0.0, pos.y - chao_)); b.pos.y = chao_ + b.alto; b.antes = b.pos; brasas.push_back(b);
 			fx(Fx::FogoGolpe, b.pos + UP * 0.9, 1.3, 0, FOGO);
 		}
 	}

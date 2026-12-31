@@ -66,6 +66,7 @@ bool Cena::sorte(double p) { return jogo.ale() < p; }
 
 Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 {
+	forcaUlt = a.multDano * (a.transformado() ? jogo.R.transEspecial : 1); // vale como ele entrou: o Marcão abre o 8º Portão no meio da cena
 	qual = a.cfg.cena == "tempestade" ? tempestade : a.cfg.cena == "flash" ? flash : a.cfg.cena == "meteoro" ? meteoro : a.cfg.cena == "purgatorio" ? purgatorio : a.cfg.cena == "dragao" ? dragao : a.cfg.cena == "pescoco" ? pescoco : aco;
 	// sem transformação, se a tempestade fosse acabar com a luta, sai o Olhar Negro no lugar dela; transformado, o especial é sempre o Tengai Shinsei
 	if (qual == tempestade && a.transformado()) { qual = tengai; temVoz = false; }
@@ -148,9 +149,9 @@ bool Cena::tampa(const Pedra& q) const
 }
 void Cena::dano(double q)
 {
-	const double forca = a.multDano * (a.soberano() ? jogo.R.soberEspecial : a.lendario() ? jogo.R.lendaEspecial : a.solar() ? jogo.R.solEspecial : 1), tudo = jogo.R.ultDano * forca; fere(std::fmin(q * pesoDosGolpes(qual) * forca, std::fmax(0.0, tudo * 0.88 - dado)));
+	const double tudo = jogo.R.ultDano * forcaUlt; fere(std::fmin(q * pesoDosGolpes(qual) * forcaUlt, std::fmax(0.0, tudo * 0.88 - dado)));
 }
-double Cena::resto() const { return std::fmax(0.0, jogo.R.ultDano * a.multDano * (a.soberano() ? jogo.R.soberEspecial : a.lendario() ? jogo.R.lendaEspecial : a.solar() ? jogo.R.solEspecial : 1) - dado); }
+double Cena::resto() const { return std::fmax(0.0, jogo.R.ultDano * forcaUlt - dado); }
 void Cena::arremata() { fere(resto()); }
 void Cena::fere(double d)
 {

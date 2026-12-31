@@ -76,7 +76,7 @@ public:
 	/** o prédio i dá lugar ao pré-quebrado de DKEstruturas, ou volta. Escondido, ele ainda conta para a luz indireta */
 	void Trocar(int32 i, bool bQuebrado); FTransform OndeEsta(int32 i) const; float QuantoFalha() const { return Apagao; }
 	/** em metros: quanto falta até a parede em pé mais perto, para que lado ela olha e a altura do entulho dos prédios que caíram */
-	float Parede(float X, float Y) const { return float(Muro.em(X, Y)); } FVector3f SaiDaParede(float X, float Y) const { const dk::V N = Muro.sai(X, Y); return FVector3f(N.x, N.z, 0); } float Monte(float X, float Y) const;
+	float Parede(float X, float Y) const { return float(Muro.em(X, Y)); } FVector3f SaiDaParede(float X, float Y) const { const dk::V N = Muro.sai(X, Y); return FVector3f(N.x, N.z, 0); } float Monte(float X, float Y) const; float MonteDe(int32 i, float X, float Y) const; // MonteDe: a altura final do entulho do prédio i
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos; // o fogo das peças de carro que voam; DKModo preenche
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Ceu;
@@ -114,7 +114,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> EntornoPerto; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> EntornoLonge; UPROPERTY() TObjectPtr<UStaticMeshComponent> EntornoRua; TArray<bool> EntornoEm; void MostrarEntorno(TArrayView<const FVista> Vistas, bool bAqui);
 	/** os prédios soltos e o entulho de cada um. O estado vem das regras (Regras/Predios.cpp): aqui eles só racham, tombam, afundam e dão lugar ao monte */
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Predios; UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Montes;
-	struct FPredioVisto { bool bTrocado = false; float Ruina = 0.f, Queda = -1.f, Subiu = 0.f; }; TArray<FPredioVisto> Vistos; dk::Dados::Muro Muro; int32 MuroVisto = -1;
+	struct FPredioVisto { bool bTrocado = false; float Ruina = 0.f, Queda = -1.f, Subiu = 0.f; double Sorte = 0; }; TArray<FPredioVisto> Vistos; dk::Dados::Muro Muro; int32 MuroVisto = -1;
 	void MostrarPredios(const dk::Partida& P, bool bAqui); void FazerMonte(int32 i);
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Postes; TArray<float> ForcaPoste, Pisca; float TApagao = 0.f, Apagao = 0.f; bool bApagao = false; // Pisca: segundos em que cada poste ainda falha
 	/** a luz que os quatro postes do meio jogam para baixo, com sombra e feixe na névoa, e os faróis dos carros mais perto: só da qualidade alta para cima (Aparecer) */

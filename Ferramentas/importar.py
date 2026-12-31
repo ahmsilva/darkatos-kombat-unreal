@@ -1273,7 +1273,7 @@ def placa_de_chao(de='M_Chao', para='M_Placa'):
         with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', a + '.hlsl'), encoding='utf-8') as f:
             conta = f.read() + '\n'
         texto += conta if a in ('ruina', 'placa') else ''
-        tapa += conta if a in ('comum', 'vizinho') else ''
+        tapa += conta if a in ('comum', 'ruina', 'vizinho') else ''
     for antes, fim, mais, p in (('float3 Vai = 0, N = float3(0, 0, 1);', 'return Vai;', [], PROP.MP_WORLD_POSITION_OFFSET), ('float3 Vai = 0;', 'return normalize(giro);', [('N', normal, saida)], PROP.MP_NORMAL),
                                 ('float Mascara = 1;', 'return Mascara;', [], PROP.MP_OPACITY_MASK)):
         no = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1500 if mais else 2100)
@@ -1362,7 +1362,7 @@ def material_do_chao():
     fotos = [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), ('tR', 'T_Ruido_Chao'), ('tH', 'T_Chao_Altura')]
     if mais_nova('T_Chao_Altura'):
         textura(os.path.join(FONTE, 'Arena', 'T_Chao_Altura.png'))
-    m, _ = hlsl('M_Chao', ['dano', 'buraco', 'poca', 'chao'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], fotos + [DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=PROP.MP_BASE_COLOR,
+    m, _ = hlsl('M_Chao', ['dano', 'ruina', 'buraco', 'poca', 'chao'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], fotos + [DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=PROP.MP_BASE_COLOR,
                 blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     relevo_do_chao(m, 'M_Chao', ['poca', 'dano', 'chao_alto'], [f for f in fotos if f[0] in ('tG', 'tR', 'tH')] + [DANO])
     MEL.recompile_material(m)
@@ -1501,7 +1501,7 @@ def predio_quebrado(arquivo):
 def chao_da_praca():
     """M_Chao_Praca: o asfalto; quebrado, abre em relevo como o chão da ilha"""
     foto = lambda t, nome: [(t, 'T_Praca_' + nome), (t + 'n', f'T_Praca_{nome}_N')]
-    m, _ = hlsl('M_Chao_Praca', ['dano', 'buraco', 'asfalto', 'chao_praca'], ['Solto', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
+    m, _ = hlsl('M_Chao_Praca', ['dano', 'ruina', 'buraco', 'asfalto', 'chao_praca'], ['Solto', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
                 [('tR', 'T_Ruido_Chao')] + foto('tA', 'Asfalto') + foto('tP', 'Asfalto_Piche') + foto('tM', 'Asfalto_Rua') + [('tC', 'T_Praca_Asfalto_Trinca_N'), ('tG', 'T_Praca_Asfalto_Guia_ARM'), ('tS', 'T_Praca_Piso_ARM'), ('tQ', 'T_Praca_Quebra'), DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE, 'Praca': (-8, -24, 50.5, 0)}, trocaveis=('tD',), antes='float3 Lugar = Solto;', liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     relevo_do_chao(m, 'M_Chao_Praca', ['dano'], [DANO], 'float2 q = WSDemote(Lugar).xy * 0.01; return saturate((48 + Dano.alto(Dano.ler(tD, tDSampler, q, DanoOnde), q)) / 56);')
     MEL.recompile_material(m)
@@ -1926,7 +1926,7 @@ def no_da_pedra(face):
 
 def chao_do_fim():
     COR, solido, rocha = PROP.MP_BASE_COLOR, [('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')]
-    m, _ = hlsl('M_Chao_Fim', ['dano', 'buraco', 'fim', 'chao_fim'], ['Lugar', 'T', 'Olhar'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha + [DANO], cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    m, _ = hlsl('M_Chao_Fim', ['dano', 'ruina', 'buraco', 'fim', 'chao_fim'], ['Lugar', 'T', 'Olhar'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha + [DANO], cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     MEL.connect_material_property(constante(m, 0.2), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Chao_Fim')
