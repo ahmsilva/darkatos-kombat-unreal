@@ -78,6 +78,8 @@ public:
 	int32 Borrados = 0; // retratos tirados sem as texturas inteiras, para o teste automático; na qualidade baixa é normal
 	bool RetratosProntos() const { return Fila.IsEmpty(); }
 	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
+	/** o ícone do placar, já com a moldura e a energia da cor do lutador; a cabeça passa por cima da borda. Lado 0 fica à esquerda e olha para a direita; 1, o contrário */
+	UMaterialInstanceDynamic* Icone(const dk::Ficha& F, int32 Lado) const;
 
 	/** fotografa um lutador da luta só ele, sem fundo, com a luz do palco, e guarda num .png. Lado: de onde a câmera olha */
 	void Recortar(const AActor* Quem, const FVector& Meio, const FVector& Lado, const FLinearColor& Cor, const FString& Arquivo);
@@ -118,8 +120,11 @@ private:
 	UPROPERTY() TObjectPtr<UPointLightComponent> Contraluz;
 	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Alvos[2];
 	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Recorte;
+	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Negativo; // a foto grande de onde saem os ícones; solta depois do último
+	void FazerIcones(const FString& Chave, const dk::Ficha& F, float Tamanho);
 	UPROPERTY() TMap<FString, TObjectPtr<UTextureRenderTarget2D>> Retratos;
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatRetratos;
+	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatIcones;
 	TArray<FString> Fila; int32 Espera = 0, Calmos = 0; double Desde = 0, Agitado = 0;
 	FString Mostrando[2]; float Entrada[2] = { 0, 0 }, Troca[2] = { 0, 0 };
 	float TempoDupla = 0.f, Raio = 0.f; bool bAceso = false, bVitrine = false;

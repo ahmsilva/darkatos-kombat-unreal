@@ -111,11 +111,9 @@
   "boris_tiro_5": 1.09, "boris_transforma_1": 0.73, "boris_transforma_4": 1.26, "boris_vida_baixa": 1.13, "boris_vida_baixa_1": 1.26, "boris_vida_baixa_2": 1.26,
   "boris_vida_baixa_3": 0.74, "boris_vinganca": 1.26, "boris_vinganca_1": 1.22, "boris_vinganca_2": 1.26, "boris_vitoria_1": 0.82, "boris_vitoria_2": 0.82,
   "boris_vitoria_3": 1.12, "boris_vitoria_4": 1.26, "boris_vitoria_5": 0.92, "boris_vitoria_dedos_1": 1.26, "boris_vitoria_marcao": 1.24, "boris_vitoria_mario_1": 0.89,
-  "boris_vitoria_raff_1": 1.19, "marcao_ataque_1": 0.74, "marcao_ataque_2": 0.72, "marcao_contra": 1.26, "marcao_dano_1": 0.6, "marcao_dano_2": 0.8,
-  "marcao_dano_3": 0.89, "marcao_dano_forte_1": 1.25, "marcao_dano_forte_2": 1.26, "marcao_entrada": 1.26, "marcao_entrada_marcao": 1.26, "marcao_especial_acerto": 1.26,
-  "marcao_especial_fim": 0.89, "marcao_especial_grito": 1.11, "marcao_especial_inicio": 1.26, "marcao_forte_1": 1.22, "marcao_forte_2": 0.76, "marcao_habilidade": 1.26,
-  "marcao_habilidade_acerto": 1.26, "marcao_ki": 1.09, "marcao_provocacao_1": 1.26, "marcao_provocacao_2": 1.18, "marcao_provocacao_dedos": 0.88, "marcao_raio_fogo": 1.18,
-  "marcao_rajadas": 1.1, "marcao_vida_baixa": 1.26, "marcao_vinganca": 0.87, "marcao_vitoria_1": 1.26, "marcao_vitoria_2": 1.26, "marcao_vitoria_dedos": 1.26,
+  "boris_vitoria_raff_1": 1.19, 
+  "marcao_especial_fim": 0.89, 
+  "marcao_raio_fogo": 1.18,
   "narrador_ko": 1.2, "narrador_lutem": 1.09, "narrador_perfeito": 1.11, "narrador_ult_boris": 0.74, "narrador_ult_marcao": 1.26, "narrador_ult_raff": 1.26,
   "narrador_ult_sem_escolha": 1.26, "narrador_ult_tengai": 1.26, "narrador_ultimate": 1.09, "narrador_vence_mario": 1.26
  },
@@ -604,9 +602,7 @@
    "portao8": {
     "chance": 1,
     "prio": 4,
-    "espera": 0,
-    "de": "ki",
-    "quais": [0]
+    "espera": 0
    },
    "preso": {
     "chance": 1,

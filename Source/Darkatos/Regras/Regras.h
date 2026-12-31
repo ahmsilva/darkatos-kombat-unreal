@@ -133,6 +133,7 @@ struct Ficha // um personagem
 	bool lendario = false;            // a transformação troca o corpo e o estilo de luta (o "lendario" de golpes.json), solta três bolas de ki por vez, amplia o raio do peito e põe o Martelo no lugar do agarrão: a do Raff
 	bool portoes = false;             // Oito Portões Internos (Rock Lee): 1ª transformação = 6º Portão, 2ª = 8º Portão
 	std::string estilo;               // a linha embaixo do nome, na tela de escolha
+	std::string corTema;              // a cor da energia em volta do rosto dele no placar; sem ela, corUI
 	std::string corMenu;              // corUI ou, sem ela, corRaio: o tom da tela de escolha
 	std::string modelo;               // de quem são o corpo e as animações: só o chefão difere de id
 	Jeito jeito;                      // como luta quando é o computador

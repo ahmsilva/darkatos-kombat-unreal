@@ -2,6 +2,7 @@
 #include "DKArena.h"
 #include "DKCapa.h"
 #include "DKPonte.h"
+#include "DKVisual.h"
 #include "Animation/AnimSequence.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -13,6 +14,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
@@ -297,6 +299,58 @@ void ADKPalco::Acordar(bool bSim) { for (ADKBoneco* B : Bonecos) if (B && B->Mal
 void ADKPalco::PedirRetratos() { for (const dk::Ficha& F : DK::Dados()->fichas) { Fila.Add(DK::Texto(F.id)); Fila.Add(TEXT("darkatos_") + DK::Texto(F.id)); } Espera = 0; }
 UMaterialInstanceDynamic* ADKPalco::Retrato(const FString& Chave, bool bApagado) const { const TObjectPtr<UMaterialInstanceDynamic>* M = MatRetratos.Find(bApagado ? Chave + TEXT("!") : Chave); return M ? M->Get() : nullptr; }
 
+UMaterialInstanceDynamic* ADKPalco::Icone(const dk::Ficha& F, int32 Lado) const { const TObjectPtr<UMaterialInstanceDynamic>* M = MatIcones.Find((F.sombra.empty() ? DK::Texto(F.id) : TEXT("darkatos_") + DK::Texto(F.modelo)) + (Lado ? TEXT("1") : TEXT("0"))); return M ? M->Get() : nullptr; }
+
+/** os dois ícones de um lutador (um por lado da tela), prontos numa imagem só: moldura, energia na cor dele, brilho em volta da cabeça e o rosto em ângulo. A folha do ícone tem 300 x 300, começa em (-20, -30) e a moldura vai de 64 a 254 */
+void ADKPalco::FazerIcones(const FString& Chave, const dk::Ficha& F, float Tamanho)
+{
+	constexpr int32 N = 256, K = 3, G = 1080; constexpr float Un = 300.f / N; // N: lado do ícone; K: pontos da foto em cada ponto dele
+	ADKBoneco* B = Bonecos[0]; if (!Negativo) Negativo = Tela(G, G);
+	const FDKCor Tema(F.corTema.c_str()), Preto("#0a0607"), Escuro("#100a0d"); const bool bPreto = 0.3f * Tema.R + 0.59f * Tema.G + 0.11f * Tema.B < 0.12f; // quem brilha em preto ganha fundo prateado: preto no preto sumiria
+	const FDKCor Meio = bPreto ? FDKCor("#c3cad4") : Tema, Canto = bPreto ? FDKCor("#4b515b") : Escuro, Risco = bPreto ? FDKCor("#000000") : Tema.Mistura(FDKCor("#ffffff"), 0.72f);
+	for (int32 Lado = 0; Lado < 2; Lado++)
+	{
+		const double S = Lado ? 1 : -1; ADKBoneco::FCareta C; C.Raiva = 0.9f; C.OlhaY = 0.05f; if (F.modelo == "boris") C.Fecha = 0.9f; else C.Grito = 0.9f;
+		FTiro X; X.Fov = 19.f; X.Sol = 2.8f; X.Ceu = 0.5f; X.bSombraContra = true; X.CorContra = FLinearColor::White; X.ForcaContra = 5.f;
+		TArray<FLinearColor> Foto; FReadSurfaceDataFlags Como(RCM_MinMax); Como.SetLinearToGamma(false); double Longe1 = 1; int32 Ex = -52, Ey = -1; bool bFoto = false; // Longe1: afasta a câmera de quem tem a cabeça ou o cabelo grande; Ex e Ey: canto da foto, em pontos do ícone
+		for (int32 r = 0; r < 9; r++) // repete: a luz e a expressão levam uns quadros para assentar
+		{
+			B->Mostrar(1.f / 60); B->Careta(C); B->Malha->RefreshBoneTransforms(); GetWorld()->SendAllEndOfFrameUpdates();
+			const FVector H = B->Cabeca() + FVector(0, 0, 5 * Tamanho); X.Olho = H + Vai(0.45 * S, -0.12, 1.22) * Tamanho * Longe1; X.SolAlvo = H; X.SolDe = H + Vai(-1.8 * S, 2.4, 2.2) * Tamanho; X.Contra = H + Vai(0.55 * S, 0.45, -0.75) * Tamanho;
+			Camera->SetWorldLocationAndRotation(X.Olho, (H - X.Olho).Rotation()); Tirar(B->Pecas(), Negativo, X); FlushRenderingCommands();
+			if (r < 2 || r % 2) continue; bFoto = Negativo->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Foto, Como) && Foto.Num() == G * G; if (!bFoto) continue;
+			int32 Topo = G, E0 = G, E1 = 0; for (int32 y = 0; y < FMath::Min(G, Topo + 125 * K); y++) for (int32 x = 0; x < G; x++) if (Foto[y * G + x].A < 0.5f) { Topo = FMath::Min(Topo, y); E0 = FMath::Min(E0, x); E1 = FMath::Max(E1, x); } // a cabeça: do alto do cabelo até a altura dos olhos
+			if (E1 <= E0) continue; Ex = FMath::RoundToInt(133 - (E0 + E1) / (2.f * K)); Ey = FMath::RoundToInt(20 - Topo / float(K)); if (r < 8) Longe1 = FMath::Clamp(Longe1 * FMath::Max(Topo < 3 ? 1.12 : 0.0, (E1 - E0) / (170.0 * K)), 1.0, 1.9);
+		}
+		if (!bFoto) continue;
+		/* o rosto no tamanho do ícone, em cor de tela e com mais contraste */
+		TArray<FDKCor> Rosto; Rosto.Init(FDKCor(0, 0, 0, 0), N * N); auto Tom = [](float V) { V = Lim(V); V = V <= 0.0031308f ? 12.92f * V : 1.055f * FMath::Pow(V, 1 / 2.4f) - 0.055f; return Lim((V - 0.5f) * 1.22f + 0.5f); };
+		for (int32 y = 0; y < N; y++) for (int32 x = 0; x < N; x++)
+		{
+			FLinearColor Q(0, 0, 0, 0); for (int32 k = 0; k < K * K; k++) { const int32 u = (x - Ex) * K + k % K, v = (y - Ey) * K + k / K; if (u < 0 || v < 0 || u >= G || v >= G) continue; const FLinearColor& P = Foto[v * G + u]; const float a = Lim(1.f - P.A); Q += FLinearColor(P.R, P.G, P.B, a); } // o vazio vem com 1 na transparência
+			if (Q.A > 0.f) Rosto[y * N + x] = FDKCor(Tom(Q.R / Q.A), Tom(Q.G / Q.A), Tom(Q.B / Q.A), Q.A / (K * K));
+		}
+		/* a silhueta borrada: de perto vira contorno, de longe vira brilho */
+		auto Borra = [&](int32 R) { TArray<float> A, T; A.SetNum(N * N); T.SetNum(N * N); for (int32 i = 0; i < N * N; i++) A[i] = Rosto[i].A; for (int32 q = 0; q < 6; q++) { const int32 Dx = q % 2 ? N : 1, Dy = q % 2 ? 1 : N; for (int32 l = 0; l < N; l++) { float Soma = 0; for (int32 i = -R; i < N; i++) { if (i + R < N) Soma += A[l * Dy + (i + R) * Dx]; if (i - R - 1 >= 0) Soma -= A[l * Dy + (i - R - 1) * Dx]; if (i >= 0) T[l * Dy + i * Dx] = Soma / (2 * R + 1); } } Swap(A, T); } return A; };
+		const TArray<float> Perto = Borra(1), Longe = Borra(6);
+		TArray<FFloat16Color> Saida; Saida.SetNum(N * N); const float Tg = FMath::Tan(FMath::DegreesToRadians(12.f));
+		for (int32 y = 0; y < N; y++) for (int32 x = 0; x < N; x++)
+		{
+			const float X0 = (x + 0.5f) * Un - 20, Y0 = (y + 0.5f) * Un - 30, Xi = X0 + Tg * Y0 - 28; auto Dentro = [&](float E) { return Lim((Xi - 6 - E) / Un + 0.5f) * Lim((254 - E - Xi) / Un + 0.5f) * Lim((Y0 - 64 - E) / Un + 0.5f) * Lim((254 - E - Y0) / Un + 0.5f); }; // E: distância da beirada da placa
+			FDKCor D(0, 0, 0, 0); auto Poe = [&](const FDKCor& Q, float A) { D.R = FMath::Lerp(D.R, Q.R, A); D.G = FMath::Lerp(D.G, Q.G, A); D.B = FMath::Lerp(D.B, Q.B, A); D.A += (1 - D.A) * A; }; // D já vem multiplicada pela transparência
+			const float Vidro = Dentro(12), Cx = X0 - 130, Cy = Y0 - 136, Raio = FMath::Sqrt(Cx * Cx + Cy * Cy), Livre = Lim(Vidro + Lim((76 - Y0) / Un + 0.5f)), i = y * N + x; // Livre: onde a cabeça aparece, dentro da placa e em tudo que fica acima dela
+			Poe(Preto, Dentro(0)); Poe(DKVisual::CorLado(Lado), Dentro(7)); Poe(Meio.Mistura(Canto, Lim((Raio - 30) / 110)), Vidro);
+			const float Volta = (FMath::Atan2(Cy, Cx) / UE_TWO_PI + 0.5f) * 16, Onde = FMath::Abs(FMath::Frac(Volta) - 0.5f), Fino = 0.10f + 0.08f * FMath::Frac(FMath::FloorToFloat(Volta) * 0.618f); Poe(Risco, Vidro * 0.6f * Lim((Fino - Onde) * Raio * 0.39f / Un + 0.5f) * Lim((Raio - 55) / 25)); // riscos de energia saindo da cabeça
+			const int32 j = static_cast<int32>(i); Poe(Tema, Livre * Lim(Longe[j] * 1.9f) * 0.95f); Poe(Preto, Livre * Lim(Perto[j] * 2.2f) * 0.9f); Poe(Rosto[j], Livre * Rosto[j].A);
+			const FLinearColor L = D.A > 0.f ? FDKCor(D.R / D.A, D.G / D.A, D.B / D.A, 1).Linear() : FLinearColor::Black; Saida[j] = FFloat16Color(FLinearColor(L.R * D.A, L.G * D.A, L.B * D.A, 1 - D.A));
+		}
+		UTexture2D* Imagem = UTexture2D::CreateTransient(N, N, PF_FloatRGBA); if (!Imagem) continue; Imagem->SRGB = false; Imagem->Filter = TF_Bilinear; Imagem->AddressX = Imagem->AddressY = TA_Clamp; Imagem->NeverStream = true;
+		FTexture2DMipMap& Mip = Imagem->GetPlatformData()->Mips[0]; FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), Saida.GetData(), Saida.Num() * sizeof(FFloat16Color)); Mip.BulkData.Unlock(); Imagem->UpdateResource();
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", Imagem); M->SetScalarParameterValue("Cinza", 0.f); MatIcones.Add(Chave + (Lado ? TEXT("1") : TEXT("0")), M);
+	}
+	B->Careta(ADKBoneco::FCareta());
+}
+
 /** um por vez: veste e fotografa a cada quadro, sempre por cima, até a pose, as texturas e a luz assentarem; vale a última foto. Uma foto só não basta: na primeira a placa ainda está preparando a luz e o lutador sai preto. Devolve true enquanto faltar algum */
 bool ADKPalco::Retratar()
 {
@@ -314,7 +368,8 @@ bool ADKPalco::Retratar()
 	const bool bPronto = Calmos >= 12 && Agora - Agitado >= (!bNitido ? 1.5 : MatRetratos.IsEmpty() ? 0.6 : 0.0); if (!bPronto && Agora - Desde < (DKQualidade::Faltam() > 0 ? 60.0 : 8.0)) return true;
 	Borrados += !bNitido;
 	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
-	Fila.RemoveAt(0); Espera = 0; return true;
+	{ const dk::Ficha Vestido = Id == Chave ? *F : dk::chefao(*F); FazerIcones(Chave, Vestido, float(Vestido.altura / F->altura)); }
+	Fila.RemoveAt(0); Espera = 0; if (Fila.IsEmpty()) Negativo = nullptr; return true;
 }
 
 void ADKPalco::Recortar(const AActor* Quem, const FVector& Meio, const FVector& Lado, const FLinearColor& Cor, const FString& Arquivo)
@@ -381,7 +436,7 @@ void ADKPalco::Vitrine(float Dt, float Larg)
 	// close do peito para cima: luz quente de lado, metade do rosto na sombra e um contorno carmesim por trás. A câmera fica fixa
 	const double e = Bonecos[0]->Altura / 1.8; const FVector C = CabecaMenu; const double Px = (C.X - Base.X) / 100, Cy = (C.Z - Base.Z) / 100, Pz = (C.Y - Base.Y) / 100;
 	FTiro T; T.Olho = No(Px, Cy - 0.015 * e, Pz + 1.5 * e); T.SolAlvo = C; T.SolDe = C + Vai(-12, 6.4, 5.2); T.Sol = 3.2f * Luz; T.CorSol = DK::Cor("#ffd9b8"); T.Ceu = 0.04f + 0.2f * Luz + 0.2f * Raio;
-	T.Contra = No(Px + 0.75, Cy + 0.35, Pz - 0.6); T.CorContra = DK::Cor("#ff3a2a"); T.ForcaContra = 6.5f * Luz + 4.f * Raio; T.X0 = -650.f / 540; T.X1 = 650.f / 540;
+	T.Contra = No(Px + 0.75, Cy + 0.35, Pz - 0.6); T.CorContra = DK::Cor("#ff2a3c"); T.ForcaContra = 6.5f * Luz + 4.f * Raio; T.X0 = -650.f / 540; T.X1 = 650.f / 540;
 	XFoto[0] = Meio * Larg - 650; LFoto[1] = 0; Preparar(0, 1300, 1.f);
 	Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(Bonecos[0]->Pecas(), Alvos[0], T);
 }
@@ -432,7 +487,7 @@ void ADKPalco::Bustos(float Dt, float Larg, const FBusto (&B)[2])
 		Entrada[i] *= FMath::Exp(-9.f * Dt); Bonecos[i]->Mostrar(Dt);
 		const double e = Bonecos[i]->Altura / 1.8; const FVector C = Bonecos[i]->Cabeca(); const double Px = 4 * s, Cy = (C.Z - Base.Z) / 100, x = Px + s * Entrada[i] * 0.9, y0 = Cy - 0.03 * e, d = 2.15 * e, k = B[i].Luz;
 		FTiro T; T.Olho = No(x, y0 - 0.03, d); T.SolAlvo = C; T.SolDe = C + Vai(-14 * s, 11, 13); T.Sol = 2.9f * k; T.Ceu = 0.55f * k + 0.05f; T.Contra = No(Px + 0.75 * s, Cy + 0.35, -0.55);
-		T.CorContra = DK::Cor(Bonecos[i]->bSombra ? "#ff2a08" : i ? "#e8b85c" : "#ff3a2a"); T.ForcaContra = B[i].bSorteio ? 1.5f : 5.f * k; const float E = FMath::Max(960.f, Larg * 0.5f); T.X0 = -E / 1080; T.X1 = E / 1080;
+		T.CorContra = DK::Cor(Bonecos[i]->bSombra ? "#ff2a08" : i ? "#cdd5df" : "#ff2a3c"); T.ForcaContra = B[i].bSorteio ? 1.5f : 5.f * k; const float E = FMath::Max(960.f, Larg * 0.5f); T.X0 = -E / 1080; T.X1 = E / 1080;
 		Preparar(i, E, 1.f); Camera->SetWorldLocationAndRotation(T.Olho, (No(x, y0, 0) - T.Olho).Rotation()); Tirar(Bonecos[i]->Pecas(), Alvos[i], T);
 	}
 }

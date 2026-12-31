@@ -124,10 +124,15 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte)
 		{ "dedos", "mario", "entrada_mario", "Eu respeito você, Mario Ayala. Por isso não vou pegar leve." },
 		{ "dedos", "mario", "entrada_mario_1", "Guarda a espada, Mario. O sol me fortalece." },
 		{ "marcao", "dedos", "entrada", "Hoje eu arranco essa capa e faço de pano de chão." },
-		{ "marcao", "boris", "entrada_boris", "Trouxe a espadinha, Boris? Pra lutar ou fazer churrasco?" },
+		{ "marcao", "dedos", "entrada_1", "Você nasceu forte. Eu fiquei. Adivinha quem vai chorar?" },
+		{ "marcao", "boris", "entrada_boris", "Olha o geniozinho do clã! Vou quebrar esse nariz empinado!" },
+		{ "marcao", "boris", "entrada_boris_1", "Olho mágico? Eu tenho é perna!" },
 		{ "marcao", "marcao", "entrada_marcao", "Marcão só tem um. Some daqui, imitação barata!" },
+		{ "marcao", "marcao", "entrada_marcao_1", "Quantas flexões você faz? Eu faço uma a mais!" },
 		{ "marcao", "raff", "entrada_raff", "Tamanho não é documento, Raff. Ajoelha!" },
+		{ "marcao", "raff", "entrada_raff_1", "Músculo sem técnica é só carne!" },
 		{ "marcao", "mario", "entrada_mario", "Belo topete, Mario. Vou apagar com um sopro!" },
+		{ "marcao", "mario", "entrada_mario_1", "Dois animados no mesmo ringue? Um vai calar a boca!" },
 		{ "raff", "dedos", "entrada_dedos", "Esse sorriso calmo... EU VOU ARRANCAR!" },
 		{ "raff", "marcao", "entrada_marcao", "CALA A BOCA, MARCÃO!" },
 		{ "raff", "boris", "entrada_boris", "Pode vir com a espada. EU QUEBRO ELA E VOCÊ!" },
@@ -158,7 +163,7 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte)
 Ficha chefao(const Ficha& p)
 {
 	Ficha c = p; c.obj = novoObj(); c.id = "darkatos"; c.nome = "Darkatos"; c.estilo = "A sombra no topo da torre"; c.altura *= 1.28; c.forca *= 1.08;
-	c.cor = c.corUI = c.corMenu = "#ff3a10"; c.corRaio = c.sombra = "#ff2a08"; c.frase = "Você subiu até aqui... só para cair."; return c;
+	c.cor = c.corUI = c.corTema = c.corMenu = "#ff3a10"; c.corRaio = c.sombra = "#ff2a08"; c.frase = "Você subiu até aqui... só para cair."; return c;
 }
 Ficha vilaoDaTorre(const Dados& D, const std::string& eu)
 {

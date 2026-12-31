@@ -19,7 +19,7 @@ namespace
 	{
 		switch (C) { case 's': return bNum ? TEXT("Num 1") : TEXT("J"); case 'f': return bNum ? TEXT("↑+1") : TEXT("W+J"); case 't': return bNum ? TEXT("↓+1") : TEXT("S+J"); case 'c': return bNum ? TEXT("Num 2") : TEXT("N"); case 'u': return bNum ? TEXT("↑+2") : TEXT("W+N"); case 'b': return bNum ? TEXT("↓+2") : TEXT("S+N"); case 'k': return bNum ? TEXT("Num 3") : TEXT("K"); default: return bNum ? TEXT("Num 7") : TEXT("O"); }
 	}
-	FDKCor CorCombo(TCHAR C) { switch (C) { case 's': return "#f5ead8"; case 'f': case 't': return "#d8dde3"; case 'c': return "#ffd9c2"; case 'u': case 'b': return "#ffab78"; case 'k': return "#ffe36b"; default: return "#ff9f94"; } }
+	FDKCor CorCombo(TCHAR C) { switch (C) { case 's': return "#f1f3f6"; case 'f': case 't': return "#d8dde3"; case 'c': return "#ffc9cf"; case 'u': case 'b': return "#ff8a96"; case 'k': return "#a9d0f5"; default: return "#ff9f94"; } }
 	/** um golpe do combo: tecla numa caixinha colorida ou os botões do controle; devolve a largura */
 	float Golpe(FDKPincel* P, TCHAR C, float X, float Yc, bool bPad, bool bPS, bool bNum, bool bClassico)
 	{
@@ -52,16 +52,16 @@ namespace
 	/** título de uma parte da lista, com o fio até a ponta */
 	void Parte(FDKPincel& P, const FString& S, const FString& Nota, float X, float Yc, float W)
 	{
-		const FDKLetra L = Letra(EDKFonte::Teko, 28, Ouro, 0, 0, 30), N = Letra(EDKFonte::Rajdhani, 18, Nevoa); float x = X + Dito(P, DK::Maiusculas(S), X, Yc, L) + 18; if (!Nota.IsEmpty()) x += P.Texto(Nota, x, Yc, N) + 18;
-		const FDKParada G[2] = { { 0, Ouro.Com(0.5f) }, { 1, Ouro.Com(0) } }; P.Degrade(x, Yc - 1, X + W - x, 2, G);
+		const FDKLetra L = Letra(EDKFonte::Teko, 28, Prata, 0, 0, 30), N = Letra(EDKFonte::Rajdhani, 18, Nevoa); float x = X + Dito(P, DK::Maiusculas(S), X, Yc, L) + 18; if (!Nota.IsEmpty()) x += P.Texto(Nota, x, Yc, N) + 18;
+		const FDKParada G[2] = { { 0, Prata.Com(0.5f) }, { 1, Prata.Com(0) } }; P.Degrade(x, Yc - 1, X + W - x, 2, G);
 	}
 	/* ===== a pedra da torre ===== */
-	const FDKCor Bronze("#8a6a4a"), Verde("#39ff2e");
+	const FDKCor Metal("#7d8490"), Verde("#39ff2e");
 	/** o céu em brasa e as montanhas atrás da torre; Ys: a altura do sol */
 	void CeuDaTorre(FDKPincel& Pi, float Ys)
 	{
 		const float W = Pi.Larg, Cx = W / 2, K = FMath::Max(1.f, W / 1920); const FTransform2D T(K, FVector2D(Cx - 960 * K, 1080 - 1080 * K));
-		const FDKParada Ceu[4] = { { 0, "#8e1d0c" }, { 0.38f, "#4a1410" }, { 0.7f, "#1c0b0d" }, { 1, Noite } }, Sol[4] = { { 0, FDKCor("#ff6a2a").Com(0.75f) }, { 0.62f, FDKCor("#c42a10").Com(0.7f) }, { 0.86f, FDKCor("#7a160b").Com(0.4f) }, { 1, FDKCor("#7a160b").Com(0) } };
+		const FDKParada Ceu[4] = { { 0, "#7a0f1c" }, { 0.38f, "#3c0d14" }, { 0.7f, "#1c0b0d" }, { 1, Noite } }, Sol[4] = { { 0, FDKCor("#ff4658").Com(0.75f) }, { 0.62f, FDKCor("#b8122a").Com(0.7f) }, { 0.86f, FDKCor("#6a0d18").Com(0.4f) }, { 1, FDKCor("#6a0d18").Com(0) } };
 		Pi.Radial(0, 0, W, 1080, Cx, Ys, 0.5f * W, 640, Ceu); Pi.Radial(Cx - 300, Ys - 300, 600, 600, Cx, Ys, 300, 300, Sol);
 		const FDKParada Longe[1] = { { 0, "#260e0f" } }, Perto[1] = { { 0, "#120809" } };
 		Pi.Caminho("M0 700L90 590 170 660 260 470 350 610 470 540 560 700 700 620 820 760 1100 760 1230 610 1360 690 1450 500 1560 640 1660 450 1760 610 1850 560 1920 680V1080H0Z", T, Longe);
@@ -70,26 +70,26 @@ namespace
 	/** um andar de pedra, com as beiradas saltadas. Modo: 0 comum, 1 aceso, 2 vencido */
 	void Pedra(FDKPincel& Pi, float Cx, float Y, float W, float H, int32 Modo)
 	{
-		static const FDKParada G[3][5] = { { { 0, "#150c0d" }, { 0.18f, "#4b332e" }, { 0.5f, "#6b4b41" }, { 0.82f, "#4b332e" }, { 1, "#150c0d" } }, { { 0, "#3a0b06" }, { 0.2f, "#8e1a10" }, { 0.5f, "#c8341c" }, { 0.8f, "#8e1a10" }, { 1, "#3a0b06" } }, { { 0, "#0d0809" }, { 0.18f, "#291c19" }, { 0.5f, "#382723" }, { 0.82f, "#291c19" }, { 1, "#0d0809" } } };
+		static const FDKParada G[3][5] = { { { 0, "#150c0d" }, { 0.18f, "#3b3a40" }, { 0.5f, "#57565e" }, { 0.82f, "#3b3a40" }, { 1, "#150c0d" } }, { { 0, "#33060d" }, { 0.2f, "#8a1020" }, { 0.5f, "#d0243a" }, { 0.8f, "#8a1020" }, { 1, "#33060d" } }, { { 0, "#0d0809" }, { 0.18f, "#221f23" }, { 0.5f, "#2e2b30" }, { 0.82f, "#221f23" }, { 1, "#0d0809" } } };
 		const float X = Cx - W / 2, a = W * 0.028f, b = H * 0.12f; Pi.Degrade(X + a, Y, W - 2 * a, H, G[Modo]); for (int32 i = 1; i < 4; i++) Pi.Ret(X + a, Y + H * i / 4, W - 2 * a, 2, Noite.Com(0.45f));
-		const FVector2f C[4] = { { X, Y }, { X + W, Y }, { X + W - a, Y + b }, { X + a, Y + b } }, R[4] = { { X + a, Y + H - b }, { X + W - a, Y + H - b }, { X + W, Y + H }, { X, Y + H } }; const FDKCor Topo[3] = { "#7d5a4d", "#e0512e", "#42302a" };
+		const FVector2f C[4] = { { X, Y }, { X + W, Y }, { X + W - a, Y + b }, { X + a, Y + b } }, R[4] = { { X + a, Y + H - b }, { X + W - a, Y + H - b }, { X + W, Y + H }, { X, Y + H } }; const FDKCor Topo[3] = { "#74747e", "#f04a5e", "#38353b" };
 		Pi.Forma(C, Topo[Modo]); Pi.Forma(R, FDKCor("#1e1213").Mistura(Topo[Modo], 0.25f));
 	}
 	/** o rosto na janela do andar, cortado na proporção dela */
 	void Vitral(FDKPincel& Pi, UMaterialInterface* R, float Cx, float Cy, float W, float H, const FDKCor& Beira, float Es, float Claro)
 	{
-		const FDKParada F[2] = { { 0, "#5a2a20" }, { 1, "#160c0d" } }; const float X = Cx - W / 2, Y = Cy - H / 2, V = FMath::Min(1.f, H * 1.25f / W), V0 = FMath::Clamp(0.47f - V / 2, 0.f, 1.f - V);
+		const FDKParada F[2] = { { 0, "#4a2028" }, { 1, "#160c0d" } }; const float X = Cx - W / 2, Y = Cy - H / 2, V = FMath::Min(1.f, H * 1.25f / W), V0 = FMath::Clamp(0.47f - V / 2, 0.f, 1.f - V);
 		Pi.Ret(X - Es - 2, Y - Es - 2, W + 2 * Es + 4, H + 2 * Es + 4, Noite); Pi.Ret(X - Es, Y - Es, W + 2 * Es, H + 2 * Es, Beira); Pi.Degrade(X, Y, W, H, F, false); if (R) Pi.Foto(R, X, Y, W, H, FBox2f(FVector2f(0, V0), FVector2f(1, V0 + V)), Claro);
 	}
 	constexpr float AltTrono = 0.375f; // do trono, em relação à largura
 	/** o trono do vilão, no topo; Yb: onde ele encosta no último andar */
 	void Trono(FDKPincel& Pi, UMaterialInterface* R, float Cx, float Yb, float W, const FDKCor& Aura, bool bAceso, bool bFoi)
 	{
-		const float K = W / 640, H = W * AltTrono, Hf = H * 0.86f, Wf = Hf * 1.25f; const FDKParada F[3] = { { 0, "#120a0b" }, { 0.5f, bAceso ? FDKCor("#5a130b") : FDKCor("#2c1a1b") }, { 1, "#120a0b" } };
-		if (bAceso) Pi.Brilho(Cx - W * 0.42f, Yb - H * 0.6f, W * 0.84f, H * 0.6f, 0, 60 * K, Brasa); Pi.Caminho("M34 240L4 110 26 138 44 10 74 122 206 60 320 0 434 60 566 122 596 10 614 138 636 110 606 240Z", FTransform2D(K, FVector2D(Cx - 320 * K, Yb - H)), F, FMath::Max(1.5f, 3 * K), bAceso ? Brasa : Bronze);
+		const float K = W / 640, H = W * AltTrono, Hf = H * 0.86f, Wf = Hf * 1.25f; const FDKParada F[3] = { { 0, "#120a0b" }, { 0.5f, bAceso ? FDKCor("#560d18") : FDKCor("#2c1a1b") }, { 1, "#120a0b" } };
+		if (bAceso) Pi.Brilho(Cx - W * 0.42f, Yb - H * 0.6f, W * 0.84f, H * 0.6f, 0, 60 * K, Brasa); Pi.Caminho("M34 240L4 110 26 138 44 10 74 122 206 60 320 0 434 60 566 122 596 10 614 138 636 110 606 240Z", FTransform2D(K, FVector2D(Cx - 320 * K, Yb - H)), F, FMath::Max(1.5f, 3 * K), bAceso ? Brasa : Metal);
 		if (!bFoi) { const FDKParada A[3] = { { 0, Aura.Com(0.75f) }, { 0.45f, Aura.Com(0.35f) }, { 1, Aura.Com(0) } }; Pi.Radial(Cx - W * 0.3f, Yb - H * 0.95f, W * 0.6f, H * 0.95f, Cx, Yb - H * 0.45f, W * 0.28f, H * 0.5f, A); }
 		if (R) Pi.Foto(R, Cx - Wf / 2, Yb - Hf, Wf, Hf, FBox2f(FVector2f(0, 0), FVector2f(1, 1)), bFoi ? 0.3f : 1.f); if (bFoi) Pi.Xis(Cx, Yb - H * 0.45f, H * 0.32f, 16 * K, Brasa);
-		Pi.Ret(Cx - W * 0.45f, Yb - 6 * K, W * 0.9f, 6 * K, bAceso ? Brasa : Bronze);
+		Pi.Ret(Cx - W * 0.45f, Yb - 6 * K, W * 0.9f, 6 * K, bAceso ? Brasa : Metal);
 	}
 	/** foto num quadro inclinado, sem esticar o rosto */
 	void Rosto(FDKPincel& Pi, UMaterialInterface* R, float X, float Y, float W, float H, float Claro = 1.f) { const float U = FMath::Min(0.5f, W / H / 1.25f / 2); if (R) Pi.Foto(R, X, Y, W, H, FBox2f(FVector2f(0.5f - U, 0), FVector2f(0.5f + U, 1)), Claro); }
@@ -154,10 +154,10 @@ void FDKTelas::Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J)
 		/* a torre inteira, com quem espera em cada andar */
 		const int32 i = I.Id - 60; const dk::Subida& O = Ofertas[i]; if (!O.ativa()) break; const float Yb = I.Y + I.H - 90 - 10 * DKCurva::Suave(Ergue[i]) + d, A = 62; const int32 N = O.total(); ADKPalco* Palco = Modo->Palco;
 		if (bFoco) Pi.Brilho(Cx - 118, Yb - (N - 1) * A, 236, (N - 1) * A, 0, 50, Brasa.Com(0.8f)); Pedra(Pi, Cx, Yb, 288, 22, 0);
-		for (int32 k = 0; k + 1 < N; k++) { const float Y = Yb - (k + 1) * A; Pedra(Pi, Cx, Y, 246, A, bFoco ? 1 : 0); Vitral(Pi, Palco ? Palco->Retrato(DK::Texto(O.rivais[k])) : nullptr, Cx, Y + A / 2, 152, A - 16, bFoco ? Brasa : bSobre ? Osso : Bronze, 2, bFoco ? 1.f : 0.75f); }
+		for (int32 k = 0; k + 1 < N; k++) { const float Y = Yb - (k + 1) * A; Pedra(Pi, Cx, Y, 246, A, bFoco ? 1 : 0); Vitral(Pi, Palco ? Palco->Retrato(DK::Texto(O.rivais[k])) : nullptr, Cx, Y + A / 2, 152, A - 16, bFoco ? Brasa : bSobre ? Osso : Metal, 2, bFoco ? 1.f : 0.75f); }
 		Trono(Pi, Palco ? Palco->Retrato(O.sombra() ? TEXT("darkatos_raff") : TEXT("raff")) : nullptr, Cx, Yb - (N - 1) * A, 296, O.sombra() ? Brasa : Verde, bFoco, false);
 		FDKLetra Lt = Letra(EDKFonte::Metal, 38, bFoco ? Branco : Osso.Com(0.8f), 0.5f); Lt.Tam = FMath::Min(38.f, 38 * (I.W + 20) / Pi.Mede(I.Texto, Lt)); Pi.Texto(I.Texto, Cx, I.Y + I.H - 38, Lt);
-		Pi.Texto(FString::Printf(TEXT("%d lutas"), N), Cx, I.Y + I.H - 8, Letra(EDKFonte::RajdhaniForte, 21, bFoco ? Ouro : Nevoa, 0.5f)); break;
+		Pi.Texto(FString::Printf(TEXT("%d lutas"), N), Cx, I.Y + I.H - 8, Letra(EDKFonte::RajdhaniForte, 21, bFoco ? Prata : Nevoa, 0.5f)); break;
 	}
 	}
 }
@@ -205,7 +205,7 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 		if (X) { N = DK::Texto(X->nome); const std::string& H = !X->sopro.empty() ? X->sopro : !X->agarrao.empty() ? X->agarrao : X->trovao; S = DK::Texto(X->estilo); Po = FString::Printf(TEXT("%s  /  %s  /  %s"), *DK::Texto(X->raio), *DK::Texto(H), *(X->especialAlto.empty() ? DK::Texto(X->especial) : DK::Texto(X->especialAlto) + TEXT(" ou ") + DK::Texto(X->especial))); }
 		const float Xt = i ? W - 72 : 72, Y = 560 + Desce; Pi.Anda(0, 0, AlfaFaixa[i]); const FDKLetra Pl = Letra(EDKFonte::RajdhaniForte, 19, Noite, 0.5f); const FString Quem = bDois ? FString::Printf(TEXT("JOGADOR %d"), i + 1) : i ? TEXT("RIVAL") : TEXT("VOCÊ"); const float Wp = Pi.Mede(Quem, Pl) + 44, Xp = i ? Xt - Wp : Xt; Lasca(Pi, Xp, Y, Wp, 28, C.Mistura(Branco, 0.2f)); Pi.Texto(Quem, Xp + Wp / 2, Y + 14, Pl);
 		FDKLetra Nl = Letra(EDKFonte::Metal, 104, Osso, i, 4); Nl.Tam = FMath::Min(104.f, 104 * Wf / Pi.Mede(N, Nl)); Nl.Halo = 18; Nl.CorHalo = C; Pi.Texto(N, Xt, Y + 82, Nl);
-		const float X0 = i ? Xt - Wf : Xt; const FDKLetra Le = Letra(EDKFonte::Rajdhani, 26, Ouro, i), Lp = Letra(EDKFonte::Rajdhani, 21, Nevoa, i); const float Ae = Pi.Bloco(S, X0, Y + 136, Wf, 30, Le); if (!Po.IsEmpty()) Pi.Bloco(Po, X0, Y + 138 + Ae, Wf, 26, Lp); Pi.Volta();
+		const float X0 = i ? Xt - Wf : Xt; const FDKLetra Le = Letra(EDKFonte::Rajdhani, 26, Prata, i), Lp = Letra(EDKFonte::Rajdhani, 21, Nevoa, i); const float Ae = Pi.Bloco(S, X0, Y + 136, Wf, 30, Le); if (!Po.IsEmpty()) Pi.Bloco(Po, X0, Y + 138 + Ae, Wf, 26, Lp); Pi.Volta();
 	}
 	if (AlfaMoldura > 0.f)
 	{
@@ -256,8 +256,8 @@ void FDKTelas::DesenhaTorre(FDKPincel& Pi)
 		const float Yb = Base + Rola - f * A; if (Yb < 0 || Yb - A - 60 > 1080) return; const bool bFoi = f < Subida.andar, bAtual = f == Aceso && !bFoi;
 		if (f == N - 1) { Trono(Pi, Palco ? Palco->Retrato(bSombra ? TEXT("darkatos_raff") : TEXT("raff"), bFoi) : nullptr, Cx, Yb, Wr, bSombra ? Brasa : Verde, bAtual, bFoi); return; }
 		const float G = bAtual ? 8.f : 0.f, Cy = Yb - A / 2, Wa = Wt + 5 * G; if (bAtual) Pi.Brilho(Cx - Wa / 2, Yb - A - G, Wa, A + 2 * G, 0, 46, Brasa); Pedra(Pi, Cx, Yb - A - G, Wa, A + 2 * G, bFoi ? 2 : bAtual ? 1 : 0);
-		Vitral(Pi, Palco ? Palco->Retrato(DK::Texto(Subida.rivais[f]), bFoi) : nullptr, Cx, Cy, 290 + 2 * G, 138 + G, bAtual ? Brasa : Bronze, bAtual ? 4 : 2, bFoi ? 0.3f : 1.f); if (bFoi) Pi.Xis(Cx, Cy, 52, 12, Brasa);
-		for (int32 s : { -1, 1 }) Pi.Texto(Romano[FMath::Min(f, 9)], Cx + s * (Wa / 2 - 56), Cy + 2, Letra(EDKFonte::Teko, 46, bFoi ? Nevoa.Com(0.5f) : bAtual ? Branco : Ouro, 0.5f));
+		Vitral(Pi, Palco ? Palco->Retrato(DK::Texto(Subida.rivais[f]), bFoi) : nullptr, Cx, Cy, 290 + 2 * G, 138 + G, bAtual ? Brasa : Metal, bAtual ? 4 : 2, bFoi ? 0.3f : 1.f); if (bFoi) Pi.Xis(Cx, Cy, 52, 12, Brasa);
+		for (int32 s : { -1, 1 }) Pi.Texto(Romano[FMath::Min(f, 9)], Cx + s * (Wa / 2 - 56), Cy + 2, Letra(EDKFonte::Teko, 46, bFoi ? Nevoa.Com(0.5f) : bAtual ? Branco : Prata, 0.5f));
 	};
 	Pedra(Pi, Cx, Base + Rola, Wt + 90, 300, 0); for (int32 f = 0; f < N; f++) if (f != Aceso) Andar(f); if (Aceso >= 0 && Aceso < N) Andar(Aceso);
 	const FDKParada Chao[2] = { { 0, Noite.Com(0) }, { 1, Noite } }; Pi.Degrade(0, 880, W, 100, Chao, false); Pi.Ret(0, 980, W, 100, Noite);
@@ -270,12 +270,12 @@ void FDKTelas::DesenhaTorre(FDKPincel& Pi)
 	{
 		const float X = Cx + Meia + 50, Lc = W - X - 40; const FDKLetra Lt = Letra(EDKFonte::Metal, 84, Osso, 0, 3), Lp = Letra(EDKFonte::RajdhaniForte, 27, Nevoa); float Y = 380; Y += Pi.Bloco(TEXT("Torre vencida!"), X, Y, Lc, 84, Lt) + 14;
 		Y += Pi.Bloco(DK::Texto(Eu.nome) + (bSombra ? TEXT(" derrubou Darkatos e chegou ao topo.") : TEXT(" derrubou o Raff e chegou ao topo.")), X, Y, Lc, 34, Lp) + 8;
-		Pi.Bloco(Subida.quedas ? FString::Printf(TEXT("Caiu %d %s no caminho."), Subida.quedas, Subida.quedas == 1 ? TEXT("vez") : TEXT("vezes")) : FString(TEXT("Sem perder nenhuma luta!")), X, Y, Lc, 34, Letra(EDKFonte::RajdhaniForte, 27, Ouro));
+		Pi.Bloco(Subida.quedas ? FString::Printf(TEXT("Caiu %d %s no caminho."), Subida.quedas, Subida.quedas == 1 ? TEXT("vez") : TEXT("vezes")) : FString(TEXT("Sem perder nenhuma luta!")), X, Y, Lc, 34, Letra(EDKFonte::RajdhaniForte, 27, Prata));
 	}
 	else
 	{
 		const FString Rival = bChefe ? Vilao : DK::Texto(Fichas(Subida.rivais[Subida.andar])->nome); Metal(Rival, W - 64, 886, 78, Osso, 1);
-		Nota(bChefe ? FString(TEXT("Último andar  /  O vilão")) : FString::Printf(TEXT("Andar %d de %d  /  %s"), Subida.andar + 1, N, *DK::Texto(DK::Dados()->nivel(Subida.t().andares[Subida.andar])->nome)), W - 64, 942, bChefe && !bSombra ? Verde.Mistura(Branco, 0.3f) : Ouro, 1);
+		Nota(bChefe ? FString(TEXT("Último andar  /  O vilão")) : FString::Printf(TEXT("Andar %d de %d  /  %s"), Subida.andar + 1, N, *DK::Texto(DK::Dados()->nivel(Subida.t().andares[Subida.andar])->nome)), W - 64, 942, bChefe && !bSombra ? Verde.Mistura(Branco, 0.3f) : Prata, 1);
 		if (!bChefe) { Nota(TEXT("NO TOPO"), W - 64, 56, bSombra ? Brasa : Verde.Mistura(Branco, 0.3f), 1); Metal(Vilao, W - 64, 98, 50, Osso, 1); }
 	}
 	for (const FDKItem& I : L) Item(Pi, I, EDKJanela::Torre);
@@ -318,7 +318,7 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 		if (Visto(Alto))
 		{
 			const float Yc = Y + Alto / 2; if (n % 2 == 0) P->Ret(X, Y, W, Alto, Osso.Com(0.035f)); Botoes(*P, B, X + 18, Yc, bPad, bPS);
-			P->Texto(Nome, X + Col, Nota.IsEmpty() ? Yc : Yc - 12, Letra(EDKFonte::RajdhaniForte, 25, Osso)); if (!Nota.IsEmpty()) P->Texto(Nota, X + Col, Yc + 14, Letra(EDKFonte::Rajdhani, 19, Nevoa)); if (!Custo.IsEmpty()) P->Texto(Custo, X + W - 18, Yc, Letra(EDKFonte::RajdhaniForte, 20, Ouro, 1.f));
+			P->Texto(Nome, X + Col, Nota.IsEmpty() ? Yc : Yc - 12, Letra(EDKFonte::RajdhaniForte, 25, Osso)); if (!Nota.IsEmpty()) P->Texto(Nota, X + Col, Yc + 14, Letra(EDKFonte::Rajdhani, 19, Nevoa)); if (!Custo.IsEmpty()) P->Texto(Custo, X + W - 18, Yc, Letra(EDKFonte::RajdhaniForte, 20, Prata, 1.f));
 		}
 		n++; Y += Alto;
 	};

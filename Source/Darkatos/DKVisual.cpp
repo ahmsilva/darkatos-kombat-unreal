@@ -16,8 +16,8 @@ void DKVisual::Acesa(FDKPincel& P, float X, float Y, float W, float H, float Rel
 {
 	const float Pulsa = 0.5f + 0.5f * FMath::Sin(Relogio * 3.5f), Fim = bSome ? 0.7f : 1.f;
 	P.Inclina(Pende, Y + H / 2); P.Brilho(X, Y, W * (bSome ? 0.72f : 1.f), H, 0, FMath::Min(34.f, H * 0.5f), Brasa.Com(0.4f + 0.2f * Pulsa));
-	if (bSome) { const FDKParada G[4] = { { 0, Sangue }, { 0.42f, Brasa }, { 0.68f, Fogo }, { 1, Fogo.Com(0) } }; P.Degrade(X, Y, W, H, G); }
-	else { const FDKParada G[3] = { { 0, Sangue }, { 0.6f, Brasa }, { 1, Fogo } }; P.Degrade(X, Y, W, H, G); }
+	if (bSome) { const FDKParada G[4] = { { 0, Sangue }, { 0.42f, Brasa }, { 0.68f, Rubro }, { 1, Rubro.Com(0) } }; P.Degrade(X, Y, W, H, G); }
+	else { const FDKParada G[3] = { { 0, Sangue }, { 0.6f, Brasa }, { 1, Rubro } }; P.Degrade(X, Y, W, H, G); }
 	P.Ret(X, Y, W * (bSome ? 0.6f : 1.f), 2, Branco.Com(0.35f));
 	/* o reflexo corre só por dentro da placa */
 	const float Lr = FMath::Min(90.f, W * 0.3f), U = FMath::Fmod(Relogio, 2.6f) / 0.9f; if (U < 1.f)

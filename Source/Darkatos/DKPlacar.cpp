@@ -15,7 +15,7 @@
 namespace
 {
 	using DKVisual::Aco2; using DKVisual::Branco; using DKVisual::Brasa; using DKVisual::Fio; using DKVisual::Nevoa; using DKVisual::Osso;
-	const FDKCor &Tinta = DKVisual::Noite, &Sol = DKVisual::Ouro, &Vazio = DKVisual::Aco2;
+	const FDKCor &Tinta = DKVisual::Noite, &Sol = DKVisual::Prata, &Vazio = DKVisual::Aco2;
 	FDKCor Cor(const std::string& H) { return FDKCor(H.c_str()); }
 	FDKLetra Letra(EDKFonte F, float Tam, const FDKCor& C, float Contorno, float Lado = 0.f) { FDKLetra L; L.Fonte = F; L.Tam = Tam; L.Cor = C; L.Contorno = Contorno; L.CorContorno = Tinta; L.Lado = Lado; return L; }
 	/** barra inclinada com borda: fundo, camadas de cheio e a borda por cima */
@@ -63,10 +63,8 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 {
 	const dk::Partida& L = *M.Luta; const dk::Lutador& Q = *L.l[i]; const dk::Regras& R = L.R; const bool bD = i == 1; const float S = bD ? -1.f : 1.f;
 	const float W = FMath::Min(0.41f * P.Larg, 600.f), Col = W - 104, Fora = bD ? P.Larg - 28 : 28.f; auto X = [&](float De, float Tam) { return bD ? Fora - De - Tam : Fora + De; }; // De: distância da beirada de fora
-	/* retrato */
-	const float Xr = X(3, 86); const FDKCor Dele = DKVisual::CorLado(i); const FDKParada Fd[2] = { { 0, Dele }, { 1, Tinta } }; P.Inclina(DKVisual::Pende, 72); P.Ret(X(0, 92), 26, 92, 92, Tinta); P.Ret(Xr, 29, 86, 86, Tinta); P.Degrade(Xr, 29, 86, 86, Fd, false);
-	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Retrato(Q.cfg.sombra.empty() ? DK::Texto(Q.cfg.id) : TEXT("darkatos_") + DK::Texto(Q.cfg.modelo))) P.Foto(F, Xr, 29, 86, 86, FBox2f(FVector2f(0.1f, 0), FVector2f(0.9f, 1)));
-	P.Ret(Xr, 111, 86, 4, Dele); P.Volta();
+	/* retrato: a cabeça passa por cima da moldura */
+	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Icone(Q.cfg, i)) P.Foto(F, bD ? P.Larg - 140 : 16.f, 12, 120, 120);
 	FDKLetra N = Letra(EDKFonte::Teko, 25, Osso, 4, bD); N.Espaco = 30; DKVisual::Dito(P, (L.op.dois ? FString::Printf(TEXT("J%d "), i + 1) : FString()) + DK::Maiusculas(DK::Texto(Q.cfg.nome)), bD ? Fora - 118 : Fora + 118, 35, N);
 	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: um terço da vida em cada: verde -> laranja -> vermelho -> Preta */
 	const float Pct = FMath::Clamp(float(Q.vida / Q.cfg.vida), 0.f, 1.f), Ghost = FMath::Clamp(float(Q.vidaFantasma / Q.cfg.vida), Pct, 1.f);
@@ -75,32 +73,32 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	if (Pct > T2)
 	{
 		Vida[0] = { 1.f, "#ffa62e", "#e06a00" };
-		Vida[1] = { FMath::Clamp((Ghost - T2) * 3.f, 0.f, 1.f), "#fffaf0", "#d9c7a8" };
+		Vida[1] = { FMath::Clamp((Ghost - T2) * 3.f, 0.f, 1.f), "#ffffff", "#c3c9d2" };
 		Vida[2] = { FMath::Clamp((Pct - T2) * 3.f, 0.f, 1.f), "#7be356", "#1f9430" };
 	}
 	else if (Pct > T1)
 	{
 		Vida[0] = { 1.f, "#ff4a4a", "#a80c1e" };
-		Vida[1] = { FMath::Clamp((Ghost - T1) * 3.f, 0.f, 1.f), "#fffaf0", "#d9c7a8" };
+		Vida[1] = { FMath::Clamp((Ghost - T1) * 3.f, 0.f, 1.f), "#ffffff", "#c3c9d2" };
 		Vida[2] = { FMath::Clamp((Pct - T1) * 3.f, 0.f, 1.f), "#ffa62e", "#e06a00" };
 	}
 	else
 	{
 		Vida[0] = { 1.f, "#0a0607", "#0a0607" };
-		Vida[1] = { FMath::Clamp(Ghost * 3.f, 0.f, 1.f), "#fffaf0", "#d9c7a8" };
+		Vida[1] = { FMath::Clamp(Ghost * 3.f, 0.f, 1.f), "#ffffff", "#c3c9d2" };
 		Vida[2] = { FMath::Clamp(Pct * 3.f, 0.f, 1.f), "#ff4a4a", "#a80c1e" };
 	}
 	Barra(P, X(104, Col), 51, Col, 30, 3, -24, Tinta, Vida, bD);
 	/* ki ou concentração, em cinco partes; cheio, a borda acende */
 	const float Wk = Col * 0.72f, Xk = X(110, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 93); P.Brilho(Xk, 86, Wk, 14, 3, 12, Osso); P.Volta(); }
-	const FCheio Ki[1] = { { float(Q.ki / R.ki), "#ffffff", Q.cfg.usaKi ? "#a9b0ba" : "#b5a08c" } }; Barra(P, Xk, 86, Wk, 14, 2, -24, bCheio ? Branco : Tinta, Ki, bD);
+	const FCheio Ki[1] = { { float(Q.ki / R.ki), "#ffffff", Q.cfg.usaKi ? "#a9b0ba" : "#a9adb5" } }; Barra(P, Xk, 86, Wk, 14, 2, -24, bCheio ? Branco : Tinta, Ki, bD);
 	P.Inclina(-24, 93); for (int32 k = 1; k < 5; k++) P.Ret(Xk + 2 + (Wk - 4) * k / 5 - 2, 86, 4, 14, Tinta); P.Volta();
 	P.Texto(Q.cfg.usaKi ? TEXT("KI") : TEXT("CONCENTRAÇÃO"), bD ? Fora - 110 - Wk - 12 : Fora + 110 + Wk + 12, 93, Letra(EDKFonte::RajdhaniForte, 14, bCheio ? Branco : Osso, 3, bD));
 	/* habilidades */
 	for (int32 k = 0; k < int32(R.habMax); k++)
 	{
-		const bool bT = Q.transformado(), bS = Q.soberano(), bL = Q.lendario(); const float n = FMath::Clamp(float(Q.hab) - k, 0.f, 1.f), Xh = X(110 + 24 * k, 15), Yh = 109.5f; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bS ? "#ff3a24" : bL ? "#3dff2e" : bT ? "#ff3a50" : "#e8b85c");
-		P.Roda(45, Xh + 7.5f, Yh + 7.5f); P.Ret(Xh, Yh, 15, 15, Tinta); P.Ret(Xh + 2, Yh + 2, 11, 11, b ? bS ? FDKCor("#ff9c86") : bL ? FDKCor("#b4ff9c") : bT ? FDKCor("#ffb0a8") : Sol : Vazio); if (!b && n > 0.f) P.Ret(Xh + 2, Yh + 2, 11 * n, 11, bS ? "#ff3a24" : bL ? "#3dff2e" : bT ? "#ff3a50" : "#c98a24"); P.Volta();
+		const bool bT = Q.transformado(), bS = Q.soberano(), bL = Q.lendario(); const float n = FMath::Clamp(float(Q.hab) - k, 0.f, 1.f), Xh = X(110 + 24 * k, 15), Yh = 109.5f; const bool b = n >= 1.f; if (b) P.Brilho(Xh, Yh, 15, 15, 0, 7, bS ? "#ff3a24" : bL ? "#3dff2e" : bT ? "#ff3a50" : "#cdd5df");
+		P.Roda(45, Xh + 7.5f, Yh + 7.5f); P.Ret(Xh, Yh, 15, 15, Tinta); P.Ret(Xh + 2, Yh + 2, 11, 11, b ? bS ? FDKCor("#ff9c86") : bL ? FDKCor("#b4ff9c") : bT ? FDKCor("#ffb0a8") : Sol : Vazio); if (!b && n > 0.f) P.Ret(Xh + 2, Yh + 2, 11 * n, 11, bS ? "#ff3a24" : bL ? "#3dff2e" : bT ? "#ff3a50" : "#8a929e"); P.Volta();
 	}
 	if (Q.transformado()) // quanto a forma ainda dura; nos últimos 5 segundos pisca
 	{
@@ -110,9 +108,9 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 	float De = 110 + 24 * int32(R.habMax) + 6; const float Ym = 117.f;
 	if (Q.cfg.olhos)
 	{
-		const bool bSeco = Q.recarga && !Q.laser, bNega = Q.negou > 0; FDKLetra T = Letra(EDKFonte::RajdhaniForte, 14, bSeco ? "#b5a08c" : "#ffffff", 3, bD); const float Wt = P.Mede(TEXT("LASER"), T);
+		const bool bSeco = Q.recarga && !Q.laser, bNega = Q.negou > 0; FDKLetra T = Letra(EDKFonte::RajdhaniForte, 14, bSeco ? "#a9adb5" : "#ffffff", 3, bD); const float Wt = P.Mede(TEXT("LASER"), T);
 		P.Texto(TEXT("LASER"), bD ? Fora - De : Fora + De, Ym, T); De += Wt + 6; const float Xl = X(De, 92); if (bNega) { P.Inclina(-24, Ym); P.Brilho(Xl, Ym - 5.5f, 92, 11, 2, 8, "#ff2414"); P.Volta(); }
-		const FCheio Lz[1] = { { float(Q.cargaL), bSeco ? "#8f7f70" : "#ff8a70", bSeco ? "#8f7f70" : "#ff2414" } }; Barra(P, Xl, Ym - 5.5f, 92, 11, 2, -24, bNega ? Branco : Tinta, Lz, bD); De += 92 + 8;
+		const FCheio Lz[1] = { { float(Q.cargaL), bSeco ? "#7f838b" : "#ff8a70", bSeco ? "#7f838b" : "#ff2414" } }; Barra(P, Xl, Ym - 5.5f, 92, 11, 2, -24, bNega ? Branco : Tinta, Lz, bD); De += 92 + 8;
 	}
 	const bool bTem = Q.temEspecial(); FDKLetra T = Letra(EDKFonte::RajdhaniForte, 15, bTem ? Sol : Nevoa, 3, bD); const float Wt = P.Texto(TEXT("ESPECIAL"), bD ? Fora - De : Fora + De, Ym, T); if (!bTem && Q.usouEsp) P.Ret(X(De, Wt), Ym, Wt, 1.5f, T.Cor); // riscado: já foi; só apagado: ainda não é o round final
 }
@@ -152,7 +150,7 @@ void FDKPlacar::Tecla(FDKPincel& P, const ADKModo& M, int32 Quem, float Cx, floa
 	const float Desce = 15.f * Afunda, R = 50.f, Topo = Cy - 15 + Desce; const FDKCor Base("#0d0809");
 	if (bPad)
 	{
-		static const TCHAR* Nome[] = { TEXT("X"), TEXT("B"), TEXT("Y"), TEXT("A") }; static const char* Escura[] = { "#083c69", "#6a1518", "#80600a", "#064a06" }; const FDKCor Lado = bPS ? FDKCor("#17171d") : FDKCor(Escura[Qual]); P.Circulo(Cx, Cy + 9, R + 11, Base); P.Circulo(Cx, Cy + 5, R + 7, "#4a3a36"); P.Circulo(Cx, Cy + 5, R + 3, Base); // o encaixe onde ele afunda
+		static const TCHAR* Nome[] = { TEXT("X"), TEXT("B"), TEXT("Y"), TEXT("A") }; static const char* Escura[] = { "#083c69", "#6a1518", "#80600a", "#064a06" }; const FDKCor Lado = bPS ? FDKCor("#17171d") : FDKCor(Escura[Qual]); P.Circulo(Cx, Cy + 9, R + 11, Base); P.Circulo(Cx, Cy + 5, R + 7, "#3c3a40"); P.Circulo(Cx, Cy + 5, R + 3, Base); // o encaixe onde ele afunda
 		for (float Y = Cy + 4; Y > Topo; Y -= 3) P.Circulo(Cx, Y, R, Lado);
 		// desenhado já no tamanho em que aparece: o botão pequeno das telas, esticado, fica serrilhado
 		static const TCHAR* Sinal[] = { TEXT("□"), TEXT("○"), TEXT("△"), TEXT("✕") }; static const char* Viva[] = { "#0f6cbd", "#d13438", "#ffc20e", "#107c10" }; static const char* CorPS[] = { "#f59ad6", "#ff7b7b", "#4fe0b8", "#8fb4ff" };
@@ -162,8 +160,8 @@ void FDKPlacar::Tecla(FDKPincel& P, const ADKModo& M, int32 Quem, float Cx, floa
 	}
 	else
 	{
-		const FVector4f C(16, 16, 16, 16); P.Redondo(Cx - 60, Cy - 50, 120, 116, C, Base); P.Redondo(Cx - 56, Cy - 46, 112, 108, C, "#4a3a36"); P.Redondo(Cx - 52, Cy - 42, 104, 100, C, Base);
-		P.Redondo(Cx - 48, Topo - 40, 96, 80 + (Cy + 12 - Topo), C, "#a39684"); P.Redondo(Cx - 48, Topo - 44, 96, 88, C, "#ffffff"); P.Redondo(Cx - 41, Topo - 39, 82, 74, C, "#e9e6f4");
+		const FVector4f C(16, 16, 16, 16); P.Redondo(Cx - 60, Cy - 50, 120, 116, C, Base); P.Redondo(Cx - 56, Cy - 46, 112, 108, C, "#3c3a40"); P.Redondo(Cx - 52, Cy - 42, 104, 100, C, Base);
+		P.Redondo(Cx - 48, Topo - 40, 96, 80 + (Cy + 12 - Topo), C, "#8f929b"); P.Redondo(Cx - 48, Topo - 44, 96, 88, C, "#ffffff"); P.Redondo(Cx - 41, Topo - 39, 82, 74, C, "#e9e6f4");
 		const bool bNumero = bDois && Quem == 1 && Pad < 0 && M.Telas && M.Telas->Controles == TEXT("tt"); static const TCHAR* Num[] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("0") }; static const TCHAR* Letras[] = { TEXT("J"), TEXT("N"), TEXT("K"), TEXT("SHIFT") }; P.Texto(bNumero ? Num[Qual] : Letras[Qual], Cx, Topo - 2, Letra(EDKFonte::RajdhaniForte, Qual == 3 && !bNumero ? 26 : 56, Tinta, 0, 0.5f)); if (bNumero) P.Texto(TEXT("NUM"), Cx, Topo - 31, Letra(EDKFonte::RajdhaniForte, 13, Tinta, 0, 0.5f));
 	}
 	if (Afunda < 0.4f) P.Radial(Cx - 34, Topo - 42, 68, 34, Cx, Topo - 28, 32, 13, TArray<FDKParada>{ { 0.f, Branco.Com(0.3f) }, { 1.f, Branco.Com(0.f) } }); // reflexo
@@ -194,19 +192,19 @@ void FDKPlacar::Choque(FDKPincel& P, const ADKModo& M) const
 	P.Volta();
 	/* o encontro: uma estrela que treme e incha a cada aperto */
 	const float Bate = FMath::Max(FMath::Exp(-Duelo.Pulso[0] * 12), FMath::Exp(-Duelo.Pulso[1] * 12)), Re = (bVai ? 1.f : 1.f + 0.8f * FMath::Exp(-Duelo.Fim * 5)) * (62 + 26 * Bate);
-	P.Radial(Xm - Re * 1.7f, Yc - Re * 1.7f, Re * 3.4f, Re * 3.4f, Xm, Yc, Re * 1.7f, Re * 1.7f, TArray<FDKParada>{ { 0.f, Branco.Com(0.95f) }, { 0.25f, FDKCor("#fff2b0").Com(0.6f) }, { 1.f, FDKCor("#ffd21f").Com(0.f) } });
+	P.Radial(Xm - Re * 1.7f, Yc - Re * 1.7f, Re * 3.4f, Re * 3.4f, Xm, Yc, Re * 1.7f, Re * 1.7f, TArray<FDKParada>{ { 0.f, Branco.Com(0.95f) }, { 0.25f, FDKCor("#e8eef6").Com(0.6f) }, { 1.f, FDKCor("#b9c6d6").Com(0.f) } });
 	const float Quadro = FMath::FloorToFloat(T * 24); for (int32 k = 0; k < 12; k++)
 	{
 		const float A = k * UE_TWO_PI / 12 + 0.3f * Sorteio(Quadro + k), Rp = Re * (0.65f + 0.75f * Sorteio(Quadro * 1.7f + k * 5.f)), G = 0.13f; const FVector2f F[3] = { { Xm + FMath::Cos(A) * Rp, Yc + FMath::Sin(A) * Rp }, { Xm + FMath::Cos(A + G * 5) * Re * 0.22f, Yc + FMath::Sin(A + G * 5) * Re * 0.22f }, { Xm + FMath::Cos(A - G * 5) * Re * 0.22f, Yc + FMath::Sin(A - G * 5) * Re * 0.22f } };
-		P.Forma(F, k % 2 ? FDKCor("#ffffff") : FDKCor("#ffe98a"));
+		P.Forma(F, k % 2 ? FDKCor("#ffffff") : FDKCor("#cdd5df"));
 	}
 	/* o rosto de cada um na ponta do raio dele */
 	for (int32 i = 0; i < 2; i++)
 	{
 		const dk::Ficha& Q = L.l[i]->cfg; const float S = 92, X = i ? X0 + W + 26 : X0 - 26 - S, Y = Yc - S / 2, G = 1 + 0.14f * FMath::Exp(-Duelo.Pulso[i] * 12); const bool bGanha = i ? V < 0.5f : V > 0.5f;
-		P.Aumenta(G, X + S / 2, Yc); P.Inclina(DKVisual::Pende, Yc); if (bGanha) P.Brilho(X, Y, S, S, 3, 18, C[i]); P.Ret(X - 4, Y - 4, S + 8, S + 8, Tinta); P.Ret(X, Y, S, S, C[i]);
-		if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Retrato(Q.sombra.empty() ? DK::Texto(Q.id) : TEXT("darkatos_") + DK::Texto(Q.modelo))) P.Foto(F, X + 3, Y + 3, S - 6, S - 6, FBox2f(FVector2f(0.1f, 0), FVector2f(0.9f, 1)));
-		P.Volta(); P.Volta();
+		P.Aumenta(G, X + S / 2, Yc); if (bGanha) { P.Inclina(DKVisual::Pende, Yc); P.Brilho(X, Y, S, S, 3, 18, C[i]); P.Volta(); }
+		if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Icone(Q, i)) P.Foto(F, X + S / 2 - 78, Yc - 95, 156, 156);
+		P.Volta();
 	}
 	P.Volta();
 
