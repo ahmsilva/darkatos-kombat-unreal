@@ -59,6 +59,8 @@ public:
 	TSharedPtr<FDKCamera> Cams[2]; // a segunda só anda com a tela dividida
 	UPROPERTY() TObjectPtr<ADKLutador> Jogador;
 	UPROPERTY() TObjectPtr<ADKLutador> Rival;
+	/** nas duplas, o corpo de quem acabou de entrar */
+	void VestirQuemEntrou(); int32 TrocaVista[2] = { 0, 0 };
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
 	UPROPERTY() TObjectPtr<ADKCena> Cena;

@@ -157,16 +157,17 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 			using dk::Partida; struct FPlano { double g, z, alto, olha, fov, rola, vai; }; // g: graus para o lado; alto e olha: altura da câmera e do alvo; rola: imagem inclinada; vai: quanto chega perto por segundo
 			static const FPlano Planos[] = { { 0, 3.7, 1.0, 1.1, 46, 0, 0.35 }, { 30, 3.0, 0.7, 1.15, 46, -7, 0.25 }, { -24, 3.4, 0.55, 1.15, 48, 5, 0.3 }, { 14, 3.0, 1.7, 1.15, 46, 7, 0.25 }, { -32, 3.1, 0.9, 1.15, 46, -5, 0.25 }, { 0, 4.2, 0.6, 1.15, 50, -4, 0.6 }, { 0, 2.8, 1.4, 1.38, 44, 8, 0.6 } }; // um por lance, e o último é a pancada que decide
 			static const FPlano Fim[] = { { 18, 3.2, 0.8, 1.15, 46, 5, 0.5 }, { -10, 4.4, -0.5, 2.2, 54, -6, 0 }, { 24, 4.0, 1.9, 1.4, 50, 8, 0.8 }, { -20, 7.0, 0.9, 0.9, 56, 0, 0.6 } }; static const double Troca3[] = { 0, Partida::REMATE_SOBE - 0.04, Partida::REMATE_SOME + 0.02, Partida::REMATE_CHAO - 0.08 }; // o golpe final: de lado, de baixo, em cima e no chão
-			const auto& S = P.troca; int32 Qual = 0; double De = 0, Soco = 0; const FPlano* O = &Planos[0];
+			const auto& S = P.troca; int32 Qual = 0; double De = 0, Soco = 0; const FPlano* O = &Planos[0]; const dk::Remate* Rm = S.etapa == 3 && S.vence >= 0 ? dk::Remate::de(P.l[S.vence]->cfg) : nullptr; FPlano Dele; int32 Segue = 0;
 			if (S.etapa == 1)
 			{
 				for (int32 n = 0; n < Partida::LANCES; n++) { const double C = Partida::LANCE_HORA[n] + Partida::LANCE_BATE; if (n == Partida::LANCES - 1 ? S.t >= C - 0.01 : S.t >= C + 0.30) { Qual = n + 1; De = C; } if (S.t >= C && S.lances[n].vence >= 0) Soco = FMath::Exp(-(S.t - C) * 9.0); }
 				O = &Planos[Qual];
 			}
+			else if (Rm) { for (int32 i = 0; i < static_cast<int32>(Rm->cam.size()); i++) if (S.t >= Rm->cam[i].t) Qual = i; const dk::Remate::Plano& K = Rm->cam[Qual]; De = K.t; Segue = K.segue; Dele = { K.g, K.z, K.alto, K.olha, K.fov, K.rola, K.vai }; O = &Dele; }
 			else if (S.etapa == 3) { for (int32 i = 0; i < 4; i++) if (S.t >= Troca3[i]) { Qual = i; De = Troca3[i]; } O = &Fim[Qual]; }
 			const int32 Vez = S.etapa * 20 + Qual; if (Troca != Vez) { Troca = Vez; corte = true; }
 			const bool bPerto = S.etapa == 1 || S.etapa == 3; const dk::V& E = S.eixo; const double g = bPerto ? FMath::DegreesToRadians(O->g) : 0, z = bPerto ? O->z - O->vai * (S.t - De) - 0.35 * Soco : 6.2, Lx = -E.z * cos(g) - E.x * sin(g), Lz = E.x * cos(g) - E.z * sin(g); // sempre do mesmo lado dos dois: a fica na esquerda, como na barra
-			double Pe = (A.y + B.y) / 2; if (S.etapa == 3 && S.vence >= 0) { const dk::V& Q = S.vence ? A : B; Pe = Qual == 1 ? S.centro.y + 0.45 * (Q.y - S.centro.y) : Qual == 2 ? Q.y : Qual == 3 ? P.pisoEm(Q) : S.centro.y; } // quem apanha manda no enquadramento
+			double Pe = (A.y + B.y) / 2; if (S.etapa == 3 && S.vence >= 0) { const dk::V& Q = S.vence ? A : B; const dk::V& G = S.vence ? B : A; Pe = Rm ? (Segue == 1 ? S.centro.y + 0.45 * (Q.y - S.centro.y) : Segue == 2 ? Q.y : Segue == 3 ? P.pisoEm(Q) : Segue == 4 ? G.y : S.centro.y) : Qual == 1 ? S.centro.y + 0.45 * (Q.y - S.centro.y) : Qual == 2 ? Q.y : Qual == 3 ? P.pisoEm(Q) : S.centro.y; } // quem apanha manda no enquadramento
 			Alvo.set((A.x + B.x) / 2, Pe + 1.2, (A.z + B.z) / 2);
 			qPos.set(Alvo.x + Lx * z, FMath::Max(0.4, Pe + O->alto), Alvo.z + Lz * z); qOlha.set(Alvo.x, Pe + O->olha, Alvo.z); fov = bPerto ? O->fov : 50; k = 40; RolaTroca = bPerto ? FMath::DegreesToRadians(O->rola) : 0;
 		}

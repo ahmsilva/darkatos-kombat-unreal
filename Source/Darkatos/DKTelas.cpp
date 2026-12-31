@@ -25,7 +25,7 @@ namespace
 
 FDKTelas::FDKTelas(ADKModo* M) : Modo(M), E(M->Entrada)
 {
-	Aj.Abrir(); P[0] = Numero(Aj.P[0]); P[1] = Numero(Aj.P[1]); Cur = P[0]; Subida.abre(DK::Simples(Aj.Torre), Ids());
+	Aj.Abrir(); P[0] = Numero(Aj.P[0]); P[1] = Numero(Aj.P[1]); Par[0] = Numero(Aj.Par[0]); Par[1] = Numero(Aj.Par[1]); Cur = P[0]; Subida.abre(DK::Simples(Aj.Torre), Ids());
 }
 
 int32 FDKTelas::Elenco() const { return DK::Dados()->fichas.size(); }
@@ -38,16 +38,17 @@ void FDKTelas::Focar(EDKJanela J, int32 Id, bool bSom) { int32& F = Foco(J); if 
 /* ===== caminho entre as telas ===== */
 void FDKTelas::AbrirMenu(int32 Qual)
 {
-	bMenu = true; bPainel = bOpcoes = bFim = bLutaDaTorre = false; TelaTorre = 0; if (Qual < 0) bDois = false; Modo->Parar(); IrEtapa(Qual);
+	bMenu = true; bPainel = bOpcoes = bFim = bLutaDaTorre = false; TelaTorre = 0; if (Qual < 0) bDois = bDupla = false; Modo->Parar(); IrEtapa(Qual);
 }
 void FDKTelas::IrEtapa(int32 Qual)
 {
 	if (Qual < 0 && Etapa >= 0) { if (Modo->Palco) Modo->Palco->NovaDupla(false); }
-	Etapa = Qual; Cur = P[0]; if (Qual < 0) { Foco(EDKJanela::Menu) = 0; MarcaT = 1.f; Marca = MarcaDe = 0.f; }
+	Etapa = Qual; Vez = 0; Cur = P[0]; if (Qual < 0) { Foco(EDKJanela::Menu) = 0; MarcaT = 1.f; Marca = MarcaDe = 0.f; }
 }
-void FDKTelas::AbrirModo(bool bDoisJogadores, bool bTorre, bool bTreino)
+int32 FDKTelas::LugarNoMenu(int32 Id) { const TArray<FDKItem> L = Itens(EDKJanela::Menu); const int32 i = L.IndexOfByPredicate([Id](const FDKItem& I) { return I.Id == Id; }); return FMath::Max(0, i); }
+void FDKTelas::AbrirModo(bool bDoisJogadores, bool bTorre, bool bTreino, bool bDuplas)
 {
-	bDois = bDoisJogadores; bEscolhaTorre = bTorre;
+	bDois = bDoisJogadores; bEscolhaTorre = bTorre; bDupla = bDuplas;
 	if (bTreino) { if (!Treino()) Aj.NivelLuta = Aj.Nivel; Aj.Nivel = TEXT("treino"); } else if (Treino()) Aj.Nivel = Aj.NivelLuta;
 	IrEtapa(0);
 }
@@ -57,7 +58,15 @@ void FDKTelas::Apontar(int32 i) { if (i == Cur) return; Cur = i; Som(TEXT("menu"
 void FDKTelas::Confirmar()
 {
 	const int32 L = Etapa; if (L < 0 || L > 1) return;
+	if (bDupla && Vez == 1)
+	{
+		if (Cur == P[L]) { Som(TEXT("falhou")); return; } // o parceiro é sempre outro
+		int32 Q = Cur; while (Q >= Elenco() || Q == P[L]) Q = FMath::RandHelper(Elenco());
+		Som(TEXT("escolhe")); Par[L] = Q; Aj.Par[L] = DK::Texto(DK::Dados()->fichas[Q].id); Modo->Som->Narrar(Aj.Par[L]); Aj.Guardar(); Modo->Efeitos->Clarao = FMath::Max(Modo->Efeitos->Clarao, 0.35f); Vez = 0;
+		if (L == 0) { Etapa = 1; Cur = P[1]; return; } Etapa = 2; ListarControles(); Foco(EDKJanela::Menu) = 210; return;
+	}
 	Som(TEXT("escolhe")); P[L] = Cur < Elenco() ? Cur : FMath::RandHelper(Elenco()); Aj.P[L] = DK::Texto(DK::Dados()->fichas[P[L]].id); Modo->Som->Narrar(Aj.P[L]); Aj.Guardar(); Modo->Efeitos->Clarao = FMath::Max(Modo->Efeitos->Clarao, 0.35f);
+	if (bDupla) { Vez = 1; Cur = Par[L] != P[L] ? Par[L] : (P[L] + 1) % Elenco(); return; }
 	if (L == 0 && bEscolhaTorre) { Subida = dk::Subida(); AbrirTorre(1); return; }
 	if (L == 0) { Etapa = 1; Cur = P[1]; return; }
 	if (Treino() && !bDois) { MostrarVS(Pedido()); return; }
@@ -66,7 +75,8 @@ void FDKTelas::Confirmar()
 void FDKTelas::Voltar()
 {
 	if (Etapa < 0 || Etapa > 2) return; Som(TEXT("volta"));
-	if (Etapa == 0) IrEtapa(-1); else { Etapa--; Cur = P[Etapa]; }
+	if (bDupla && Etapa < 2 && Vez == 1) { Vez = 0; Cur = P[Etapa]; return; }
+	if (Etapa == 0) IrEtapa(-1); else { Etapa--; Vez = bDupla ? 1 : 0; Cur = bDupla ? Par[Etapa] : P[Etapa]; }
 }
 void FDKTelas::MudarNivel(int32 D)
 {
@@ -76,7 +86,8 @@ void FDKTelas::MudarNivel(int32 D)
 
 dk::Opcoes FDKTelas::Pedido() const
 {
-	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.camLivre = Aj.bCamLivre; Op.semVoo = !Aj.bVooAuto; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
+	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.camLivre = Aj.bCamLivre; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
+	if (bDupla && !bLutaDaTorre) { Op.p1b = DK::Dados()->fichas[Par[0]].id; Op.p2b = DK::Dados()->fichas[Par[1]].id; Op.rounds = 1; Op.tempo = Aj.TempoDupla; }
 	if (bLutaDaTorre) Subida.prepara(Op);
 	return Op;
 }
@@ -87,11 +98,6 @@ void FDKTelas::UsarTreino(dk::Opcoes& Op) const
 void FDKTelas::MudarCamera(bool bLivre, bool bAvisa)
 {
 	Aj.bCamLivre = Modo->Luta->op.camLivre = bLivre; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bLivre ? TEXT("Câmera livre") : TEXT("Câmera no rival"); E->AvisoEm = FPlatformTime::Seconds(); }
-}
-void FDKTelas::MudarVoo(bool bAuto, bool bAvisa)
-{
-	if (bAvisa && !Modo->Luta->op.dois && !Modo->Luta->a.cfg.voa) { E->Aviso = DK::Texto(Modo->Luta->a.cfg.nome) + TEXT(" não voa: ele pula"); E->AvisoEm = FPlatformTime::Seconds(); return; }
-	Aj.bVooAuto = bAuto; Modo->Luta->op.semVoo = !bAuto; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bAuto ? TEXT("Voo automático ligado") : TEXT("Voo automático desligado"); E->AvisoEm = FPlatformTime::Seconds(); }
 }
 void FDKTelas::Reposicionar() { if (Modo->Luta->voltarAoLugar()) { Som(TEXT("escolhe")); for (int32 i = 0; i < 2; i++) Modo->Cams[i]->Zerar(i); } }
 /** recomeça o Treino já fazendo o que foi pedido */
@@ -175,17 +181,17 @@ void FDKTelas::LutarNaTorre() { bDois = false; bLutaDaTorre = true; MostrarVS(Pe
 void FDKTelas::VoltarDaTorre()
 {
 	if (Subida.ativa() && Subida.venceu()) Subida = dk::Subida(); TelaTorre = 0;
-	if (!Subida.ativa() && bEscolhaTorre) AbrirModo(false, true, false); else { IrEtapa(-1); Foco(EDKJanela::Menu) = 2; Marca = MarcaDe = 2; }
+	if (!Subida.ativa() && bEscolhaTorre) AbrirModo(false, true, false); else { IrEtapa(-1); Foco(EDKJanela::Menu) = 2; Marca = MarcaDe = LugarNoMenu(2); }
 }
 
 /* ===== o que dá para escolher em cada tela ===== */
 void FDKTelas::MenuInicial(TArray<FDKItem>& L)
 {
-	static const TCHAR* N[] = { TEXT("Lutar"), TEXT("2 Jogadores"), TEXT("Torre"), TEXT("Treino"), TEXT("Controles"), TEXT("Opções"), TEXT("Sair do jogo") };
-	for (int32 i = 0; i < 7; i++)
+	static const TCHAR* N[] = { TEXT("Lutar"), TEXT("2 Jogadores"), TEXT("Torre"), TEXT("Treino"), TEXT("Controles"), TEXT("Opções"), TEXT("Sair do jogo"), TEXT("Duplas") };
+	int32 Fila = 0; for (const int32 i : { 0, 1, 7, 2, 3, 4, 5, 6 })
 	{
-		FDKItem I; I.Id = i; I.X = 60.f; I.Y = 338.f + 76.f * i; I.W = 480.f; I.H = 70.f; I.Estilo = EDKEstilo::Lista; I.Texto = N[i];
-		I.Ok = [this, i] { switch (i) { case 0: AbrirModo(false, false, false); break; case 1: AbrirModo(true, false, false); break; case 2: if (Subida.ativa()) AbrirTorre(2); else AbrirModo(false, true, false); break; case 3: AbrirModo(false, false, true); break; case 4: AbrirPainel(TEXT("Controles"), false); break; case 5: AbrirOpcoes(); break; default: UKismetSystemLibrary::QuitGame(Modo, nullptr, EQuitPreference::Quit, false); } };
+		FDKItem I; I.Id = i; I.X = 60.f; I.Y = 334.f + 68.f * Fila++; I.W = 480.f; I.H = 63.f; I.Estilo = EDKEstilo::Lista; I.Texto = N[i];
+		I.Ok = [this, i] { switch (i) { case 0: AbrirModo(false, false, false); break; case 1: AbrirModo(true, false, false); break; case 2: if (Subida.ativa()) AbrirTorre(2); else AbrirModo(false, true, false); break; case 3: AbrirModo(false, false, true); break; case 4: AbrirPainel(TEXT("Controles"), false); break; case 5: AbrirOpcoes(); break; case 7: AbrirModo(false, false, false, true); break; default: UKismetSystemLibrary::QuitGame(Modo, nullptr, EQuitPreference::Quit, false); } };
 		L.Add(I);
 	}
 }
@@ -210,8 +216,9 @@ void FDKTelas::OpcoesDaLuta(TArray<FDKItem>& L)
 		int32 k = 0; while (k < 4 && Controles != C[k]) k++;
 		Poe(200, N[k], [this, k](int32 d) { const int32 Ini = E->Ligados() >= 2 ? 0 : E->Ligados() == 1 ? 2 : 4, T = 5 - Ini; Controles = C[Ini + (k - Ini + d + T) % T]; bControlesNaMao = true; }); Y += E->Ligados() ? 42.6f : 59.4f;
 	}
-	Poe(201, DKOpcao::Mostra(DKOpcao::Rounds, Aj.Rounds), [this](int32 d) { Aj.Rounds = DKOpcao::Vizinho(DKOpcao::Rounds, Aj.Rounds, d); Aj.Guardar(); }); Y += D;
-	Poe(202, DKOpcao::Mostra(DKOpcao::Tempo, Aj.Tempo), [this](int32 d) { Aj.Tempo = DKOpcao::Vizinho(DKOpcao::Tempo, Aj.Tempo, d); Aj.Guardar(); }); Y += D;
+	if (bDupla) { Poe(205, bDois ? TEXT("Outro jogador") : TEXT("Computador"), [this](int32) { bDois = !bDois; ListarControles(); }); Y += D; }
+	else { Poe(201, DKOpcao::Mostra(DKOpcao::Rounds, Aj.Rounds), [this](int32 d) { Aj.Rounds = DKOpcao::Vizinho(DKOpcao::Rounds, Aj.Rounds, d); Aj.Guardar(); }); Y += D; }
+	int32& Tempo = bDupla ? Aj.TempoDupla : Aj.Tempo; Poe(202, DKOpcao::Mostra(DKOpcao::Tempo, Tempo), [this, &Tempo](int32 d) { Tempo = DKOpcao::Vizinho(DKOpcao::Tempo, Tempo, d); Aj.Guardar(); }); Y += D;
 	Poe(203, Aj.Arena == TEXT("praca") ? TEXT("Praça Sete") : TEXT("Ilha"), [this](int32) { Aj.Arena = Aj.Arena == TEXT("praca") ? TEXT("ilha") : TEXT("praca"); Aj.Guardar(); }); Y += D;
 	FDKItem I; I.Id = 210; I.X = X; I.Y = Y + 6; I.W = 456; I.H = 54; I.Estilo = EDKEstilo::Comecar; I.Texto = TEXT("Começar a luta"); I.Ok = [this] { MostrarVS(Pedido()); }; L.Add(I);
 }
@@ -335,11 +342,11 @@ void FDKTelas::Passo(float Dt)
 	{
 		for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (bPodePausar && !Modo->bPausado && E->Pads[i].C.ligado && (E->Desceu(i, 9) || E->Desceu(i, 12))) { int32 Q = 0; if (PadDe[1] == i) Q = 1; if (Modo->Luta->op.dois && PadDe[0] != i && PadDe[1] != i) continue; Pausar(true, Q); }
 		bool bR = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) bR |= E->Desceu(i, 8);
-		if (!Modo->bPausado && bPodePausar && !Modo->Luta->op.demo) // câmera, voo e posição: T, G e B, ou a cruz para baixo, para a esquerda e para a direita
+		if (!Modo->bPausado && bPodePausar && !Modo->Luta->op.demo) // câmera e posição: T e B, ou a cruz para baixo e para a direita. Para a esquerda troca de lutador (Entrada::PADRAO)
 		{
-			bool bCam = false, bVoo = false, bLugar = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (E->Pads[i].C.ligado) { bCam |= E->Desceu(i, 13); bVoo |= E->Desceu(i, 14); bLugar |= E->Desceu(i, 15); }
-			for (const FDKTecla& T : E->Teclas) if (T.bDesce && !T.bRepete && !T.bAtalho) { bCam |= T.Codigo == "KeyT"; bVoo |= T.Codigo == "KeyG"; bLugar |= T.Codigo == "KeyB"; }
-			if (bCam) MudarCamera(!Aj.bCamLivre, true); if (bVoo) MudarVoo(!Aj.bVooAuto, true); if (bLugar && Modo->Luta->treino) Reposicionar();
+			bool bCam = false, bLugar = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (E->Pads[i].C.ligado) { bCam |= E->Desceu(i, 13); bLugar |= E->Desceu(i, 15); }
+			for (const FDKTecla& T : E->Teclas) if (T.bDesce && !T.bRepete && !T.bAtalho) { bCam |= T.Codigo == "KeyT"; bLugar |= T.Codigo == "KeyB"; }
+			if (bCam) MudarCamera(!Aj.bCamLivre, true); if (bLugar && Modo->Luta->treino) Reposicionar();
 		}
 		for (const FDKTecla& T : TArray<FDKTecla>(E->Teclas)) if (T.bDesce && !T.bRepete && !T.bAtalho) { if (bPodePausar && !Modo->bPausado && (T.Codigo == "Escape" || T.Codigo == "Tab")) { Pausar(true, DonoDoTeclado()); return; } if (T.Codigo == "KeyR") bR = true; }
 		if (bR && !Modo->bPausado && Modo->Luta->treino && F == dk::Fase::luta) { LigarEntradas(); Modo->Comecar(); }
@@ -370,7 +377,7 @@ void FDKTelas::Passo(float Dt)
 	/* o que anda sozinho */
 	auto Vai = [Dt](float& V, float Alvo, float T) { V = FMath::Clamp(V + (Alvo > V ? Dt : -Dt) / T, FMath::Min(V, Alvo), FMath::Max(V, Alvo)); };
 	Vai(AlfaMoldura, Etapa == 3 ? 0.f : 1.f, 0.3f); for (int32 i = 0; i < 2; i++) Vai(AlfaFaixa[i], i > Etapa ? 0.4f : 1.f, 0.25f / 0.6f); for (int32 i = 0; i < 3; i++) Vai(Ergue[i], TelaTorre == 1 && Foco(EDKJanela::Torre) == 60 + i ? 1.f : 0.f, 0.15f);
-	if (Etapa < 0) { const float Quer = Foco(EDKJanela::Menu); if (Quer != Marca) { const float K = DKCurva::Sai(MarcaT); MarcaDe = MarcaT < 1.f ? FMath::Lerp(MarcaDe, Marca, K) : Marca; Marca = Quer; MarcaT = 0.f; } MarcaT = FMath::Min(1.f, MarcaT + Dt / 0.12f); }
+	if (Etapa < 0) { const float Quer = LugarNoMenu(Foco(EDKJanela::Menu)); if (Quer != Marca) { const float K = DKCurva::Sai(MarcaT); MarcaDe = MarcaT < 1.f ? FMath::Lerp(MarcaDe, Marca, K) : Marca; Marca = Quer; MarcaT = 0.f; } MarcaT = FMath::Min(1.f, MarcaT + Dt / 0.12f); }
 	if (TelaTorre == 2) { TSobe += Dt; TDesce += Dt; if (TSobe >= 0.45f && bSomSobe) { bSomSobe = false; Som(TEXT("escolhe")); } if (Subida.ativa()) { const float Fim = FMath::Min(Subida.andar, Subida.total() - 1); if (TSobe >= 0.45f && Sobe < Fim) Sobe = Fim - 1 + DKCurva::Bezier(FMath::Min(1.f, (TSobe - 0.45f) / 1.1f), .4f, 0.f, .2f, 1.f); } }
 	if (bMenu && Etapa == 3 && !TelaTorre) { TempoVS += Dt; if (TempoVS >= 2.3f) ComecarLuta(); }
 }

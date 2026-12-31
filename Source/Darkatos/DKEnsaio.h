@@ -26,6 +26,7 @@ private:
 		float Angulo, Longe; // da câmera em volta do lutador: 90 é o lado direito, 180 as costas; em graus e centímetros
 		TFunction<void()> Comeca;
 		TFunction<void(dk::Comandos&)> Joga;
+		bool bJogo = false; // filma com a câmera do jogo
 		bool bRival = false; // acompanha o rival (quem apanha)
 	};
 	void Montar();
@@ -38,4 +39,5 @@ private:
 	FVector Foco = FVector::ZeroVector;
 	struct FMedida { TArray<FQuat> Antes; FVector Pe[2]; FVector Lugar; float Pior = 0.f; FString Onde; float Escorrega = 0.f; int32 Contatos = 0; bool bTem = false; } Medida;
 	UPROPERTY() TObjectPtr<ACameraActor> Camera;
+	TWeakObjectPtr<AActor> DoJogo; // a câmera da luta
 };

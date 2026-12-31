@@ -41,7 +41,6 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Transformação do Dedos (Soberano), com 3 losangos e sem estar apanhando; dura até 25 segundos | F | apertar o analógico direito |
 | Soberano: o mesmo raio, muito maior, e o laser que não esquenta | I, segurar K | RT + Y, segurar Y |
 | Soberano: Palma Sônica, uma onda de som que joga o rival no chão, sem gastar losango | O | RT + X |
-| Soberano: Volta ao Mundo, uma volta na Terra que termina num soco, por 30 de ki | K, num toque | Y, num toque |
 | Soberano: Fúria de Aço, o Ultimate dele | P | RT + B |
 | Transformação do Mario (Sol Carmesim), com 3 losangos e sem estar apanhando; dura até 25 segundos | F | apertar o analógico direito |
 | Mario: Maré de Brasa, uma onda de fogo que corre pelo chão e sobe em coluna embaixo de quem voa | I | RT + Y |
@@ -52,7 +51,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Pular a cena da transformação | L | RB |
 | Girar a câmera; com ela livre, o mouse também gira | Q / E | Analógico direito |
 | Câmera livre ou presa no rival (também em Opções) | T | Direcional para baixo |
-| Ligar e desligar o voo automático (também em Opções); desligado, só fica no ar segurando subir ou correndo | G | Direcional para a esquerda |
+| Duplas: trocar de lutador | G | Direcional para a esquerda |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
 | Recomeçar o Treino | R | View |
 | Treino: os dois voltam à posição, sem recomeçar | B | Direcional para a direita |
@@ -204,7 +203,7 @@ O do Marcão também, com `Ferramentas/animar/corpo/gerar_marcao.sh`: esqueleto 
 
 **Visão de calor.** A pele do Dedos é o material `M_Dedos` (`Ferramentas/materiais/calor_olhos.hlsl`): igual à textura dele, mais o rosto que esquenta em volta dos olhos, com as veias avançando das pálpebras. O número `Calor` vai de 0 (nada aparece) a 1 (carregado) e 1,2 (soltando), e quem mexe nele é `ADKLutador::CalorDosOlhos`. O desenho das veias é `Fonte/Arena/T_Olhos.png`, feito por `Ferramentas/animar/corpo/dedos/10_olhos.py`; mudou o desenho, a cor ou a força, importe com `importar.py pele`. No rosto novo a luz nasce dentro do olho (`olho_vivo.hlsl`: íris, vasos, globo inteiro), atravessa a pálpebra, que é fina, e só depois as veias, escuras contra ela, começam a queimar e saltam da pele; a cor no rosto é sempre rubi, preparando e disparando; laranja, só o raio. As pálpebras e a testa reagem em `ADKLutador::Expressao`.
 
-**Golpes do Soberano.** Transformado, o Dedos fica com o raio e o laser e troca o resto. A Palma Sônica (`baterPalma` e `levarPalma`, em `Lutador.cpp`) é uma onda que anda sozinha depois da batida; quem a desenha, entortando a imagem, é `ADKLutador::OndaDaPalma`. Na Volta ao Mundo (`darAVolta` e `atualizarVolta`) ele continua, para as regras, parado onde estava: só a imagem viaja, com `Lutador::voo`, e enquanto se vê a Terra (`noPlaneta`) o tempo para para o rival. O toque e o segurar do mesmo botão se separam quando ele é solto. O Ultimate é a Fúria de Aço (a cena `aco`), que acaba no Fim do Mundo quando o golpe fecha a luta: quem troca é o construtor de `Cena`, já que a ficha dele é a mesma do Dedos.
+**Golpes do Soberano.** Transformado, o Dedos fica com o raio e o laser e troca o resto. A Palma Sônica (`baterPalma` e `levarPalma`, em `Lutador.cpp`) é uma onda que anda sozinha depois da batida; quem a desenha, entortando a imagem, é `ADKLutador::OndaDaPalma`. O Ultimate é a Fúria de Aço (a cena `aco`), que acaba no Fim do Mundo quando o golpe fecha a luta: quem troca é o construtor de `Cena`, já que a ficha dele é a mesma do Dedos.
 
 **Último Aviso**, o Ultimate do Dedos sem transformação enquanto o rival ainda tem muita vida (a cena `aviso`; `iniAviso` e `passoAviso`, em `Cena.cpp`): um gancho joga o rival para o alto, ele salta atrás e abre um buraco nas nuvens, leva o rival pelo pescoço até a beira do espaço, avisa uma última vez com o sol nascendo, abre a mão, mergulha atrás e o crava na arena por dentro do mesmo buraco. Nunca mata. Quem escolhe entre este e o Sem Escolha é `Lutador::semEscolha`: com o rival em `escolhaVida` (30%, em `regras.json`) da vida ou menos, ou se o golpe já o mataria, é o Sem Escolha. A viagem é `Cena::subida`, que mostra o mesmo céu da transformação (`M_Orbita`): os dois ficam parados e quem anda é a altura. Os tempos estão em `duracoes`, os corpos em `cena_aviso` e `cena_vitima_aviso` (poses `aviso_...`, em `movimentos.json`): mudou um, mude o outro. A cratera assenta no corte para `aPaira`: toda cena que abre o chão e volta para a luta tem de chamar `assenta` até o fim, senão o buraco se fecha na frente de quem joga. As falas `aviso_sobe`, `aviso_borda` e `aviso_fim` são gravações dele que já existiam, emprestadas em `sons.json`; uma gravação com esses nomes entra no lugar. A música é `especial_dedos_aviso`.
 

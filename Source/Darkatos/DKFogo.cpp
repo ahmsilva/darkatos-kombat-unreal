@@ -156,7 +156,7 @@ void ADKFogo::Rastro(int32 Quem, bool bSol)
 		float Andou = 0.3f; int32 Vez = 0; for (int32 i = 1; i < Q; i++) // as línguas da beirada, uma a cada palmo e meio
 		{
 			const V3 D = P[i] - P[i - 1]; Andou += D.Size(); if (Andou < 0.34f) continue; Andou = 0.f; const float q = FMath::Clamp(T[i], 0.f, 1.f), Vive = FMath::Sin(UE_PI * FMath::Min(1.f, 0.22f + q * 0.78f)); if (Vive < 0.1f) continue;
-			const V3 Sai = (P[i] - B[i]).GetSafeNormal(1e-6f, Cima); Lingua(P[i] - Sai * 0.12f, Sai * 0.62f - D.GetSafeNormal() * 1.f + Cima * 0.25f, (0.42f + 0.34f * FMath::Frac(Vez * 0.618f)) * Vive, 0.13f * Vive, 0.19f * Vez++ + Quem, bSol);
+			const V3 Sai = (P[i] - B[i]).GetSafeNormal(1e-6f, Cima); Lingua(P[i] - Sai * 0.12f, Sai * 0.62f - D.GetSafeNormal() * 1.f + Cima * 0.25f, (0.42f + 0.34f * FMath::Frac(Vez * 0.618f)) * Vive, 0.13f * Vive, 0.19f * Vez + Quem, bSol); Vez++;
 		}
 		De = Ate;
 	}
