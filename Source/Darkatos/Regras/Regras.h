@@ -50,7 +50,7 @@ struct V
 #define DK_REGRAS(R) \
 	R(vida) R(ki) R(kiInicial) R(kiCarga) R(barra) R(kiNatural) R(andar) R(passeio) R(voarVertical) R(dash) R(dashKi) \
 	R(rajadaDano) R(rajadaKi) R(rajadaVel) R(raioKi) R(raioCarga) R(raioDur) R(raioDano) R(raioVel) \
-	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirMax) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
+	R(desvioKi) R(desvioJanela) R(superJanela) R(perseguirKi) R(perseguirPasso) R(habMax) R(habInicial) R(habTempo) R(habCusto) R(sumirHab) R(sumirKi) R(comboNovo) R(vingaCusto) \
 	R(passoDur) R(dragaoKi) R(dragaoDur) R(dragaoVel) R(percepKi) R(percepGolpe) R(defesaPassa) R(lavaDano) R(bolaKi) R(bolaVel) R(bolaDano) R(ondaRaio) R(ondaDano) \
 	R(metralhaKi) R(metralhaDano) R(metralhaRitmo) R(metralhaDur) R(laserDur) R(laserDescanso) R(laserDano) R(laserKi) R(laserMin) R(laserGiro) R(laserAndar) \
 	R(chidoriVel) R(chidoriAlcance) R(chidoriDano) R(chidoriGira) R(trovaoPrep) R(trovaoVel) R(trovaoAlcance) R(trovaoDano) R(trovaoLargura) R(agarraVel) R(agarraDur) R(agarraSoco) R(agarraDano) R(agarraFuga) \
@@ -61,7 +61,9 @@ struct V
 	R(esferaDur) R(esferaVel) R(esferaAndar) R(couracaDano) R(couracaVolta) R(furiaVida) R(furiaDano) R(furiaKi) R(arrastaErgue) R(arrastaVel) R(arrastaDur) R(arrastaSoco) R(arrastaDano) \
 	R(soberPunho) R(soberEspaco) R(soberOrbita) R(soberAbre) R(soberCarga) R(soberOlhar) R(soberPleno) R(soberTroca) R(soberDesce) R(soberCai) R(soberRaio) R(soberPrep) R(soberFeixeKi) R(soberFeixeDur) R(soberFeixeDano) R(soberFeixeLarg) R(soberFeixeGiro) R(soberFeixeAcerto) \
 	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberPalmaDano) R(soberPalmaDescanso) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) R(soberEspecial) R(soberChoque) \
-	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaPilar) R(lendaRosto) R(lendaInunda) R(lendaLado) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeKi) R(lendaFeixeDur) R(lendaFeixeDano) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaBolaDano) R(lendaMarteloSoco) R(lendaMarteloDano) R(lendaMarteloDescanso) R(lendaEspecial) R(lendaChoque)
+	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaPilar) R(lendaRosto) R(lendaInunda) R(lendaLado) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeKi) R(lendaFeixeDur) R(lendaFeixeDano) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaBolaDano) R(lendaMarteloSoco) R(lendaMarteloDano) R(lendaMarteloDescanso) R(lendaEspecial) R(lendaChoque) \
+	R(gravidade) R(salto) R(saltoAr) R(saltoForte) R(chaoDash) R(quedaVel) R(quedaMin) R(quedaKi) R(quedaDano) R(quedaRaio) R(abateDur) R(abateFolga) R(escapaKi) R(escapaFolga) R(escapaAperta) \
+	R(rodaKi) R(rodaGasta) R(rodaDur) R(rodaDano) R(rodaRaio) R(rodaPuxa) R(mareKi) R(mareVel) R(mareAlcance) R(mareDano) R(mareAltura) R(tigreVel) R(tigreDur) R(tigreDano) R(tigresDescanso) R(erupDano) R(erupDescanso) R(solPulsa) R(solOlhos) R(solErgue) R(solAcende) R(solPrep) R(solEspecial)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -101,9 +103,25 @@ struct Estilo
 	std::map<char, const Golpe*> fecha, fim;
 	std::map<char, std::string> nomes;
 	std::map<int, const Golpe*> forte, forteC;
-	std::vector<const Golpe*> persegue, persegueC;
-	const Golpe* some = nullptr;
 };
+
+/** a caçada: a sequência que cada um faz atrás do rival que acabou de arremessar, no ar e do jeito dele. Uma etapa sai a cada botão; os passos dela vêm sozinhos.
+	As direções são do ponto de vista do voo do rival: x para onde ele vai, y para o lado de quem filma, z para cima */
+struct Passo
+{
+	const Golpe* golpe = nullptr;
+	double tempo = 0.3, fica = 0.12; // tempo: quanto leva para chegar nele; fica: quanto espera depois de bater, antes do próximo passo
+	V onde, manda, arco;             // onde: de que lado do rival ele chega, já em metros; manda: para onde o rival vai; arco: quanto o caminho se curva
+	double forca = 30, dano = 12;    // forca: a que velocidade o rival sai
+	bool segura = false;             // não arremessa: os dois seguem juntos, à velocidade forca
+	double gira = 0;                 // graus que a direção da sequência vira antes deste passo: sem isso ela iria e voltaria sempre na mesma linha
+	double cruza = 0;                // depois de bater atravessa o rival e para tantos metros adiante
+	double trava = 0.07;             // quanto a imagem segura no impacto
+	bool quadro = false;
+	std::string jeito;               // como ele vai: sonico, vento, folha (some e aparece), raio, bruto, fogo; cortes: todos os cortes se abrem de uma vez
+};
+struct Cacada { std::string nome; std::vector<std::vector<Passo>> etapas; };
+struct Cacadas { Cacada soco, chute, some; }; // some: a investida pelas costas, um passo só
 
 /** a personalidade de quem o computador controla: multiplica a chance de cada escolha; 1 é o comum. longe: a distância que gosta de manter */
 struct Jeito { double ataca = 1, atira = 1, foge = 1, habil = 1, some = 1, defende = 1, desvia = 1, longe = 1; };
@@ -125,6 +143,9 @@ struct Ficha // um personagem
 	bool explode = false;             // carrega o ki de uma vez: encolhe, abre o corpo e a força estoura em volta
 	bool arrasta = false;             // o agarrão mergulha e esfrega o rival no chão
 	bool pesado = false;              // cai com estrondo de qualquer altura
+	bool voa = true;                  // quem não voa pula: chuta o ar e as paredes, salta em cima do rival, cai com força e derruba quem está voando
+	int pulos = 1, passos = 1;        // sem voo: quantos pulos e quantos passos rápidos ainda dá no ar antes de pisar, ou acertar, de novo
+	double salto = 1, queda = 1;      // sem voo: a força do pulo e a da queda com força
 	int couraca = 0;                  // quantos golpes leves ele aguenta sem parar o que está fazendo
 	double resistencia = 0;
 	std::string sopro, agarrao, trovao;
@@ -177,7 +198,7 @@ struct Dados
 {
 	Regras R;
 	std::map<std::string, Golpe> golpes;
-	std::map<std::string, Estilo> estilos;
+	std::map<std::string, Estilo> estilos; std::map<std::string, Cacadas> cacadas; // cacadas: por estilo, mais a do soberano
 	std::vector<Ficha> fichas;
 	std::vector<Nivel> niveis;
 	std::vector<Pedra> pedras; std::vector<FormaPedra> formas;
@@ -214,11 +235,11 @@ struct Comandos
 	bool temZs = false; // direção no instante do aperto, mesmo que já tenha soltado
 	bool subir = false, descer = false, carregar = false, andar = false; // andar: no passo, sem correr
 	bool soco = false, chute = false, ki = false, defesa = false, dash = false, raio = false, esp2 = false, percep = false, vinga = false, dragao = false, sumir = false, ult = false;
-	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false;
+	bool socoP = false, chuteP = false, kiP = false, defesaP = false, dashP = false, raioP = false, esp2P = false, percepP = false, vingaP = false, dragaoP = false, sumirP = false, ultP = false, burstP = false, subirP = false;
 	double dirAtaque() const { return temZs ? zs : z; }
 	/** soma os apertos que as regras ainda não leram: com mais de 60 quadros por segundo há quadro sem passo */
-	void juntaApertos(const Comandos& v) { socoP |= v.socoP; chuteP |= v.chuteP; kiP |= v.kiP; defesaP |= v.defesaP; dashP |= v.dashP; raioP |= v.raioP; esp2P |= v.esp2P; percepP |= v.percepP; vingaP |= v.vingaP; dragaoP |= v.dragaoP; sumirP |= v.sumirP; ultP |= v.ultP; burstP |= v.burstP; }
-	void soltaApertos() { socoP = chuteP = kiP = defesaP = dashP = raioP = esp2P = percepP = vingaP = dragaoP = sumirP = ultP = burstP = false; }
+	void juntaApertos(const Comandos& v) { socoP |= v.socoP; chuteP |= v.chuteP; kiP |= v.kiP; defesaP |= v.defesaP; dashP |= v.dashP; raioP |= v.raioP; esp2P |= v.esp2P; percepP |= v.percepP; vingaP |= v.vingaP; dragaoP |= v.dragaoP; sumirP |= v.sumirP; ultP |= v.ultP; burstP |= v.burstP; subirP |= v.subirP; }
+	void soltaApertos() { socoP = chuteP = kiP = defesaP = dashP = raioP = esp2P = percepP = vingaP = dragaoP = sumirP = ultP = burstP = subirP = false; }
 };
 
 struct Controle { bool ligado = false; bool b[16] = {}; double eixo[4] = {}; };
@@ -307,7 +328,7 @@ struct Corpo
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori, palma, volta };
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori, palma, volta, roda, mare, tigre }; // roda, mare e tigre: os poderes do Mario (Mario.cpp)
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
@@ -317,6 +338,13 @@ struct SoproE { uint64_t obj = 0; bool pegou = false, som = false; V dir; double
 struct TrovaoE { uint64_t obj = 0; int fase = 0; bool choque = false; /* o Chidori travado contra um raio ou outro Chidori */ V dir, de, ult; double anda = 0, t = 0; bool pegou = false, passou = false; };
 
 struct PalmaE { uint64_t obj = 0; V orig, dir; double frente = 0; bool solta = false, pegou = false; int po = 0; }; // a onda da Palma Sônica: sai de orig para dir e frente é até onde ela já chegou, em metros. Depois de solta anda sozinha
+
+/** o fogo do Mario que já saiu da mão dele e anda sozinho: a Maré de Brasa, o Tigre de Brasa e as colunas da Erupção (Mario.cpp). morre: apagando, negativo enquanto vive; alto: quanto o tigre está acima do chão; curva: para que lado ele abre antes de fechar no rival; ultima: é este que arremessa */
+struct BrasaE
+{
+	static constexpr double AVISA = 0.42, SOME = 0.3; // a coluna: quanto o chão avisa antes de ela subir; e quanto qualquer um leva para se apagar
+	enum Que { onda, tigre, coluna } que = onda; uint64_t obj = 0; V pos, antes, dir{ 0, 0, 1 }; double t = 0, dura = 1, larg = 1, forca = 0, alto = 0, curva = 0, tFx = 0, morre = -1; bool pegou = false, grande = false, ultima = true, solta = false, subiu = false;
+};
 
 class Partida;
 class Lutador;
@@ -329,7 +357,7 @@ public:
 	void reset(const V& p);
 	void atualizar(double dt, const Comandos& it);
 	Deu receber(Pancada h);
-	void muda(Est e) { estado = e; t = 0; voo = V(); }
+	void muda(Est e) { estado = e; t = 0; voo = V(); caca.ativo = false; }
 	void pararRaio() { raio.reset(); laser.reset(); }
 	bool correndoChidori() const { return estado == Est::chidori && golpeT && golpeT->fase == 1; }
 	bool emChoque() const { return (raio && raio->choque) || (estado == Est::chidori && golpeT && golpeT->choque); }
@@ -368,7 +396,11 @@ public:
 	bool pulou() const { return (pos - posAntes).tam() >= (estado == Est::transformando && cfg.soberano ? 12.0 : 1.8); }
 	/** quem este lutador obedece é uma pessoa (e não o computador) */
 	bool gente() const;
+	/** está no meio de um combo do rival, de onde dá para sair com o passo; podeEscapar: na hora, pagando ki */
+	bool emCombo() const; bool podeEscapar() const;
 	bool olhoLivre() const; bool cai() const;
+	/** não voa: por ser assim ou porque quem não voa o derrubou há pouco. Só sai do chão pulando */
+	bool semAsas() const { return !cfg.voa || abatido > 0; }
 	double olho = 0; // para onde a câmera deste jogador aponta, em radianos: com ela livre, frente é a frente da câmera (FDKCamera)
 	V frente() const { return olhoLivre() ? V(std::sin(olho), 0, std::cos(olho)) : dir; }
 	/** na Volta ao Mundo ele some da arena: para as regras continua parado onde estava, sem poder ser tocado, e voo diz quão longe dali a imagem o mostra. noPlaneta: o trecho em que se vê a Terra, com o tempo parado para o rival */
@@ -406,6 +438,12 @@ public:
 	/** o arremesso que fecha um combo, em segundos desde que pegou: ergue, vira o corpo para o alvo, torce para armar e solta. ativo: o agarrão de agora, ou o último, foi este; que: contra o que joga (0 nada, 1 prédio, 2 pedra, 3 carro, 4 o telhado ou o chão lá embaixo); alvo: onde o corpo deve bater */
 	static constexpr double JOGA_VIRA = 0.2, JOGA_ARMA = 0.48, JOGA_SOLTA = 0.86, JOGA_LONGE = 30; static constexpr int JOGA_FUGA = 8; // JOGA_FUGA: quantos apertos escapam; é menos que nos outros porque dura menos
 	struct { bool ativo = false; int que = 0; V de, para, alvo; double vel = 0; } joga; double tJogado = -9; // de, para: o rumo antes e depois de virar; tJogado: quando este corpo foi arremessado assim
+	/** a caçada de agora. fase: 0 indo, 1 já bateu; u: há quanto tempo está nela; total: desde o começo; olho: o lado em que a câmera fica, e camera: de onde ela filma, vista do meio dos dois; pediu: já apertou o botão da próxima etapa; corre: a velocidade dos dois enquanto ele segura o rival */
+	struct { bool ativo = false, some = false, pediu = false, pediuPe = false; const Cacada* que = nullptr; const Passo* p = nullptr; int etapa = 0, passo = 0, fase = 0; double u = 0, tempo = 0, total = 0, espera = 0, tFx = 0; double vira = 1; V de, para, manda, arco, frente, olho, corre, vai; } caca; // vira: 1 ou -1, para que lado esta sequência faz as curvas dela
+	double cdEscapa = 0; int nEscapa = 0; // a saída do combo: quanto falta para poder pagar por outra, e quantas vezes já apertou neste combo
+	/** quem não voa. pulos, passosAr e botes: quantos já gastou no ar, e voltam ao pisar ou ao acertar um golpe; nPulo: conta os pulos dados no ar (para a imagem); tPulo: apertou e ainda não saiu; tForca: acabou de juntar ki, e o próximo pulo é enorme; mergulha: está caindo com força, desde altoQueda; tQueda: há quanto tempo bateu no chão assim; trava: o instante em que fica plantado depois disso; correuAr: saiu do chão correndo; emBote: está no salto até o rival */
+	int pulos = 0, passosAr = 0, botes = 0, nPulo = 0; double tPulo = 0, tPulou = 9, tForca = 0, altoQueda = 0, tQueda = 9, cdQueda = 0, trava = 0; bool mergulha = false, correuAr = false, emBote = false;
+	double abatido = 0, cdAbate = 0; // derrubado do ar por quem não voa: quanto falta para voltar a voar, e quando isso pode acontecer de novo
 	double embalo = 0; // com que velocidade ele chegou para agarrar: os dois ainda deslizam um pouco
 	int altGuarda = 0, n = 0, perseg = 0, comboTomado = 0, chute = 0, fuga = 0, nBate = 0, tarde = 0, toque = 0; // toque: quantos dos vários toques do golpe já saíram
 	bool maoAlt = false, dashing = false, recarga = false, usouEsp = false, avisouVida = false, acertou = false, conectou = false, vazio = false, pe = false, soltou = false, quicou = false, grande = false, rompeu = false, golpeNovo = false, congelouAgora = false, toqueK = false, passeia = false; // passeia: anda no passo, sem correr; toqueK: o Soberano apertou o ki e ainda não soltou; se soltar logo, é a Volta ao Mundo
@@ -413,6 +451,10 @@ public:
 	const No* no = nullptr; No noSolto; std::string cmd; char buffer = 0;
 	bool subiu = false; std::string ultimoCombo; // subiu: já seguiu o rival no ar neste combo; ultimoCombo: repetir o mesmo não rende losango
 	std::shared_ptr<FeixeE> raio, laser; std::shared_ptr<SoproE> sopro; std::shared_ptr<TrovaoE> golpeT; std::shared_ptr<PalmaE> palma;
+	std::vector<BrasaE> brasas; double giroRoda = 0, tRoda = 0; int nRoda = 0; double raioRoda() const; // giroRoda: quanto a espada já girou na Roda de Fogo; tRoda e nRoda: quando ela corta de novo e quantas vezes já cortou
+	static constexpr double PREPARA_MARE = 0.36, PREPARA_TIGRE = 0.38; // a hora em que a espada crava no chão e a hora em que o corte solta o tigre
+	/** o Mario está com o Sol Carmesim aceso */
+	bool solar() const { return transformado() && cfg.chamas; }
 	Lutador* agressor = nullptr;
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
@@ -426,6 +468,15 @@ private:
 	/** sem o voo automático, nada o segura no ar; vy: a velocidade para cima que ele trazia */
 	void despencar(double dt, double vy) { if (cai() && noAr()) vel.y = std::fmax(-26.0, vy - 30 * dt); }
 	double mover(double dt, const Comandos& it);
+	/** o pulo de quem não voa: do chão, da parede ou, enquanto houver, do próprio ar */
+	bool pular(const Comandos& it, bool solo);
+	bool paredeAoLado(V& n);
+	/** a velocidade para cima neste passo; vy: a que ele trazia */
+	double gravidade(double dt, double vy, const Comandos& it) const;
+	/** o rastro de quem corta o ar sem voar: raio ou fogo */
+	void rastroNoAr();
+	/** a queda com força acabou: no rival, se ele estava no caminho, ou no chão */
+	void acabarQueda(bool nele);
 	/** a forma acabou: volta ao corpo de sempre */
 	void destransformar();
 	/** losangos novos; transformado ele não junta, senão emendaria uma forma na outra. No 6º Portão junta, que é o caminho para o 8º */
@@ -444,11 +495,13 @@ private:
 	void efeitoGolpe(const Golpe& g, bool parou, bool fecha); void porTras();
 	bool podePerseguir() const;
 	void perseguir(bool pe);
+	const Cacadas& cacadas() const; void cacar(const Cacada& c, int etapa, bool some); void darPasso(); void levarNaCaca(); void atualizarCacada(double dt, const Comandos& it); void baterNaCaca(); void rastroDaCaca(double dt);
 	bool tecnica(const Comandos& it);
 	bool sumirAtacar();
 	bool subirAtras();
 	void estourar(double raio, double dano);
 	void vingar();
+	bool escapar(const Comandos& it); void largarCombo(const Comandos& it); V paraOnde(const Comandos& it) const;
 	void transformar();
 	void raioDoCeu();
 	void ascender(double dt, const Comandos& it);
@@ -472,10 +525,12 @@ private:
 	void iniciarLaser();
 	void atualizarLaser(double dt, const Comandos& it);
 	void atualizarSopro(double dt);
+	bool soproPega(const SoproE& s, const Lutador& o) const;
 	void baterPalma();
 	void atualizarPalma(double dt);
 	void levarPalma(double dt);
 	bool darAVolta();
+	void girarRoda(); void atualizarRoda(double dt, const Comandos& it); bool chamarMare(); void atualizarMare(double dt); void soltarTigre(); void atualizarTigre(double dt); void levarBrasas(double dt); void acenderSol(double dt, const Comandos& it); // Mario.cpp
 	void atualizarVolta(double dt);
 	void congelar(Lutador* de, const V& dir, double dura);
 	void quebrarGelo();
@@ -514,6 +569,8 @@ public:
 private:
 	void novo(const char* p, double tempo) { cacou = false; plano = p; t = tempo; }
 	void escolher(Lutador& eu, Lutador& o, double d);
+	/** quem não voa: quando pular, saltar até o rival, escalar uma parede ou cair com força */
+	void saltar(double dt, Lutador& eu, Lutador& o, double d, Comandos& it); double tPula = 0, tBote = 0;
 	double ale(double a, double b);
 	Nivel n; Jeito j; Partida& jogo;
 	std::string plano = "cercar", cmd;
@@ -708,7 +765,7 @@ public:
 	bool voltarAoLugar();
 	void provar(Prova p, int lado) { prova = p; ladoProva = lado; }
 	void mudarRival(RivalTreino r);
-	/** o round que decide a luta (1 a 1 na melhor de 3, 2 a 2 na de 5) ou a luta de um round só: é onde o ataque especial e o Ultimate aparecem */
+	/** o round que decide a luta (1 a 1 na melhor de 3, 2 a 2 na de 5) ou a luta de um round só */
 	bool roundFinal() const { return vitAlvo <= 1 || (vit[0] >= vitAlvo - 1 && vit[1] >= vitAlvo - 1); }
 	bool decide(const Lutador* q) const { return (!treino || provaFinal) && vit[q->lado] + 1 >= vitAlvo; }
 	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */

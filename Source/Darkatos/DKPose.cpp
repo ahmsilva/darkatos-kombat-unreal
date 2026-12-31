@@ -12,6 +12,11 @@ namespace
 	FQuat Gz(float G) { return FQuat(Ez, FMath::DegreesToRadians(G)); }
 	/** giro do corpo: primeiro cai de lado, depois inclina, depois vira */
 	FQuat Corpo(float Frente, float Gira, float Lado) { return Gz(Gira) * Gx(-Frente) * Gy(-Lado); }
+	/** o joelho nunca chega a travar: nos últimos 3% da perna o pé vai ficando para trás do alvo aos poucos. Com um limite seco, ele abria 17 graus em 2 cm e parava de estalo */
+	float Estica(float Longe, float Toda)
+	{
+		const float De = Toda * 0.97f, Sobra = Toda * 0.9985f - De; return Longe <= De ? Longe : De + Sobra * (1.f - FMath::Exp((De - Longe) / Sobra));
+	}
 	/** leva a direção e a dobradiça de repouso para as novas */
 	FQuat Encaixa(const FVector& De, const FVector& DobraDe, const FVector& Para, const FVector& DobraPara)
 	{
@@ -112,18 +117,18 @@ void FDKEsqueleto::Resolver(const FDKPose& P, float Piso, FCorpo& Corpo_, bool b
 		if (Peso > 0.001f)
 		{
 			// o joelho vai para onde o pé aponta; os dois comprimentos da perna dão o ângulo
-			const FQuat GiroPe = Gz(-S * P[V + PlantaGira]) * Gx(-P[V + PlantaPonta]);
+			const FQuat Rumo = FQuat::FindBetweenVectors(Ez, FVector(-S * P[V + ChaoFora], -P[V + ChaoFrente], 1.f)) * Gz(-S * P[V + PlantaGira]), GiroPe = Rumo * Gx(-P[V + PlantaPonta]); // a sola deita no chão inclinado
 			const FVector Sola(0.f, 0.f, Ref[C + 2].GetLocation().Z), Ponta = Ref[C + 3].GetLocation() - Ref[C + 2].GetLocation(); // com a ponta apoiada o tornozelo sobe
-			FVector Alvo(S * P[V + PlantaX], P[V + PlantaY], Piso + Sola.Z + P[V + PlantaZ]);
-			if (P[V + PlantaPonta] > 0.f) Alvo += Gz(-S * P[V + PlantaGira]).RotateVector(Ponta) - GiroPe.RotateVector(Ponta);
+			FVector Alvo = FVector(S * P[V + PlantaX], P[V + PlantaY], Piso + P[V + PlantaZ]) + Rumo.RotateVector(Sola);
+			if (P[V + PlantaPonta] > 0.f) Alvo += Rumo.RotateVector(Ponta) - GiroPe.RotateVector(Ponta);
 			const float A = (Ref[C + 1].GetLocation() - Ref[C].GetLocation()).Size(), B = (Ref[C + 2].GetLocation() - Ref[C + 1].GetLocation()).Size();
-			FVector Vai = Alvo - L[C]; const float Longe = FMath::Clamp(Vai.Size(), 12.f, (A + B) * 0.9985f); Vai = Vai.GetSafeNormal(KINDA_SMALL_NUMBER, -Ez);
+			FVector Vai = Alvo - L[C]; const float Longe = FMath::Max(12.f, Estica(Vai.Size(), A + B)); Vai = Vai.GetSafeNormal(KINDA_SMALL_NUMBER, -Ez);
 			const FVector Frente = Gz(-S * P[V + PlantaGira] * 0.7f).RotateVector(Ey) + G[Quadril].RotateVector(Ey) * 0.35f + Ex * (S * 0.06f);
 			FVector Dobra = FVector::CrossProduct(Vai, Frente).GetSafeNormal(KINDA_SMALL_NUMBER, Ex); if (Dobra.X < 0.f && FMath::Abs(P[V + PlantaGira]) < 80.f && FMath::Abs(P[QuadrilGira]) < 80.f) Dobra = -Dobra;
 			const float Cos = FMath::Clamp((A * A + Longe * Longe - B * B) / (2.f * A * Longe), -1.f, 1.f); const FVector Coxa = FQuat(Dobra, FMath::Acos(Cos)).RotateVector(Vai);
 			const FVector Joe = L[C] + Coxa * A, Perna = (L[C] + Vai * Longe - Joe).GetSafeNormal();
 			const FVector D0 = (Ref[C + 1].GetLocation() - Ref[C].GetLocation()).GetSafeNormal(), D1 = (Ref[C + 2].GetLocation() - Ref[C + 1].GetLocation()).GetSafeNormal();
-			const FQuat Ik[4] = { Encaixa(D0, Ex, Coxa, Dobra), Encaixa(D1, Ex, Perna, Dobra), GiroPe, P[V + PlantaPonta] > 0.f ? Gz(-S * P[V + PlantaGira]) : GiroPe }; // na ponta do pé os dedos ficam no chão
+			const FQuat Ik[4] = { Encaixa(D0, Ex, Coxa, Dobra), Encaixa(D1, Ex, Perna, Dobra), GiroPe, P[V + PlantaPonta] > 0.f ? Rumo : GiroPe }; // na ponta do pé os dedos ficam no chão
 			for (int32 i = 0; i < 4; i++) Q[i] = FQuat::Slerp(Q[i], Ik[i], Peso).GetNormalized();
 		}
 		for (int32 i = 0; i < 4; i++) { G[C + i] = Q[i]; if (i) Leva(C + i); }
@@ -145,7 +150,7 @@ void FDKEsqueleto::Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo)
 	if (Alvo.bMao) // o antebraço leva boa parte da volta da mão, como em gente: toda no pulso, a pele torce feito papel de bala
 	{
 		FQuat R = Alvo.Mao * G[B + 2].Inverse(); if (R.W < 0.0) R = FQuat(-R.X, -R.Y, -R.Z, -R.W); const double Volta = 2.0 * FMath::Atan2(R.X * N1.X + R.Y * N1.Y + R.Z * N1.Z, R.W);
-		G[B + 1] = FQuat(N1, Volta * 0.7 * Alvo.Peso) * G[B + 1]; G[B + 2] = FQuat::Slerp(G[B + 2], Alvo.Mao, Alvo.Peso).GetNormalized();
+		G[B + 1] = FQuat(N1, Volta * 0.7 * Alvo.Peso) * G[B + 1]; const FQuat Era = G[B + 2]; G[B + 2] = FQuat::Slerp(G[B + 2], Alvo.Mao, Alvo.Peso).GetNormalized(); if (!Lado) G[EspadaMao] = (G[B + 2] * Era.Inverse() * G[EspadaMao]).GetNormalized(); // o cabo vai com a mão
 	}
 }
 
@@ -169,9 +174,37 @@ void FDKEsqueleto::Juntar(FCorpo& C, float Peso) const
 	const FVector Era = G[MaoE].RotateVector(Fio1); G[MaoE] = FQuat::FindBetweenVectors(Era, FMath::Lerp(Era, Rumo, static_cast<double>(Peso)).GetSafeNormal(KINDA_SMALL_NUMBER, Rumo)) * G[MaoE];
 }
 
-void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const
+FQuat FDKEsqueleto::Livrar(const FCorpo& C) const
 {
-	FCorpo Pronto; Resolver(P, Piso, Pronto); for (int32 l = 0; l < 2; l++) Braco(Pronto, l, Alvos[l]); Juntar(Pronto, FMath::Clamp(P[Duas], 0.f, 1.f) * (1.f - FMath::Clamp(Alvos[1].Peso, 0.f, 1.f))); const FQuat* G = Pronto.G; const FVector* L = Pronto.L;
+	static const struct { int32 A, B; double R0, R1; } Pernas[] = { { CoxaD, PernaD, 17.5, 16.5 }, { PernaD, PeD, 16.5, 10 }, { PeD, DedoD, 10, 8 }, { CoxaE, PernaE, 17.5, 16.5 }, { PernaE, PeE, 16.5, 10 }, { PeE, DedoE, 10, 8 } }; // a grossura já conta a calça larga do Mario
+	const FVector Fio0 = Ref[EspadaMao].GetRotation().RotateVector(Ey), Palma = Ref[EspadaMao].GetLocation() - Ref[MaoD].GetLocation(); FQuat T = FQuat::Identity;
+	for (int32 k = 0; k < 10; k++)
+	{
+		const FQuat Mao = T * C.G[MaoD]; const FVector Cabo = C.L[MaoD] + Mao.RotateVector(Palma), Rumo = (T * C.G[EspadaMao]).RotateVector(Fio0); double Pior = 0.05, Gira = 0.0; FVector Eixo = FVector::ZeroVector;
+		for (const auto& S : Pernas)
+		{
+			const FVector A = C.L[S.A], B = C.L[S.B], Osso = (B - A).GetSafeNormal(); FVector Na, Nela; FMath::SegmentDistToSegmentSafe(Cabo + Rumo * 8.0, Cabo + Rumo * 86.0, A, B, Na, Nela);
+			const double U = FMath::Clamp((Nela - A).Size() / FMath::Max(1.0, (B - A).Size()), 0.0, 1.0), Entra = FMath::Lerp(S.R0, S.R1, U) + 1.5 - (Na - Nela).Size(); if (Entra <= Pior) continue;
+			const FVector Vem = Cabo - Nela, Sai = Vem - Osso * FVector::DotProduct(Vem, Osso); FVector N = Na - Nela; N -= Osso * FVector::DotProduct(N, Osso); N = N.GetSafeNormal(); // sai sempre pelo lado em que está a mão
+			if (N.IsNearlyZero() || FVector::DotProduct(N, Sai) < 0.0) { N = FVector::CrossProduct(Rumo, Osso).GetSafeNormal(KINDA_SMALL_NUMBER, Sai.GetSafeNormal()); if (FVector::DotProduct(N, Sai) < 0.0) N = -N; }
+			const FVector Braco_ = Na - Cabo, E_ = FVector::CrossProduct(Braco_, N).GetSafeNormal(); if (E_.IsNearlyZero()) continue; Pior = Entra; Eixo = E_; Gira = FMath::Min(0.35, Entra * 1.05 / FMath::Max(8.0, Braco_.Size()));
+		}
+		if (Eixo.IsNearlyZero()) break; T = (FQuat(Eixo, Gira) * T).GetNormalized();
+	}
+	FVector E1; double G1; T.ToAxisAndAngle(E1, G1); if (G1 > UE_DOUBLE_PI) { G1 = 2.0 * UE_DOUBLE_PI - G1; E1 = -E1; } return FQuat(E1, FMath::Min(G1, 0.9)); // mais que isso quebraria o pulso
+}
+
+void FDKEsqueleto::Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, const FDKMolde& Molde, FCompactPose& Saida, FQuat* Alivio, float Dt) const
+{
+	FCorpo Pronto; Resolver(P, Piso, Pronto); for (int32 l = 0; l < 2; l++) Braco(Pronto, l, Alvos[l]);
+	if (Alivio && Indice[EspadaMao] != INDEX_NONE)
+	{
+		*Alivio = FQuat::Slerp(*Alivio, Livrar(Pronto), 1.f - FMath::Exp(-Dt * 30.f)).GetNormalized(); const FQuat Cede = FQuat::Slerp(FQuat::Identity, *Alivio, 1.f - FMath::Clamp(Alvos[0].Peso, 0.f, 1.f));
+		Pronto.G[MaoD] = (Cede * Pronto.G[MaoD]).GetNormalized(); Pronto.G[EspadaMao] = (Cede * Pronto.G[EspadaMao]).GetNormalized();
+	}
+	Juntar(Pronto, FMath::Clamp(P[Duas], 0.f, 1.f) * (1.f - FMath::Clamp(Alvos[1].Peso, 0.f, 1.f)));
+	if (Molde.Peso > 0.001f) { for (int32 i = 0; i < Quantos; i++) Pronto.G[i] = FQuat::Slerp(Pronto.G[i], Molde.G[i], Molde.Peso).GetNormalized(); Pronto.L[Quadril] += Molde.Desvio * Molde.Peso; } // do quadril para fora, o lugar de cada osso sai dos giros
+	const FQuat* G = Pronto.G; const FVector* L = Pronto.L;
 
 	const FBoneContainer& Ossos = Saida.GetBoneContainer();
 	for (int32 i = 0; i < Quantos; i++)

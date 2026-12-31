@@ -484,10 +484,17 @@ void ADKArena::Molhar(bool bSim, float Dt)
 	if (Molhado != Era) for (UMaterialInstanceDynamic* M : { MatChao.Get(), MatChaoPraca.Get() }) if (M) M->SetScalarParameterValue("Molhado", FMath::SmoothStep(0.f, 1.f, Molhado));
 }
 FVector ADKArena::SolDoDia() { return DoSol(); }
-void ADKArena::Nublar(float Quanto, float Furo)
+void ADKArena::Nublar(float Quanto, float Furo, const FVector2f& Onde, bool bTemporal)
 {
-	if (Quanto == NuvensVistas && (Quanto <= 0.f || Furo == FuroVisto)) return; NuvensVistas = Quanto; FuroVisto = Furo;
-	for (UMaterialInstanceDynamic* M : { CeuIlha.Get(), CeuPraca.Get() }) if (M) { M->SetScalarParameterValue("Nuvens", Quanto); M->SetVectorParameterValue("Furo", FLinearColor(0.f, 0.f, Furo, 0.f)); }
+	const int32 Q = DKQualidade::Atual(); const float Passos = !bTemporal ? 18.f : DKQualidade::Leve() || Q < 1 ? 9.f : Q < 2 ? 13.f : 18.f; // quantos pontos de cada olhar o céu calcula
+	if (Quanto == NuvensVistas && (Quanto <= 0.f || (Furo == FuroVisto && Onde == OndeFuro && Passos == PassosVistos))) return; NuvensVistas = Quanto; FuroVisto = Furo; OndeFuro = Onde; PassosVistos = Passos;
+	for (UMaterialInstanceDynamic* M : { CeuIlha.Get(), CeuPraca.Get() }) if (M) { M->SetScalarParameterValue("Nuvens", Quanto); M->SetVectorParameterValue("Furo", FLinearColor(Onde.X, Onde.Y, Furo, 0.f)); M->SetScalarParameterValue("Passos", Passos); }
+}
+FLinearColor ADKArena::CorDaChuva() const
+{
+	if (bFim) return FLinearColor(0.34f, 0.17f, 0.11f); // no planeta destruído a luz vem da lava
+	const FLinearColor Limpo = bPraca ? FLinearColor(0.17f, 0.18f, 0.24f) : FLinearColor(0.60f, 0.64f, 0.74f), Fechado = bPraca ? FLinearColor(0.17f, 0.15f, 0.26f) : FLinearColor(0.34f, 0.31f, 0.48f);
+	return FMath::Lerp(Limpo, Fechado, Agora.Escuro) + FLinearColor(0.85f, 0.80f, 1.1f) * (0.6f * Raio) + Agora.Cor * (0.22f * Agora.Brasa);
 }
 void ADKArena::Tempestade(float K) { Agora.Escuro = K; Acender(); }
 

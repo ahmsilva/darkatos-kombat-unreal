@@ -167,7 +167,7 @@ Ficha vilaoDaTorre(const Dados& D, const std::string& eu)
 }
 void Partida::projetil(Lutador* de, const V& pos, const V& vel, double bola, double dano)
 {
-	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo || de->cfg.chamas; p.negro = p.fogo && de->transformado(); p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : de->lendario() ? 1.5 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
+	Projetil p; p.de = de; p.pos = p.antes = pos; p.vel = vel; p.bola = bola; p.dano = dano; p.fogo = de->cfg.fogo || de->cfg.chamas; p.negro = p.fogo && de->transformado() && !de->cfg.chamas; p.laser = de->cfg.olhos && !bola; p.larg = de->soberano() ? 1.9 : de->lendario() ? 1.5 : 1; p.esfera = de->cfg.esfera && bola; p.obj = novoObj(); projeteis.push_back(p);
 }
 Pedra* Partida::pedraEm(const V& p, double folga)
 {
@@ -536,7 +536,7 @@ void Partida::simular(double dt)
 		for (int k = 0; k < 2 && !fim; k++)
 		{
 			const double cheia = 0.4 + 0.6 * std::fmin(1.0, std::fmax(0.0, (p.bola - 0.5) / (p.esfera ? 1.1 : 1))); // quanto a bola foi carregada: o tamanho muda de um para outro, o dano não
-			p.pos.soma(p.vel, dt / 2); const std::string cor = p.negro ? "#050506" : p.fogo ? "#ff7a1a" : p.de->cfg.corRaio;
+			p.pos.soma(p.vel, dt / 2); const std::string cor = p.negro ? "#050506" : p.fogo ? (p.de->cfg.chamas ? "#ff9a3c" : "#ff7a1a") : p.de->cfg.corRaio;
 			auto estoura = [&]
 			{
 				if (p.negro) { saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 1.2 + p.bola * 0.8, 0); saida.tocar("blast_forte"); saida.tocar("fogao"); tremor = std::fmax(tremor, 0.6); if (p.pos.y < 2.5) saida.efeito(Fx::Marca, V(p.pos.x, 0, p.pos.z), {}, "#2a1a12", 2.4, 0); return; }

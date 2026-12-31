@@ -19,7 +19,12 @@ float manga = smoothstep(17.0, 24.0, ax) * (1.0 - smoothstep(36.0, 42.0, ax)) * 
 float gola = 0.0;
 
 float corpoTecido = saturate((saia * 1.05 + calca + camisa + manga) * casca) * semMaos * semPes * cinto;
-float peso = corpoTecido * semCabeca;
+// debaixo da capa o uniforme nao ondula: o vento o empurrava alguns centimetros para fora e ele furava o pano. Costas e mangas ficam quietas; a calca, atras, mexe pela metade
+float atras = 1.0 - smoothstep(-3.0, 3.0, Antes.y), tronco = 1.0 - smoothstep(19.0, 24.0, ax);
+float coberto = max(atras * tronco * smoothstep(96.0, 106.0, z), smoothstep(15.0, 20.0, ax) * smoothstep(95.0, 100.0, z));
+float peso = corpoTecido * semCabeca * (1.0 - 0.95 * coberto) * (1.0 - 0.5 * atras * (1.0 - smoothstep(92.0, 104.0, z)));
+// e no alto das costas, que a capa nunca descobre, o uniforme se recolhe um centimetro
+float recolhe = atras * tronco * smoothstep(114.0, 122.0, z) * (1.0 - smoothstep(138.0, 143.0, z));
 
 // 2. Direcao N/S/L/O do vento global (m/s) e curvas de resposta para brisa, rajadas e carga de Ki
 float3 posW = WSDemote(Lugar);
@@ -76,4 +81,4 @@ float3 desloc = movVento + movKi;
 float limite = lerp(lerp(3.0, 5.2, rajada), 6.4, kiCurva);
 float mag = length(desloc);
 if (mag > limite) desloc *= limite / mag;
-return desloc * peso + float3(0.0, 0.0, 0.0) * (Boca + Raiva);
+return desloc * peso - n * recolhe * 1.1 + float3(0.0, 0.0, 0.0) * (Boca + Raiva);

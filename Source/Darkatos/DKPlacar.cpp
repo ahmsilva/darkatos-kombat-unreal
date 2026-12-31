@@ -3,6 +3,7 @@
 #include "DKCamera.h"
 #include "DKEfeitos.h"
 #include "DKEntrada.h"
+#include "DKLutador.h"
 #include "DKModo.h"
 #include "DKPalco.h"
 #include "DKPincel.h"
@@ -114,7 +115,7 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 		P.Texto(TEXT("LASER"), bD ? Fora - De : Fora + De, Ym, T); De += Wt + 6; const float Xl = X(De, 92); if (bNega) { P.Inclina(-24, Ym); P.Brilho(Xl, Ym - 5.5f, 92, 11, 2, 8, "#ff2414"); P.Volta(); }
 		const FCheio Lz[1] = { { float(Q.cargaL), bSeco ? "#8f7f70" : "#ff8a70", bSeco ? "#8f7f70" : "#ff2414" } }; Barra(P, Xl, Ym - 5.5f, 92, 11, 2, -24, bNega ? Branco : Tinta, Lz, bD); De += 92 + 8;
 	}
-	const bool bTem = Q.temEspecial(); FDKLetra T = Letra(EDKFonte::RajdhaniForte, 15, bTem ? Sol : Nevoa, 3, bD); const float Wt = P.Texto(TEXT("ESPECIAL"), bD ? Fora - De : Fora + De, Ym, T); if (!bTem && Q.usouEsp) P.Ret(X(De, Wt), Ym, Wt, 1.5f, T.Cor); // riscado: já foi; só apagado: ainda não é o round final
+	const bool bTem = Q.temEspecial(); FDKLetra T = Letra(EDKFonte::RajdhaniForte, 15, bTem ? Sol : Nevoa, 3, bD); const float Wt = P.Texto(TEXT("ESPECIAL"), bD ? Fora - De : Fora + De, Ym, T); if (!bTem && Q.usouEsp) P.Ret(X(De, Wt), Ym, Wt, 1.5f, T.Cor); // riscado: já foi; só apagado: sem especial
 }
 
 /** seta em cima do rival, com a distância */
@@ -136,9 +137,15 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	const bool bPad = M.Entrada->bControle, bPS = M.Entrada->EmUso().bPlaystation, bC = L.entradas[0].classico; const FString D = bC ? TEXT("LB") : TEXT("RB"), G = bC ? TEXT("LT") : TEXT("RT");
 	using FPar = TPair<FString, FString>; TArray<FPar> T; const FString Cam = L.op.camLivre ? TEXT("câmera no rival") : TEXT("câmera livre"), Voo = L.op.semVoo ? TEXT("liga o voo") : TEXT("desliga o voo"); // o que o botão faz agora
 	if (bPad) T = { FPar(TEXT("X"), TEXT("soco")), FPar(TEXT("B"), TEXT("chute")), FPar(TEXT("Y"), TEXT("ki")), FPar(TEXT("A"), TEXT("passo")), FPar(D, TEXT("defesa")), FPar(TEXT("L3"), TEXT("percepção")), FPar(G, TEXT("carregar")), FPar(G + TEXT("+Y"), TEXT("raio")), FPar(G + TEXT("+X"), Hab), FPar(TEXT("X+A"), TEXT("investida")), FPar(G + TEXT("+B"), TEXT("ESPECIAL")), FPar(TEXT("CRUZ↓"), Cam), FPar(TEXT("CRUZ←"), Voo), FPar(TEXT("CRUZ→"), TEXT("volta à posição")), FPar(TEXT("☰"), TEXT("TESTES")), FPar(TEXT("⧉"), TEXT("recomeça")) };
-	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("Z"), TEXT("andar")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("T"), Cam), FPar(TEXT("G"), Voo), FPar(TEXT("B"), TEXT("volta à posição")), FPar(TEXT("Esc"), TEXT("TESTES")), FPar(TEXT("R"), TEXT("recomeça")) };
+	else T = { FPar(TEXT("J"), TEXT("soco")), FPar(TEXT("N"), TEXT("chute")), FPar(TEXT("K"), TEXT("ki")), FPar(TEXT("Shift"), TEXT("passo")), FPar(TEXT("Z"), TEXT("andar")), FPar(TEXT("L"), TEXT("defesa")), FPar(TEXT("H"), TEXT("percepção")), FPar(TEXT("U"), TEXT("carregar")), FPar(TEXT("I"), TEXT("raio")), FPar(TEXT("O"), Hab), FPar(TEXT("J+Shift"), TEXT("investida")), FPar(TEXT("P"), TEXT("ESPECIAL")), FPar(TEXT("T"), Cam), FPar(TEXT("G"), Voo), FPar(TEXT("B"), TEXT("volta à posição")), FPar(TEXT("F6"), TEXT("ver animações")), FPar(TEXT("Esc"), TEXT("TESTES")), FPar(TEXT("R"), TEXT("recomeça")) };
+	if (!F.voa) // no lugar do voo, o que ele faz no ar
+	{
+		const FString So = bPad ? (bC ? TEXT("RB") : TEXT("LB")) : TEXT("Espaço"), Ds = bPad ? (bC ? TEXT("RT") : TEXT("LT")) : TEXT("C");
+		for (int32 i = 0; i < T.Num(); i++) if (T[i].Value == Voo) { T[i] = FPar(So, TEXT("pular (e de novo no ar)")); T.Insert(FPar(Ds, TEXT("no ar: cair com força")), i + 1); T.Insert(FPar(bPad ? G + TEXT("+A") : TEXT("U+Shift"), TEXT("saltar até o rival")), i + 2); break; }
+	}
 	if (!F.transforma.empty()) T.Insert(FPar(bPad ? TEXT("R3") : TEXT("F"), TEXT("transformação (3 losangos)")), T.Num() - 2);
-	if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = F.soberano ? TEXT("raio ilimitado") : F.lendario ? TEXT("canhão lendário") : TEXT("chamas negras"); else if (X.Value == Hab) X.Value = F.soberano ? TEXT("palma sônica") : F.lendario ? TEXT("martelo lendário") : TEXT("puxão"); }
+	if (F.chamas) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = L.a.solar() ? TEXT("corte (segurar: roda do sol)") : TEXT("corte (segurar: roda de fogo)"); else if (X.Value == TEXT("raio")) X.Value = L.a.solar() ? TEXT("erupção carmesim") : DK::Texto(F.raio).ToLower(); else if (X.Value == Hab && L.a.solar()) X.Value = TEXT("tigres gêmeos"); }
+	else if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = F.soberano ? TEXT("raio ilimitado") : F.lendario ? TEXT("canhão lendário") : TEXT("chamas negras"); else if (X.Value == Hab) X.Value = F.soberano ? TEXT("palma sônica") : F.lendario ? TEXT("martelo lendário") : TEXT("puxão"); }
 	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = L.a.soberano() ? TEXT("volta ao mundo (segurar: laser)") : TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }
 	FDKLetra A = Letra(EDKFonte::RajdhaniForte, 20, Sol, 0), B = Letra(EDKFonte::Rajdhani, 20, Branco, 0); A.Halo = B.Halo = 6; A.SombraY = B.SombraY = 2; A.CorHalo = B.CorHalo = A.CorSombra = B.CorSombra = Tinta;
 	auto Um = [&](FDKPincel* Q, const FPar& X, float x, float Y) { const float W = bPad ? DKBotoes::Frase(Q, X.Key, x + 15, Y, A, bPS) : Q ? Q->Texto(X.Key, x + 15, Y, A) : P.Mede(X.Key, A); if (Q) Q->Texto(X.Value, x + 20 + W, Y, B); return 20 + W + P.Mede(X.Value, B); };
@@ -333,7 +340,19 @@ void FDKPlacar::Desenha(FDKPincel& P, const ADKModo& M) const
 			P.Aumenta(E, X, Y, A); P.Texto(Aviso.Texto, X, Y, Letra(EDKFonte::Metal, Tam, Aviso.Lado ? "#ffc4b8" : "#ffffff", b ? 7 : 10, 0.5f)); P.Volta();
 		}
 		if (L.treino && !bLimpa && !L.choque.ativo && !L.troca.ativo) Dica(P, M);
+		if (const int32 Qual = L.treino && !bLimpa && M.Jogador ? M.Jogador->QualAmostra() : -1; Qual >= 0 && FDKAcervo::Mostruario().IsValidIndex(Qual)) // o mostruário: o número e o nome de cada uma
+		{
+			const FDKAmostra& A_ = FDKAcervo::Mostruario()[Qual]; FString Baixo = A_.Uso.IsEmpty() ? FString(TEXT("ainda não está na luta")) : TEXT("já está na luta: ") + A_.Uso; if (A_.bEspada && !L.a.cfg.espada) Baixo += TEXT("  ·  com o Boris ou o Mario a espada aparece");
+			P.Texto(FString::Printf(TEXT("%d de %d  ·  %s"), Qual + 1, FDKAcervo::Mostruario().Num(), *A_.Nome), Cx, 176, Letra(EDKFonte::Teko, 44, Sol, 6, 0.5f));
+			P.Texto(A_.Id + TEXT("  ·  ") + Baixo, Cx, 226, Letra(EDKFonte::RajdhaniForte, 20, Osso, 4, 0.5f)); P.Texto(TEXT("PageUp / PageDown: outra animação  ·  F6: sair"), Cx, 254, Letra(EDKFonte::Rajdhani, 20, Branco, 4, 0.5f));
+		}
 		if (!bLimpa) for (int32 i = 0; i < (L.op.dois ? 2 : 1); i++) Alvo(P, M, i);
+		if (!bLimpa) for (int32 i = 0; i < (L.op.dois ? 2 : 1); i++) if (const dk::Lutador& Q = *L.l[i]; !L.op.demo && Q.emCombo()) // apanhando no meio de um combo: o botão da saída
+		{
+			const bool bDois = L.op.dois, bPad = bDois ? M.Telas && M.Telas->PadDe[i] >= 0 : M.Entrada->bControle, bPS = bPad && (bDois ? M.Entrada->Pads[M.Telas->PadDe[i]] : M.Entrada->EmUso()).bPlaystation, bPode = Q.podeEscapar();
+			FDKLetra K = Letra(EDKFonte::RajdhaniForte, 34, Sol, 5), T = Letra(EDKFonte::Teko, 34, bPode ? Sol : Osso, 5); const FString B = bPad ? TEXT("A") : bDois && i ? TEXT("Num 0") : TEXT("Shift"), S = bPode ? FString(TEXT("ESCAPAR")) : FString::Printf(TEXT("APERTE!  %d de %d"), FMath::Min(Q.nEscapa, int32(L.R.escapaAperta)), int32(L.R.escapaAperta));
+			const float Wb = bPad ? DKBotoes::Frase(nullptr, B, 0, 0, K, bPS) : P.Mede(B, K), W = Wb + 14 + P.Mede(S, T), X = (M.bDividida ? P.Larg * (i ? 0.75f : 0.25f) : Cx) - W / 2, Y = P.Alt * 0.72f; if (bPad) DKBotoes::Frase(&P, B, X, Y, K, bPS); else P.Texto(B, X, Y, K); P.Texto(S, X + Wb + 14, Y + 2, T);
+		}
 		if (!bCena) { Choque(P, M); Socos(P, M); }
 	}
 	if (Letreiro.Vale()) { Pula(Letreiro.Idade / Letreiro.Dura, E, A); const float Tam = FMath::Clamp(0.13f * P.Larg, 60.f, 190.f); P.Aumenta(E, Cx, P.Alt / 2, A); FDKLetra T = Letra(EDKFonte::Metal, Tam, Osso, Tam * 0.06f, 0.5f); T.Halo = Tam * 0.12f; T.CorHalo = Brasa; P.Texto(Letreiro.Texto, Cx, P.Alt / 2, T); P.Volta(); }

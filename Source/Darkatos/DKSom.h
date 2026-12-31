@@ -21,6 +21,8 @@ public:
 	void Quebra(const FString& Que, float Forca, const FVector& P);
 	/** pedido a cada quadro por pedaço que ainda se mexe: juntos eles sobem e descem um laço só de escombros caindo. Quanto: o tamanho dele, em metros */
 	void Escombros(float Quanto, const FVector& P);
+	/** pedido a cada quadro enquanto chove, de 0 a 1; sem pedido, a chuva some */
+	void Chover(float Quanto) { Chovendo = FMath::Clamp(Quanto, 0.f, 1.f); }
 	/** de onde se ouve o estrago: as câmeras; com a tela inteira, as duas são a mesma */
 	void Ouvir(const FVector& A, const FVector& B) { Ouvido[0] = A; Ouvido[1] = B; }
 	/** devolve true se a fala saiu */
@@ -100,7 +102,9 @@ private:
 	struct FEstragoNoAr { FString Que; float Alto = 0.f; double Inicio = -9.0, Fim = -9.0; };
 	struct FEstragoVez { float Alto = 0.f; double Quando = -9.0, Livre = -9.0; int32 Ultima = -1; TArray<int32> Saco; }; // Saco: as gravações que ainda não saíram nesta volta
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Estragos; TArray<FEstragoNoAr> NoArEstragos; TMap<FString, FEstragoVez> VezEstragos;
-	FVector Ouvido[2] = { FVector::ZeroVector, FVector::ZeroVector }; float Caindo = 0.f, NivelEscombros = 0.f;
+	FVector Ouvido[2] = { FVector::ZeroVector, FVector::ZeroVector }; float Caindo = 0.f, NivelEscombros = 0.f, Chovendo = 0.f, NivelChuva = 0.f;
+	/** um laço que toca enquanto Nivel não é quase zero, com o volume dele; começa num ponto sorteado */
+	void Laco(const FString& Nome, float Nivel, float Volume);
 	float Perto(const FVector& P, float Alcance) const { const double D = FMath::Sqrt(FMath::Min(FVector::DistSquared(P, Ouvido[0]), FVector::DistSquared(P, Ouvido[1]))) / 100; return static_cast<float>(1 / (1 + FMath::Square(D / Alcance))); }
 	UPROPERTY() TObjectPtr<UObject> Onde;
 };

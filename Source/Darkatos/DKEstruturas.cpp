@@ -4,6 +4,7 @@
 #include "DKPonte.h"
 #include "DKQualidade.h"
 #include "DKSom.h"
+#include "DKTombo.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -134,6 +135,23 @@ void ADKEstruturas::Caixas(int32 i, const FPecas& Pecas, const FVector& Meio, fl
 {
 	const E_& E = *Vivos[i].E; const FPecas* L = &Pecas; FPecas Grandes; if (Pecas.Num() > Max) { Grandes = Pecas; Grandes.Sort([&E](uint16 A, uint16 B) { return VolumeDe(E.pecas[A]) > VolumeDe(E.pecas[B]); }); Grandes.SetNum(Max); L = &Grandes; }
 	Sai.Reset(); for (const uint16 k : *L) { const E_::Peca& Q = E.pecas[k]; UDKCorpo::FCaixa& B = Sai.AddDefaulted_GetRef(); B.Meio = MeioDe(i, k) - Meio; B.Meia = (FVector(Q.mx, Q.mz, Q.my) * 100 * Encolhe).ComponentMax(FVector(4)); B.Giro = FMath::RadiansToDegrees(Q.giro); }
+}
+
+void ADKEstruturas::Entulho(const FVector& Onde, double Raio, int32 Max, TArray<FDKTijolo>& Sai) const
+{
+	TArray<UDKCorpo::FCaixa> L; const int32 Ate = Sai.Num() + Max;
+	auto Olha = [&](int32 V, const FPecas& Pecas, const FVector& Meio, const FTransform& X, const UDKCorpo* C)
+	{
+		if (Sai.Num() >= Ate || FVector::DistSquared(X.GetLocation(), Onde) > FMath::Square(Raio + 900) || (C && C->Volta.IsValid && C->Volta.ComputeSquaredDistanceToPoint(X.InverseTransformPosition(Onde)) > Raio * Raio)) return;
+		Caixas(V, Pecas, Meio, 0.94f, 26, L);
+		for (const UDKCorpo::FCaixa& B : L)
+		{
+			FDKTijolo T; T.C = X.TransformPosition(B.Meio); const FQuat Q = X.GetRotation() * FRotator(0, B.Giro, 0).Quaternion(); T.A[0] = Q.GetAxisX(); T.A[1] = Q.GetAxisY(); T.A[2] = Q.GetAxisZ(); for (int32 i = 0; i < 3; i++) T.M[i] = B.Meia[i];
+			if (FVector N; T.Longe(Onde, N) < Raio && Sai.Num() < Ate) Sai.Add(T);
+		}
+	};
+	for (const FAssente& A : Assentes) Olha(A.V, A.Pecas, A.Meio, A.Onde, A.C);
+	for (const FCorpo& Q : Corpos) if (Q.C) Olha(Q.V, Q.Pecas, Q.Meio, Q.C->GetComponentTransform(), Q.C);
 }
 
 /** abre lugar para mais um corpo: sai o que dorme há mais tempo ou, sem nenhum parado, ninguém */

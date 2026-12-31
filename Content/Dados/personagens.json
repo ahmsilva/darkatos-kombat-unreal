@@ -59,6 +59,11 @@
    "espada": false,
    "capa": false,
    "poderes": {
+    "voa": false,
+    "pulos": 2,
+    "passosNoAr": 1,
+    "salto": 1.18,
+    "queda": 1.1,
     "duasMaos": false,
     "agarrao": "Lótus Primária",
     "transformacao": "Oito Portões",
@@ -91,6 +96,11 @@
    "capa": false,
    "repouso": "maoNaEspada",
    "poderes": {
+    "voa": false,
+    "pulos": 1,
+    "passosNoAr": 2,
+    "salto": 1.05,
+    "queda": 0.9,
     "fogo": true,
     "chidori": true,
     "trovao": "Passo do Trovão",
@@ -154,14 +164,20 @@
    "energia": 1,
    "jeito": {"ataca": 1.05, "atira": 0.8, "foge": 0.6, "habil": 1.5, "defende": 1.25, "desvia": 1},
    "golpes": "mario",
-   "raio": "Dragão Carmesim",
+   "raio": "Maré de Brasa",
    "cor": "#ff8a1e",
    "corRaio": "#ff5a10",
    "espada": true,
    "capa": true,
    "poderes": {
+    "voa": false,
+    "pulos": 1,
+    "passosNoAr": 1,
+    "salto": 1,
+    "queda": 1.35,
     "chamas": true,
-    "trovao": "Passo da Brasa"
+    "trovao": "Tigre de Brasa",
+    "transformacao": "Sol Carmesim"
    },
    "especial": {
     "nome": "Purgatório Carmesim",

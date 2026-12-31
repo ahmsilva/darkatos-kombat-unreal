@@ -6,6 +6,7 @@
 class ACameraActor;
 class ADKArena;
 class ADKArvores;
+class ADKChuva;
 class ADKCena;
 class ADKEfeitos;
 class ADKLutador;
@@ -65,10 +66,13 @@ public:
 	UPROPERTY() TObjectPtr<ADKDestrocos> Destrocos; // rombos nos prédios, crateras e entulho da Praça Sete
 	UPROPERTY() TObjectPtr<ADKPedras> Pedras; // as que levaram golpe e os pedaços
 	UPROPERTY() TObjectPtr<ADKArvores> Arvores; // árvores AAA com corte na espada, quebra em poderes e folhas ao vento
+	UPROPERTY() TObjectPtr<ADKChuva> Chuva; // a da tempestade do Boris
+	UPROPERTY() TObjectPtr<class ADKFogo> Fogo; // o fogo desenhado do Mario
 	UPROPERTY() TObjectPtr<ADKRuina> Ruina; // o chão que os especiais abrem
 	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 
+	int32 AmostraVista = 0; // a última animação vista no mostruário
 	bool bCarasAntes = false; bool bPronto = false, bPausado = false, bDividida = false;
 	int32 MaisFaltam = 0;
 	float TempoPreparo = 0.f, Quadros = 60.f;
@@ -86,7 +90,8 @@ private:
 	void Dividir(bool bSim);
 	TSharedPtr<dk::Saida> Liga;
 	float Breu = 0.f; // quanto a transformação escurece o céu
-	float Nuvem = 0.f, Furo = 0.f; // o banco de nuvens em cima da arena, de 0 a 1, e o raio em km do buraco que o Dedos abriu nele
+	float Nuvem = 0.f, Furo = 0.f; // o banco de nuvens em cima da arena, de 0 a 1, e o raio em km do buraco que o Dedos, ou a pedra do Boris, abriu nele
+	FVector2f OndeFuro = FVector2f::ZeroVector; bool bTemporal = false; // onde esse buraco fica; e se as nuvens são as da tempestade do Boris
 	float Quieto = 0.f; EDepois Depois = EDepois::Menu; bool bRetratou = false;
 	int32 RoundVisto = -1;
 	UPROPERTY() TObjectPtr<ACameraActor> Olhos[2];

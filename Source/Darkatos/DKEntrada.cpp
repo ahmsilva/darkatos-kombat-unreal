@@ -27,8 +27,8 @@ namespace
 			{ 0x1E, "KeyA" }, { 0x1F, "KeyS" }, { 0x20, "KeyD" }, { 0x21, "KeyF" }, { 0x22, "KeyG" }, { 0x23, "KeyH" }, { 0x24, "KeyJ" }, { 0x25, "KeyK" }, { 0x26, "KeyL" },
 			{ 0x2C, "KeyZ" }, { 0x2D, "KeyX" }, { 0x2E, "KeyC" }, { 0x2F, "KeyV" }, { 0x30, "KeyB" }, { 0x31, "KeyN" }, { 0x32, "KeyM" },
 			{ 0x47, "Numpad7" }, { 0x48, "Numpad8" }, { 0x49, "Numpad9" }, { 0x4B, "Numpad4" }, { 0x4C, "Numpad5" }, { 0x4D, "Numpad6" }, { 0x4E, "NumpadAdd" }, { 0x4F, "Numpad1" }, { 0x50, "Numpad2" }, { 0x51, "Numpad3" }, { 0x52, "Numpad0" }, { 0x53, "NumpadDecimal" }, { 0x37, "NumpadMultiply" },
-			{ 0x3D, "F3" }, { 0x3E, "F4" } };
-		static const TMap<uint32, const char*> Extras = { { 0x1C, "NumpadEnter" }, { 0x48, "ArrowUp" }, { 0x50, "ArrowDown" }, { 0x4B, "ArrowLeft" }, { 0x4D, "ArrowRight" }, { 0x47, "Home" }, { 0x4F, "End" } };
+			{ 0x3D, "F3" }, { 0x3E, "F4" }, { 0x40, "F6" } };
+		static const TMap<uint32, const char*> Extras = { { 0x1C, "NumpadEnter" }, { 0x48, "ArrowUp" }, { 0x50, "ArrowDown" }, { 0x4B, "ArrowLeft" }, { 0x4D, "ArrowRight" }, { 0x47, "Home" }, { 0x4F, "End" }, { 0x49, "PageUp" }, { 0x51, "PageDown" } };
 		const char* const* C = (bExtra ? Extras : Simples).Find(Lugar); return C ? *C : nullptr;
 	}
 	using FLeXInput = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
@@ -58,7 +58,7 @@ namespace
 			{ EKeys::A, "KeyA" }, { EKeys::S, "KeyS" }, { EKeys::D, "KeyD" }, { EKeys::F, "KeyF" }, { EKeys::G, "KeyG" }, { EKeys::H, "KeyH" }, { EKeys::J, "KeyJ" }, { EKeys::K, "KeyK" }, { EKeys::L, "KeyL" },
 			{ EKeys::Z, "KeyZ" }, { EKeys::X, "KeyX" }, { EKeys::C, "KeyC" }, { EKeys::V, "KeyV" }, { EKeys::B, "KeyB" }, { EKeys::N, "KeyN" }, { EKeys::M, "KeyM" },
 			{ EKeys::NumPadZero, "Numpad0" }, { EKeys::NumPadOne, "Numpad1" }, { EKeys::NumPadTwo, "Numpad2" }, { EKeys::NumPadThree, "Numpad3" }, { EKeys::NumPadFour, "Numpad4" }, { EKeys::NumPadFive, "Numpad5" }, { EKeys::NumPadSix, "Numpad6" }, { EKeys::NumPadSeven, "Numpad7" }, { EKeys::NumPadEight, "Numpad8" }, { EKeys::NumPadNine, "Numpad9" }, { EKeys::Add, "NumpadAdd" }, { EKeys::Decimal, "NumpadDecimal" }, { EKeys::Multiply, "NumpadMultiply" },
-			{ EKeys::Up, "ArrowUp" }, { EKeys::Down, "ArrowDown" }, { EKeys::Left, "ArrowLeft" }, { EKeys::Right, "ArrowRight" }, { EKeys::Home, "Home" }, { EKeys::End, "End" }, { EKeys::F3, "F3" }, { EKeys::F4, "F4" } };
+			{ EKeys::Up, "ArrowUp" }, { EKeys::Down, "ArrowDown" }, { EKeys::Left, "ArrowLeft" }, { EKeys::Right, "ArrowRight" }, { EKeys::Home, "Home" }, { EKeys::End, "End" }, { EKeys::F3, "F3" }, { EKeys::F4, "F4" }, { EKeys::F6, "F6" }, { EKeys::PageUp, "PageUp" }, { EKeys::PageDown, "PageDown" } };
 		const char* const* C = Nomes.Find(E.GetKey()); return C ? *C : nullptr;
 	}
 	bool LerXbox(int32, dk::Controle&) { return false; } // sem XInput: todos chegam por DoUnreal

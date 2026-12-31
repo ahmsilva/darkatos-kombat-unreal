@@ -147,8 +147,30 @@ std::string Dados::ler(const std::string& regras, const std::string& golpesJson,
 		for (const auto& x : j["nomes"].obj) E.nomes[x.first[0]] = x.second.txt;
 		for (const auto& x : j["forte"].obj) E.forte[std::atoi(x.first.c_str())] = acha(x.second.txt);
 		for (const auto& x : j["forteC"].obj) E.forteC[std::atoi(x.first.c_str())] = acha(x.second.txt);
-		E.persegue = lista(j["persegue"]); E.persegueC = lista(j["persegueC"]); E.some = acha(j.s("some"));
 	}
+	for (const auto& q : g["cacadas"].obj)
+	{
+		auto vetor = [](const Json& j) { const auto& l = j.lista; return l.size() < 3 ? V() : V(l[0].num, l[1].num, l[2].num); };
+		auto le = [&](const Json& j) // o "onde" do arquivo é só a direção: a distância sai do alcance do golpe
+		{
+			Cacada c; c.nome = j.s("nome");
+			for (const Json& e : j["etapas"].lista)
+			{
+				std::vector<Passo> L;
+				for (const Json& x : e.lista)
+				{
+					Passo s; s.golpe = acha(x.s("golpe")); s.tempo = std::fmax(0.05, x.n("tempo", 0.3)); s.fica = std::fmax(0.02, x.n("fica", 0.12)); s.forca = x.n("forca", 30); s.dano = x.n("dano", 12); s.segura = x.b("segura"); s.cruza = x.n("cruza"); s.gira = x.n("gira") * 0.017453292519943295; s.trava = x.n("trava", 0.07); s.quadro = x.b("quadro"); s.jeito = x.s("jeito");
+					s.onde = vetor(x["onde"]); s.manda = vetor(x["manda"]); s.arco = vetor(x["arco"]); if (s.onde.tam2() < 0.01 || s.manda.tam2() < 0.01) { erro = "Caçada \"" + c.nome + "\": todo passo precisa de onde e manda"; continue; }
+					const bool curto = s.golpe && !s.golpe->esp && s.golpe->membro.rfind("foot", 0) != 0; s.onde.normaliza(); s.onde *= x.n("longe", curto ? 1.12 : 1.3); s.manda.normaliza(); L.push_back(s);
+				}
+				if (L.empty() || L.back().segura) erro = "Caçada \"" + c.nome + "\": a etapa está vazia ou termina segurando o rival"; else c.etapas.push_back(L);
+			}
+			if (c.etapas.empty()) erro = "falta uma caçada em " + q.first;
+			return c;
+		};
+		Cacadas& C = cacadas[q.first]; C.soco = le(q.second["soco"]); C.chute = le(q.second["chute"]); C.some = le(q.second["some"]);
+	}
+	for (const auto& q : estilos) if (!cacadas.count(q.first)) erro = "falta a caçada de " + q.first + " em golpes.json";
 	for (const Json& j : p["personagens"].lista)
 	{
 		Ficha f; f.obj = novoObj(); const Json& w = j["poderes"];
@@ -156,7 +178,7 @@ std::string Dados::ler(const std::string& regras, const std::string& golpesJson,
 		f.especial = j["especial"].s("nome"); f.cena = j["especial"].s("cena"); f.especialAlto = j["especial"].s("nomeAlto");
 		f.altura = j.n("altura", 1.8); f.forca = j.n("forca", 1); f.velocidade = j.n("velocidade", 1); f.energia = j.n("energia", 1); f.vida = j.n("vida", R.vida); f.ritmo = j.n("ritmo", 1); f.emenda = j.n("emenda", 1); f.avanco = j.n("avanco", 13); f.errou = j.n("errou"); { const Json& w = j["jeito"]; Jeito& q = f.jeito; q.ataca = w.n("ataca", 1); q.atira = w.n("atira", 1); q.foge = w.n("foge", 1); q.habil = w.n("habil", 1); q.some = w.n("some", 1); q.defende = w.n("defende", 1); q.desvia = w.n("desvia", 1); q.longe = w.n("longe", 1); } if (f.vida <= 0 || f.ritmo <= 0) erro = "o personagem " + f.id + " precisa de vida e ritmo maiores que zero"; f.espada = j.b("espada"); f.usaKi = j.b("usaKi");
 		f.olhos = w.b("olhos"); f.heroi = w.b("heroi"); f.investida = w.b("investida"); f.metralha = w.b("metralha"); f.duasMaos = w.b("duasMaos"); f.fogo = w.b("fogo"); f.chidori = w.b("chidori"); f.resistencia = w.n("resistencia");
-		f.esfera = w.b("esfera"); f.peito = w.b("peito"); f.explode = w.b("explode"); f.chamas = w.b("chamas"); f.arrasta = w.b("arrasta"); f.pesado = w.b("pesado"); f.couraca = static_cast<int>(w.n("couraca"));
+		f.esfera = w.b("esfera"); f.peito = w.b("peito"); f.explode = w.b("explode"); f.chamas = w.b("chamas"); f.arrasta = w.b("arrasta"); f.pesado = w.b("pesado"); f.voa = w.n("voa", 1) != 0; f.pulos = static_cast<int>(w.n("pulos", 1)); f.passos = static_cast<int>(w.n("passosNoAr", 1)); f.salto = w.n("salto", 1); f.queda = w.n("queda", 1); f.couraca = static_cast<int>(w.n("couraca"));
 		f.sopro = w.s("sopro"); f.agarrao = w.s("agarrao"); f.trovao = w.s("trovao"); f.transforma = w.s("transformacao"); f.soberano = w.b("soberano"); f.lendario = w.b("lendario"); f.portoes = w.b("portoes");
 		if (!estilos.count(f.golpes)) erro = "o personagem " + f.id + " usa golpes que não existem: " + f.golpes;
 		fichas.push_back(f);

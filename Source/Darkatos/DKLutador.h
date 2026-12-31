@@ -3,10 +3,12 @@
 #include "GameFramework/Actor.h"
 #include "DKMaos.h"
 #include "DKFisica.h"
+#include "DKGuarda.h"
 #include "DKMovimento.h"
+#include "DKTombo.h"
 #include "DKLutador.generated.h"
 
-class ADKEfeitos;
+class ADKEfeitos; class ADKEstruturas;
 class UAnimSequence;
 class UDKCapa;
 class UDKRastro;
@@ -29,6 +31,9 @@ public:
 	/** Dt: tempo do quadro; DtLuta: quanto a luta andou (zero na pausa do impacto); Entre: quanto falta para o próximo passo das regras */
 	void Mostrar(float Dt, float DtLuta, float Entre);
 	void Reiniciar();
+	/** o mostruário do Treino: parado no chão, o corpo mostra uma das animações de FDKAcervo::Mostruario(). -1 desliga */
+	void Amostrar(int32 Qual) { Amostra = Qual; TAmostra = 0.f; }
+	int32 QualAmostra() const { return Amostra; }
 	/** atualiza materiais que mudam com a qualidade gráfica (ex.: cabelo leve em PCs fracos) */
 	void AtualizarQualidade();
 	/** depois de os dois se mostrarem: se este está agarrando V, prende o corpo dele na mão, pendurado, com peso, e leva os braços dos dois ao lugar. Dt: tempo do quadro; DtLuta: quanto a luta andou */
@@ -54,6 +59,7 @@ public:
 	dk::Lutador* L = nullptr;
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
+	UPROPERTY() TObjectPtr<ADKEstruturas> Estruturas;
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Malha;
 	int32 AnimsFaltando = 0; // para o teste automático
 
@@ -124,6 +130,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCinza;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Vestia; // o que cada parte vestia antes de virar carvão
 	void UsarEspada(float DtLuta);
+	float HoraDaGuarda() const;
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
 	/** voando ou correndo depressa rente ao chão, o ar que ele empurra abre a poeira para os dois lados */
@@ -169,12 +176,13 @@ private:
 	int32 ReacaoDanoVista = 0; double VidaVista = 1000.0; // detecta impactos e perda de vida para queimaduras/cortes
 	double T = 0.0, Entre = 1.0, Queda = 0.0, Voou = 0.0, YAntes = 0.0;
 	float SolAgora = 0.f, TSol = 9.f; // quanto a aura solar está acesa e há quanto tempo ele pousou da transformação
-	float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;
+	int32 PuloVisto = 0; float Inclina = 0.f, AuraAgora = 0.f, TPouso = 9.f, TPassoSom = 0.25f, Relogio = 0.f;
 	float Escala = 1.f, TParado = 0.f, TFora = 0.f, Carga = 0.f, Tremeu = 0.f;
 	int32 ReacaoVista = 0, GuardaVista = 0, SocoVisto = 0;
 	bool bFora = false, bRisca = false, bOssoOlhos = false, bOssoOlhosFAC = false; // bOssoOlhos / bOssoOlhosFAC: o modelo tem ossos dedicados para cada olho
 	bool bLenda = false; // está com o corpo do Raff Lendário
 	bool bForma = false; int32 PortaoVisto = 0; float PortaoSuave = 0.f, Altivo = 0.f; // bForma: está com o corpo do Soberano; PortaoVisto: 0=Base, 1=6º Portão, 2=8º Portão; Altivo: quanto da pose imponente ele mostra, de 0 a 1
+	bool bGiraEspada = false; float Gume = 0.f, GumeVai = 0.f, SemRisco = 9.f; FVector PontaEra = FVector::ZeroVector; // Gume: quanto a espada rola na mão, além da meia volta de FDKGuarda::Punho, para o gume ir na frente no corte; bGiraEspada: a Roda de Fogo: a espada gira solta do pulso
 	float FogoVisto = 0.f; // quanto faltava das chamas negras no quadro passado
 	float PoderOlho = 0.f, Sangue = 0.f; // dos olhos da transformação: 0 apagado, 1 aceso, mais que isso no clarão; Sangue: quanto já escorreu
 	FVector LugarOlho[2]; // direito e esquerdo, a partir do osso da cabeça, com o modelo em repouso
@@ -182,16 +190,20 @@ private:
 	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
+	FDKGuarda Guarda; FDKGuarda::EModo ModoGuarda = FDKGuarda::Nada; float TModo = 0.f, SacaDe = 11.5f, TVence = 0.f; bool bGuardaNova = true, bBainhaGira = false; // a katana indo e vindo da bainha; TVence: há quanto tempo ele está de pé na pose de vitória
+	FDKTombo Tombo; // o corpo solto de quem voa e de quem cai
 	FDKFisica Fisica; FVector VelVista = FVector::ZeroVector; int32 CascaVista = 0;
 	// golpe em par: Par é a sequência de quem apanha e bParE a espelha; Aperta: quanto ela já andou com a imagem parada; Colado: onde ele estava na batida, de onde só sai aos poucos, junto do punho
 	FString Par; bool bParE = false, bParAr = false, bCola = false; float Aperta = 0.f, ParGira = 0.f; FVector Colado = FVector::ZeroVector;
 	FDKMovimento Mov; FQuat GiroCabeca = FQuat::Identity;
-	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo"), Captura, Morte; bool bMorteE = false; /* Morte: a pose de mortos.json em que ele ficou; bMorteE: espelhada */ float PousoForca = 1.f; bool bCostas = false; // Captura: a de reacoes.json que toca nesta dor
+	float TDor = 9.f, TGuarda = 9.f, TMao = 9.f, TiroVisto = 9.f, PousoVisto = 9.f, TMortal = 9.f, LadoMortal = 1.f, TFogo = 0.f, TChega = 0.f, DorForca = 1.f, DorGira = 0.f, AltGuarda = 0.f, Descansa = 0.f; FString Dor = TEXT("dor_corpo"), Captura, Morte; bool bMorteE = false; /* Morte: a pose de mortos.json em que ele ficou; bMorteE: espelhada */ float PousoForca = 1.f; bool bCostas = false; // Captura: a de reacoes.json que toca nesta dor
 	bool bDorE = false, bMaoVista = false, bPousoForte = false;
 	const void* GolpeVisto = nullptr;
 	// agarrado: quanto o corpo saiu do lugar das regras para ficar na mão do outro, em centímetros; Massa: o peso que pende da mão, a partir de quem segura
 	FVector Desvio = FVector::ZeroVector, Massa = FVector::ZeroVector, MassaVel = FVector::ZeroVector, MaoAntes = FVector::ZeroVector; float Prende = 0.f, PrendeMao = 0.f, NoPiso = 0.f; bool bPego = false, bLevou = false;
 	float TSolta = 9.f; bool bAgarrava = false; // há quanto tempo largou o rival
+	int32 Amostra = -1; float TAmostra = 0.f; bool bAmostra = false; // bAmostra: ela está na tela agora
+	FString Erguer = TEXT("Levanta"); // com que captura ele se levanta desta vez
 	float TErgue = 9.f; // há quanto tempo começou a se levantar apoiado no joelho; a captura termina já com o lutador livre
 	float TFreia = 9.f, VelPico = 0.f, FreiaForca = 0.f; FVector2D RumoFreia = FVector2D(0, 1); FString Freada, Pousada = TEXT("Aterrissa"); /* Pousada: a captura deste pouso, conforme para onde ele vinha */ // parou de correr: a passada que trava. VelPico: a maior velocidade de há pouco
 };

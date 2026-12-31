@@ -40,7 +40,7 @@ void UDKSom::Preparar(UObject* Mundo)
 				O->TryGetStringField(TEXT("de"), R.De); const TArray<TSharedPtr<FJsonValue>>* Q2 = nullptr; if (O->TryGetArrayField(TEXT("quais"), Q2)) for (const auto& N : *Q2) R.Quais.Add(static_cast<int32>(N->AsNumber()));
 			Falas.FindOrAdd(FString(Q.Key)).Add(FString(P.Key), R);
 		}
-	Estragos.SetNum(MaxEstragos); NoArEstragos.SetNum(MaxEstragos); for (const FTipoEstrago& E : TiposEstrago) for (int32 i = 1, N = Sons.FindRef(E.Nome); i <= N; i++) Abrir(FString::Printf(TEXT("%s_%d"), E.Nome, i)); Abrir(TEXT("escombros_laco")); // já carregados: o primeiro prédio que cai não engasga
+	Estragos.SetNum(MaxEstragos); NoArEstragos.SetNum(MaxEstragos); for (const FTipoEstrago& E : TiposEstrago) for (int32 i = 1, N = Sons.FindRef(E.Nome); i <= N; i++) Abrir(FString::Printf(TEXT("%s_%d"), E.Nome, i)); Abrir(TEXT("escombros_laco")); Abrir(TEXT("chuva_laco")); // já carregados: o primeiro prédio que cai não engasga
 }
 
 double UDKSom::Agora() const { return Onde && Onde->GetWorld() ? Onde->GetWorld()->GetRealTimeSeconds() : 0.0; }
@@ -124,17 +124,24 @@ void UDKSom::Quebra(const FString& Que, float Forca, const FVector& P)
 
 void UDKSom::Escombros(float Quanto, const FVector& P) { Caindo += FMath::Min(Quanto, 3.f) * Perto(P, 26.f); }
 
+void UDKSom::Laco(const FString& Nome, float Nivel, float Volume)
+{
+	if (Nivel <= 0.04f) return; FimLaco.Add(Nome, Agora() + 0.3); TObjectPtr<UAudioComponent>& C = Tocando.FindOrAdd(Nome);
+	if (!C || !C->IsPlaying() || C->GetPlayState() == EAudioComponentPlayState::FadingOut)
+	{
+		if (C) C->Stop(); USoundBase* S = Abrir(Nome + TEXT("_laco")); if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true;
+		C = S ? UGameplayStatics::CreateSound2D(Onde, S, Volume * Nivel, 1.f, 0.f, nullptr, false, false) : nullptr; if (C) C->FadeIn(0.12f, 1.f, FMath::FRand() * S->GetDuration());
+	}
+	if (C) C->SetVolumeMultiplier(Volume * Nivel);
+}
+
 void UDKSom::Tick(float Dt)
 {
 	const double T = Agora();
 	{
-		const FString Nome = TEXT("escombros"); const float Quer = bMudo ? 0.f : 1.f - FMath::Exp(-Caindo / 5.f); Caindo = 0.f; NivelEscombros += (Quer - NivelEscombros) * (1.f - FMath::Exp(-Dt / (Quer > NivelEscombros ? 0.15f : 0.6f)));
-		if (NivelEscombros > 0.04f) // o laço dos escombros: um som só, por mais pedaços que caiam
-		{
-			FimLaco.Add(Nome, T + 0.3); TObjectPtr<UAudioComponent>& C = Tocando.FindOrAdd(Nome);
-			if (!C || !C->IsPlaying() || C->GetPlayState() == EAudioComponentPlayState::FadingOut) { if (C) C->Stop(); USoundBase* S = Abrir(TEXT("escombros_laco")); if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true; C = S ? UGameplayStatics::CreateSound2D(Onde, S, 0.7f * NivelEscombros, 1.f, 0.f, nullptr, false, false) : nullptr; if (C) C->FadeIn(0.12f, 1.f, FMath::FRand() * S->GetDuration()); }
-			if (C) C->SetVolumeMultiplier(0.7f * NivelEscombros);
-		}
+		const float Quer = bMudo ? 0.f : 1.f - FMath::Exp(-Caindo / 5.f); Caindo = 0.f; NivelEscombros += (Quer - NivelEscombros) * (1.f - FMath::Exp(-Dt / (Quer > NivelEscombros ? 0.15f : 0.6f)));
+		Laco(TEXT("escombros"), NivelEscombros, 0.7f); // um som só, por mais pedaços que caiam
+		NivelChuva += ((bMudo ? 0.f : Chovendo) - NivelChuva) * (1.f - FMath::Exp(-Dt / 0.3f)); Chovendo = 0.f; Laco(TEXT("chuva"), NivelChuva, 0.42f); // a tempestade do Boris: fica por baixo dos golpes e das vozes
 	}
 	for (auto& P : Tocando) if (P.Value && P.Value->IsPlaying() && P.Value->GetPlayState() != EAudioComponentPlayState::FadingOut && T > FimLaco.FindRef(P.Key)) P.Value->FadeOut(0.15f, 0.f);
 	for (int32 i = Emendas.Num() - 1; i >= 0; i--) if (T >= Emendas[i].Quando) { if (UAudioComponent* C = Boca.FindRef(Emendas[i].Quem)) C->Play(); Emendas.RemoveAt(i); }
@@ -156,7 +163,7 @@ void UDKSom::Tick(float Dt)
 void UDKSom::Calar()
 {
 	for (auto& P : Tocando) if (P.Value) P.Value->Stop();
-	for (const TObjectPtr<UAudioComponent>& C : Estragos) if (C) C->Stop(); for (FEstragoNoAr& Q : NoArEstragos) Q.Fim = -9.0; Caindo = NivelEscombros = 0.f;
+	for (const TObjectPtr<UAudioComponent>& C : Estragos) if (C) C->Stop(); for (FEstragoNoAr& Q : NoArEstragos) Q.Fim = -9.0; Caindo = NivelEscombros = Chovendo = NivelChuva = 0.f;
 	FimAbafado = -9.0; CalarVozes(); NovaLuta();
 }
 

@@ -1,6 +1,7 @@
 #include "DKCena.h"
 #include "DKEfeitos.h"
 #include "DKPonte.h"
+#include "Async/ParallelFor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -8,10 +9,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+THIRD_PARTY_INCLUDES_START
+#include "Terceiros/FastNoiseLite.h"
+THIRD_PARTY_INCLUDES_END
 
 namespace
 {
-	constexpr int32 Aneis = 110, Gomos = 12, NTubo = (Aneis + 1) * (Gomos + 1); // corpo do dragão
+	constexpr int32 Aneis = 240, Gomos = 28, NTubo = (Aneis + 1) * (Gomos + 1); // corpo do dragão
 	constexpr int32 NCacos = 44; // estilhaços do Tengai Shinsei
 	constexpr double RCeu = 880; // estrelas: por dentro do céu da arena
 	FTransform Encaixe(const dk::Eixos& E) { return FTransform(FMatrix(DK::Dir(E.x), DK::Dir(E.z), DK::Dir(E.y), DK::Lugar(E.o))); }
@@ -60,18 +64,23 @@ void ADKCena::BeginPlay()
 	TArray<uint8> B; const FString Arquivo = FPaths::ProjectContentDir() / TEXT("Dados/fera.bin");
 	if (!FFileHelper::LoadFileToArray(B, *Arquivo) || B.Num() < 12) { Faltando++; UE_LOG(LogTemp, Error, TEXT("Não consegui ler %s"), *Arquivo); return; }
 	const uint32* Cab = reinterpret_cast<const uint32*>(B.GetData()); const int32 N = Cab[0], NI = Cab[1];
-	if (B.Num() != 12 + N * 28 + NI * 4) { Faltando++; UE_LOG(LogTemp, Error, TEXT("%s está com o tamanho errado"), *Arquivo); return; }
-	const FVector3f* P = reinterpret_cast<const FVector3f*>(Cab + 3); const uint32* G = reinterpret_cast<const uint32*>(P + 2 * N);
-	auto Ponto = [this](const FVector3f& Q, int32 Tipo) { const double Z = FMath::FloorToDouble(Q.Z); Uv0.Add(FVector2D(Q.X, Q.Y)); Uv1.Add(FVector2D(Z, Q.Z - Z)); Uv2.Add(FVector2D(Tipo, 0)); }; // z em duas partes: a placa de vídeo guarda poucas casas
-	for (int32 i = 0; i < N; i++) { Lugar.Add(P[i]); Face.Add(P[N + i]); Dono.Add(G[i] & 255); Ponto(P[i], G[i] >> 8); }
+	if (B.Num() != 12 + N * 44 + NI * 4 || Cab[2] != 2) { Faltando++; UE_LOG(LogTemp, Error, TEXT("%s está com o tamanho errado"), *Arquivo); return; }
+	const FVector3f* P = reinterpret_cast<const FVector3f*>(Cab + 3); const FVector4f* X = reinterpret_cast<const FVector4f*>(P + 2 * N); const uint32* G = reinterpret_cast<const uint32*>(X + N); // X: dobra, calor, volta e fileira, como fera.hlsl explica
+	auto Ponto = [this](const FVector3f& Q, int32 Tipo, float Dobra, float Calor, float Volta, float Fila) { const double Z = FMath::FloorToDouble(Q.Z); Uv0.Add(FVector2D(Q.X, Q.Y)); Uv1.Add(FVector2D(Z, Q.Z - Z)); Uv2.Add(FVector2D(Tipo + Dobra * 0.49f, Calor)); Uv3.Add(FVector2D(Volta, Fila)); }; // z em duas partes: a placa de vídeo guarda poucas casas
+	for (int32 i = 0; i < N; i++) { Lugar.Add(P[i]); Face.Add(P[N + i]); Dono.Add(G[i] & 255); FVector4f Q; FMemory::Memcpy(&Q, X + i, sizeof Q); Ponto(P[i], G[i] >> 8, Q.X, Q.Y, Q.Z, Q.W); }
 	for (int32 i = 0; i < NI; i += 3) for (int32 k : { 0, 2, 1 }) Tri.Add(G[N + i + k]);
-	for (int32 i = 0; i <= Aneis; i++) for (int32 k = 0; k <= Gomos; k++)
+	double Fila = 0; for (int32 i = 0; i <= Aneis; i++) // a escama é do tamanho da grossura dele naquele ponto: miúda no pescoço e na cauda
 	{
-		const float A = k / float(Gomos) * 6.2832f + 3.1416f; Ponto(FVector3f(FMath::Sin(A) * 0.35f, FMath::Cos(A) * 0.35f, -i / float(Aneis) * dk::Fera::COMP), 3);
-		if (i < Aneis && k < Gomos) { const int32 X = N + i * (Gomos + 1) + k, Y = X + Gomos + 1; Tri.Append({ X, Y, X + 1, Y, Y + 1, X + 1 }); }
+		const double S = i / double(Aneis) * dk::Fera::COMP, Inteira = FMath::FloorToDouble(Fila);
+		for (int32 k = 0; k <= Gomos; k++)
+		{
+			const float V = k / float(Gomos) * 2 - 1, A = V * UE_PI; Ponto(FVector3f(FMath::Sin(A) * 0.35f, FMath::Cos(A) * 0.35f, -S), 6, 1, Fila - Inteira, V, Inteira);
+			if (i < Aneis && k < Gomos) { const int32 I = N + i * (Gomos + 1) + k, J = I + Gomos + 1; Tri.Append({ I, J, I + 1, J, J + 1, I + 1 }); }
+		}
+		Fila += dk::Fera::COMP / Aneis / (dk::Fera::grossura(S) * 0.40);
 	}
 	Pontos.SetNumZeroed(N + NTubo); Faces.SetNumZeroed(N + NTubo);
-	Corpo->CreateMeshSection_LinearColor(0, Pontos, Tri, Faces, Uv0, Uv1, Uv2, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+	Corpo->CreateMeshSection_LinearColor(0, Pontos, Tri, Faces, Uv0, Uv1, Uv2, Uv3, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
 	if (UMaterialInterface* X = DK::Material(TEXT("M_Fera_Fogo"))) { MatCorpo = UMaterialInstanceDynamic::Create(X, this); Corpo->SetMaterial(0, MatCorpo); } else Faltando++;
 }
 
@@ -88,15 +97,20 @@ void ADKCena::Dragao(const dk::Fera& F, const FLinearColor& Cor)
 	for (int32 i = 0; i < 4; i++) E[n++] = E[dk::Fera::ESPINHOS + i] * F.coxa(i);
 	for (int32 i = 0; i < 4; i++, n++) E[n] = E[n - 4] * F.canela(i);
 	const FVector Meio = DK::Lugar(Raiz.o); // os pontos ficam em relação ao dragão, para não perder precisão longe do centro
-	for (int32 i = 0; i < Lugar.Num(); i++)
+	ParallelFor(TEXT("Dragao"), Lugar.Num(), 4096, [&](int32 i)
 	{
-		const Eixos& Q = E[Dono[i]]; const FVector3f &P = Lugar[i], &N = Face[i];
-		Pontos[i] = DK::Lugar(Q.ponto({ P.X, P.Y, P.Z })) - Meio; Faces[i] = DK::Dir(Q.dir({ N.X, N.Y, N.Z })).GetSafeNormal();
-	}
+		constexpr int32 FIO = dk::Fera::PRESOS + 2; const int32 D = Dono[i]; const Eixos& Q = E[D]; const FVector3f &P = Lugar[i], &N = Face[i]; V O = Q.ponto({ P.X, P.Y, P.Z });
+		if (D >= FIO && D < FIO + 18) // o bigode é uma corda só: perto da emenda, cada gomo cede metade para o vizinho
+		{
+			const int32 g = (D - FIO) % 9; const double z = FMath::Clamp(P.Z / 0.34, 0.0, 1.0), w = (z < 0.5 ? FMath::SmoothStep(0.0, 1.0, 1 - z) : FMath::SmoothStep(0.0, 1.0, z)) - 0.5; const int32 Viz = z < 0.5 ? -1 : 1;
+			if (g + Viz >= 0 && g + Viz < 9 && w > 0) O.rumo(E[D + Viz].ponto({ P.X, P.Y, P.Z - Viz * 0.34 }), w);
+		}
+		Pontos[i] = DK::Lugar(O) - Meio; Faces[i] = DK::Dir(Q.dir({ N.X, N.Y, N.Z })).GetSafeNormal();
+	});
 	for (int32 i = 0, j = Lugar.Num(); i <= Aneis; i++)
 	{
 		const double S = i / double(Aneis) * dk::Fera::COMP, R = dk::Fera::grossura(S); const V A = F.espinha(S); V Fr = A - F.espinha(S + 0.05); Fr.normaliza(); V L = V(0, 1, 0).cruz(Fr); L.normaliza(); const V C = Fr.cruz(L);
-		for (int32 k = 0; k <= Gomos; k++, j++) { const double W = k / double(Gomos) * 6.2832 + 3.1416; const V N = L * std::sin(W) + C * std::cos(W); Pontos[j] = DK::Lugar(Raiz.ponto(A + N * R)) - Meio; Faces[j] = DK::Dir(Raiz.dir(N)).GetSafeNormal(); }
+		for (int32 k = 0; k <= Gomos; k++, j++) { const double W = (k / double(Gomos) * 2 - 1) * UE_DOUBLE_PI, Cs = std::cos(W), Sn = std::sin(W); const V N = L * Sn + C * Cs; Pontos[j] = DK::Lugar(Raiz.ponto(A + (L * Sn + C * (Cs > 0 ? Cs * 1.1 * (1 + 0.13 * std::pow(Cs, 6)) : Cs * (0.98 - 0.1 * Cs * Cs))) * R)) - Meio; /* mais alto que largo, com quilha nas costas e a barriga achatada */ Faces[j] = DK::Dir(Raiz.dir(N)).GetSafeNormal(); }
 	}
 	Corpo->SetWorldLocation(Meio); Corpo->UpdateMeshSection_LinearColor(0, Pontos, Faces, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>());
 	MatCorpo->SetScalarParameterValue("t", F.t); MatCorpo->SetScalarParameterValue("a", F.a); MatCorpo->SetScalarParameterValue("nasce", F.nasce); MatCorpo->SetVectorParameterValue("Cor", Cor);
@@ -231,6 +245,25 @@ namespace
 		}
 		void Por(UProceduralMeshComponent* C, UMaterialInterface* M) const { C->CreateMeshSection_LinearColor(0, P, T, F, U0, U1, U2, TArray<FVector2D>(), K, TArray<FProcMeshTangent>(), false); if (M) C->SetMaterial(0, M); }
 	};
+	/** a casca do meteoro partida em placas: células do FastNoise Lite (Terceiros), com as beiras entortadas para não saírem retas. Tudo por direção, na bola de raio 1 */
+	struct FPlacas
+	{
+		FastNoiseLite Grande{ 41 }, Miuda{ 97 }, Torce{ 7 }, Onde{ 3 };
+		FPlacas()
+		{
+			for (FastNoiseLite* N : { &Grande, &Miuda }) { N->SetNoiseType(FastNoiseLite::NoiseType_Cellular); N->SetCellularDistanceFunction(FastNoiseLite::CellularDistanceFunction_Euclidean); N->SetCellularReturnType(FastNoiseLite::CellularReturnType_Distance2Sub); }
+			Grande.SetFrequency(2.6f); Miuda.SetFrequency(6.f); Torce.SetFrequency(4.f); Torce.SetDomainWarpAmp(0.07f); Onde.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2); Onde.SetFrequency(1.3f);
+		}
+		/** distância até a beira da placa mais perto, em raios. O ruído dá a diferença até os dois miolos vizinhos; dividida pelo quanto ela cresce ali, vira distância e a racha fica da mesma largura em toda parte */
+		double Beira(const FastNoiseLite& N, const FVector& D) const
+		{
+			auto Em = [&](FVector X) -> double { Torce.DomainWarp(X.X, X.Y, X.Z); return N.GetNoise(X.X, X.Y, X.Z) + 1.0; };
+			constexpr double E = 0.002; FVector A, B; D.FindBestAxisVectors(A, B); const double F = Em(D); return F * E / FMath::Max(FMath::Sqrt(FMath::Square(Em(D + A * E) - F) + FMath::Square(Em(D + B * E) - F)), E * 0.6);
+		}
+		double Racha(const FVector& D) const { return 1 - FMath::SmoothStep(0.007, 0.036, Beira(Grande, D)); } // mais fina que isto, some entre um ponto e outro da malha
+		/** as trincas finas dentro das placas, só em alguns lugares */
+		double Trinca(const FVector& D) const { const double K = FMath::SmoothStep(-0.1, 0.35, static_cast<double>(Onde.GetNoise(D.X, D.Y, D.Z))); return K > 0 ? K * (1 - FMath::SmoothStep(0.004, 0.026, Beira(Miuda, D))) : 0; }
+	};
 	UMaterialInstanceDynamic* Pintura(UMaterialInterface* M, UObject* Dono) { if (!M) return nullptr; UMaterialInstanceDynamic* X = UMaterialInstanceDynamic::Create(M, Dono); X->SetVectorParameterValue("Origem", FLinearColor(0, 0, 0, 0)); X->SetVectorParameterValue("Cor", DK::Cor("#ff2a08")); return X; }
 }
 
@@ -239,14 +272,16 @@ void ADKCena::FazerMeteoros()
 	constexpr int32 N = 96; FRandomStream Sorte(41); struct FCova { FVector D; double R, F; }; TArray<FCova> Covas;
 	for (int32 i = 0; i < 34; i++) { const double R = 0.09 + 0.3 * FMath::Pow(Sorte.FRand(), 2.2f); Covas.Add({ FVector(Sorte.GetUnitVector()), R, R * 0.17 }); }
 	auto Ruido = [](const FVector& X, int32 Oitavas) { double S = 0, A = 1, F = 1; for (int32 i = 0; i < Oitavas; i++, A *= 0.5, F *= 2.07) S += A * FMath::PerlinNoise3D(X * F + FVector(7.3 * i + 3.1, 1.7 * i, 4.9 * i)); return S; };
+	const FPlacas Placas;
 	auto Liso = [](const FVector& D) { return FMath::SmoothStep(-0.95, -0.6, D.Z); }; // 0 embaixo, onde o rival põe as mãos
 	auto Alto = [&](const FVector& D)
 	{
 		double H = 0.085 * Ruido(D * 1.5, 4) + 0.05 * (0.5 - FMath::Abs(Ruido(D * 3.4 + FVector(19.0), 3))) + 0.02 * Ruido(D * 13.0, 3);
 		for (const FCova& Q : Covas) { const double X = FVector::Dist(D, Q.D) / Q.R; if (X < 1.35) H += X < 1 ? Q.F * (X * X * 1.25 - 1) : Q.F * 0.25 * FMath::Square((1.35 - X) / 0.35); } // cratera com a beira erguida
+		H -= 0.018 * Placas.Racha(D); // a racha afunda entre as placas
 		return 1.0 + H * FMath::Lerp(0.015, 1.0, Liso(D));
 	};
-	FRocha Q; Q.Fazer(96, 55.0, Alto, [&](const FVector& D) { const double Racha = 1 - FMath::SmoothStep(0.0, 0.075, FMath::Abs(Ruido(D * 2.6 + FVector(Ruido(D * 5.0, 2)) * 0.18, 2))); return FMath::Clamp(Racha * (0.55 + 0.45 * (1 - Liso(D))) + 0.2 * (1 - Liso(D)), 0.0, 1.0); });
+	FRocha Q; Q.Fazer(96, 55.0, Alto, [&](const FVector& D) { const double Racha = FMath::Max(Placas.Racha(D), 0.5 * Placas.Trinca(D)); return FMath::Clamp(Racha * (0.55 + 0.45 * (1 - Liso(D))) + 0.2 * (1 - Liso(D)), 0.0, 1.0); });
 	UMaterialInterface* M = DK::Material(TEXT("M_Pedra_Quebrada")); Faltando += !M; for (UProceduralMeshComponent* C : Rochas) Q.Por(C, Pintura(M, this));
 
 	// os estilhaços: uma bola cortada por planos tortos, que dá pedra lascada, com faces e quinas de tamanhos diferentes

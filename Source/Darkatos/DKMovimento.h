@@ -33,6 +33,9 @@ struct FDKGolpeCaptura
 	FDKPose Em(float T, float Bate, float DurGolpe, bool bSegue = true) const;
 };
 
+/** uma animação do mostruário do Treino (mostruario.json): só para olhar, não entra na luta sozinha */
+struct FDKAmostra { FString Id, Nome, Uso; bool bCiclo = false, bEspada = false; FDKReacao Corpo; };
+
 /** o que está no disco, lido uma vez */
 struct FDKAcervo
 {
@@ -45,6 +48,8 @@ struct FDKAcervo
 	const FDKGolpeCaptura* GolpeCap(const FString& Id) const;
 	/** as capturas de reacoes.json, e quais servem para cada dor (dor_rosto, dor_cabeca, dor_corpo, dor_perna, costas) */
 	const FDKReacao* Reacao(const FString& Nome) const { return Reacoes.Find(Nome); }
+	/** as animações grátis da Quaternius, uma por uma; só são lidas na primeira vez que o mostruário abre */
+	static const TArray<FDKAmostra>& Mostruario();
 	const TArray<FString>* Dores(const FString& Dor) const { return QuaisDores.Find(Dor); }
 	/** um quadro da passada; Fase de 0 a 1. Lado: 0 frente, 1 frente-direita ... 7 frente-esquerda */
 	FDKPose Passada(int32 Tipo, int32 Lado, float Fase) const;
@@ -58,15 +63,17 @@ struct FDKAcervo
 private:
 	struct FPassada { float Avanca = 300.f; TArray<FDKPose> Quadros; };
 	mutable TMap<FString, FDKPose> Poses; mutable TMap<FString, FDKGolpeCaptura> GolpesCap; TMap<FString, FDKSequencia> Seqs, Golpes; FPassada Passos[3][8]; TArray<FDKPose> Unicas[QuantasUnicas][8][2]; TMap<FString, FDKReacao> Reacoes; TMap<FString, TArray<FString>> QuaisDores;
-	void Ler();
+	void Ler(); void LerGolpes(const TCHAR* Arquivo);
 };
 
 /** o que o corpo está fazendo neste quadro, em metros e no referencial do lutador (X direita, Y frente, Z cima) */
 struct FDKSituacao
 {
 	FVector Vel = FVector::ZeroVector; double RumoMundo = 0.0; // para onde vai no mundo, em graus: mede a curva
-	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false, bPasseio = false; // bPasseio: anda no passo de propósito, e a caminhada aparece inteira
+	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false, bPasseio = false, bSalta = false, bQueda = false; // bSalta: está no ar sem voar, num pulo; bQueda: caindo com força; bPasseio: anda no passo de propósito, e a caminhada aparece inteira
 	float Altura = 0.f; FTransform Ator; // sem escala
+	/** a altura do chão num ponto do mundo e a do chão em que o corpo está, em cm. Sem Relevo, o chão é plano */
+	TFunction<double(double X, double Y)> Relevo; double Solo = 0.0;
 	float Escala = 1.f, Perna = 82.5f, Anca = 81.f; // Perna: comprimento dela esticada; Anca: altura do encaixe da coxa acima do tornozelo, de pé
 };
 
@@ -115,7 +122,7 @@ private:
 	FString Quem; FDKSituacao S; float Tempo = 0.f;
 	// voo
 	FDKPose PoseVoo, VelVoo; FVector VelAntes = FVector::ZeroVector, VelMacia = FVector::ZeroVector;
-	float Cruza = 0.f, TRapido = 0.f, Freio = 0.f, Arranca = 9.f, Turbo = 0.f, Curva = 0.f, Azimute = 0.f, Esquiva = 0.f, Mexido = 0.f; double RumoAntes = 0.0; bool bEraRapido = false; FVector DirEsquiva = FVector::ZeroVector;
+	float Cruza = 0.f, TRapido = 0.f, Freio = 0.f, Arranca = 9.f, Turbo = 0.f, Curva = 0.f, Azimute = 0.f, Esquiva = 0.f, Mexido = 0.f; double RumoAntes = 0.0; bool bEraRapido = false; float Cai = 0.f; /* a queda com força */ FVector DirEsquiva = FVector::ZeroVector;
 	// quem tem poses veloz_lado e veloz_tras não voa de cabeça para os lados nem de ré. Frontal: 1 vai para a frente (cruzeiro), 0 vai de lado ou de costas
 	bool bVeloz = false; float Frontal = 1.f, FreioReto = 1.f; FVector2D DirFreio = FVector2D(0, 1);
 	// chão
@@ -126,5 +133,9 @@ private:
 	// passagem
 	FString Atual; FDKPose Alvo, Saida, SaidaAntes, Resto, RestoVel; float MeiaVida = 0.05f; bool bTem = false, bTroca = false;
 	// pés: cada um fica preso no mundo até o corpo se afastar; aí dá um passo. Andando, ele trava onde pisou (bTrava) e só larga quando a passada o levanta ou a perna não alcança mais. Vai: onde a passada o põe, no rumo de quem anda; Ponta: quanto o calcanhar já subiu para a perna alcançar
-	struct FPe { FVector Lugar = FVector::ZeroVector, De = FVector::ZeroVector, Sobra = FVector::ZeroVector; float Giro = 0.f, GiroDe = 0.f, Ponta = 0.f, T = -1.f, Dura = 0.15f, Vai = 0.f; bool bPreso = false, bTrava = false; } Pisa[2];
+	struct FPe { FVector Lugar = FVector::ZeroVector, De = FVector::ZeroVector, Sobra = FVector::ZeroVector; float Giro = 0.f, GiroDe = 0.f, Ponta = 0.f, T = -1.f, Dura = 0.15f, Vai = 0.f; bool bPreso = false, bTrava = false;
+		// o relevo debaixo deste pé, no mundo: Solo é a altura e Sobe o quanto ela cresce por cm em X e Y; os Mede são a última medida, feita em Onde
+		double Solo = 0.0, MedeSolo = 0.0; FVector2D Sobe = FVector2D::ZeroVector, MedeSobe = FVector2D::ZeroVector, Onde = FVector2D::ZeroVector; float Idade = 9.f; bool bSolo = false; } Pisa[2];
+	double AtorZ = 0.0; float Baixa = 0.f; // Baixa: quanto o quadril desceu (ou subiu) para as duas pernas alcançarem o chão, em cm do modelo
+	void Relevar(float Dt, FDKPose& P, const bool* bPlanta, const float* Ergue);
 };

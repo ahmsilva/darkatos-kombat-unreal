@@ -18,6 +18,7 @@ namespace dkp
 		OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, MaoTorce, MaoDobra, // Torce positivo é para dentro
 		CoxaFrente, CoxaAbre, CoxaTorce, Joelho, Pe, // Torce positivo é para fora; Pe positivo estica a ponta
 		Planta, PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta, // Planta 1: o pé fica num lugar do chão e a perna se vira; 0: valem os ângulos da coxa
+		ChaoFora, ChaoFrente, // quanto o chão sobe debaixo do pé, em cm por cm: para fora do corpo e para a frente. Quem põe é FDKMovimento::Pes; nas poses fica 0
 		FimLado
 	};
 	constexpr int32 PorLado = FimLado - OmbroSobe, Total = OmbroSobe + PorLado * 2;
@@ -40,6 +41,8 @@ struct FDKPose
 /** onde o punho tem de chegar, no espaço do modelo; o braço se vira. Peso 0: vale a pose */
 struct FDKAlvo { FVector Punho = FVector::ZeroVector; float Peso = 0.f; FVector Polo = FVector::ZeroVector; /* para onde o cotovelo aponta; zero deixa o da pose */ FQuat Mao = FQuat::Identity; bool bMao = false; /* com bMao, o giro da mão no espaço do modelo; sem, ela segue o antebraço */ };
 
+struct FDKMolde;
+
 /** passa a FDKPose para os ossos de um modelo. Os nossos esqueletos têm os nomes do Mixamo e estão com os braços em A na pose de repouso */
 class FDKEsqueleto
 {
@@ -57,8 +60,13 @@ public:
 	static void Braco(FCorpo& C, int32 Lado, const FDKAlvo& Alvo);
 	/** leva a mão esquerda ao cabo da espada, embaixo da direita; se ele estiver longe demais, a direita cede um pouco sem mudar o rumo da lâmina */
 	void Juntar(FCorpo& C, float Peso) const;
+	/** o giro do pulso direito que tira a lâmina de dentro das pernas */
+	FQuat Livrar(const FCorpo& C) const;
 	/** Alvos: um para cada punho, primeiro o direito */
-	void Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, FCompactPose& Saida) const;
+	void Aplicar(const FDKPose& P, float Piso, const FDKAlvo* Alvos, const FDKMolde& Molde, FCompactPose& Saida, FQuat* Alivio = nullptr, float Dt = 0.f) const; // Alivio: a espada está na mão, e o pulso cede para a lâmina não entrar nas pernas; guarda o quanto cedeu de um quadro para o outro
+	/** onde o osso fica com o modelo em repouso, e o giro que o leva dali para reto, pendurado */
+	FVector Repouso(int32 Osso) const { return Ref[Osso].GetLocation(); }
+	FQuat Reto(int32 Osso) const { return Alinha[Osso]; }
 private:
 	int32 Indice[Quantos], Pai[Quantos];
 	int32 IndArmTwist[2] = { INDEX_NONE, INDEX_NONE }, IndForeArmTwist[2] = { INDEX_NONE, INDEX_NONE }; // ossos opcionais de torcao do deltoide/antebraco (SK_Marcao_Final)
@@ -68,3 +76,6 @@ private:
 	FQuat RefRaiz = FQuat::Identity; FVector RefRaizPos = FVector::ZeroVector;
 	bool bValido = false;
 };
+
+/** o corpo como a física o deixou (DKTombo), por cima da pose. Peso: de 0 (só a pose) a 1; G: o giro de cada osso a partir do repouso; Desvio: quanto o quadril saiu do lugar da pose. No espaço do modelo */
+struct FDKMolde { float Peso = 0.f; FQuat G[FDKEsqueleto::Quantos]; FVector Desvio = FVector::ZeroVector; };

@@ -133,6 +133,7 @@ public:
 	float Clarao = 0.f; // brilho branco na tela inteira
 	FVector Olho = FVector::ZeroVector; // a câmera deste quadro, em centímetros; DKModo avisa antes de Atualizar
 	UPROPERTY() TObjectPtr<ADKArena> Arena;
+	UPROPERTY() TObjectPtr<class ADKFogo> FogoMario; // o do Mario, desenhado como em anime
 	UPROPERTY() TObjectPtr<ADKDestrocos> Destrocos; // o que racha de verdade na Praça Sete
 	/** poeira e fumaça que ficarem entre estes dois pontos, em metros, somem: assim o lutador nunca fica tampado. Pedir a cada quadro */
 	void Livrar(const V3& De, const V3& Ate, float Fica = 0.f) { Livres.Add({ De, Ate, Fica }); } /** Fica: quanto da nuvem sobra na frente dele */

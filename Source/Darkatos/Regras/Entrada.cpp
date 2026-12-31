@@ -78,7 +78,7 @@ Comandos Entrada::ler()
 	if (mod && bate["chute"]) it.ultP = true;
 	if (pend["ult"]) it.ultP = true;
 	auto borda = [&](const char* a) { const bool v = pend[a] || (s[a] && !antes[a]); antes[a] = s[a]; return v; };
-	it.defesaP = borda("defesa"); it.raioP = borda("raio"); it.esp2P = borda("esp2"); it.percepP = borda("percep"); it.vingaP = borda("vinga");
+	it.defesaP = borda("defesa"); it.raioP = borda("raio"); it.esp2P = borda("esp2"); it.percepP = borda("percep"); it.vingaP = borda("vinga"); it.subirP = borda("subir");
 	if (mod)
 	{
 		it.percep = false;
