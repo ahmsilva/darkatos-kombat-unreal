@@ -4,8 +4,8 @@
 
 namespace dk
 {
-static const char* const PADRAO[] = { "dash", "chute", "soco", "ki", "subir", "defesa", "descer", "carregar", "reveza", nullptr, "percep", "vinga" };
-static const char* const CLASSICO[] = { "dash", "chute", "soco", "ki", "defesa", "subir", "carregar", "descer", "reveza", nullptr, "percep", "vinga" };
+static const char* const PADRAO[] = { "dash", "chute", "soco", "ki", "subir", "defesa", "descer", "carregar", nullptr, nullptr, "percep", "vinga", nullptr, nullptr, "reveza", nullptr }; // 14: a cruz para a esquerda
+static const char* const CLASSICO[] = { "dash", "chute", "soco", "ki", "defesa", "subir", "carregar", "descer", nullptr, nullptr, "percep", "vinga", nullptr, nullptr, "reveza", nullptr }; // 14: a cruz para a esquerda
 
 Entrada::Entrada()
 {
@@ -22,7 +22,7 @@ void Entrada::usarMapa(Mapa qual)
 	}
 	teclas = { { "KeyW", "frente" }, { "KeyS", "tras" }, { "KeyA", "esq" }, { "KeyD", "dir" }, { "ArrowUp", "frente" }, { "ArrowDown", "tras" }, { "ArrowLeft", "esq" }, { "ArrowRight", "dir" },
 		{ "Space", "subir" }, { "KeyC", "descer" }, { "ShiftLeft", "dash" }, { "ShiftRight", "dash" }, { "KeyJ", "soco" }, { "KeyN", "chute" }, { "KeyK", "ki" }, { "KeyL", "defesa" }, { "KeyU", "carregar" },
-		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" }, { "KeyZ", "anda" }, { "KeyX", "reveza" } };
+		{ "KeyI", "raio" }, { "KeyO", "esp2" }, { "KeyH", "percep" }, { "KeyF", "vinga" }, { "KeyP", "ult" }, { "KeyQ", "olhaE" }, { "KeyE", "olhaD" }, { "KeyZ", "anda" }, { "KeyG", "reveza" } };
 	if (qual == Mapa::j1) { for (const char* s : { "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight" }) teclas.erase(s); teclas["KeyV"] = "dash"; }
 }
 void Entrada::tecla(const std::string& qual, bool desce)
@@ -60,7 +60,7 @@ Comandos Entrada::ler()
 	{
 		const char* const* B = classico ? CLASSICO : PADRAO;
 		for (int i = 0; i < 16; i++) if (!pad.b[i]) presos[i] = false;
-		for (int i = 0; i < 12; i++) if (B[i] && !presos[i] && pad.b[i]) { s[B[i]] = true; usandoControle = true; }
+		for (int i = 0; i < 16; i++) if (B[i] && !presos[i] && pad.b[i]) { s[B[i]] = true; usandoControle = true; }
 		if (hipo(pad.eixo[0], pad.eixo[1]) > 0.25) { it.x = pad.eixo[0]; it.z = -pad.eixo[1]; usandoControle = true; }
 		if (hipo(pad.eixo[2], pad.eixo[3]) > 0.2) { camX = pad.eixo[2]; camY = pad.eixo[3]; }
 	}
@@ -78,7 +78,7 @@ Comandos Entrada::ler()
 	if (mod && bate["chute"]) it.ultP = true;
 	if (pend["ult"]) it.ultP = true;
 	auto borda = [&](const char* a) { const bool v = pend[a] || (s[a] && !antes[a]); antes[a] = s[a]; return v; };
-	it.defesaP = borda("defesa"); it.raioP = borda("raio"); it.esp2P = borda("esp2"); it.percepP = borda("percep"); it.vingaP = borda("vinga"); it.subirP = borda("subir"); it.revezaP = borda("reveza"); if (it.subirP && mod) { it.revezaP = true; it.subirP = false; } // no controle: carregar mais subir, ou o botão do meio; aí não pula
+	it.defesaP = borda("defesa"); it.raioP = borda("raio"); it.esp2P = borda("esp2"); it.percepP = borda("percep"); it.vingaP = borda("vinga"); it.subirP = borda("subir"); it.revezaP = borda("reveza");
 	if (mod)
 	{
 		it.percep = false;

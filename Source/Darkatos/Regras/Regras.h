@@ -475,7 +475,7 @@ private:
 	void mirar(double dt, double rapidez = 14);
 	/** gira o corpo para r (na horizontal, tamanho 1), sem travar quando está de costas; k: de 0 a 1, quanto do que falta */
 	void virar(const V& r, double k);
-	/** sem o voo automático, nada o segura no ar; vy: a velocidade para cima que ele trazia */
+	/** quem não voa não tem nada que o segure no ar; vy: a velocidade para cima que ele trazia */
 	void despencar(double dt, double vy) { if (cai() && noAr()) vel.y = std::fmax(-26.0, vy - 30 * dt); }
 	double mover(double dt, const Comandos& it);
 	/** o pulo de quem não voa: do chão, da parede ou, enquanto houver, do próprio ar */
@@ -601,7 +601,7 @@ struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal", arena 
 	double bate = -1, couro = 1; // torre: força do chefão (menor que zero: a do nível) e quanto do seu dano ele sente
 	bool kiInfinito = false;     // no Treino, a barra de ki ou de concentração volta sozinha, como no original
 	RivalTreino rival = RivalTreino::parado; double forcaChoque = 6.3, vel = 1; // Treino: o que o rival faz, quantas vezes por segundo ele aperta na disputa de raios e a velocidade do jogo
-	bool camLivre = false, semVoo = false; // escolhas de quem joga: a câmera não segue o rival e o andar vale para onde ela aponta; só fica no ar segurando subir
+	bool camLivre = false; // escolha de quem joga: a câmera não segue o rival e o andar vale para onde ela aponta
 	bool chefe = false;          // o segundo lutador é o vilão da torre: o Raff
 	bool troca = false;          // golpes ao mesmo tempo viram choque de socos; a comparação com o original não tem
 	bool conversa = false;       // as falas de entrada; a comparação com o original não tem

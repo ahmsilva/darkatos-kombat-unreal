@@ -59,7 +59,7 @@ void Lutador::reset(const V& p)
 
 bool Lutador::gente() const { return !jogo.op.demo && (lado == 0 || jogo.op.dois); }
 bool Lutador::olhoLivre() const { return jogo.op.camLivre && gente(); }
-bool Lutador::cai() const { return semAsas() || (jogo.op.semVoo && gente()); }
+bool Lutador::cai() const { return semAsas(); }
 void Lutador::virar(const V& r, double k)
 {
 	const double era = std::atan2(dir.x, dir.z), falta = std::atan2(r.x, r.z) - era, g = era + std::atan2(std::sin(falta), std::cos(falta)) * k; dir.set(std::sin(g), 0, std::cos(g));

@@ -86,7 +86,7 @@ void FDKTelas::MudarNivel(int32 D)
 
 dk::Opcoes FDKTelas::Pedido() const
 {
-	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.camLivre = Aj.bCamLivre; Op.semVoo = !Aj.bVooAuto; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
+	dk::Opcoes Op; Op.p1 = DK::Dados()->fichas[P[0]].id; Op.p2 = DK::Dados()->fichas[P[1]].id; Op.nivel = DK::Simples(Aj.Nivel); Op.rounds = Aj.Rounds; Op.tempo = Aj.Tempo; Op.dois = bDois; Op.kiInfinito = Aj.bKiInfinito; Op.camLivre = Aj.bCamLivre; if (!FDKAjustes::Teste()) Op.arena = DK::Simples(Aj.Arena); Op.conversa = Op.troca = true; UsarTreino(Op);
 	if (bDupla && !bLutaDaTorre) { Op.p1b = DK::Dados()->fichas[Par[0]].id; Op.p2b = DK::Dados()->fichas[Par[1]].id; Op.rounds = 1; Op.tempo = Aj.TempoDupla; }
 	if (bLutaDaTorre) Subida.prepara(Op);
 	return Op;
@@ -98,11 +98,6 @@ void FDKTelas::UsarTreino(dk::Opcoes& Op) const
 void FDKTelas::MudarCamera(bool bLivre, bool bAvisa)
 {
 	Aj.bCamLivre = Modo->Luta->op.camLivre = bLivre; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bLivre ? TEXT("Câmera livre") : TEXT("Câmera no rival"); E->AvisoEm = FPlatformTime::Seconds(); }
-}
-void FDKTelas::MudarVoo(bool bAuto, bool bAvisa)
-{
-	if (bAvisa && !Modo->Luta->op.dois && !Modo->Luta->a.cfg.voa) { E->Aviso = DK::Texto(Modo->Luta->a.cfg.nome) + TEXT(" não voa: ele pula"); E->AvisoEm = FPlatformTime::Seconds(); return; }
-	Aj.bVooAuto = bAuto; Modo->Luta->op.semVoo = !bAuto; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bAuto ? TEXT("Voo automático ligado") : TEXT("Voo automático desligado"); E->AvisoEm = FPlatformTime::Seconds(); }
 }
 void FDKTelas::Reposicionar() { if (Modo->Luta->voltarAoLugar()) { Som(TEXT("escolhe")); for (int32 i = 0; i < 2; i++) Modo->Cams[i]->Zerar(i); } }
 /** recomeça o Treino já fazendo o que foi pedido */
@@ -347,11 +342,11 @@ void FDKTelas::Passo(float Dt)
 	{
 		for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (bPodePausar && !Modo->bPausado && E->Pads[i].C.ligado && (E->Desceu(i, 9) || E->Desceu(i, 12))) { int32 Q = 0; if (PadDe[1] == i) Q = 1; if (Modo->Luta->op.dois && PadDe[0] != i && PadDe[1] != i) continue; Pausar(true, Q); }
 		bool bR = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) bR |= E->Desceu(i, 8);
-		if (!Modo->bPausado && bPodePausar && !Modo->Luta->op.demo) // câmera, voo e posição: T, G e B, ou a cruz para baixo, para a esquerda e para a direita
+		if (!Modo->bPausado && bPodePausar && !Modo->Luta->op.demo) // câmera e posição: T e B, ou a cruz para baixo e para a direita. Para a esquerda troca de lutador (Entrada::PADRAO)
 		{
-			bool bCam = false, bVoo = false, bLugar = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (E->Pads[i].C.ligado) { bCam |= E->Desceu(i, 13); bVoo |= E->Desceu(i, 14); bLugar |= E->Desceu(i, 15); }
-			for (const FDKTecla& T : E->Teclas) if (T.bDesce && !T.bRepete && !T.bAtalho) { bCam |= T.Codigo == "KeyT"; bVoo |= T.Codigo == "KeyG"; bLugar |= T.Codigo == "KeyB"; }
-			if (bCam) MudarCamera(!Aj.bCamLivre, true); if (bVoo) MudarVoo(!Aj.bVooAuto, true); if (bLugar && Modo->Luta->treino) Reposicionar();
+			bool bCam = false, bLugar = false; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) if (E->Pads[i].C.ligado) { bCam |= E->Desceu(i, 13); bLugar |= E->Desceu(i, 15); }
+			for (const FDKTecla& T : E->Teclas) if (T.bDesce && !T.bRepete && !T.bAtalho) { bCam |= T.Codigo == "KeyT"; bLugar |= T.Codigo == "KeyB"; }
+			if (bCam) MudarCamera(!Aj.bCamLivre, true); if (bLugar && Modo->Luta->treino) Reposicionar();
 		}
 		for (const FDKTecla& T : TArray<FDKTecla>(E->Teclas)) if (T.bDesce && !T.bRepete && !T.bAtalho) { if (bPodePausar && !Modo->bPausado && (T.Codigo == "Escape" || T.Codigo == "Tab")) { Pausar(true, DonoDoTeclado()); return; } if (T.Codigo == "KeyR") bR = true; }
 		if (bR && !Modo->bPausado && Modo->Luta->treino && F == dk::Fase::luta) { LigarEntradas(); Modo->Comecar(); }

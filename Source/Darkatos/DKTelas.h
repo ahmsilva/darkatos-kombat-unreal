@@ -90,7 +90,7 @@ private:
 	void Provar(dk::Prova Qual);
 	void UsarTreino(dk::Opcoes& Op) const;
 	/** valem na hora e ficam guardados; bAvisa: diz na tela, para quem trocou no meio da luta */
-	void MudarCamera(bool bLivre, bool bAvisa); void MudarVoo(bool bAuto, bool bAvisa);
+	void MudarCamera(bool bLivre, bool bAvisa);
 	/** no Treino, os dois voltam para onde a luta começa */
 	void Reposicionar();
 	void FecharPainel();

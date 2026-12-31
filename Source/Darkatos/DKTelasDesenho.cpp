@@ -336,14 +336,13 @@ float FDKTelas::Comandos(FDKPincel* P, float X, float Y, float W, float Y0, floa
 	Um(TEXT("Subir e descer"), TEXT("Boris, Marcão e Mario não voam: pulam, também no ar e nas paredes, e caem com força"), TEXT("Espaço e C"), TEXT("Num_+ e Num_Enter"), So + TEXT(" e ") + Ds);
 	Um(TEXT("Girar a câmera"), TEXT("Com ela livre, o mouse também gira"), TEXT("Q e E"), FString(), TEXT("RS"));
 	Um(TEXT("Câmera livre ou no rival"), FString(), TEXT("T"), FString(), TEXT("CRUZ↓"));
-	Um(TEXT("Voo automático"), TEXT("Desligado, só fica no ar segurando subir ou correndo"), TEXT("G"), FString(), TEXT("CRUZ←"));
 	Titulo(TEXT("Ataque"));
 	Um(TEXT("Soco"), TEXT("Segure para o golpe esmagador"), TEXT("J"), TEXT("Num_1"), TEXT("X"));
 	Um(TEXT("Chute"), TEXT("Segure para o golpe esmagador"), TEXT("N"), TEXT("Num_2"), TEXT("B"));
 	Um(TEXT("Rajada"), F && F->chamas ? TEXT("Segure para a Roda de Fogo, que devolve os tiros do rival") : TEXT("Segure para a versão forte"), TEXT("K"), TEXT("Num_3"), TEXT("Y"), Energia);
 	Um(TEXT("Perseguir"), TEXT("Com o rival voando, uma vez por etapa da sequência"), TEXT("J ou N"), TEXT("Num_1 ou Num_2"), TEXT("X ou B"), Energia);
 	Um(TEXT("Largar o combo"), TEXT("Batendo: para no meio e já defende, ou sai de lado com o passo"), TEXT("L ou Shift"), TEXT("Num_4 ou Num_0"), De + TEXT(" ou A"));
-	Um(TEXT("Trocar de lutador"), TEXT("Nas duplas; acertando o rival, o parceiro emenda o combo"), TEXT("X"), TEXT("Num_-"), M + So);
+	Um(TEXT("Trocar de lutador"), TEXT("Nas duplas; acertando o rival, o parceiro emenda o combo"), TEXT("G"), TEXT("Num_-"), TEXT("CRUZ←"));
 	Titulo(TEXT("Defesa"));
 	Um(TEXT("Escapar do combo"), TEXT("Apanhando. Sem energia, ou logo depois de outra fuga, aperte várias vezes"), TEXT("Shift"), TEXT("Num_0"), TEXT("A"), Energia);
 	Um(TEXT("Defender"), TEXT("No instante do golpe, vira Z Counter"), TEXT("L"), TEXT("Num_4"), De);
@@ -382,7 +381,6 @@ float FDKTelas::Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Topo)
 		if (P) P->Texto(TEXT("Motion blur"), X, Y + 19, A); static const TCHAR* Bq[] = { TEXT("Desligado"), TEXT("Baixo"), TEXT("Médio"), TEXT("Alto") }; Xq = X + 144; for (int32 i = 0; i < 4; i++) Xq += Miudo(56 + i, Xq, Bq[i], Aj.Borrao == i, [this, i] { Aj.Borrao = i; Aj.Guardar(); }) + 10; Y += 48; // ADKModo::Borrar
 		if (P) P->Texto(TEXT("Ki no treino"), X, Y + 19, A); auto Infinito = [this](bool b) { Aj.bKiInfinito = b; Aj.Guardar(); Modo->Luta->op.kiInfinito = b; }; Xq = X + 144; Xq += Miudo(54, Xq, TEXT("Gasta"), !Aj.bKiInfinito, [Infinito] { Infinito(false); }) + 10; Miudo(55, Xq, TEXT("Infinito"), Aj.bKiInfinito, [Infinito] { Infinito(true); }); Y += 48; // vale também para a concentração
 		if (P) P->Texto(TEXT("Câmera"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(62, Xq, TEXT("Segue o rival"), !Aj.bCamLivre, [this] { MudarCamera(false, false); }) + 10; Miudo(63, Xq, TEXT("Livre"), Aj.bCamLivre, [this] { MudarCamera(true, false); }); Y += 48;
-		if (P) P->Texto(TEXT("Voo automático"), X, Y + 19, A); Xq = X + 144; Xq += Miudo(64, Xq, TEXT("Ligado"), Aj.bVooAuto, [this] { MudarVoo(true, false); }) + 10; Miudo(65, Xq, TEXT("Desligado"), !Aj.bVooAuto, [this] { MudarVoo(false, false); }); Y += 48;
 		if (P) P->Texto(TEXT("Mostrar FPS"), X, Y + 19, A); auto Fps = [this](bool b) { Aj.bFps = b; Aj.Guardar(); }; Xq = X + 144; Xq += Miudo(66, Xq, TEXT("Ligado"), Aj.bFps, [Fps] { Fps(true); }) + 10; Miudo(67, Xq, TEXT("Desligado"), !Aj.bFps, [Fps] { Fps(false); }); Y += 38;
 		Fila({ { 46, TEXT("Pronto"), false, [this] { bOpcoes = false; } }, { 47, TEXT("Tela cheia"), true, [this] { Modo->TelaCheia(); } } }, 20);
 	}

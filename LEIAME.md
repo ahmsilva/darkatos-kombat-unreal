@@ -51,7 +51,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 | Pular a cena da transformação | L | RB |
 | Girar a câmera; com ela livre, o mouse também gira | Q / E | Analógico direito |
 | Câmera livre ou presa no rival (também em Opções) | T | Direcional para baixo |
-| Ligar e desligar o voo automático (também em Opções); desligado, só fica no ar segurando subir ou correndo | G | Direcional para a esquerda |
+| Duplas: trocar de lutador | G | Direcional para a esquerda |
 | Pausa, com a lista de combos e as opções | Esc ou Tab | Menu ou direcional para cima |
 | Recomeçar o Treino | R | View |
 | Treino: os dois voltam à posição, sem recomeçar | B | Direcional para a direita |
