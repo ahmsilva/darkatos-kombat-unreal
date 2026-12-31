@@ -1,24 +1,9 @@
 #include "Rocha.h"
+#include "Acaso.h"
 #include <algorithm>
-#include <random>
 
 namespace dk
 {
-namespace
-{
-	std::mt19937& motor() { static std::mt19937 m(std::random_device{}()); return m; } // sorteio próprio: o da luta continua igual
-	double sorteio(double a, double b) { return std::uniform_real_distribution<double>(a, b)(motor()); }
-	double hash(int x, int y, int z) { uint32_t h = static_cast<uint32_t>(x) * 374761393u + static_cast<uint32_t>(y) * 668265263u + static_cast<uint32_t>(z) * 2147483647u; h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xffffff) / double(0xffffff); }
-	/** ruído liso de -1 a 1 */
-	double ruido(const V& p)
-	{
-		const double fx = std::floor(p.x), fy = std::floor(p.y), fz = std::floor(p.z); const int x = static_cast<int>(fx), y = static_cast<int>(fy), z = static_cast<int>(fz); double u = p.x - fx, v = p.y - fy, w = p.z - fz;
-		u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); auto li = [](double a, double b, double k) { return a + (b - a) * k; };
-		return 2 * li(li(li(hash(x, y, z), hash(x + 1, y, z), u), li(hash(x, y + 1, z), hash(x + 1, y + 1, z), u), v), li(li(hash(x, y, z + 1), hash(x + 1, y, z + 1), u), li(hash(x, y + 1, z + 1), hash(x + 1, y + 1, z + 1), u), v), w) - 1;
-	}
-	double aspero(const V& p) { return ruido(p * 1.1) * 0.65 + ruido(p * 2.9 + V(7, 3, 11)) * 0.35; }
-}
-
 double FormaPedra::campo(const V& p) const
 {
 	const double rho = std::sqrt(p.x * p.x + p.z * p.z); if (rho > rmax + 2) return rmax - rho;
@@ -66,10 +51,10 @@ void GradePedra::malha(MalhaPedra& m) const
 	}
 }
 
-Rocha::Rocha(const GradePedra& caco) : g(caco) { contar(area0); }
+Rocha::Rocha(const GradePedra& caco) : g(caco), sal(sorteiaLugar()) { contar(area0); }
 Rocha::Rocha(const FormaPedra& forma)
 {
-	inteira = forma.inteira; 	const double R = forma.rmax + 0.6, topo = std::fmax(forma.centro, *std::max_element(forma.borda.begin(), forma.borda.end())); g.o = V(-R, -0.9, -R); g.cel = forma.cel;
+	inteira = forma.inteira; sal = sorteiaLugar(); const double R = forma.rmax + 0.6, topo = std::fmax(forma.centro, *std::max_element(forma.borda.begin(), forma.borda.end())); g.o = V(-R, -0.9, -R); g.cel = forma.cel;
 	const int n = static_cast<int>(std::ceil(2 * R / g.cel)) + 1; g.abre(n, static_cast<int>(std::ceil((topo + 1.8) / g.cel)) + 1, n);
 	for (int y = 0; y < g.ny; y++) for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) g.f[g.em(x, y, z)] = static_cast<float>(std::fmax(-1.5, std::fmin(1.5, forma.campo(g.lugar(x, y, z)))));
 	contar(area0);
@@ -84,14 +69,15 @@ V Rocha::saida(const V& p) const { const double e = g.cel; V d(campo(p + V(-e, 0
 
 double Rocha::cavar(const V& a, const V& b, double raio, double calor)
 {
-	const double folga = raio * 1.35 + 0.8, inv = 1 / g.cel; auto faixa = [&](double p, double q, double o, int n, int& i, int& f) { i = std::max(0, static_cast<int>(std::floor((std::fmin(p, q) - folga - o) * inv))); f = std::min(n - 1, static_cast<int>(std::ceil((std::fmax(p, q) + folga - o) * inv))); };
+	if (quente < 0.9) sal = sorteiaLugar(); // outro golpe, outra forma; o raio que continua cavando segue na mesma
+	const double folga = raio * 1.5 + 0.8, inv = 1 / g.cel; auto faixa = [&](double p, double q, double o, int n, int& i, int& f) { i = std::max(0, static_cast<int>(std::floor((std::fmin(p, q) - folga - o) * inv))); f = std::min(n - 1, static_cast<int>(std::ceil((std::fmax(p, q) + folga - o) * inv))); };
 	int x0, x1, y0, y1, z0, z1; faixa(a.x, b.x, g.o.x, g.nx, x0, x1); faixa(a.y, b.y, g.o.y, g.ny, y0, y1); faixa(a.z, b.z, g.o.z, g.nz, z0, z1); if (x0 > x1 || y0 > y1 || z0 > z1) return 0;
 	const V d = b - a; const double l2 = std::fmax(1e-9, d.tam2()); size_t tirou = 0; bool mexeu = false;
 	const float resta = static_cast<float>(quente); std::vector<std::pair<size_t, float>> brasa;
 	for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
 	{
 		const size_t c = g.em(x, y, z); if (g.f[c] < -0.6f) continue; const V p = g.lugar(x, y, z), q = p - a; const double u = std::fmin(1.0, std::fmax(0.0, q.ponto(d) / l2)), s = (q - d * u).tam();
-		if (s > folga) continue; const double novo = s - raio * (1 + 0.3 * aspero(p));
+		if (s > folga) continue; const double novo = s - raio * (1 + 0.3 * ruido(p * 0.55 + sal) + 0.24 * aspero(p + sal)); // lóbulos largos e, por cima, a aspereza
 		if (novo < g.f[c]) { if (g.f[c] > 0 && novo <= 0) tirou++; if (novo > -0.45) g.corte[c] = 255; g.f[c] = static_cast<float>(std::fmax(-1.0, novo)); mexeu = true; }
 		if (calor > 0 && novo < 0.7) { const double k = calor * (1 - std::fmax(0.0, novo) / 0.7); g.queima[c] = std::max<uint8_t>(g.queima[c], static_cast<uint8_t>(k * 255)); brasa.push_back({ c, static_cast<float>(k) }); }
 	}

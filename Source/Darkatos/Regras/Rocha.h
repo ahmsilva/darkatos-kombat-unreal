@@ -44,7 +44,7 @@ public:
 
 	GradePedra g; int versao = 1; double quente = 1; std::string cor = "#ffffff"; // quente: quanto da brasa do último golpe ainda resta
 private:
-	std::vector<int> area0; double vol = 0; bool inteira = false;
+	std::vector<int> area0; double vol = 0; bool inteira = false; V sal; // sal: de onde sai o ruído deste golpe
 	void contar(std::vector<int>& area);
 	void partir(std::vector<float>& solto, std::vector<CacoPedra>& sai, int n);
 	bool cortarEm(double y, double torto, std::vector<CacoPedra>& sai, int n);

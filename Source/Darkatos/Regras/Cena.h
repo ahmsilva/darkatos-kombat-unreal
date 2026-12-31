@@ -37,7 +37,7 @@ struct Fera
 	Eixos coxa(int i) const;                             // pata i, em relação ao preso dela
 	Eixos canela(int i) const;                           // em relação à coxa
 	V goela() const { return (raiz() * cranio()).ponto({ 0, -0.12, 0.62 }); }
-	V garra(int i) const { i %= 4; return (raiz() * preso(ESPINHOS + i) * coxa(i) * canela(i)).ponto({ 0, -0.5, 0.35 }); }
+	V garra(int i) const { i %= 4; return (raiz() * preso(ESPINHOS + i) * coxa(i) * canela(i)).ponto({ 0, -0.55, 0.45 }); }
 	static constexpr int PONTAS = 9;
 	V ponta(int i) const;                                // galhada, bigodes e cauda: de onde saem faíscas
 	static Fera entre(const Fera& x, const Fera& y, double u);
@@ -49,7 +49,7 @@ enum class Espaco { nenhum, terra, lua, sol, noite };
 class Cena
 {
 public:
-	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, pescoco, dragao, aviso }; // aco: o do Dedos transformado; pescoco: o dele sem transformação, com o rival nas últimas; aviso: o mesmo Dedos, com o rival ainda inteiro (Lutador::semEscolha escolhe). olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
+	enum Qual { tempestade, aco, flash, meteoro, olhar_, tengai, purgatorio, pescoco, dragao, aviso, alvorada }; // alvorada: o do Mario transformado (CenaMario.cpp). // aco: o do Dedos transformado; pescoco: o dele sem transformação, com o rival nas últimas; aviso: o mesmo Dedos, com o rival ainda inteiro (Lutador::semEscolha escolhe). olhar_: o Ultimate do Boris sem transformação; não tem especial antes, já começa no final. tengai: o dele transformado. dragao: Oitavo Portão / Dragão Noturno do Marcão
 	Cena(Partida& jogo, Lutador& a, Lutador& v);
 	void passo(double dt);
 	/** câmera lenta: quanto o tempo da cena anda agora, 1 = normal. Vale para tudo o que se mexe: Partida::quadro e ADKModo::Lutar multiplicam por ela */
@@ -62,7 +62,7 @@ public:
 	bool acabou = false;
 
 	Partida& jogo; Lutador &a, &v; Qual qual = aco;
-	int i = -1; double t = 0, relogio = 0, relogioAntes = 0, dado = 0; /** o que falta para a Ultimate somar ultDano, igual para todos */ double resto() const; void fere(double d); void arremata(); // relogio: segundos desde o começo do especial ou, depois da troca, do final; é o tempo das animações gravadas
+	int i = -1; double t = 0, relogio = 0, relogioAntes = 0, dado = 0, forcaUlt = 1; /** o que falta para a Ultimate somar ultDano, igual para todos */ double resto() const; void fere(double d); void arremata(); // relogio: segundos desde o começo do especial ou, depois da troca, do final; é o tempo das animações gravadas
 	 bool final = false, matou = false;
 	V dir, lado;
 	struct { V pos, olha, posAntes, olhaAntes; double fov = 50, k = 8; bool corte = true; double rola = 0, rolaAntes = 0; } cam; // rola: a câmera tombada, em graus; o que está à esquerda da tela sobe
@@ -85,9 +85,12 @@ public:
 	/** a viagem até a beira do espaço: enquanto ativo, no lugar da arena se vê o mesmo céu da transformação do Soberano (M_Orbita). altura de 0 (debaixo das nuvens) a 1 (em órbita): é ela que anda, os dois ficam parados; sol: de que lado ele nasce */
 	struct { bool ativo = false; double altura = 0, antes = 0, carga = 0, t = 0; V sol{ 0, -0.19, 0.98 }; } subida;
 	double nuvens = -1; // o banco de nuvens em cima da arena: negativo, não tem; senão, o raio em km do buraco que ele abriu nelas
+	V furo; // e onde esse buraco fica, em km a partir de quem luta (x, z); zero: bem no alto
 	bool ceu = true, luzPropria = false; double sol = 2.6, luzCeu = 1.5;                               // luzPropria: a cena manda na luz em vez do céu
 	/** luz que sobe do chão aberto: DKArena tinge com ela a névoa, o céu e a sombra. forca de 0 a 1 */
 	struct { double forca = 0; V onde; std::string cor = "#ff3a0a"; } brasa;
+	/** a Alvorada Escarlate, desenhada pelo DKFogo.cpp. petalas: cada corte deixa uma faixa de fogo atravessada no ar, de de até ate, dobrada para o lado de curva; flor: a força delas; solNasce: de 0 a 1, o sol de fogo em solOnde; lamina: até onde a espada cresce, em metros; fenda: o corte aberto no chão, ardendo */
+	struct Petala { V de, ate, curva; double t = 0, fase = 0; }; std::vector<Petala> petalas; double flor = 0, solNasce = 0, solRaio = 6, lamina = 0, laminaAntes = 0, fenda = 0; V solOnde, solAntes, fendaDe, fendaAte;
 	Ruina ruina, ruinaAntes;
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
@@ -103,6 +106,7 @@ public:
 	static constexpr double ESTALA = 0.45; /** quando, em pQuebra, o pescoço quebra e a onda sonora nasce; e há quanto tempo foi, negativo se ainda não */ double doEstalo() const { return qual != pescoco || final || i < pQuebra || i > pEstrondo ? -1 : i == pQuebra ? t - ESTALA : duraQuebra() - ESTALA + t; } static double duraQuebra();
 	enum Mata { pEmpurra, pCarga, pAvanca, pPrende, pQuebra, pEstrondo, pGrito };                       // os trechos do mata-leão; o final troca o último, pGrito, pelo mesmo grito e por ele de joelhos até a tela fechar
 	enum Aviso { aSobe, aDecola, aFura, aBorda, aSolta, aDesce, aImpacto, aPaira };                      // os trechos do Último Aviso; PULA: quando ele sai do chão, em aDecola; PEGA: quando alcança o rival, em aDesce; CHEGA: quando os dois batem no chão, em aImpacto
+	static constexpr double GUARDA_PURGATORIO = 0.45, GUARDA_ALVORADA = 0.6, GUARDA_CLIQUE = 2.1; // no último trecho do Mario: quando ele começa a guardar a katana, e quanto depois a guarda bate na boca da bainha (FDKGuarda::Solene)
 	static constexpr double PULA = 0.38, PEGA = 0.45, CHEGA = 0.42;
 	enum FinalDedos { dRaio, dEntra, dAtravessa, dRacha, dExplode, dPaira };                           // e os do Fim do Mundo. De dEntra em diante é uma tomada só, sem corte: tomadaTerra
 	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)
@@ -110,8 +114,8 @@ public:
 	int cartao = 0;                                                                                     // 1 = ULTIMATE, 2 = com o nome dele, 3 = resultado na tela
 	/** onde as animações gravadas estão entre dois passos */
 	double mostrador(double u) const { return relogioAntes + (relogio - relogioAntes) * u; }
-	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == pescoco ? "pescoco" : qual == dragao ? "dragao" : qual == aviso ? "aviso" : "tempestade"; }
-	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == pescoco ? "Sem Escolha" : qual == dragao ? "Dragão do Oitavo Portão" : "Tengai Shinsei"; }
+	const char* nomeCena() const { return qual == aco ? "aco" : qual == flash ? "flash" : qual == meteoro ? "meteoro" : qual == olhar_ ? "olhar" : qual == tengai ? "tengai" : qual == purgatorio ? "purgatorio" : qual == pescoco ? "pescoco" : qual == dragao ? "dragao" : qual == aviso ? "aviso" : qual == alvorada ? "alvorada" : "tempestade"; }
+	const char* nomeFinal() const { return qual == olhar_ ? "Olhar Negro" : qual == meteoro ? "Galáxia Apagada" : qual == aco ? "Fim do Mundo" : qual == flash ? "Último Pôr do Sol" : qual == purgatorio ? "Purgatório Carmesim" : qual == pescoco ? "Sem Escolha" : qual == dragao ? "Dragão do Oitavo Portão" : qual == alvorada ? "Alvorada Escarlate" : "Tengai Shinsei"; }
 	/** alguma pedra tampa a câmera? */
 	bool tampa(const Pedra& q) const;
 
@@ -200,6 +204,7 @@ private:
 	bool vaiAcabar() const;
 	void iniTengai(); void passoTengai(double k, double dt);
 	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
+	void iniAlvorada(); void passoAlvorada(double k, double dt);
 	void iniPescoco(); void passoPescoco(double k, double dt);
 	void iniAviso(); void passoAviso(double k, double dt);
 	void iniDragao(); void passoDragao(double k, double dt);

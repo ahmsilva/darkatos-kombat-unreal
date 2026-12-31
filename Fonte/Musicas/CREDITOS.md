@@ -1,8 +1,9 @@
 # Músicas
 
 - `marcao.ogg`: tema do Marcão do Mal, enviado pelo Boris (original em `guardados/tema_marcao.mp3`). Autor e licença não registrados: confira antes de publicar o jogo.
-- `especial_dedos.ogg`: música do especial do Dedos. Trecho de "Look to the Stars" (1:40 a 2:50), cortado de um arquivo enviado pelo André.
+- `especial_dedos.ogg`: música do especial do Dedos transformado (Fúria de Aço). Trecho de "Look to the Stars" (1:40 a 2:50), cortado de um arquivo enviado pelo André.
 - `especial_dedos_pescoco.ogg`: música do especial do Dedos sem transformação (Sem Escolha). "Krypton's Last", de 0:30 ao fim, com o volume nivelado com o das outras, de um arquivo enviado pelo André.
+- `especial_dedos_aviso.ogg`: música do Último Aviso, o especial do Dedos sem transformação com o rival ainda inteiro. "Krypton's Last" (Hans Zimmer, de Man of Steel), de 1:24 ao fim; a virada vem três segundos depois. Cortada de um arquivo enviado pelo André.
 - `transformacao_dedos.ogg`: música da transformação do Dedos. Trecho de "Flight" (Hans Zimmer, de Man of Steel), de 1:30 a 2:30, cortado de um arquivo enviado pelo André.
 - `escolha_dedos.ogg`: música da seleção do Dedos. "Superman Main Theme - Epic Version", quase inteira, de um arquivo enviado pelo André.
 - `escolha_boris.ogg`: música da seleção do Boris. "Sasuke's Theme" (Toshio Masuda, de Naruto), a partir de 0:08, de um arquivo enviado pelo André.

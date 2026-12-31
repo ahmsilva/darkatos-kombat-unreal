@@ -70,7 +70,7 @@ void ADKDestrocos::Fachada(const V3& Onde, const V3& Fora, float Raio, float Cal
 	{
 		FRombo* A = nullptr; for (FRombo& Q : Rombos) if (Q.Predio == Dono && !Q.bVidro && V3::Dist(Q.P, Pl) < Q.R + Raio * 0.35f) { A = &Q; break; }
 		if (A) { const float Era = A->R; A->R = FMath::Min(3.6f, FMath::Sqrt(Era * Era + Raio * Raio * 0.22f)); A->P = FMath::Lerp(A->P, Pl, FMath::Min(0.35f, Raio / (Era + Raio) * 0.5f)); }
-		else { A = NovoRombo(Dono, false); A->P = Pl; A->Fora = N; A->R = Raio; }
+		else { A = NovoRombo(Dono, false); A->P = Pl; A->Fora = N; A->R = Raio * Ale(0.85f, 1.2f); }
 		A->bAberto = bAbre; A->Calor = FMath::Max(A->Calor, Calor); A->Cai = FMath::Max(A->Cai, 0.8f + Raio * 0.7f); A->Idade = 0.f; PorRombos(Dono);
 	}
 	/* o que sai voando: blocos, cacos, vidro e pó */
@@ -146,7 +146,7 @@ void ADKDestrocos::Descer(FQueda& Q, float Dt, bool bVe)
 	const V3 Pe = PeDo(Q.i); Efeitos->PoRasteiro(V3(Pe.X, Pe.Y, 0.3f), Po(), float(E.raio) + 9.f, 2.6f); Efeitos->Fumaceira(V3(Pe.X, Pe.Y, 1.5f), Po(), FMath::Min(9.f, float(E.raio) * 0.35f), 6.f);
 	for (int32 k = 0, M = FMath::RoundToInt32(30 * Junto * Solta * Tam); k < M; k++)
 	{
-		const float G = Ale(0, UE_TWO_PI), R = float(E.raio) * FMath::Sqrt(FMath::FRand()); P = Pe + V3(FMath::Cos(G) * R, FMath::Sin(G) * R, 0); if (E.fora(P.X, P.Y) > 1.0) continue; const float T = Ale(0.5f, 1.35f); FBloco& B = Blocos[Novo(P, T, FMath::FRand() < 0.25f ? 2 : 0, 0.f)]; B.P.Z = float(E.monte(P.X, P.Y)) + T * 0.12f; B.bDorme = true;
+		const float G = Ale(0, UE_TWO_PI), R = float(E.raio) * FMath::Sqrt(FMath::FRand()); P = Pe + V3(FMath::Cos(G) * R, FMath::Sin(G) * R, 0); if (E.fora(P.X, P.Y) > 1.0) continue; const float T = Ale(0.5f, 1.35f); FBloco& B = Blocos[Novo(P, T, FMath::FRand() < 0.25f ? 2 : 0, 0.f)]; B.P.Z = Arena->MonteDe(Q.i, P.X, P.Y) + T * 0.12f; B.bDorme = true;
 	}
 }
 

@@ -101,6 +101,7 @@ void FDKTelas::MudarCamera(bool bLivre, bool bAvisa)
 }
 void FDKTelas::MudarVoo(bool bAuto, bool bAvisa)
 {
+	if (bAvisa && !Modo->Luta->op.dois && !Modo->Luta->a.cfg.voa) { E->Aviso = DK::Texto(Modo->Luta->a.cfg.nome) + TEXT(" não voa: ele pula"); E->AvisoEm = FPlatformTime::Seconds(); return; }
 	Aj.bVooAuto = bAuto; Modo->Luta->op.semVoo = !bAuto; Aj.Guardar(); if (bAvisa) { Som(TEXT("menu")); E->Aviso = bAuto ? TEXT("Voo automático ligado") : TEXT("Voo automático desligado"); E->AvisoEm = FPlatformTime::Seconds(); }
 }
 void FDKTelas::Reposicionar() { if (Modo->Luta->voltarAoLugar()) { Som(TEXT("escolhe")); for (int32 i = 0; i < 2; i++) Modo->Cams[i]->Zerar(i); } }

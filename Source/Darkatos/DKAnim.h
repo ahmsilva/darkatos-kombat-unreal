@@ -34,7 +34,7 @@ struct FDKAnimProxy : public FAnimInstanceProxy
 	TArray<FDKCamada> Camadas;
 private:
 	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false; FDKArmadura Armadura; FDKColisao Colisao; // esta guarda o que se passou nos quadros de antes: só é copiada quando o modelo muda
-	FDKPose Mao; FDKAlvo Alvos[2]; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false, bSeco = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f;
+	FDKPose Mao; FDKAlvo Alvos[2]; FDKMolde Molde; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false, bSeco = false, bLamina = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f; FQuat Alivio = FQuat::Identity;
 	TArray<FTransform> Ultima, Antes; // a pose da tela e a de quando trocou, para passar de clipe para pose à mão sem pulo
 };
 
@@ -51,7 +51,7 @@ public:
 	/** a próxima troca entre clipe e pose à mão aparece de uma vez, sem passagem: é o corte de uma cena */
 	bool bSeco = false;
 	/** a pose deste quadro, feita por DKMovimento; vale até o próximo Tocar ou Marcar. Piso: altura do chão no espaço do modelo */
-	void Mostrar(const FDKPose& Pose, float AlturaDoPiso) { Mao = Pose; Piso = AlturaDoPiso; bMao = true; Camadas.Reset(); Alvos[0] = Alvos[1] = FDKAlvo(); }
+	void Mostrar(const FDKPose& Pose, float AlturaDoPiso) { Mao = Pose; Piso = AlturaDoPiso; bMao = true; Camadas.Reset(); Alvos[0] = Alvos[1] = FDKAlvo(); Molde.Peso = 0.f; }
 	/** depois de Mostrar: o punho (0 direito, 1 esquerdo) vai até um lugar, neste quadro */
 	void Alcancar(int32 Lado, const FDKAlvo& Alvo) { Alvos[Lado] = Alvo; }
 	/** os dedos deste quadro, por cima da pose ou do clipe. Quem não chama isto (as telas do menu) mostra os dedos gravados no clipe */
@@ -59,7 +59,8 @@ public:
 	/** depois de trocar o modelo */
 	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); Dedos.Ler(Modelo); Armadura.Ler(Modelo); Colisao.Ler(Modelo); bMaos = false; }
 	virtual void NativeUpdateAnimation(float Dt) override;
-	FDKPose Mao; FDKAlvo Alvos[2]; FDKEsqueleto Esqueleto; bool bMao = false; float Piso = 0.f;
+	FDKPose Mao; FDKAlvo Alvos[2]; FDKEsqueleto Esqueleto; bool bMao = false, bLamina = false; float Piso = 0.f; // bLamina: a espada está na mão direita, e a lâmina desvia das pernas
+	FDKMolde Molde; // depois de Mostrar: o corpo solto na física, neste quadro (DKTombo)
 	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false; FDKArmadura Armadura; FDKColisao Colisao;
 	UPROPERTY() TArray<FDKCamada> Camadas;
 protected:

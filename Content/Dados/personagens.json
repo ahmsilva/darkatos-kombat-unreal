@@ -1,5 +1,5 @@
 {
- "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido. chakra: true troca o nome Ki por Chakra na tela. vida; forca = dano dos golpes comuns (poderes e Ultimate não mudam); ritmo = velocidade dos golpes; velocidade = de se mover; avanco = de quantos metros o golpe corre até o rival; errou = segundos a mais, exposto, quando o golpe não pega; jeito = a personalidade do computador (1 é o comum): ataca, atira, foge, habil (habilidade), some (teleporte), defende, desvia e longe (distância que mantém).",
+ "_leia": "usaKi: true dá ki e aura de chamas ao personagem (os de anime). Sem essa linha, ou com false, ele tem concentração: mão no chão ou ar suprimido. chakra: true troca o nome Ki por Chakra na tela. vida; forca = dano dos golpes comuns (poderes e Ultimate não mudam); forma = a mesma coisa, transformado: os números acertam ritmo e tamanho dos combos, para todos tirarem o mesmo; ritmo = velocidade dos golpes; velocidade = de se mover; avanco = de quantos metros o golpe corre até o rival; errou = segundos a mais, exposto, quando o golpe não pega; jeito = a personalidade do computador (1 é o comum): ataca, atira, foge, habil (habilidade), some (teleporte), defende, desvia e longe (distância que mantém).",
  "personagens": [
   {
    "id": "dedos",
@@ -9,6 +9,7 @@
    "altura": 1.9,
    "vida": 1580,
    "forca": 1.17,
+   "forma": 1.255,
    "ritmo": 0.93,
    "emenda": 0.62,
    "velocidade": 1.0,
@@ -47,6 +48,7 @@
    "altura": 1.78,
    "vida": 1450,
    "forca": 0.92,
+   "forma": 1.057,
    "ritmo": 1.08,
    "emenda": 0.42,
    "velocidade": 1.12,
@@ -61,6 +63,11 @@
    "espada": false,
    "capa": false,
    "poderes": {
+    "voa": false,
+    "pulos": 2,
+    "passosNoAr": 1,
+    "salto": 1.18,
+    "queda": 1.1,
     "duasMaos": false,
     "agarrao": "Lótus Primária",
     "transformacao": "Oito Portões",
@@ -80,6 +87,7 @@
    "altura": 1.78,
    "vida": 1420,
    "forca": 1.1,
+   "forma": 1.1,
    "ritmo": 1.06,
    "emenda": 0.46,
    "velocidade": 1.1,
@@ -94,6 +102,11 @@
    "capa": false,
    "repouso": "maoNaEspada",
    "poderes": {
+    "voa": false,
+    "pulos": 1,
+    "passosNoAr": 2,
+    "salto": 1.05,
+    "queda": 0.9,
     "fogo": true,
     "chidori": true,
     "trovao": "Passo do Trovão",
@@ -112,6 +125,7 @@
    "altura": 2.08,
    "vida": 1620,
    "forca": 0.9,
+   "forma": 1.152,
    "ritmo": 0.87,
    "emenda": 0.66,
    "velocidade": 0.88,
@@ -149,6 +163,7 @@
    "altura": 1.8,
    "vida": 1520,
    "forca": 1.1,
+   "forma": 1.1,
    "ritmo": 0.96,
    "emenda": 0.5,
    "velocidade": 1.0,
@@ -157,14 +172,20 @@
    "energia": 1,
    "jeito": {"ataca": 1.05, "atira": 0.8, "foge": 0.6, "habil": 1.5, "defende": 1.25, "desvia": 1},
    "golpes": "mario",
-   "raio": "Dragão Carmesim",
+   "raio": "Maré de Brasa",
    "cor": "#ff8a1e",
    "corRaio": "#ff5a10",
    "espada": true,
    "capa": true,
    "poderes": {
+    "voa": false,
+    "pulos": 1,
+    "passosNoAr": 1,
+    "salto": 1,
+    "queda": 1.35,
     "chamas": true,
-    "trovao": "Passo da Brasa"
+    "trovao": "Tigre de Brasa",
+    "transformacao": "Sol Carmesim"
    },
    "especial": {
     "nome": "Purgatório Carmesim",

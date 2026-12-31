@@ -1,5 +1,5 @@
 {
- "_leia": "bate = quando acerta, dur = duração, lanca = arremessa, altura = 1 joga para cima e -1 para baixo, vezes = quantos toques (passo = de um ao outro, em parte da volta), some = no combo, surge pelas costas. Nos combos: s soco, f cima + soco, t baixo + soco, c chute, u cima + chute, b baixo + chute, k ki, h habilidade.",
+ "_leia": "bate = quando acerta, dur = duração, lanca = arremessa, altura = 1 joga para cima e -1 para baixo, vezes = quantos toques (passo = de um ao outro, em parte da volta), some = no combo, surge pelas costas. Nos combos: s soco, f cima + soco, t baixo + soco, c chute, u cima + chute, b baixo + chute, k ki, h habilidade. Em cacadas, a sequência de cada um atrás do rival arremessado: cada etapa pede um botão e os passos dela vêm sozinhos. onde = de que lado do rival ele chega, manda = para onde o rival vai, arco = a curva do caminho, todos em [para onde o rival voa, lado da câmera, cima]; tempo = segundos até chegar, fica = espera depois de bater, forca = velocidade do rival, segura = os dois seguem juntos, cruza = metros que passa adiante dele, gira = graus que a direção vira antes do passo, trava = quanto a imagem segura, longe = distância do golpe, jeito = sonico, vento, folha, raio, cortes, bruto ou fogo; soco, chute e some (a investida).",
  "investida": {
   "bate": 0.05,
   "dur": 0.42,
@@ -1510,27 +1510,24 @@
     "0": "chuteVoo",
     "1": "joelhoVoo",
     "-1": "pisao"
-   },
-   "persegue": ["marreta", "ganchao", "diretao"],
-   "persegueC": ["pisao", "joelhoVoo", "chuteVoo"],
-   "some": "punhoVoo"
+   }
   },
   "marcao": {
    "combos": [
     {
      "nome": "Surra do Mal",
      "cmd": "ssssss",
-     "golpes": ["jab", "direto", "cotovelo_m", "costas", "cruzado_m", "kiPerto"]
+     "golpes": ["costas", "cotovelo_m", "cruzado", "costas_m", "cotovelo", "kiPerto"]
     },
     {
      "nome": "Cotovelo do Dragão",
      "cmd": "ssf",
-     "golpes": ["jab", "direto", "cotoveloCeu"]
+     "golpes": ["costas", "cotovelo_m", "cotoveloCeu"]
     },
     {
      "nome": "Martelo do Mal",
      "cmd": "ssst",
-     "golpes": ["jab", "direto", "cotovelo_m", "cotoveloChao"]
+     "golpes": ["costas", "cotovelo_m", "cruzado", "cotoveloChao"]
     },
     {
      "nome": "Mil Chutes",
@@ -1575,12 +1572,12 @@
     {
      "nome": "Folha Invisível",
      "cmd": "scscc",
-     "golpes": ["jab", "joelho", "costas_m", "sombraFolha", "giratorio"]
+     "golpes": ["costas", "joelho", "costas_m", "sombraFolha", "giratorio"]
     },
     {
      "nome": "Punho do Portão",
      "cmd": "sck",
-     "golpes": ["jab", "joelho", "galick"]
+     "golpes": ["costas", "joelho", "galick"]
     },
     {
      "nome": "Garra do Mal",
@@ -1631,7 +1628,7 @@
     }
    ],
    "solto": {
-    "s": ["jab", "direto", "costas_m"],
+    "s": ["cotovelo", "costas", "cotovelo_m"],
     "c": ["chute", "chute_m", "joelho"]
    },
    "fecha": {
@@ -1661,10 +1658,7 @@
     "0": "giratorio",
     "1": "mortal",
     "-1": "machado"
-   },
-   "persegue": ["cotoveloChao", "kiPerto", "cotoveloCeu"],
-   "persegueC": ["machado", "giratorio", "mortal"],
-   "some": "giratorio"
+   }
   },
   "boris": {
    "combos": [
@@ -1817,10 +1811,7 @@
     "0": "vendaval",
     "1": "foguete",
     "-1": "guilhotina"
-   },
-   "persegue": ["raioCai", "ciclone", "lua"],
-   "persegueC": ["guilhotina", "vendaval", "foguete"],
-   "some": "saque"
+   }
   },
   "raff": {
    "combos": [
@@ -1978,10 +1969,7 @@
     "0": "solaco",
     "1": "joelhaco",
     "-1": "pisao"
-   },
-   "persegue": ["marreta", "porCima", "ganchao"],
-   "persegueC": ["pisao", "solaco", "joelhaco"],
-   "some": "palmada"
+   }
   },
   "lendario": {
    "combos": [
@@ -2154,10 +2142,7 @@
     "0": "colosso",
     "1": "jcolosso",
     "-1": "pcolosso"
-   },
-   "persegue": ["martelao", "lariatao", "erupcao"],
-   "persegueC": ["pcolosso", "colosso", "jcolosso"],
-   "some": "mundo"
+   }
   },
   "mario": {
    "combos": [
@@ -2315,10 +2300,347 @@
     "0": "chuteBrasa",
     "1": "mortalBrasa",
     "-1": "machadoBrasa"
+   }
+  }
+ },
+ "cacadas": {
+  "dedos": {
+   "soco": {
+    "nome": "Batalha nos Céus",
+    "etapas": [
+     [
+      { "golpe": "cruzado", "tempo": 0.32, "fica": 0.16, "onde": [-0.9, 0, -0.5], "manda": [0.35, 0, 1], "forca": 30, "gira": 22, "dano": 14, "jeito": "sonico" },
+      { "golpe": "direto", "tempo": 0.32, "fica": 0.2, "onde": [0.95, 0, 0.2], "manda": [-1, 0, 0.12], "forca": 40, "gira": -48, "dano": 14, "arco": [0, -3, 1.6], "trava": 0.09 }
+     ],
+     [
+      { "golpe": "cruzado_m", "tempo": 0.32, "fica": 0.2, "onde": [1, 0, 0], "manda": [-1, 0, 0.18], "forca": 42, "gira": 44, "dano": 14, "jeito": "sonico", "arco": [0, 3.4, -0.8], "trava": 0.09 },
+      { "golpe": "joelho", "tempo": 0.28, "fica": 0.22, "onde": [1, 0, -0.2], "manda": [-1, 0, 0.4], "forca": 36, "gira": -38, "dano": 14, "arco": [0, -3, 0.5] }
+     ],
+     [
+      { "golpe": "ombro", "tempo": 0.3, "fica": 0.06, "onde": [-1, 0, 0], "manda": [1, 0, 0.05], "forca": 40, "gira": 28, "dano": 9, "segura": true, "jeito": "sonico" },
+      { "golpe": "corpo", "tempo": 0.12, "fica": 0.03, "onde": [-1, 0.2, 0], "manda": [1, 0, 0.05], "forca": 40, "gira": 9, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "corpo_m", "tempo": 0.12, "fica": 0.03, "onde": [-1, -0.2, 0], "manda": [1, 0, 0.05], "forca": 40, "gira": 9, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "cruzado", "tempo": 0.12, "fica": 0.03, "onde": [-1, 0.2, 0], "manda": [1, 0, 0.08], "forca": 40, "gira": 9, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "cruzado_m", "tempo": 0.12, "fica": 0.03, "onde": [-1, -0.2, 0], "manda": [1, 0, 0.08], "forca": 40, "gira": 9, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "corpo", "tempo": 0.12, "fica": 0.03, "onde": [-1, 0.2, 0], "manda": [1, 0, 0.1], "forca": 40, "gira": 9, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "diretao", "tempo": 0.18, "fica": 0.24, "onde": [-1, 0, -0.15], "manda": [0.8, 0, 0.6], "forca": 34, "gira": 40, "dano": 14, "trava": 0.1 }
+     ],
+     [
+      { "golpe": "marreta", "tempo": 0.46, "fica": 0.3, "onde": [-0.6, 0, 0.85], "manda": [0.35, 0, -1], "forca": 56, "gira": 30, "dano": 36, "jeito": "sonico", "trava": 0.2, "quadro": true, "arco": [0, -1.5, 4.5] }
+     ]
+    ]
    },
-   "persegue": ["solPoente", "anelFogo", "solNasce"],
-   "persegueC": ["machadoBrasa", "chuteBrasa", "mortalBrasa"],
-   "some": "tigreFogo"
+   "chute": {
+    "nome": "Queda Livre",
+    "etapas": [
+     [
+      { "golpe": "joelhao", "tempo": 0.32, "fica": 0.16, "onde": [-0.9, 0, -0.5], "manda": [0.25, 0, 1], "forca": 32, "gira": 22, "dano": 14, "jeito": "sonico" },
+      { "golpe": "chute", "tempo": 0.3, "fica": 0.2, "onde": [0.95, 0, 0.2], "manda": [-1, 0, 0.1], "forca": 38, "gira": -48, "dano": 14, "arco": [0, -3, 1.2], "trava": 0.09 }
+     ],
+     [
+      { "golpe": "chuteVoo", "tempo": 0.34, "fica": 0.24, "onde": [1, 0, 0], "manda": [-1, 0, 0.25], "forca": 46, "gira": 44, "dano": 18, "jeito": "sonico", "arco": [0, 3.4, 0], "trava": 0.1 }
+     ],
+     [
+      { "golpe": "joelhao_m", "tempo": 0.3, "fica": 0.05, "onde": [-0.95, 0, -0.3], "manda": [0.35, 0, 1], "forca": 24, "gira": 35, "dano": 9, "segura": true, "jeito": "sonico" },
+      { "golpe": "bicuda", "tempo": 0.13, "fica": 0.04, "onde": [-1, 0.2, 0], "manda": [0.35, 0, 1], "forca": 24, "gira": 14, "dano": 6, "segura": true, "trava": 0.03 },
+      { "golpe": "bicuda_m", "tempo": 0.13, "fica": 0.04, "onde": [-1, -0.2, 0], "manda": [0.35, 0, 1], "forca": 24, "gira": 14, "dano": 6, "segura": true, "trava": 0.03 },
+      { "golpe": "joelhaco", "tempo": 0.18, "fica": 0.22, "onde": [-0.9, 0, -0.4], "manda": [0.25, 0, 1], "forca": 28, "gira": -53, "dano": 14, "trava": 0.1 }
+     ],
+     [
+      { "golpe": "pisao", "tempo": 0.46, "fica": 0.3, "onde": [-0.5, 0, 0.9], "manda": [0.25, 0, -1], "forca": 56, "gira": 30, "dano": 36, "jeito": "sonico", "trava": 0.2, "quadro": true, "arco": [0, -1.5, 4.5] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Estrondo Sônico",
+    "etapas": [
+     [
+      { "golpe": "punhoVoo", "tempo": 0.26, "fica": 0.2, "onde": [-1, 0, 0], "manda": [1, 0, 0.22], "forca": 34, "dano": 46, "jeito": "sonico", "arco": [0, 4, 1.6], "trava": 0.14, "quadro": true }
+     ]
+    ]
+   }
+  },
+  "soberano": {
+   "soco": {
+    "nome": "A Ira do Soberano",
+    "etapas": [
+     [
+      { "golpe": "ganchao", "tempo": 0.26, "fica": 0.18, "onde": [-0.9, 0, -0.5], "manda": [0.2, 0, 1], "forca": 36, "gira": 22, "dano": 15, "jeito": "sonico", "trava": 0.09 },
+      { "golpe": "olharCurto", "tempo": 0.24, "fica": 0.2, "onde": [-0.8, 0, -0.5], "manda": [0.5, 0, 1], "forca": 30, "gira": -48, "dano": 14, "longe": 6.5, "trava": 0.05 },
+      { "golpe": "direto", "tempo": 0.28, "fica": 0.18, "onde": [0.95, 0, 0.2], "manda": [-1, 0, 0], "forca": 52, "gira": 44, "dano": 14, "jeito": "sonico", "arco": [0, -4, 2.5], "trava": 0.09 }
+     ],
+     [
+      { "golpe": "cruzado_m", "tempo": 0.28, "fica": 0.18, "onde": [1, 0, 0], "manda": [-1, 0, 0.12], "forca": 52, "gira": -38, "dano": 14, "jeito": "sonico", "arco": [0, 4, -1], "trava": 0.09 },
+      { "golpe": "direto", "tempo": 0.28, "fica": 0.2, "onde": [1, 0, 0], "manda": [-1, 0, 0.25], "forca": 50, "gira": 40, "dano": 14, "jeito": "sonico", "arco": [0, -4, 1], "trava": 0.09 }
+     ],
+     [
+      { "golpe": "punhoVoo", "tempo": 0.3, "fica": 0.06, "onde": [-1, 0, 0], "manda": [1, 0, 0.05], "forca": 50, "gira": 28, "dano": 9, "segura": true, "jeito": "sonico" },
+      { "golpe": "corpo", "tempo": 0.1, "fica": 0.02, "onde": [-1, 0.2, 0], "manda": [1, 0, 0.05], "forca": 50, "gira": 9, "dano": 4, "segura": true, "trava": 0.03 },
+      { "golpe": "corpo_m", "tempo": 0.1, "fica": 0.02, "onde": [-1, -0.2, 0], "manda": [1, 0, 0.05], "forca": 50, "gira": 9, "dano": 4, "segura": true, "trava": 0.03 },
+      { "golpe": "cruzado", "tempo": 0.1, "fica": 0.02, "onde": [-1, 0.2, 0], "manda": [1, 0, 0.05], "forca": 50, "gira": 9, "dano": 4, "segura": true, "trava": 0.03 },
+      { "golpe": "cruzado_m", "tempo": 0.1, "fica": 0.02, "onde": [-1, -0.2, 0], "manda": [1, 0, 0.08], "forca": 50, "gira": 9, "dano": 4, "segura": true, "trava": 0.03 },
+      { "golpe": "corpo", "tempo": 0.1, "fica": 0.02, "onde": [-1, 0.2, 0], "manda": [1, 0, 0.08], "forca": 50, "gira": 9, "dano": 4, "segura": true, "trava": 0.03 },
+      { "golpe": "corpo_m", "tempo": 0.1, "fica": 0.02, "onde": [-1, -0.2, 0], "manda": [1, 0, 0.1], "forca": 50, "gira": 9, "dano": 4, "segura": true, "trava": 0.03 },
+      { "golpe": "trovaoPalmas", "tempo": 0.2, "fica": 0.24, "onde": [-1, 0, -0.1], "manda": [0.6, 0, 0.8], "forca": 36, "gira": -48, "dano": 14, "trava": 0.12 }
+     ],
+     [
+      { "golpe": "marreta", "tempo": 0.42, "fica": 0.32, "onde": [-0.6, 0, 0.85], "manda": [0.3, 0, -1], "forca": 66, "gira": 30, "dano": 40, "jeito": "sonico", "trava": 0.2, "quadro": true, "arco": [0, -1.5, 5.5] }
+     ]
+    ]
+   },
+   "chute": {
+    "nome": "Queda do Céu",
+    "etapas": [
+     [
+      { "golpe": "joelhaco", "tempo": 0.26, "fica": 0.18, "onde": [-0.9, 0, -0.5], "manda": [0.25, 0, 1], "forca": 36, "gira": 22, "dano": 15, "jeito": "sonico", "trava": 0.09 },
+      { "golpe": "chute", "tempo": 0.28, "fica": 0.2, "onde": [0.95, 0, 0.2], "manda": [-1, 0, 0.05], "forca": 50, "gira": -48, "dano": 14, "jeito": "sonico", "arco": [0, -4, 2], "trava": 0.09 }
+     ],
+     [
+      { "golpe": "olharCurto", "tempo": 0.24, "fica": 0.2, "onde": [-0.9, 0, 0.3], "manda": [1, 0, 0.1], "forca": 34, "gira": 44, "dano": 14, "longe": 7, "trava": 0.05 },
+      { "golpe": "chuteVoo", "tempo": 0.3, "fica": 0.24, "onde": [1, 0, 0], "manda": [-1, 0, 0.3], "forca": 54, "gira": -38, "dano": 18, "jeito": "sonico", "arco": [0, 4.5, 0], "trava": 0.1 }
+     ],
+     [
+      { "golpe": "joelhao_m", "tempo": 0.28, "fica": 0.04, "onde": [-0.95, 0, -0.3], "manda": [0.35, 0, 1], "forca": 28, "gira": 35, "dano": 9, "segura": true, "jeito": "sonico" },
+      { "golpe": "bicuda", "tempo": 0.11, "fica": 0.03, "onde": [-1, 0.2, 0], "manda": [0.35, 0, 1], "forca": 28, "gira": 14, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "bicuda_m", "tempo": 0.11, "fica": 0.03, "onde": [-1, -0.2, 0], "manda": [0.35, 0, 1], "forca": 28, "gira": 14, "dano": 5, "segura": true, "trava": 0.03 },
+      { "golpe": "mortal", "tempo": 0.18, "fica": 0.2, "onde": [-0.9, 0, -0.4], "manda": [0.2, 0, 1], "forca": 28, "gira": 56, "dano": 14, "trava": 0.1 }
+     ],
+     [
+      { "golpe": "pisao", "tempo": 0.42, "fica": 0.32, "onde": [-0.5, 0, 0.9], "manda": [0.2, 0, -1], "forca": 66, "gira": 30, "dano": 40, "jeito": "sonico", "trava": 0.2, "quadro": true, "arco": [0, -1.5, 5.5] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Estrondo Sônico",
+    "etapas": [
+     [
+      { "golpe": "punhoVoo", "tempo": 0.22, "fica": 0.2, "onde": [-1, 0, 0], "manda": [1, 0, 0.2], "forca": 42, "dano": 48, "jeito": "sonico", "arco": [0, 5, 2], "trava": 0.15, "quadro": true }
+     ]
+    ]
+   }
+  },
+  "marcao": {
+   "soco": {
+    "nome": "Cinco Passos do Mal",
+    "etapas": [
+     [
+      { "golpe": "cotoveloCeu", "tempo": 0.3, "fica": 0.2, "onde": [-0.8, 0, -0.6], "manda": [0.15, 0, 1], "forca": 30, "gira": 22, "dano": 17, "jeito": "vento", "trava": 0.1 }
+     ],
+     [
+      { "golpe": "costas", "tempo": 0.26, "fica": 0.2, "onde": [1, 0, 0.1], "manda": [-1, 0, 0.12], "forca": 38, "gira": -48, "dano": 17, "jeito": "vento", "arco": [0, -2.6, 0.8], "trava": 0.1 }
+     ],
+     [
+      { "golpe": "cruzado", "tempo": 0.24, "fica": 0.2, "onde": [1, 0, 0], "manda": [-1, 0, 0.12], "forca": 42, "gira": 44, "dano": 17, "jeito": "vento", "arco": [0, 2.8, 0.5], "trava": 0.1 },
+      { "golpe": "cotovelo_m", "tempo": 0.22, "fica": 0.22, "onde": [1, 0, 0], "manda": [-1, 0, 0.35], "forca": 42, "gira": -38, "dano": 17, "jeito": "vento", "arco": [0, -2.8, 0.5], "trava": 0.11 }
+     ],
+     [
+      { "golpe": "kiPerto", "tempo": 0.38, "fica": 0.3, "onde": [-0.75, 0, 0.7], "manda": [0.6, 0, -1], "forca": 58, "gira": 30, "dano": 38, "jeito": "vento", "trava": 0.2, "quadro": true, "arco": [0, 0, 3.2] }
+     ]
+    ]
+   },
+   "chute": {
+    "nome": "Lótus das Sombras",
+    "etapas": [
+     [
+      { "golpe": "frontal", "tempo": 0.3, "fica": 0.14, "onde": [-0.7, 0, -0.8], "manda": [0.08, 0, 1], "forca": 32, "gira": 22, "dano": 12, "jeito": "vento" },
+      { "golpe": "mortal", "tempo": 0.2, "fica": 0.2, "onde": [-0.7, 0, -0.7], "manda": [0.12, 0, 1], "forca": 18, "gira": -67, "dano": 12, "jeito": "folha" }
+     ],
+     [
+      { "golpe": "chute", "tempo": 0.2, "fica": 0.06, "onde": [1, 0, 0], "manda": [-1, 0, 0.1], "forca": 32, "gira": 44, "dano": 8, "jeito": "vento", "arco": [0, 1.8, 0], "trava": 0.05 },
+      { "golpe": "chute_m", "tempo": 0.17, "fica": 0.05, "onde": [1, 0, 0], "manda": [-1, 0, 0.1], "forca": 34, "gira": -38, "dano": 8, "arco": [0, -1.8, 0], "trava": 0.04 },
+      { "golpe": "lateral", "tempo": 0.15, "fica": 0.05, "onde": [1, 0, 0], "manda": [-1, 0, 0.12], "forca": 36, "gira": 40, "dano": 8, "arco": [0, 1.6, 0], "trava": 0.04 },
+      { "golpe": "chute_m", "tempo": 0.14, "fica": 0.05, "onde": [1, 0, 0], "manda": [-1, 0, 0.12], "forca": 38, "gira": -48, "dano": 8, "arco": [0, -1.6, 0], "trava": 0.04 },
+      { "golpe": "girado", "tempo": 0.16, "fica": 0.2, "onde": [1, 0, -0.2], "manda": [-0.5, 0, 1], "forca": 24, "gira": 44, "dano": 12, "jeito": "vento", "trava": 0.1 }
+     ],
+     [
+      { "golpe": "machado", "tempo": 0.44, "fica": 0.3, "onde": [-0.5, 0, 0.9], "manda": [0.15, 0, -1], "forca": 60, "gira": 30, "dano": 38, "jeito": "vento", "trava": 0.2, "quadro": true, "arco": [0, 0, 3.6] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Folha Relâmpago",
+    "etapas": [
+     [
+      { "golpe": "giratorio", "tempo": 0.18, "fica": 0.2, "onde": [-1, 0, 0], "manda": [1, 0, 0.22], "forca": 32, "dano": 46, "jeito": "folha", "trava": 0.14, "quadro": true }
+     ]
+    ]
+   }
+  },
+  "boris": {
+   "soco": {
+    "nome": "Mil Cortes do Trovão",
+    "etapas": [
+     [
+      { "golpe": "sobe", "tempo": 0.28, "fica": 0.14, "onde": [-0.8, 0, -0.55], "manda": [0.15, 0, 1], "forca": 26, "gira": 22, "dano": 13, "jeito": "raio", "cruza": 2.6 },
+      { "golpe": "passoCorte", "tempo": 0.2, "fica": 0.14, "onde": [1, 0, 0.1], "manda": [-0.2, 0, 0.7], "forca": 7, "gira": -67, "dano": 11, "jeito": "raio", "cruza": 4 }
+     ],
+     [
+      { "golpe": "talho", "tempo": 0.16, "fica": 0.1, "onde": [-1, 0, 0.1], "manda": [0, 0, 1], "forca": 2.5, "gira": 30, "dano": 8, "segura": true, "jeito": "raio", "cruza": 4.2, "trava": 0.04 },
+      { "golpe": "volta", "tempo": 0.13, "fica": 0.1, "onde": [1, 0.2, 0.25], "manda": [0, 0, 1], "forca": 2.5, "gira": 68, "dano": 8, "segura": true, "jeito": "raio", "cruza": 4.2, "trava": 0.04 },
+      { "golpe": "sobe", "tempo": 0.13, "fica": 0.1, "onde": [-0.8, -0.2, -0.6], "manda": [0, 0, 1], "forca": 2.5, "gira": 68, "dano": 8, "segura": true, "jeito": "raio", "cruza": 4, "trava": 0.04 },
+      { "golpe": "desce", "tempo": 0.13, "fica": 0.1, "onde": [0.6, 0.2, 0.8], "manda": [0, 0, 1], "forca": 2.5, "gira": 68, "dano": 8, "segura": true, "jeito": "raio", "cruza": 4, "trava": 0.04 },
+      { "golpe": "ciclone", "tempo": 0.15, "fica": 0.2, "onde": [-1, 0, 0.1], "manda": [0.3, 0, 1], "forca": 18, "gira": 62, "dano": 12, "jeito": "raio", "trava": 0.09 }
+     ],
+     [
+      { "golpe": "saque", "tempo": 0.4, "fica": 0.34, "onde": [-1, 0, 0], "manda": [1, 0, 0.08], "forca": 46, "gira": 30, "dano": 38, "jeito": "cortes", "cruza": 7, "trava": 0.22, "quadro": true }
+     ]
+    ]
+   },
+   "chute": {
+    "nome": "Leão do Trovão",
+    "etapas": [
+     [
+      { "golpe": "foguete", "tempo": 0.3, "fica": 0.18, "onde": [-0.7, 0, -0.8], "manda": [0.08, 0, 1], "forca": 32, "gira": 22, "dano": 14, "jeito": "raio", "trava": 0.09 }
+     ],
+     [
+      { "golpe": "lateral", "tempo": 0.24, "fica": 0.06, "onde": [-1, 0, 0.2], "manda": [0.1, 0, -0.3], "forca": 4, "gira": 30, "dano": 9, "segura": true, "jeito": "raio" },
+      { "golpe": "cotovelo_m", "tempo": 0.16, "fica": 0.06, "onde": [1, 0, 0.2], "manda": [-0.1, 0, -0.3], "forca": 4, "gira": 68, "dano": 9, "segura": true, "arco": [0, 1.4, 0.8] },
+      { "golpe": "bicuda_m", "tempo": 0.16, "fica": 0.06, "onde": [-1, 0, 0.1], "manda": [0.1, 0, 0.3], "forca": 4, "gira": 68, "dano": 9, "segura": true, "arco": [0, -1.4, 0.4] },
+      { "golpe": "vendaval", "tempo": 0.2, "fica": 0.2, "onde": [-0.9, 0, -0.4], "manda": [0.3, 0, 1], "forca": 20, "gira": -67, "dano": 13, "jeito": "raio", "trava": 0.1 }
+     ],
+     [
+      { "golpe": "guilhotina", "tempo": 0.4, "fica": 0.3, "onde": [-0.5, 0, 0.9], "manda": [0.2, 0, -1], "forca": 58, "gira": 30, "dano": 38, "jeito": "raio", "trava": 0.2, "quadro": true, "arco": [0, 0, 3] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Passo do Raio",
+    "etapas": [
+     [
+      { "golpe": "saque", "tempo": 0.2, "fica": 0.2, "onde": [1, 0, 0], "manda": [-1, 0, 0.22], "forca": 32, "dano": 46, "jeito": "raio", "cruza": 5, "trava": 0.14, "quadro": true }
+     ]
+    ]
+   }
+  },
+  "raff": {
+   "soco": {
+    "nome": "Fúria Sem Rédea",
+    "etapas": [
+     [
+      { "golpe": "atropelo", "tempo": 0.36, "fica": 0.3, "onde": [-1, 0, 0], "manda": [1, 0, -0.08], "forca": 34, "gira": 22, "dano": 13, "segura": true, "jeito": "bruto", "trava": 0.09 },
+      { "golpe": "cabeca", "tempo": 0.18, "fica": 0.06, "onde": [-1, 0, 0], "manda": [1, 0, 0], "forca": 24, "gira": 9, "dano": 10, "segura": true, "trava": 0.07 },
+      { "golpe": "porCima", "tempo": 0.24, "fica": 0.2, "onde": [-1, 0, 0], "manda": [0.9, 0, 0.5], "forca": 32, "gira": 40, "dano": 14, "trava": 0.11 }
+     ],
+     [
+      { "golpe": "lariat", "tempo": 0.38, "fica": 0.32, "onde": [1, 0, 0.1], "manda": [-1, 0, -0.08], "forca": 36, "gira": 35, "dano": 14, "segura": true, "jeito": "bruto", "arco": [0, -1.5, 4], "trava": 0.1 },
+      { "golpe": "esmagaDuplo", "tempo": 0.22, "fica": 0.3, "onde": [-0.7, 0, 0.7], "manda": [0.35, 0, -1], "forca": 46, "gira": -67, "dano": 18, "trava": 0.13 }
+     ],
+     [
+      { "golpe": "marreta", "tempo": 0.5, "fica": 0.32, "onde": [-0.5, 0, 0.9], "manda": [0.12, 0, -1], "forca": 62, "gira": 30, "dano": 40, "jeito": "bruto", "trava": 0.2, "quadro": true, "arco": [0, 0, 5.5] }
+     ]
+    ]
+   },
+   "chute": {
+    "nome": "Debandada",
+    "etapas": [
+     [
+      { "golpe": "joelhaco", "tempo": 0.36, "fica": 0.2, "onde": [-0.9, 0, -0.45], "manda": [0.3, 0, 1], "forca": 30, "gira": 22, "dano": 17, "jeito": "bruto", "trava": 0.11 }
+     ],
+     [
+      { "golpe": "solaco", "tempo": 0.36, "fica": 0.22, "onde": [0.95, 0, 0.15], "manda": [-1, 0, 0.05], "forca": 42, "gira": -48, "dano": 17, "jeito": "bruto", "arco": [0, -2, 2.5], "trava": 0.11 },
+      { "golpe": "bombaPalma", "tempo": 0.34, "fica": 0.22, "onde": [1, 0, 0], "manda": [-1, 0, 0.45], "forca": 36, "gira": 44, "dano": 17, "arco": [0, 3, 0.8], "trava": 0.11 }
+     ],
+     [
+      { "golpe": "pisao", "tempo": 0.5, "fica": 0.32, "onde": [-0.45, 0, 0.9], "manda": [0.12, 0, -1], "forca": 62, "gira": 30, "dano": 40, "jeito": "bruto", "trava": 0.2, "quadro": true, "arco": [0, 0, 5.5] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Carga do Touro",
+    "etapas": [
+     [
+      { "golpe": "atropelo", "tempo": 0.3, "fica": 0.22, "onde": [1, 0, 0], "manda": [-1, 0, 0.2], "forca": 36, "dano": 48, "jeito": "bruto", "trava": 0.15, "quadro": true }
+     ]
+    ]
+   }
+  },
+  "lendario": {
+   "soco": {
+    "nome": "Ira Lendária",
+    "etapas": [
+     [
+      { "golpe": "lariat", "tempo": 0.34, "fica": 0.28, "onde": [-1, 0, 0], "manda": [1, 0, -0.06], "forca": 44, "gira": 22, "dano": 13, "segura": true, "jeito": "bruto", "trava": 0.1 },
+      { "golpe": "patada", "tempo": 0.15, "fica": 0.05, "onde": [-1, 0.15, 0], "manda": [1, 0, 0], "forca": 34, "gira": 9, "dano": 8, "segura": true, "trava": 0.05 },
+      { "golpe": "patada_m", "tempo": 0.15, "fica": 0.05, "onde": [-1, -0.15, 0], "manda": [1, 0, 0], "forca": 34, "gira": 9, "dano": 8, "segura": true, "trava": 0.05 },
+      { "golpe": "mundo", "tempo": 0.24, "fica": 0.22, "onde": [-1, 0, 0], "manda": [1, 0, 0.35], "forca": 42, "gira": 40, "dano": 16, "trava": 0.13 }
+     ],
+     [
+      { "golpe": "naCara", "tempo": 0.36, "fica": 0.26, "onde": [1, 0, 0.1], "manda": [-1, 0, -0.05], "forca": 42, "gira": 35, "dano": 15, "segura": true, "jeito": "bruto", "arco": [0, -1.5, 3.5], "trava": 0.1 },
+      { "golpe": "enterra", "tempo": 0.24, "fica": 0.32, "onde": [-0.7, 0, 0.7], "manda": [0.35, 0, -1], "forca": 52, "gira": -67, "dano": 20, "trava": 0.14 }
+     ],
+     [
+      { "golpe": "martelao", "tempo": 0.5, "fica": 0.34, "onde": [-0.5, 0, 0.9], "manda": [0.1, 0, -1], "forca": 68, "gira": 30, "dano": 44, "jeito": "bruto", "trava": 0.23, "quadro": true, "arco": [0, 0, 6.5] }
+     ]
+    ]
+   },
+   "chute": {
+    "nome": "Passos do Gigante",
+    "etapas": [
+     [
+      { "golpe": "jbruto", "tempo": 0.32, "fica": 0.12, "onde": [-1, 0, -0.1], "manda": [1, 0, 0.1], "forca": 40, "gira": 22, "dano": 11, "segura": true, "jeito": "bruto", "trava": 0.08 },
+      { "golpe": "jbruto_m", "tempo": 0.15, "fica": 0.05, "onde": [-1, 0, -0.1], "manda": [1, 0, 0.15], "forca": 40, "gira": 9, "dano": 10, "segura": true, "trava": 0.06 },
+      { "golpe": "jcolosso", "tempo": 0.22, "fica": 0.22, "onde": [-0.9, 0, -0.45], "manda": [0.3, 0, 1], "forca": 34, "gira": 56, "dano": 16, "trava": 0.13 }
+     ],
+     [
+      { "golpe": "colosso", "tempo": 0.34, "fica": 0.26, "onde": [0.95, 0, 0.15], "manda": [-1, 0, 0.2], "forca": 50, "gira": -48, "dano": 20, "jeito": "bruto", "arco": [0, -2, 3], "trava": 0.13 }
+     ],
+     [
+      { "golpe": "pcolosso", "tempo": 0.5, "fica": 0.34, "onde": [-0.45, 0, 0.9], "manda": [0.1, 0, -1], "forca": 68, "gira": 30, "dano": 44, "jeito": "bruto", "trava": 0.23, "quadro": true, "arco": [0, 0, 6.5] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Avalanche",
+    "etapas": [
+     [
+      { "golpe": "mundo", "tempo": 0.28, "fica": 0.22, "onde": [1, 0, 0], "manda": [-1, 0, 0.2], "forca": 42, "dano": 50, "jeito": "bruto", "trava": 0.16, "quadro": true }
+     ]
+    ]
+   }
+  },
+  "mario": {
+   "soco": {
+    "nome": "Dança do Sol",
+    "etapas": [
+     [
+      { "golpe": "passoFogo", "tempo": 0.32, "fica": 0.16, "onde": [-1, 0, 0], "manda": [0.35, 0, 0.8], "forca": 18, "gira": 22, "dano": 13, "jeito": "fogo", "cruza": 4 },
+      { "golpe": "solNasce", "tempo": 0.24, "fica": 0.2, "onde": [0.8, 0, -0.6], "manda": [-0.15, 0, 1], "forca": 26, "gira": -67, "dano": 14, "jeito": "fogo", "trava": 0.09 }
+     ],
+     [
+      { "golpe": "faisca", "tempo": 0.24, "fica": 0.08, "onde": [1, 0, 0.1], "manda": [0, 0, 1], "forca": 3, "gira": 35, "dano": 8, "segura": true, "jeito": "fogo", "trava": 0.04 },
+      { "golpe": "brasa", "tempo": 0.16, "fica": 0.06, "onde": [0.1, 1, 0.1], "manda": [0, 0, 1], "forca": 3, "dano": 8, "segura": true, "jeito": "fogo", "arco": [0.6, 0.5, 0], "trava": 0.04 },
+      { "golpe": "fogueira", "tempo": 0.16, "fica": 0.06, "onde": [-1, 0.1, 0.1], "manda": [0, 0, 1], "forca": 3, "dano": 8, "segura": true, "jeito": "fogo", "arco": [-0.5, 0.6, 0], "trava": 0.04 },
+      { "golpe": "labareda", "tempo": 0.16, "fica": 0.06, "onde": [-0.1, -1, 0.1], "manda": [0, 0, 1], "forca": 3, "dano": 8, "segura": true, "jeito": "fogo", "arco": [-0.6, -0.5, 0], "trava": 0.04 },
+      { "golpe": "chamaDupla", "tempo": 0.16, "fica": 0.22, "onde": [-0.9, 0, -0.3], "manda": [0.45, 0, 1], "forca": 22, "gira": 62, "dano": 13, "jeito": "fogo", "trava": 0.1 }
+     ],
+     [
+      { "golpe": "tigreFogo", "tempo": 0.46, "fica": 0.36, "onde": [-1, 0, 0], "manda": [1, 0, 0.06], "forca": 50, "gira": 30, "dano": 40, "jeito": "fogo", "cruza": 7, "trava": 0.22, "quadro": true }
+     ]
+    ]
+   },
+   "chute": {
+    "nome": "Fênix Cadente",
+    "etapas": [
+     [
+      { "golpe": "mortalBrasa", "tempo": 0.32, "fica": 0.2, "onde": [-0.8, 0, -0.6], "manda": [0.2, 0, 1], "forca": 30, "gira": 22, "dano": 15, "jeito": "fogo", "trava": 0.09 }
+     ],
+     [
+      { "golpe": "chuteBrasa", "tempo": 0.32, "fica": 0.2, "onde": [0.95, 0, 0.15], "manda": [-1, 0, 0.12], "forca": 40, "gira": -48, "dano": 16, "jeito": "fogo", "arco": [0, -3, 1], "trava": 0.1 },
+      { "golpe": "fenixGiro", "tempo": 0.3, "fica": 0.22, "onde": [1, 0, -0.25], "manda": [-0.35, 0, 1], "forca": 26, "gira": 62, "dano": 15, "jeito": "fogo", "arco": [0, 3, 0], "trava": 0.1 }
+     ],
+     [
+      { "golpe": "machadoBrasa", "tempo": 0.46, "fica": 0.32, "onde": [-0.5, 0, 0.9], "manda": [0.2, 0, -1], "forca": 58, "gira": 30, "dano": 40, "jeito": "fogo", "trava": 0.2, "quadro": true, "arco": [0, 0, 4] }
+     ]
+    ]
+   },
+   "some": {
+    "nome": "Arrancada em Chamas",
+    "etapas": [
+     [
+      { "golpe": "tigreFogo", "tempo": 0.26, "fica": 0.2, "onde": [1, 0, 0], "manda": [-1, 0, 0.2], "forca": 34, "dano": 46, "jeito": "fogo", "cruza": 4.5, "trava": 0.14, "quadro": true }
+     ]
+    ]
+   }
   }
  }
 }

@@ -7,6 +7,7 @@
 
 class ADKArena;
 class ADKEfeitos;
+struct FDKTijolo;
 class UBodySetup;
 class UCapsuleComponent;
 class UDKSom;
@@ -49,6 +50,8 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	UPROPERTY() TObjectPtr<UDKSom> Som;
 	int32 Faltando = 0;
+	/** os pedaços, caídos ou no ar, a menos de Raio cm de Onde: é neles que o corpo de quem cai se apoia (DKTombo) */
+	void Entulho(const FVector& Onde, double Raio, int32 Max, TArray<FDKTijolo>& Sai) const;
 private:
 	using FPecas = TArray<uint16>;
 	/** um dos oito. Dados: quatro números por ponto da imagem e quatro pontos por peça: lugar e estado, giro, e os dois do quadro anterior, para o borrão de movimento. A última peça é o próprio prédio, que tomba e afunda quando desaba */

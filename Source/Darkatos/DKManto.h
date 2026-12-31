@@ -15,8 +15,8 @@ public:
 	void Tranco(const FVector& Vel);
 	float EnergiaAlvo = 0.f, CampoAlvo = 0.f; FVector SopraAlvo = FVector::ZeroVector; // o mesmo que em UDKCapa: a carga de ki, o campo de quem concentra e o vento que é só dela, em pesos do pano
 private:
-	/** onde a roupa do corpo quer cada ponto, para onde é o lado de fora, e as bolas do corpo com o lado das costas de cada uma */
-	struct FCorpo { TArray<FVector> Alvo, Fora, Bolas, Costas; FVector Bacia, Peito, CostasBacia; };
+	/** onde a roupa do corpo quer cada ponto, para onde é o lado de fora, as bolas do corpo com o lado das costas de cada uma, e os pontos do uniforme por baixo do pano */
+	struct FCorpo { TArray<FVector> Alvo, Fora, Bolas, Costas, Pele, PeleFora; FVector Bacia, Peito, CostasBacia; };
 	void Medir(USkeletalMeshComponent* Corpo);
 	void Passo(float H, float Parte);
 	void Desviar();

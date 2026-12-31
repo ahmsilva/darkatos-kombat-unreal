@@ -43,7 +43,7 @@ void UDKAnim::NativeUpdateAnimation(float Dt)
 void FDKAnimProxy::PreUpdate(UAnimInstance* Dono, float Dt)
 {
 	FAnimInstanceProxy::PreUpdate(Dono, Dt);
-	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; Alvos[0] = A->Alvos[0]; Alvos[1] = A->Alvos[1]; bMao = A->bMao; bSeco = A->bSeco; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
+	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; Alvos[0] = A->Alvos[0]; Alvos[1] = A->Alvos[1]; Molde = A->Molde; bMao = A->bMao; bSeco = A->bSeco; bLamina = A->bLamina; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
 	bMaos = A->bMaos; if (bMaos) { Dedos = A->Dedos; Maos[0] = A->Maos[0]; Maos[1] = A->Maos[1]; }
 	Armadura = A->Armadura; if (Colisao.Versao != A->Colisao.Versao) Colisao = A->Colisao;
 }
@@ -52,7 +52,7 @@ bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
 {
 	Saida.ResetToRefPose();
 	bool bPrimeira = true;
-	if (bMao && Esqueleto.Valido()) Esqueleto.Aplicar(Mao, Piso, Alvos, Saida.Pose);
+	if (bMao && Esqueleto.Valido()) { if (!bLamina) Alivio = FQuat::Identity; Esqueleto.Aplicar(Mao, Piso, Alvos, Molde, Saida.Pose, bLamina ? &Alivio : nullptr, Dt); }
 	else for (const FDKCamada& C : Camadas)
 	{
 		if (!C.Anim) continue;

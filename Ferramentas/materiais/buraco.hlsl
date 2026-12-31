@@ -2,6 +2,6 @@
 Mascara = step(Dano.ler(tD, tDSampler, WSDemote(Lugar).xy * 0.01, DanoOnde).r, 0.95); // os buracos que ficaram de antes
 if (Buraco1.x > 0.01)
 {
-	float2 pb = WSDemote(Lugar).xy * 0.01 - Buraco0.xy, eb = Buraco0.zw - Buraco0.xy; float db = length(pb - eb * saturate(dot(pb, eb) / max(dot(eb, eb), 1e-4)));
-	Mascara *= step(Buraco1.x + (K.rn(pb * 0.9 + Buraco1.w + 40) - 0.5) * min(1.4, Buraco1.x), db);
+	float2 lugarB = WSDemote(Lugar).xy * 0.01, pb = lugarB - Buraco0.xy; float4 lb = RU.longe(lugarB, Buraco0); // RU: ruina.hlsl
+	Mascara *= step(RU.beira(lb, Buraco0, Buraco1, Buraco3).y + (K.rn(pb * 0.9 + Buraco1.w + 40) - 0.5) * min(1.4, Buraco1.x), lb.z);
 }

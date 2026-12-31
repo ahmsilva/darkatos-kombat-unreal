@@ -12,15 +12,16 @@
 
 namespace
 {
-	constexpr float FatiaManto = 1.f / 240.f; constexpr double PesoManto = 1300.0, FolgaManto = 2.2; // passo da conta; gravidade do pano; distância dele ao corpo
+	constexpr float FatiaManto = 1.f / 240.f; constexpr double PesoManto = 1300.0, FolgaManto = 2.2, FolgaPele = 1.7; // passo da conta; gravidade do pano; distância dele às bolas do corpo e ao uniforme
 
 	struct FCorte
 	{
-		struct FNo { FVector Lugar, Fora; double Vai, Manga, Desce; int32 Rumo, Preso; bool bParaCima; TArray<TPair<int32, double>, TInlineAllocator<4>> Pesos; }; // Vai: até onde se afasta do corpo; Desce: distância da gola pelo pano; Rumo: o vizinho que dá a direção da trama
+		struct FNo { FVector Lugar, Fora; double Vai, Manga, Desce; int32 Rumo, Preso; bool bParaCima; TArray<TPair<int32, double>, TInlineAllocator<4>> Pesos; TArray<int32, TInlineAllocator<16>> Rente; }; // Rente: os pontos da pele perto dele // Vai: até onde se afasta do corpo; Desce: distância da gola pelo pano; Rumo: o vizinho que dá a direção da trama
 		struct FLiga { int32 A, B; double Longe; };
 		struct FBola { int32 Osso; FVector Lugar; double R; bool bLivre; }; // bLivre: o pano pode passar pelos dois lados (braços e cabeça)
+		struct FPele { FVector Lugar, Fora; TArray<TPair<int32, double>, TInlineAllocator<4>> Pesos; };
 		struct FFino { int32 T[3]; float W[3]; FVector3f Sai, N, Tg; float Sinal; FVector2f Uv; };
-		TArray<FName> Ossos; TArray<FNo> Nos; TArray<int32> Tri; TArray<FLiga> Fios, Dobras; TArray<FBola> Bolas; TArray<FIntPoint> Elos; TArray<FFino> Finos; TArray<int32> Desenho; bool bValido = false;
+		TArray<FName> Ossos; TArray<FNo> Nos; TArray<int32> Tri; TArray<FLiga> Fios, Dobras; TArray<FBola> Bolas; TArray<FPele> Pele; TArray<FIntPoint> Elos; TArray<FFino> Finos; TArray<int32> Desenho; bool bValido = false;
 		FCorte()
 		{
 			const FString Pasta = FPaths::ProjectContentDir() / TEXT("Dados"); FString Texto; TSharedPtr<FJsonObject> J; TArray<uint8> M;
@@ -41,6 +42,17 @@ namespace
 			for (int32 i = 0; i + 1 < D->Num(); i += 2) Dobras.Add(Liga(static_cast<int32>((*D)[i]->AsNumber()), static_cast<int32>((*D)[i + 1]->AsNumber())));
 			for (const auto& X : *B) { const auto& A = X->AsArray(); const FString Nome = A[0]->AsString(); Bolas.Add({ Osso(Nome), FVector(A[1]->AsNumber(), A[2]->AsNumber(), A[3]->AsNumber()), A[4]->AsNumber(), Nome.Contains(TEXT("Arm")) || Nome.Contains(TEXT("Hand")) || Nome.Contains(TEXT("Head")) || Nome.Contains(TEXT("Neck")) }); }
 			for (const auto& X : *E) { const auto& A = X->AsArray(); Elos.Add(FIntPoint(static_cast<int32>(A[0]->AsNumber()), static_cast<int32>(A[1]->AsNumber()))); }
+			const TArray<TSharedPtr<FJsonValue>>* S = nullptr;
+			if (J->TryGetArrayField(TEXT("pele"), S)) for (const auto& X : *S)
+			{
+				const auto& A = X->AsArray(); auto Num = [&A](int32 i) { return A[i]->AsNumber(); }; FPele& Q = Pele.AddDefaulted_GetRef(); Q.Lugar = FVector(Num(0), Num(1), Num(2)); Q.Fora = FVector(Num(3), Num(4), Num(5));
+				double Soma = 0.0; for (int32 k = 6; k + 1 < A.Num(); k += 2) { Q.Pesos.Add({ static_cast<int32>(Num(k)), Num(k + 1) }); Soma += Num(k + 1); } for (auto& W : Q.Pesos) W.Value /= FMath::Max(Soma, 1e-6);
+			}
+			for (FNo& Q : Nos) // cada ponto do pano só olha para a pele que tem embaixo dele
+			{
+				TArray<TPair<double, int32>> Perto; for (int32 i = 0; i < Pele.Num(); i++) if (const double L = FVector::Dist(Q.Lugar, Pele[i].Lugar); L < 12.0 && FVector::DotProduct(Q.Fora, Pele[i].Fora) > 0.0) Perto.Add({ L, i });
+				Perto.Sort([](const TPair<double, int32>& X, const TPair<double, int32>& Y) { return X.Key < Y.Key; }); for (int32 k = 0; k < Perto.Num() && k < 16; k++) Q.Rente.Add(Perto[k].Value);
+			}
 			int32 C[3] = {}; if (M.Num() < 16 || FMemory::Memcmp(M.GetData(), "DKM1", 4)) return; FMemory::Memcpy(C, M.GetData() + 4, 12);
 			if (C[0] != Nos.Num() || M.Num() != 16 + C[1] * 72 + C[2] * 4) { UE_LOG(LogTemp, Error, TEXT("capa_mario.malha não é desta capa_mario.json")); return; }
 			TArray<int32> Pontas; Pontas.SetNumUninitialized(C[1] * 3); FMemory::Memcpy(Pontas.GetData(), M.GetData() + 16, C[1] * 12); TArray<float> F; F.SetNumUninitialized(C[1] * 15); FMemory::Memcpy(F.GetData(), M.GetData() + 16 + C[1] * 12, C[1] * 60);
@@ -73,6 +85,12 @@ void FDKManto::Medir(USkeletalMeshComponent* Corpo)
 		Agora.Alvo[i] = A; Agora.Fora[i] = F.GetSafeNormal();
 	}
 	for (int32 i = 0; i < M.Bolas.Num(); i++) { const FTransform& T = Leva[M.Bolas[i].Osso]; Agora.Bolas[i] = T.TransformPosition(M.Bolas[i].Lugar); Agora.Costas[i] = M.Bolas[i].bLivre ? FVector::ZeroVector : T.TransformVectorNoScale(Tras); }
+	Agora.Pele.SetNumUninitialized(M.Pele.Num()); Agora.PeleFora.SetNumUninitialized(M.Pele.Num());
+	for (int32 i = 0; i < M.Pele.Num(); i++)
+	{
+		const FCorte::FPele& Q = M.Pele[i]; FVector A = FVector::ZeroVector, F = FVector::ZeroVector; for (const auto& W : Q.Pesos) { A += Leva[W.Key].TransformPosition(Q.Lugar) * W.Value; F += Leva[W.Key].TransformVectorNoScale(Q.Fora) * W.Value; }
+		Agora.Pele[i] = A; Agora.PeleFora[i] = F.GetSafeNormal();
+	}
 	Agora.Bacia = Corpo->GetSocketLocation("Hips"); Agora.Peito = Corpo->GetSocketLocation("Spine2"); Agora.CostasBacia = Osso("Hips").TransformVectorNoScale(Tras); Escala = Corpo->GetComponentScale().X;
 	Chao = FMath::Min(1.5, FMath::Min(Corpo->GetSocketLocation("LeftToeBase").Z, Corpo->GetSocketLocation("RightToeBase").Z)); // num buraco, ou no palco dos menus, o chão é mais baixo
 }
@@ -98,8 +116,8 @@ void FDKManto::Atualizar(USkeletalMeshComponent* Corpo, float Dt, UProceduralMes
 	}
 	if (bParado) { Meio = Agora; for (int32 i = 0; i < P.Num(); i++) if (M.Nos[i].Vai <= 0.0) P[i] = Agora.Alvo[i]; Desviar(); Desenhar(Tela); return; }
 	const FQuat QC = bSalto ? Vira : FQuat::Slerp(FQuat::Identity, Vira, 0.85);
-	for (TArray<FVector>* L : { &Antes.Alvo, &Antes.Bolas }) for (FVector& X : *L) Carrega(X, QC);
-	for (TArray<FVector>* L : { &Antes.Fora, &Antes.Costas }) for (FVector& X : *L) X = QC.RotateVector(X);
+	for (TArray<FVector>* L : { &Antes.Alvo, &Antes.Bolas, &Antes.Pele }) for (FVector& X : *L) Carrega(X, QC);
+	for (TArray<FVector>* L : { &Antes.Fora, &Antes.Costas, &Antes.PeleFora }) for (FVector& X : *L) X = QC.RotateVector(X);
 	Carrega(Antes.Bacia, QC); Carrega(Antes.Peito, QC); Antes.CostasBacia = QC.RotateVector(Antes.CostasBacia);
 	if (bSalto) Antes = Agora; else VelCorpo += (Pulo / Dt - VelCorpo) * (1.0 - FMath::Exp(-15.0 * Dt));
 	Energia += (EnergiaAlvo - Energia) * (1.0 - FMath::Exp(-(EnergiaAlvo > Energia ? 22.0 : 8.0) * Dt)); Campo += (CampoAlvo - Campo) * (1.0 - FMath::Exp(-(CampoAlvo > Campo ? 4.0 : 2.5) * Dt)); Sopra += (SopraAlvo - Sopra) * (1.0 - FMath::Exp(-3.5 * Dt));
@@ -112,7 +130,7 @@ void FDKManto::Atualizar(USkeletalMeshComponent* Corpo, float Dt, UProceduralMes
 void FDKManto::Passo(float H, float Parte)
 {
 	const FCorte& M = Corte(); const int32 N = P.Num(); Tempo += H; FaseCampo += H * (0.55 + 0.6 * Campo);
-	Entre(Meio.Alvo, Antes.Alvo, Agora.Alvo, Parte); Entre(Meio.Fora, Antes.Fora, Agora.Fora, Parte); Entre(Meio.Bolas, Antes.Bolas, Agora.Bolas, Parte); Entre(Meio.Costas, Antes.Costas, Agora.Costas, Parte);
+	Entre(Meio.Alvo, Antes.Alvo, Agora.Alvo, Parte); Entre(Meio.Fora, Antes.Fora, Agora.Fora, Parte); Entre(Meio.Bolas, Antes.Bolas, Agora.Bolas, Parte); Entre(Meio.Costas, Antes.Costas, Agora.Costas, Parte); Entre(Meio.Pele, Antes.Pele, Agora.Pele, Parte); Entre(Meio.PeleFora, Antes.PeleFora, Agora.PeleFora, Parte);
 	Meio.Bacia = FMath::Lerp(Antes.Bacia, Agora.Bacia, double(Parte)); Meio.Peito = FMath::Lerp(Antes.Peito, Agora.Peito, double(Parte)); Meio.CostasBacia = FMath::Lerp(Antes.CostasBacia, Agora.CostasBacia, double(Parte)).GetSafeNormal(KINDA_SMALL_NUMBER, FVector(-1, 0, 0));
 
 	static TArray<FVector> Era, Livre; Era = P;
@@ -172,14 +190,18 @@ void FDKManto::Desviar()
 	}
 	for (int32 i = 0; i < P.Num(); i++)
 	{
-		Bate[i] = FVector::ZeroVector; const FCorte::FNo& Q = M.Nos[i]; if (Q.Vai <= 1.2) continue; FVector& X = P[i];
-		for (const FElo& E : Elos)
+		Bate[i] = FVector::ZeroVector; const FCorte::FNo& Q = M.Nos[i]; if (Q.Vai <= 0.0) continue; FVector& X = P[i];
+		if (Q.Vai > 1.2) for (const FElo& E : Elos)
 		{
 			if (FVector::DistSquared(X, E.Meio) >= E.Longe2) continue;
 			const double T = FMath::Clamp(FVector::DotProduct(X - E.A, E.D) / E.D2, 0.0, 1.0), R = E.RA + E.RD * T; const FVector B = E.A + E.D * T; FVector D = X - B; if (D.SizeSquared() >= R * R) continue;
 			if (Q.Manga < 0.5 && E.C2 > 0.01) if (const double Frente = FVector::DotProduct(D, E.Costas); Frente < 0.0) D -= E.Costas * (2.0 * Frente / E.C2);
 			const FVector Sai = D.GetSafeNormal(KINDA_SMALL_NUMBER, Meio.CostasBacia); X = B + Sai * R; Bate[i] = Sai;
 		}
+		// por último o uniforme de verdade: escápulas e ombros saem das bolas quando o braço se mexe, e era por ali que o corpo furava a capa
+		double Soma = 0.0, Alto = 0.0; FVector Sai = FVector::ZeroVector;
+		for (const int32 k : Q.Rente) { const FVector D = X - Meio.Pele[k]; const double L2 = D.SizeSquared(); if (L2 > 14.0 * 14.0 * Escala * Escala) continue; const double W = 1.0 / FMath::Square(L2 + 1.0); Soma += W; Alto += W * FVector::DotProduct(D, Meio.PeleFora[k]); Sai += Meio.PeleFora[k] * W; }
+		if (Soma > 0.0) if (const double Quer = FMath::Min(FolgaPele, 0.7 + Q.Vai * 0.35) * Escala, Falta = Quer - Alto / Soma; Falta > 0.0) { Sai = Sai.GetSafeNormal(KINDA_SMALL_NUMBER, Meio.Fora[i]); X += Sai * Falta; Bate[i] = Sai; }
 		if (X.Z < Chao) { X.Z = Chao; Bate[i] = FVector::UpVector; }
 	}
 }

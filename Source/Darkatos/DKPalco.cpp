@@ -1,6 +1,7 @@
 #include "DKPalco.h"
 #include "DKArena.h"
 #include "DKCapa.h"
+#include "DKGuarda.h"
 #include "DKPonte.h"
 #include "DKVisual.h"
 #include "Animation/AnimSequence.h"
@@ -90,7 +91,7 @@ void ADKBoneco::EspadaNaMao(bool bSim)
 {
 	if (bEspadaNaMao == bSim) return;
 	bEspadaNaMao = bSim;
-	Espada->AttachToComponent(Malha, FAttachmentTransformRules::SnapToTargetNotIncludingScale, bSim ? "EspadaMao" : "Bainha");
+	Espada->AttachToComponent(Malha, FAttachmentTransformRules::SnapToTargetNotIncludingScale, bSim ? "EspadaMao" : "Bainha"); Espada->SetRelativeRotation(bSim ? FQuat(FVector(0, 0, 1), FMath::DegreesToRadians(28.f)) * FQuat(FVector(1, 0, 0), FMath::DegreesToRadians(-8.f)) * FDKGuarda::Vira(FDKGuarda::Punho) : FQuat::Identity); // na mão, o gume para a frente; e aberta para fora, que no clipe do menu (Repouso) ela entrava na coxa
 }
 
 void ADKBoneco::Vestir(const dk::Ficha& F)
@@ -392,7 +393,7 @@ float ADKPalco::Claridade(const FString& Chave) const
 	return N ? Soma / N : 0.f;
 }
 
-void ADKPalco::PoseDeMenu(ADKBoneco* B) { B->Pose(B->Quem.EndsWith(TEXT("dedos")) ? TEXT("Pose_Heroi") : TEXT("Repouso")); }
+void ADKPalco::PoseDeMenu(ADKBoneco* B) { B->Pose(B->Quem.EndsWith(TEXT("dedos")) || B->Quem.EndsWith(TEXT("soberano")) ? TEXT("Pose_Heroi") : TEXT("Repouso")); }
 
 /* ===== menu principal ===== */
 void ADKPalco::VestirDupla()

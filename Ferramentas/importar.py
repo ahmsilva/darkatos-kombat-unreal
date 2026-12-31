@@ -270,7 +270,19 @@ def rosto_do_lee(quem, fotos):
         if guarda and not unreal.AnimationLibrary.does_bone_name_exist(guarda, osso):
             erros.append(f'{quem}: falta o osso {osso}')
     unreal.log(f'IMPORTAR: {quem} com {len(formas)} expressões e as peças ' + ', '.join(f'{s.material_slot_name}:{s.num_triangles}' for s in sub.list_sections(modelo, 0)))
+    otimizar_rosto_lods(modelo, quem)
     E.save_asset(f'/Game/{quem}/SK_{quem}', only_if_is_dirty=False)
+
+
+def longe_do_lee():
+    """só as versões leves dos três corpos, para longe da câmera; não toca em pele nem em animação"""
+    for quem in ('Lee', 'Lee6', 'Lee8'):
+        modelo = E.load_asset(f'/Game/{quem}/SK_{quem}')
+        if not modelo:
+            erros.append(f'{quem}: falta o modelo')
+            continue
+        otimizar_rosto_lods(modelo, quem)
+        E.save_asset(f'/Game/{quem}/SK_{quem}', only_if_is_dirty=False)
 
 
 FINO = unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE  # pano, folha e capim: a luz atravessa
@@ -1067,8 +1079,8 @@ NOS = {  # nome usado nos arquivos .hlsl: (tipo do nó, saída)
 }
 
 
-def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=None, uvs=0, antes='', depois='', extra=None, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT3, liga=PROP.MP_EMISSIVE_COLOR, trocaveis=(), **opcoes):
-    """material com a conta escrita em Ferramentas/materiais; saidas: (nome, quantos números, onde liga); trocaveis: as fotos que o jogo troca, como a de cada carro"""
+def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=None, uvs=0, antes='', depois='', extra=None, tipo=unreal.CustomMaterialOutputType.CMOT_FLOAT3, liga=PROP.MP_EMISSIVE_COLOR, trocaveis=(), so_pixel=(), **opcoes):
+    """material com a conta escrita em Ferramentas/materiais; saidas: (nome, quantos números, onde liga); trocaveis: as fotos que o jogo troca, como a de cada carro; so_pixel: entradas que não existem na conta que empurra os pontos, e nela valem zero"""
     c = '/Game/Materiais/' + nome
     if E.does_asset_exist(c):
         m = E.load_asset(c)
@@ -1151,10 +1163,10 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         v = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 600)
         v.set_editor_property('description', f'{nome} {n}')
         v.set_editor_property('output_type', F.CMOT_FLOAT3)
-        v.set_editor_property('inputs', ini)
-        v.set_editor_property('code', ''.join(f'{TIPO[k]} {a} = 0;\n' for a, k, _ in [*empurra, *saidas]) + texto[:texto.rindex('return ')].replace('DESENHA', '0') + f'return {n};')
+        v.set_editor_property('inputs', [i for i, (a, _, _) in zip(ini, ligas) if a not in so_pixel])
+        v.set_editor_property('code', ''.join(f'float {a} = 0;\n' for a in so_pixel) + ''.join(f'{TIPO[k]} {a} = 0;\n' for a, k, _ in [*empurra, *saidas]) + texto[:texto.rindex('return ')].replace('DESENHA', '0') + f'return {n};')
         for a, x, s in ligas:
-            if not MEL.connect_material_expressions(x, s, v, a):
+            if a not in so_pixel and not MEL.connect_material_expressions(x, s, v, a):
                 erros.append(f'{nome}: não liguei {a} em {n}')
         if not MEL.connect_material_property(v, '', p):
             erros.append(f'{nome}: não liguei a saída {n}')
@@ -1261,7 +1273,7 @@ def placa_de_chao(de='M_Chao', para='M_Placa'):
         with open(os.path.join(RAIZ, 'Ferramentas', 'materiais', a + '.hlsl'), encoding='utf-8') as f:
             conta = f.read() + '\n'
         texto += conta if a in ('ruina', 'placa') else ''
-        tapa += conta if a in ('comum', 'vizinho') else ''
+        tapa += conta if a in ('comum', 'ruina', 'vizinho') else ''
     for antes, fim, mais, p in (('float3 Vai = 0, N = float3(0, 0, 1);', 'return Vai;', [], PROP.MP_WORLD_POSITION_OFFSET), ('float3 Vai = 0;', 'return normalize(giro);', [('N', normal, saida)], PROP.MP_NORMAL),
                                 ('float Mascara = 1;', 'return Mascara;', [], PROP.MP_OPACITY_MASK)):
         no = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1500 if mais else 2100)
@@ -1350,7 +1362,7 @@ def material_do_chao():
     fotos = [('tG', 'T_Grama'), ('tGn', 'T_Grama_N'), ('tGa', 'T_Grama_ARM'), ('tT', 'T_Terra'), ('tTn', 'T_Terra_N'), ('tTa', 'T_Terra_ARM'), ('tR', 'T_Ruido_Chao'), ('tH', 'T_Chao_Altura')]
     if mais_nova('T_Chao_Altura'):
         textura(os.path.join(FONTE, 'Arena', 'T_Chao_Altura.png'))
-    m, _ = hlsl('M_Chao', ['dano', 'buraco', 'poca', 'chao'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], fotos + [DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=PROP.MP_BASE_COLOR,
+    m, _ = hlsl('M_Chao', ['dano', 'ruina', 'buraco', 'poca', 'chao'], ['Lugar', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)], fotos + [DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=PROP.MP_BASE_COLOR,
                 blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     relevo_do_chao(m, 'M_Chao', ['poca', 'dano', 'chao_alto'], [f for f in fotos if f[0] in ('tG', 'tR', 'tH')] + [DANO])
     MEL.recompile_material(m)
@@ -1489,7 +1501,7 @@ def predio_quebrado(arquivo):
 def chao_da_praca():
     """M_Chao_Praca: o asfalto; quebrado, abre em relevo como o chão da ilha"""
     foto = lambda t, nome: [(t, 'T_Praca_' + nome), (t + 'n', f'T_Praca_{nome}_N')]
-    m, _ = hlsl('M_Chao_Praca', ['dano', 'buraco', 'asfalto', 'chao_praca'], ['Solto', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
+    m, _ = hlsl('M_Chao_Praca', ['dano', 'ruina', 'buraco', 'asfalto', 'chao_praca'], ['Solto', 'T', 'Fundo'], [('Normal', 3, PROP.MP_NORMAL), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Mascara', 1, PROP.MP_OPACITY_MASK)],
                 [('tR', 'T_Ruido_Chao')] + foto('tA', 'Asfalto') + foto('tP', 'Asfalto_Piche') + foto('tM', 'Asfalto_Rua') + [('tC', 'T_Praca_Asfalto_Trinca_N'), ('tG', 'T_Praca_Asfalto_Guia_ARM'), ('tS', 'T_Praca_Piso_ARM'), ('tQ', 'T_Praca_Quebra'), DANO], dict(Molhado=0.0), cores={**BURACOS, **DANO_ONDE, 'Praca': (-8, -24, 50.5, 0)}, trocaveis=('tD',), antes='float3 Lugar = Solto;', liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     relevo_do_chao(m, 'M_Chao_Praca', ['dano'], [DANO], 'float2 q = WSDemote(Lugar).xy * 0.01; return saturate((48 + Dano.alto(Dano.ler(tD, tDSampler, q, DanoOnde), q)) / 56);')
     MEL.recompile_material(m)
@@ -1882,7 +1894,13 @@ def material_do_ceu(nome='M_Ceu'):
     de, para = os.path.join(FONTE, 'Arena', 'T_Ceu_HDR.exr'), os.path.join(RAIZ, 'Content', 'Arena', 'T_Ceu_HDR.uasset')
     if nome == 'M_Ceu' and (not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para)):
         textura(de)
-    hlsl(nome, ['atmosfera', 'nuvens', 'ceu'], ['Lugar', 'Meio', 'T', 'Pixel'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0, Luto=0.0, Nuvens=0.0), dict(RumoSol=RUMO_SOL, Furo=(0, 0, 0, 0), CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    hlsl(nome, ['atmosfera', 'nuvens', 'ceu'], ['Lugar', 'Meio', 'T', 'Pixel'], [], [('tC', 'T_Ceu_HDR')], dict(Tempestade=0.0, Brasa=0.0, Raio=0.0, Noite=0.0, Luto=0.0, Nuvens=0.0, Passos=18.0), dict(RumoSol=RUMO_SOL, Furo=(0, 0, 0, 0), CorBrasa=(1, 0.05, 0, 1), OndeRaio=(0, 0, 1, 1)), shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+
+
+def material_da_chuva():
+    """as gotas, a cortina e os respingos da tempestade do Boris (ADKChuva)"""
+    hlsl('M_Chuva', ['chuva'], ['Olho', 'Solto', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY), ('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET)], numeros=dict(Relogio=0.0), cores=dict(Quanta=(0, 0, 0, 0), Andou=(0, 0, 0, 0), Vel=(0, 0, -1750, 0), Cor=(0.4, 0.4, 0.5, 1)), uvs=4, so_pixel=('Fundo', 'FundoCena'),
+         shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
 def material_da_nevoa(nome='M_Nevoa', conta='nevoa', cores=None):
@@ -1908,7 +1926,7 @@ def no_da_pedra(face):
 
 def chao_do_fim():
     COR, solido, rocha = PROP.MP_BASE_COLOR, [('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tA', 'T_Rocha'), ('tAn', 'T_Rocha_N')]
-    m, _ = hlsl('M_Chao_Fim', ['dano', 'buraco', 'fim', 'chao_fim'], ['Lugar', 'T', 'Olhar'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha + [DANO], cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
+    m, _ = hlsl('M_Chao_Fim', ['dano', 'ruina', 'buraco', 'fim', 'chao_fim'], ['Lugar', 'T', 'Olhar'], solido + [('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Mascara', 1, PROP.MP_OPACITY_MASK)], rocha + [DANO], cores={**BURACOS, **DANO_ONDE}, trocaveis=('tD',), liga=COR, blend_mode=unreal.BlendMode.BLEND_MASKED, tangent_space_normal=False)
     MEL.connect_material_property(constante(m, 0.2), '', PROP.MP_SPECULAR)
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Chao_Fim')
@@ -1943,6 +1961,10 @@ def material_da_aura_solar():
 
 def material_da_luz():
     hlsl('M_Luz', ['luz'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+
+
+def material_do_fogo_do_mario():
+    hlsl('M_Fogo_Mario', ['fogo_mario'], ['Vc', 'Fundo', 'FundoCena', 'Face', 'Olhar', 'T'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=4, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
 def material_do_filme():
@@ -2036,8 +2058,8 @@ def materiais_da_lua(fim=''):
 
 
 def material_da_fera(nome, antes=''):
-    """o dragão das cenas; M_Fera_Fogo é o que sai da espada do Mario no Purgatório Carmesim"""
-    hlsl(nome, ['fera'], ['Face', 'Olhar', 'Pixel'], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=3, has_pixel_animation=True, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, antes=antes)
+    """o dragão das cenas; M_Fera_Fogo é o que o jogo usa, no Purgatório Carmesim do Mario e na cena do dragão"""
+    hlsl(nome, ['fera'], ['Face', 'Olhar', 'Pixel', 'Lugar'], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(t=0.0, a=1.0, nasce=1.0), dict(Cor=(1, 1, 1, 1)), uvs=4, has_pixel_animation=True, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, antes=antes)
 
 
 def materiais_das_cenas(so_lua=False):
@@ -2290,6 +2312,7 @@ if 'materiais' in partes:  # depois da arena: usam as texturas dela
     material_do_aco()
 if 'materiais' in partes or 'efeitos' in partes:
     materiais_da_arena()
+    material_da_chuva()
     materiais_dos_efeitos()
     materiais_da_ruina()
 if 'materiais' in partes or 'cenas' in partes:
@@ -2423,14 +2446,17 @@ if {'raff', 'pele_raff', 'roupas', 'materiais', 'efeitos'} & set(partes):  # pel
     pele_do_raff()
 if {'lendario', 'pele_lendario', 'roupas', 'materiais', 'efeitos', 'acabamento'} & set(partes):  # o Raff transformado; pele_lendario: só a pele, sem reimportar o modelo
     pele_do_lendario()
-if {'mario', 'roupas', 'materiais', 'efeitos'} & set(partes):
+if {'mario', 'pele_mario', 'roupas', 'materiais', 'efeitos'} & set(partes):  # pele_mario: só o material do corpo
     pele_do_mario()
 if {'mario', 'mario_panos', 'roupas', 'materiais', 'efeitos'} & set(partes):  # mario_panos: só a capa e a espada
     panos_do_mario()
-if {'mario', 'mario_panos', 'materiais', 'cenas'} & set(partes):
-    material_da_fera('M_Fera_Fogo', '#define FOGO')
+if {'mario', 'mario_panos', 'materiais', 'cenas', 'mario_fogo'} & set(partes):  # mario_fogo: só o fogo dele e o dragão
+    material_da_fera('M_Fera_Fogo')
+    material_do_fogo_do_mario()
 if {'marcao', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_marcao()
+if 'longe_lee' in partes:
+    longe_do_lee()
 if {'lee', 'pele_lee', 'pele', 'rostos', 'materiais', 'efeitos'} & set(partes):  # pele_lee: só as peles dele, sem reimportar o modelo
     pele_do_lee()
 if 'pedras' in partes:  # só o material da pedra quebrada
@@ -2462,6 +2488,8 @@ if 'imagem' in partes:  # só a lente, o filme e a correção de cor
 if 'ceu' in partes:  # só o céu da ilha e o da praça
     material_do_ceu()
     material_do_ceu('M_Ceu_Praca')
+if 'chuva' in partes:  # só a chuva da tempestade do Boris
+    material_da_chuva()
 if 'luz' in partes:  # só as luzes, os cortes e as ondas
     material_da_luz()
 if 'velocidade' in partes:  # só o borrão do fundo no voo rápido

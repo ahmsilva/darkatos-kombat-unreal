@@ -1,6 +1,55 @@
 {
  "_leia": "Movimentos feitos à mão, em graus e centímetros. q=[direita,frente,cima,inclina,gira,cai de lado,torce no próprio eixo] do corpo; t=tronco e c=cabeça [inclina,gira,lado]; od/oe=ombro [sobe,frente]; bd/be=braço direito/esquerdo [frente,abre,torce para dentro,cotovelo]; md/me=mão [torce,dobra]; pd/pe=perna solta [frente,abre,torce para fora,joelho,ponta do pé]; id/ie=pé no chão [para fora,frente,altura,gira para fora,ponta]; fio=espada; duas=1 leva a mão esquerda ao cabo, embaixo da direita. 'de' herda de outra pose. '_m' no fim do nome espelha. golpes: chaves [parte do tempo (1=impacto, 2=fim), pose, volta a mais, cambalhota]; passa=quanto o corpo passa do ponto depois do impacto. sequencias: chaves em segundos.",
  "poses": {
+  "sol_peito": {
+   "de": "repouso_mario",
+   "t": [
+    10,
+    0,
+    0
+   ],
+   "c": [
+    22,
+    0,
+    0
+   ],
+   "be": [
+    30,
+    14,
+    58,
+    112
+   ],
+   "me": [
+    0,
+    10
+   ],
+   "duas": 0
+  },
+  "roda_mario": {
+   "de": "guarda_mario",
+   "t": [
+    5,
+    -14,
+    0
+   ],
+   "od": [
+    6,
+    14
+   ],
+   "bd": [
+    84,
+    -4,
+    0,
+    14
+   ],
+   "be": [
+    -18,
+    26,
+    10,
+    40
+   ],
+   "duas": 0
+  },
   "aviso_sobe": {
    "q": [
     0,
@@ -14003,6 +14052,504 @@
     0
    ]
   },
+  "pulo_sobe": {
+   "q": [
+    0,
+    0,
+    0,
+    -6,
+    8,
+    0
+   ],
+   "t": [
+    4,
+    -4,
+    0
+   ],
+   "c": [
+    -16,
+    -6,
+    0
+   ],
+   "od": [
+    2,
+    -4
+   ],
+   "oe": [
+    2,
+    4
+   ],
+   "bd": [
+    -30,
+    28,
+    14,
+    46
+   ],
+   "be": [
+    52,
+    24,
+    24,
+    84
+   ],
+   "pd": [
+    82,
+    6,
+    0,
+    98,
+    30
+   ],
+   "pe": [
+    -16,
+    5,
+    0,
+    22,
+    56
+   ]
+  },
+  "pulo_topo": {
+   "q": [
+    0,
+    0,
+    0,
+    2,
+    8,
+    0
+   ],
+   "t": [
+    14,
+    -4,
+    0
+   ],
+   "c": [
+    -8,
+    -6,
+    0
+   ],
+   "bd": [
+    8,
+    46,
+    16,
+    58
+   ],
+   "be": [
+    24,
+    46,
+    16,
+    60
+   ],
+   "pd": [
+    62,
+    10,
+    2,
+    90,
+    30
+   ],
+   "pe": [
+    26,
+    9,
+    2,
+    76,
+    40
+   ]
+  },
+  "pulo_cai": {
+   "q": [
+    0,
+    0,
+    0,
+    4,
+    6,
+    0
+   ],
+   "t": [
+    8,
+    0,
+    0
+   ],
+   "c": [
+    12,
+    -6,
+    0
+   ],
+   "od": [
+    6,
+    0
+   ],
+   "oe": [
+    6,
+    0
+   ],
+   "bd": [
+    16,
+    68,
+    0,
+    38
+   ],
+   "be": [
+    8,
+    74,
+    0,
+    42
+   ],
+   "pd": [
+    38,
+    10,
+    2,
+    56,
+    16
+   ],
+   "pe": [
+    6,
+    9,
+    2,
+    42,
+    24
+   ]
+  },
+  "pulo_bote": {
+   "q": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "t": [
+    8,
+    -10,
+    0
+   ],
+   "c": [
+    -32,
+    8,
+    0
+   ],
+   "od": [
+    -2,
+    -10
+   ],
+   "bd": [
+    -40,
+    22,
+    14,
+    28
+   ],
+   "be": [
+    42,
+    18,
+    26,
+    94
+   ],
+   "pd": [
+    78,
+    5,
+    0,
+    94,
+    26
+   ],
+   "pe": [
+    -24,
+    4,
+    0,
+    28,
+    56
+   ]
+  },
+  "queda": {
+   "q": [
+    0,
+    0,
+    0,
+    8,
+    0,
+    0
+   ],
+   "t": [
+    16,
+    0,
+    0
+   ],
+   "c": [
+    14,
+    0,
+    0
+   ],
+   "od": [
+    8,
+    0
+   ],
+   "oe": [
+    8,
+    0
+   ],
+   "bd": [
+    -36,
+    48,
+    10,
+    54
+   ],
+   "be": [
+    -30,
+    52,
+    10,
+    58
+   ],
+   "pd": [
+    92,
+    8,
+    2,
+    118,
+    14
+   ],
+   "pe": [
+    6,
+    4,
+    0,
+    8,
+    -6
+   ]
+  },
+  "pulo_sobe_marcao": {
+   "de": "pulo_sobe",
+   "od": [
+    -4,
+    -10
+   ],
+   "oe": [
+    -4,
+    -10
+   ],
+   "bd": [
+    -34,
+    16,
+    10,
+    16
+   ],
+   "be": [
+    -34,
+    16,
+    10,
+    16
+   ]
+  },
+  "pulo_topo_marcao": {
+   "de": "pulo_topo",
+   "bd": [
+    20,
+    34,
+    22,
+    86
+   ],
+   "be": [
+    34,
+    30,
+    22,
+    80
+   ]
+  },
+  "pulo_bote_marcao": {
+   "de": "pulo_bote",
+   "od": [
+    -5,
+    -12
+   ],
+   "oe": [
+    -5,
+    -12
+   ],
+   "bd": [
+    -38,
+    15,
+    8,
+    14
+   ],
+   "be": [
+    -38,
+    15,
+    8,
+    14
+   ]
+  },
+  "pulo_sobe_lee": {
+   "de": "pulo_sobe_marcao"
+  },
+  "pulo_topo_lee": {
+   "de": "pulo_topo_marcao"
+  },
+  "pulo_bote_lee": {
+   "de": "pulo_bote_marcao"
+  },
+  "pulo_sobe_boris": {
+   "de": "pulo_sobe",
+   "bd": [
+    -24,
+    28,
+    14,
+    34
+   ],
+   "be": [
+    -30,
+    26,
+    8,
+    85
+   ]
+  },
+  "pulo_topo_boris": {
+   "de": "pulo_topo",
+   "bd": [
+    16,
+    44,
+    14,
+    48
+   ],
+   "be": [
+    -28,
+    28,
+    8,
+    86
+   ]
+  },
+  "pulo_cai_boris": {
+   "de": "pulo_cai",
+   "bd": [
+    18,
+    64,
+    2,
+    34
+   ],
+   "be": [
+    -26,
+    32,
+    8,
+    82
+   ]
+  },
+  "pulo_bote_boris": {
+   "de": "pulo_bote",
+   "bd": [
+    -36,
+    20,
+    14,
+    18
+   ],
+   "be": [
+    -30,
+    24,
+    8,
+    82
+   ]
+  },
+  "queda_boris": {
+   "de": "queda",
+   "bd": [
+    40,
+    56,
+    10,
+    40
+   ],
+   "be": [
+    -30,
+    28,
+    8,
+    85
+   ]
+  },
+  "pulo_sobe_mario": {
+   "de": "pulo_sobe",
+   "bd": [
+    -26,
+    26,
+    12,
+    24
+   ],
+   "be": [
+    44,
+    22,
+    22,
+    72
+   ],
+   "fio": 30,
+   "duas": 0
+  },
+  "pulo_topo_mario": {
+   "de": "pulo_topo",
+   "bd": [
+    10,
+    40,
+    -1,
+    40
+   ],
+   "md": [
+    -15,
+    0
+   ],
+   "fio": 40,
+   "duas": 0
+  },
+  "pulo_cai_mario": {
+   "de": "pulo_cai",
+   "bd": [
+    18,
+    54,
+    8,
+    32
+   ],
+   "fio": 26,
+   "duas": 0
+  },
+  "pulo_bote_mario": {
+   "de": "pulo_bote",
+   "bd": [
+    -34,
+    20,
+    10,
+    12
+   ],
+   "be": [
+    34,
+    22,
+    22,
+    78
+   ],
+   "fio": 34,
+   "duas": 0
+  },
+  "queda_mario": {
+   "de": "queda",
+   "t": [
+    2,
+    2,
+    0
+   ],
+   "c": [
+    18,
+    -4,
+    0
+   ],
+   "od": [
+    18,
+    0
+   ],
+   "oe": [
+    18,
+    0
+   ],
+   "bd": [
+    158,
+    -8,
+    30,
+    62
+   ],
+   "be": [
+    158,
+    -12,
+    30,
+    70
+   ],
+   "fio": 0,
+   "duas": 1
+  },
   "recolhe": {
    "q": [
     0,
@@ -14442,12 +14989,12 @@
    "bd": [
     -10,
     20,
-    20,
+    -10,
     16
    ],
    "md": [
-    0,
-    0
+    -45,
+    -20
    ],
    "be": [
     -33,
@@ -14459,7 +15006,7 @@
     51,
     3
    ],
-   "fio": 22,
+   "fio": 30,
    "duas": 0,
    "id": [
     15,
@@ -15686,8 +16233,12 @@
    "bd": [
     8,
     28,
-    10,
+    -5,
     26
+   ],
+   "md": [
+    0,
+    0
    ],
    "be": [
     -18,
@@ -15695,7 +16246,7 @@
     10,
     34
    ],
-   "fio": 26,
+   "fio": 30,
    "duas": 0,
    "pd": [
     16,
@@ -15794,8 +16345,12 @@
    "bd": [
     -26,
     22,
-    10,
+    -20,
     12
+   ],
+   "md": [
+    0,
+    -20
    ],
    "be": [
     -24,
@@ -15850,8 +16405,12 @@
    "bd": [
     -34,
     14,
-    10,
+    -20,
     5
+   ],
+   "md": [
+    0,
+    -20
    ],
    "be": [
     -28,
@@ -15859,7 +16418,7 @@
     12,
     12
    ],
-   "fio": 36,
+   "fio": 30,
    "duas": 0,
    "pd": [
     -10,
@@ -15960,8 +16519,12 @@
    "bd": [
     -24,
     26,
-    10,
+    -20,
     26
+   ],
+   "md": [
+    60,
+    -20
    ],
    "be": [
     10,
@@ -15969,7 +16532,7 @@
     20,
     70
    ],
-   "fio": 30,
+   "fio": 50,
    "duas": 0
   },
   "fenix_carga": {
@@ -16321,6 +16884,159 @@
     -10,
     0,
     30,
+    0
+   ]
+  },
+  "embainha_abre": {
+   "de": "g",
+   "q": [
+    0,
+    4,
+    -16,
+    9,
+    -22,
+    0
+   ],
+   "t": [
+    8,
+    10,
+    0
+   ],
+   "c": [
+    14,
+    -22,
+    -6
+   ],
+   "od": [
+    2,
+    -6
+   ],
+   "bd": [
+    88,
+    30,
+    22,
+    10
+   ],
+   "be": [
+    -4,
+    25,
+    11,
+    75
+   ],
+   "id": [
+    15,
+    22,
+    0,
+    4,
+    0
+   ],
+   "ie": [
+    15,
+    -20,
+    0,
+    34,
+    10
+   ]
+  },
+  "embainha_entra": {
+   "de": "g",
+   "q": [
+    0,
+    3,
+    -13,
+    8,
+    -26,
+    0
+   ],
+   "t": [
+    8,
+    2,
+    0
+   ],
+   "c": [
+    12,
+    -20,
+    -4
+   ],
+   "od": [
+    2,
+    4
+   ],
+   "bd": [
+    43,
+    8,
+    79,
+    67
+   ],
+   "be": [
+    0,
+    20,
+    14,
+    72
+   ],
+   "id": [
+    15,
+    20,
+    0,
+    5,
+    0
+   ],
+   "ie": [
+    15,
+    -18,
+    0,
+    34,
+    6
+   ]
+  },
+  "embainha_fecha": {
+   "de": "g",
+   "q": [
+    0,
+    2,
+    -8,
+    3,
+    -24,
+    0
+   ],
+   "t": [
+    2,
+    -14,
+    0
+   ],
+   "c": [
+    2,
+    16,
+    0
+   ],
+   "od": [
+    0,
+    8
+   ],
+   "bd": [
+    27,
+    3,
+    67,
+    63
+   ],
+   "be": [
+    7,
+    16,
+    17,
+    65
+   ],
+   "id": [
+    15,
+    16,
+    0,
+    8,
+    0
+   ],
+   "ie": [
+    15,
+    -14,
+    0,
+    32,
     0
    ]
   },
@@ -25079,6 +25795,544 @@
   }
  },
  "sequencias": {
+  "sol_mario": [
+   [
+    0,
+    "guarda_mario"
+   ],
+   [
+    0.45,
+    "repouso_mario"
+   ],
+   [
+    0.9,
+    "sol_peito"
+   ],
+   [
+    1,
+    "sol_peito"
+   ],
+   [
+    1.07,
+    "sol_peito",
+    0,
+    -5
+   ],
+   [
+    1.4,
+    "sol_peito"
+   ],
+   [
+    1.62,
+    "sol_peito"
+   ],
+   [
+    1.69,
+    "sol_peito",
+    0,
+    -6
+   ],
+   [
+    2.1,
+    "sol_peito"
+   ],
+   [
+    2.29,
+    "sol_peito"
+   ],
+   [
+    2.3,
+    "repouso_mario"
+   ],
+   [
+    3.19,
+    "repouso_mario"
+   ],
+   [
+    3.2,
+    "u_baixo"
+   ],
+   [
+    3.6,
+    "u_baixo"
+   ],
+   [
+    4.25,
+    "m_alta"
+   ],
+   [
+    4.64,
+    "m_alta"
+   ],
+   [
+    4.72,
+    "coracao"
+   ],
+   [
+    5.45,
+    "coracao"
+   ],
+   [
+    6,
+    "guarda_mario"
+   ]
+  ],
+  "roda_mario": [
+   [
+    0,
+    "guarda_mario"
+   ],
+   [
+    0.12,
+    "roda_mario"
+   ]
+  ],
+  "mare_mario": [
+   [
+    0,
+    "guarda_mario"
+   ],
+   [
+    0.14,
+    "m_alta"
+   ],
+   [
+    0.28,
+    "m_alta"
+   ],
+   [
+    0.36,
+    "m_cai"
+   ],
+   [
+    0.42,
+    "m_cai_fim"
+   ],
+   [
+    0.64,
+    "m_cai_fim"
+   ],
+   [
+    0.78,
+    "guarda_mario"
+   ]
+  ],
+  "tigre_mario": [
+   [
+    0,
+    "guarda_mario"
+   ],
+   [
+    0.15,
+    "m_lado_arma"
+   ],
+   [
+    0.33,
+    "m_lado_arma"
+   ],
+   [
+    0.39,
+    "m_lado"
+   ],
+   [
+    0.48,
+    "m_lado_fim"
+   ],
+   [
+    0.6,
+    "m_lado_fim"
+   ],
+   [
+    0.74,
+    "guarda_mario"
+   ]
+  ],
+  "cena_alvorada": [
+   [
+    0,
+    "m_sobe"
+   ],
+   [
+    0.1,
+    "m_sobe_fim"
+   ],
+   [
+    1.14,
+    "m_sobe_fim"
+   ],
+   [
+    1.15,
+    "solar_agacha"
+   ],
+   [
+    1.66,
+    "solar_agacha"
+   ],
+   [
+    1.72,
+    "m_sol"
+   ],
+   [
+    1.9,
+    "m_sol_fim"
+   ],
+   [
+    2.44,
+    "m_sol_fim"
+   ],
+   [
+    2.45,
+    "m_kesa_arma"
+   ],
+   [
+    2.66,
+    "m_kesa_arma"
+   ],
+   [
+    2.8,
+    "m_kesa"
+   ],
+   [
+    2.89,
+    "m_kesa_fim"
+   ],
+   [
+    2.98,
+    "m_kesa_fim"
+   ],
+   [
+    3.08,
+    "m_lado_arma"
+   ],
+   [
+    3.22,
+    "m_lado"
+   ],
+   [
+    3.31,
+    "m_lado_fim"
+   ],
+   [
+    3.4,
+    "m_lado_fim"
+   ],
+   [
+    3.5,
+    "m_kesa_arma"
+   ],
+   [
+    3.64,
+    "m_kesa"
+   ],
+   [
+    3.73,
+    "m_kesa_fim"
+   ],
+   [
+    3.82,
+    "m_kesa_fim"
+   ],
+   [
+    3.92,
+    "m_lado_arma"
+   ],
+   [
+    4.06,
+    "m_lado"
+   ],
+   [
+    4.15,
+    "m_lado_fim"
+   ],
+   [
+    4.24,
+    "m_lado_fim"
+   ],
+   [
+    4.34,
+    "m_kesa_arma"
+   ],
+   [
+    4.48,
+    "m_kesa"
+   ],
+   [
+    4.57,
+    "m_kesa_fim"
+   ],
+   [
+    4.66,
+    "m_kesa_fim"
+   ],
+   [
+    4.76,
+    "m_lado_arma"
+   ],
+   [
+    4.9,
+    "m_lado"
+   ],
+   [
+    4.99,
+    "m_lado_fim"
+   ],
+   [
+    5.08,
+    "m_lado_fim"
+   ],
+   [
+    5.54,
+    "m_lado_fim"
+   ],
+   [
+    5.55,
+    "m_alta"
+   ],
+   [
+    8.72,
+    "m_alta"
+   ],
+   [
+    8.84,
+    "m_cai"
+   ],
+   [
+    9.44,
+    "m_cai"
+   ],
+   [
+    9.45,
+    "m_cai_fim"
+   ],
+   [
+    11.2,
+    "m_cai_fim"
+   ],
+   [
+    11.95,
+    "u_ombro"
+   ],
+   [
+    13.1,
+    "u_ombro"
+   ],
+   [
+    13.7,
+    "guarda_mario"
+   ]
+  ],
+  "cena_vitima_alvorada": [
+   [
+    0,
+    "dor_corpo"
+   ],
+   [
+    0.12,
+    "arremesso"
+   ],
+   [
+    0.25,
+    "lancado_ceu"
+   ],
+   [
+    2.79,
+    "lancado_ceu"
+   ],
+   [
+    2.83,
+    "dor_corpo",
+    0,
+    12
+   ],
+   [
+    3,
+    "dor_corpo",
+    0,
+    6
+   ],
+   [
+    3.18,
+    "lancado_ceu"
+   ],
+   [
+    3.25,
+    "dor_corpo",
+    0,
+    -9
+   ],
+   [
+    3.42,
+    "dor_corpo",
+    0,
+    -4
+   ],
+   [
+    3.6,
+    "lancado_ceu"
+   ],
+   [
+    3.67,
+    "dor_corpo",
+    0,
+    12
+   ],
+   [
+    3.84,
+    "dor_corpo",
+    0,
+    6
+   ],
+   [
+    4.02,
+    "lancado_ceu"
+   ],
+   [
+    4.09,
+    "dor_corpo",
+    0,
+    -9
+   ],
+   [
+    4.26,
+    "dor_corpo",
+    0,
+    -4
+   ],
+   [
+    4.44,
+    "lancado_ceu"
+   ],
+   [
+    4.51,
+    "dor_corpo",
+    0,
+    12
+   ],
+   [
+    4.68,
+    "dor_corpo",
+    0,
+    6
+   ],
+   [
+    4.86,
+    "lancado_ceu"
+   ],
+   [
+    4.93,
+    "dor_corpo",
+    0,
+    -9
+   ],
+   [
+    5.1,
+    "dor_corpo",
+    0,
+    -4
+   ],
+   [
+    5.28,
+    "lancado_ceu"
+   ],
+   [
+    8.84,
+    "lancado_ceu"
+   ],
+   [
+    8.9,
+    "dor_corpo",
+    0,
+    14
+   ],
+   [
+    9.2,
+    "dor_corpo",
+    0,
+    8
+   ],
+   [
+    9.44,
+    "arremesso_voa"
+   ],
+   [
+    10.3,
+    "arremesso_voa"
+   ],
+   [
+    10.42,
+    "caido_bate"
+   ],
+   [
+    10.62,
+    "caido"
+   ]
+  ],
+  "cena_alvorada_final": [
+   [
+    0,
+    "m_cai_fim"
+   ],
+   [
+    1.75,
+    "m_cai_fim"
+   ],
+   [
+    2.5,
+    "u_ombro"
+   ],
+   [
+    5.45,
+    "u_ombro"
+   ],
+   [
+    6.15,
+    "embainha_abre"
+   ],
+   [
+    6.4,
+    "embainha_abre"
+   ],
+   [
+    6.95,
+    "embainha_entra"
+   ],
+   [
+    7.3,
+    "embainha_fecha"
+   ],
+   [
+    7.55,
+    "embainha_fecha"
+   ],
+   [
+    8.2,
+    "mario_bracos"
+   ]
+  ],
+  "cena_vitima_alvorada_final": [
+   [
+    0,
+    "dor_corpo",
+    0,
+    10
+   ],
+   [
+    0.1,
+    "arremesso_voa"
+   ],
+   [
+    0.85,
+    "arremesso_voa"
+   ],
+   [
+    0.97,
+    "caido_bate"
+   ],
+   [
+    1.17,
+    "caido"
+   ]
+  ],
   "cena_aviso": [
    [
     0,
@@ -27181,19 +28435,31 @@
     "corte_lado_fim"
    ],
    [
-    0.4,
+    0.21,
     "corte_lado_fim"
    ],
    [
-    1.1,
-    "vitoria_boris"
+    0.81,
+    "embainha_abre"
    ],
    [
-    1.5,
-    "vitoria_boris"
+    1.02,
+    "embainha_abre"
    ],
    [
-    1.9,
+    1.49,
+    "embainha_entra"
+   ],
+   [
+    1.785,
+    "embainha_fecha"
+   ],
+   [
+    2,
+    "embainha_fecha"
+   ],
+   [
+    2.55,
     "repouso_boris"
    ]
   ],
@@ -27338,19 +28604,31 @@
     "m_volta_fim"
    ],
    [
-    0.4,
+    0.21,
     "m_volta_fim"
    ],
    [
-    1.1,
-    "mario_embainha"
+    0.81,
+    "embainha_abre"
    ],
    [
-    1.5,
-    "mario_embainha"
+    1.02,
+    "embainha_abre"
    ],
    [
-    2.1,
+    1.49,
+    "embainha_entra"
+   ],
+   [
+    1.785,
+    "embainha_fecha"
+   ],
+   [
+    2,
+    "embainha_fecha"
+   ],
+   [
+    2.55,
     "mario_bracos"
    ]
   ],
@@ -27866,23 +29144,31 @@
     "u_fim"
    ],
    [
-    6.9,
+    7.1,
     "u_fim"
    ],
    [
-    7.4,
-    "repouso_mario"
+    7.8,
+    "embainha_abre"
    ],
    [
-    7.9,
-    "mario_embainha"
+    8.05,
+    "embainha_abre"
    ],
    [
-    8.4,
-    "mario_embainha"
+    8.6,
+    "embainha_entra"
    ],
    [
-    9.1,
+    8.95,
+    "embainha_fecha"
+   ],
+   [
+    9.2,
+    "embainha_fecha"
+   ],
+   [
+    9.85,
     "mario_bracos"
    ]
   ],

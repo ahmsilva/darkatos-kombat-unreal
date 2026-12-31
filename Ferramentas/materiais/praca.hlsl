@@ -16,15 +16,18 @@ float ferida = 9, vidro = 9;
 	for (int i = 0; i < quantas; i++) { float3 d = p - fs[i].xyz; float raio = max(floor(abs(fs[i].w)) * 0.01, 0.05), dn = dot(d, n), s = length(d - n * dn) / raio + max(0, abs(dn) / raio - 0.8); if (fs[i].w < 0) vidro = min(vidro, s); else if (s < ferida) { ferida = s; f = fs[i]; } } // o que está fora do plano da parede só conta perto
 	if (ferida < 3.2)
 	{
-		#define QUEBRA(q) ((K.rn((q) * 1.9 + 3) - 0.5) * 0.46 + (K.rn((q) * 5.7) - 0.5) * 0.26 + (K.hh(floor((q) * float2(3.6, 7.5))) - 0.5) * 0.12)
-		float raio = max(floor(f.w) * 0.01, 0.05), arde = frac(f.w); ferida += QUEBRA(u); float3 d = p - f.xyz, paraMeio = -normalize(d - n * dot(d, n) + 1e-4); float frente = -dot(v, n), grao = K.rn(u * 9) * 0.6 + K.rn(u * 23) * 0.4;
+		// cada rombo tem a sua forma, tirada do lugar em que pegou: FORMA diz quantas vezes o raio ele vai para cada lado, e QUEBRA morde a beira
+		float2 sorte = f.xz * float2(1.7, 2.3) + f.y * 0.9;
+		#define FORMA(lado) (0.68 + 0.66 * K.rn(float2(dot(lado, tg), dot(lado, bt)) / max(length(lado), 0.001) * 1.4 + sorte))
+		#define QUEBRA(q) ((K.rn((q) * 1.9 + 3 + sorte) - 0.5) * 0.46 + (K.rn((q) * 5.7 + sorte) - 0.5) * 0.26 + (K.hh(floor((q) * float2(3.6, 7.5))) - 0.5) * 0.12)
+		float raio = max(floor(f.w) * 0.01, 0.05), arde = frac(f.w); float3 d = p - f.xyz; ferida = ferida / FORMA(d) + QUEBRA(u); float3 paraMeio = -normalize(d - n * dot(d, n) + 1e-4); float frente = -dot(v, n), grao = K.rn(u * 9) * 0.6 + K.rn(u * 23) * 0.4;
 		if (ferida < 1.2)
 		{
 			Aspereza = 0.95; Espelho = 0.12; float3 brasa = float3(1, 0.20, 0.03) * arde * arde * 4 * K.sv(0.5, 0.85, grao + 0.25 * (1 - abs(ferida - 1) * 4));
 			if (ferida < 1 && !deitado && frente > 0.03) // o rombo de verdade: a parede tem 34 cm de grossura, e pelo buraco se vê o andar de dentro
 			{
-				float t = 0.34 / max(frente, 0.2); float3 q3 = p + v * t, e = q3 - f.xyz; float2 u2 = float2(dot(q3, tg), dot(q3, bt)); float s2 = length(e - n * dot(e, n)) / raio + QUEBRA(u2);
-				float3 q4 = p + v * t * 0.5; e = q4 - f.xyz; float2 u4 = float2(dot(q4, tg), dot(q4, bt)), g = abs(frac(u4 / 0.36) - 0.5) * 0.36, fio = max(0.010, abs(dx) + abs(dy)); float s4 = length(e - n * dot(e, n)) / raio + QUEBRA(u4) * 0.5; float2 dedo = float2(K.hh(floor(u4.xx / 0.36) + 3), K.hh(floor(u4.yy / 0.36) + 7)); // vergalhões que sobraram, cada um com um comprimento
+				float t = 0.34 / max(frente, 0.2); float3 q3 = p + v * t, e = q3 - f.xyz; float2 u2 = float2(dot(q3, tg), dot(q3, bt)); float s2 = length(e - n * dot(e, n)) / raio / FORMA(e) + QUEBRA(u2);
+				float3 q4 = p + v * t * 0.5; e = q4 - f.xyz; float2 u4 = float2(dot(q4, tg), dot(q4, bt)), g = abs(frac(u4 / 0.36) - 0.5) * 0.36, fio = max(0.010, abs(dx) + abs(dy)); float s4 = length(e - n * dot(e, n)) / raio / FORMA(e) + QUEBRA(u4) * 0.5; float2 dedo = float2(K.hh(floor(u4.xx / 0.36) + 3), K.hh(floor(u4.yy / 0.36) + 7)); // vergalhões que sobraram, cada um com um comprimento
 				float ferro = max((1 - smoothstep(fio.x, fio.x * 1.8, g.x)) * step(0.50 + 0.45 * dedo.x, s4), (1 - smoothstep(fio.y, fio.y * 1.8, g.y)) * step(0.50 + 0.45 * dedo.y, s4));
 				if (ferro > 0.5) { cor = float3(0.10, 0.055, 0.035); Normal = normalize(n + bt * 0.3); Brilho = cor * rua * 0.25 + brasa * 0.5; }
 				else if (s2 >= 1) { float3 c = tQ.SampleGrad(tCSampler, u2 * 1.1, dx * 1.1, dy * 1.1).rgb * 4; float4 r = tQn.SampleGrad(tCSampler, u2 * 1.1, dx * 1.1, dy * 1.1); cor = c * lerp(float3(0.36, 0.35, 0.33), float3(0.32, 0.13, 0.08), step(0.6, K.rn(u2 * float2(0.7, 2.1) + 9))) * (0.35 + 0.75 * r.w); Normal = normalize(paraMeio + n * 0.45 + (r.x - 0.5) * 2 * tg + (r.y - 0.5) * 2 * bt); Brilho = cor * rua * 0.16 + brasa; } // a grossura quebrada da parede
@@ -45,6 +48,7 @@ float ferida = 9, vidro = 9;
 			float some = 1 - K.sv(1.2, 2.9, ferida), v2 = abs(K.rn(u * 1.7 + K.rn(u * 5) * 0.7) - 0.5), racha = (1 - smoothstep(0.004, 0.022, v2)) * some * (1 - longe); cor = lerp(cor, 0.42, some * 0.45 * mancha); cor *= (1 - 0.85 * racha) * lerp(1, 0.35 + 0.65 * K.sv(1.2, 2.2, ferida), saturate(arde * 1.5 + 0.2)); n = normalize(n + tg * (v2 < 0.03 ? 0.4 * some : 0));
 		}
 		#undef QUEBRA
+		#undef FORMA
 	}
 }
 float viva = (1 - Apagao) * step(1 - K.sv(1.25, 2.8, ferida), K.hh(float2(qual * 313, 5)) + 0.001) * step(Ruina * 1.15 - 0.1, K.hh(float2(qual * 177, 8))) * (vidro < 1 ? step(0.45, K.hh(float2(qual * 91, 3))) : 1); // janela perto do rombo apaga, e prédio condenado vai ficando no escuro

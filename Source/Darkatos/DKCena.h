@@ -50,6 +50,6 @@ private:
 	/** a luz do sol em quem está na frente dele: fica atrás do lutador e morre junto com o sol */
 	UPROPERTY() TObjectPtr<UPointLightComponent> LuzSol;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCorpo;
-	/** pontos do dragão, de Content/Dados/fera.bin: lugar e direção em relação à peça de cada um */
-	TArray<FVector3f> Lugar, Face; TArray<uint8> Dono; TArray<int32> Tri; TArray<FVector2D> Uv0, Uv1, Uv2; TArray<FVector> Pontos, Faces;
+	/** pontos do dragão, de Content/Dados/fera.bin (Ferramentas/cenas/dragao.py): lugar e direção em relação à peça de cada um */
+	TArray<FVector3f> Lugar, Face; TArray<uint8> Dono; TArray<int32> Tri; TArray<FVector2D> Uv0, Uv1, Uv2, Uv3; TArray<FVector> Pontos, Faces;
 };

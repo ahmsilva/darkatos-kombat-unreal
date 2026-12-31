@@ -28,13 +28,6 @@ if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo d
 	e = lerp(e, lerp(float3(0.088, 0.052, 0.048), float3(0.030, 0.026, 0.040), K.sv(0.05, 0.8, y)) * (0.55 + 0.6 * ilum) + float3(0.70, 0.82, 1) * (0.030 * ilum + 0.45 * exp(-ang * 9) * (0.35 + 0.65 * nuvem.b)), saturate(nuvem.g) * some * 0.85); // por cima, o prateado da lua
 	c = lerp(c, View.RenderingReflectionCaptureMask < 0.5 ? e : lerp(float3(0.50, 0.40, 0.34), float3(0.24, 0.27, 0.42), K.sv(0, 0.7, y)), Noite);
 }
-if (Nuvens > 0 && y > 0.05 && View.RenderingReflectionCaptureMask < 0.5) // o banco de nuvens de verdade em cima da arena, que o Dedos fura quando salta para o espaço. Furo = para que lado do alto ele abre (x, z) e o raio do buraco, em km
-{
-	float3 luzN = lerp(corSol * 1.15, float3(0.70, 0.82, 1) * 0.11, Noite), altoN = lerp(float3(0.80, 0.92, 1.10) * 0.40, float3(0.026, 0.028, 0.042), Noite), baixoN = lerp(float3(0.80, 0.90, 1.04) * 0.25, float3(0.100, 0.058, 0.044), Noite); // de noite: a lua por cima e a cidade por baixo
-	float grao = frac(52.9829189 * frac(dot(floor(Pixel) + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))), restaN = 1, longeN = 0;
-	float3 n = Nv.marcha(float3(0, 0, 0), v, solDir, float4(Furo.xyz, 1 - Nuvens), luzN, altoN, baixoN, T * 0.012, 18, grao, restaN, longeN);
-	float veu = K.sv(0.05, 0.22, y); c = lerp(c, c * restaN + n, veu); // perto do horizonte ficam só as da foto
-}
 if (Luto > 0 && View.RenderingReflectionCaptureMask < 0.5) // o dia fechado da cena Sem Escolha: um teto de nuvem cinza-azulada, macio, mais claro no horizonte; não há sol, só uma parte onde a nuvem é mais fina
 {
 	float2 q = v.xz / (y + 0.30) * 0.9 + T * 0.006; float w = K.rn(q) * 0.55 + K.rn(q * 2.1 + 7) * 0.30 + K.rn(q * 4.3 + 3) * 0.15; float3 teto = lerp(float3(0.235, 0.265, 0.300), float3(0.095, 0.115, 0.145), K.sv(0, 0.65, y)) * (0.74 + 0.52 * K.sv(0.2, 0.8, w));
@@ -51,6 +44,15 @@ if (Tempestade > 0 && View.RenderingReflectionCaptureMask < 0.5) // a luz que o 
 		z += (float3(0.42, 0.3, 1) * pow(perto, 5) * lerp(1.1, 0.25, grosso) + float3(0.85, 0.8, 1) * pow(perto, 42) * lerp(2.6, 0.7, grosso) + float3(0.05, 0.035, 0.12)) * Raio * K.sv(-0.02, 0.1, v.y);
 	}
 	c = lerp(c, z, Tempestade);
+}
+if (Nuvens > 0 && y > 0.05 && View.RenderingReflectionCaptureMask < 0.5) // o banco de nuvens de verdade em cima da arena: o que o Dedos fura quando salta para o espaço e, com Tempestade, o temporal do Boris, mais fechado, roxo e escuro. Furo = onde ele abre (x, z) e o raio do buraco, em km; Passos: quantos pontos de cada olhar
+{
+	float3 luzN = lerp(corSol * 1.15, float3(0.70, 0.82, 1) * 0.11, Noite), altoN = lerp(float3(0.80, 0.92, 1.10) * 0.40, float3(0.026, 0.028, 0.042), Noite), baixoN = lerp(float3(0.80, 0.90, 1.04) * 0.25, float3(0.100, 0.058, 0.044), Noite); // de noite: a lua por cima e a cidade por baixo
+	float escuro = lerp(1, 0.62, Noite), fecha = saturate(Tempestade * 1.7); luzN = lerp(luzN, float3(0.200, 0.170, 0.310) * escuro, fecha); altoN = lerp(altoN, float3(0.080, 0.064, 0.135) * escuro, fecha); baixoN = lerp(baixoN, float3(0.030, 0.025, 0.050) * escuro + float3(0.022, 0.011, 0.006) * Noite, fecha); // fecha: na luta a Tempestade é metade, e as nuvens já estão quase negras
+	if (Raio > 0) { float junto = saturate(dot(v, normalize(OndeRaio.xyz - WSDemote(Meio)).xzy)); altoN += Raio * (float3(0.42, 0.30, 1) * pow(junto, 5) * 0.8 + float3(0.85, 0.80, 1) * pow(junto, 30) * 2.4 + float3(0.05, 0.035, 0.12)); baixoN += Raio * (float3(0.42, 0.30, 1) * pow(junto, 5) * 0.25 + float3(0.85, 0.80, 1) * pow(junto, 30) * 0.8 + float3(0.03, 0.02, 0.07)); } // o raio acende o miolo da nuvem, e a base fica recortada na frente
+	float grao = frac(52.9829189 * frac(dot(floor(Pixel) + 5.588238 * float(View.StateFrameIndexMod8), float2(0.06711056, 0.00583715)))), restaN = 1, longeN = 0;
+	float3 n = Nv.marcha(float3(0, 0, 0), v, solDir, float4(Furo.xyz, 1 - Nuvens - 0.16 * Tempestade), luzN, altoN, baixoN, T * 0.012, (int)Passos, grao, restaN, longeN);
+	float veu = K.sv(0.05, 0.22, y) * (1 - Luto); c = lerp(c, c * restaN + n, veu); // perto do horizonte ficam só as da foto
 }
 if (Brasa > 0 && View.RenderingReflectionCaptureMask < 0.5) // o chão aberto tinge o céu de baixo para cima; a cor da luz do céu quem muda é DKArena
 	c = lerp(c, (CorBrasa + 0.07) * (0.16 + 0.95 * dot(c, float3(0.3, 0.5, 0.2))), Brasa * lerp(0.85, 0.5, K.sv(0, 0.6, v.y)));

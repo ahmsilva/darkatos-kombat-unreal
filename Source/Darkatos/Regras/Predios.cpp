@@ -1,6 +1,7 @@
 // Os prédios da Praça Sete apanham, perdem a base, desabam e viram um monte de entulho em que se pisa. Quem desenha é DKArena e DKDestrocos
 #include "Cena.h"
 #include "Rocha.h"
+#include "Acaso.h"
 #include <algorithm>
 
 namespace dk
@@ -19,14 +20,14 @@ double Predio::fora(double px, double pz) const
 }
 double Predio::aguenta() const { return 26 + alto * 0.35 + raio * 0.25; }
 double Predio::dura() const { return 0.7 + std::sqrt(2 * alto / 9.0); }
-double Predio::monte(double px, double pz) const
+double Predio::monte(double px, double pz, double sorte) const
 {
-	if (hipo(px - x, pz - z) > raio + BEIRA) return 0; const double d = BEIRA - fora(px, pz); if (d <= 0) return 0; // d: metros para dentro da beirada do entulho
-	const double h = std::fmin(6.0, 1.8 + alto * 0.05), onda = std::sin(px * 0.41 + 1.3) * std::sin(pz * 0.37 + 0.4) * 0.5 + std::sin(px * 0.93 + pz * 0.71) * 0.3 + std::sin(px * 1.7 - pz * 1.3 + 2) * 0.12;
-	return h * altura2(0, h * 1.9, d) * (0.78 + 0.34 * onda);
+	if (hipo(px - x, pz - z) > raio + BEIRA) return 0; auto nota = [&](double f, double y) { return ruido(V(px * f, sorte + y, pz * f)); }; const double miudo = nota(0.34, 5.3), d = BEIRA * (0.72 + 0.28 * miudo) - fora(px, pz); if (d <= 0) return 0; // d: metros para dentro da beirada do entulho
+	const double h = std::fmin(6.0, 1.8 + alto * 0.05);
+	return h * altura2(0, h * 1.9, d) * std::fmax(0.25, 0.78 + 0.42 * nota(0.11, 0) + 0.2 * miudo + 0.07 * nota(0.8, 9.7));
 }
 
-void Partida::restaurarPredios() { predios.assign(praca ? D.predios.size() : 0, PredioVivo()); if (praca) { muro = D.muro; muroVersao = novaVersao(); } }
+void Partida::restaurarPredios() { predios.assign(praca ? D.predios.size() : 0, PredioVivo()); for (PredioVivo& e : predios) e.sorte = sorteio(1, 900); if (praca) { muro = D.muro; muroVersao = novaVersao(); } }
 int Partida::predioEm(const V& p, double folga) const
 {
 	int qual = -1; for (size_t i = 0; i < predios.size(); i++)
@@ -84,7 +85,7 @@ int Partida::predioPerto(const V& p, double longe) const
 }
 void Partida::derrubarPredio(int i)
 {
-	PredioVivo& e = predios[i]; const Predio& q = D.predios[i]; if (e.tCai >= 0) return; e.tCai = 0; e.dano = q.aguenta(); e.lado.y = 0; if (e.lado.tam2() < 1e-6) e.lado = V(-q.x, 0, -q.z); e.lado.normaliza(); // tomba para onde a base foi comida
+	PredioVivo& e = predios[i]; const Predio& q = D.predios[i]; if (e.tCai >= 0) return; e.tCai = 0; e.dano = q.aguenta(); e.lado.y = 0; if (e.lado.tam2() < 1e-6) e.lado = V(-q.x, 0, -q.z); e.lado.normaliza(); if (!cena) { const double g = sorteio(-0.35, 0.35), c = std::cos(g), s = std::sin(g); e.lado = V(e.lado.x * c - e.lado.z * s, 0, e.lado.x * s + e.lado.z * c); } // tomba para onde a base foi comida, um pouco mais para um lado ou para o outro
 	saida.efeito(Fx::Desaba, V(q.x, 0, q.z), V(q.x, 0, q.z) + e.lado, {}, i, q.alto); if (!cena) saida.quebra("desmorona", 0.45 + q.alto / 90, V(q.x, std::fmin(q.alto * 0.3, 15.0), q.z)); /* um som só, comprido: o prédio desce dentro dele, e o laço de escombros vem por baixo */ tremor = std::fmax(tremor, 0.8);
 }
 void Partida::passoPredios(double dt)
@@ -129,7 +130,7 @@ void Partida::abrirMuro(int i)
 }
 double Partida::monteEm(double x, double z) const
 {
-	double h = 0; for (size_t i = 0; i < predios.size(); i++) if (predios[i].caiu) h = std::fmax(h, D.predios[i].monte(x, z) * subiuMonte(static_cast<int>(i))); return h;
+	double h = 0; for (size_t i = 0; i < predios.size(); i++) if (predios[i].caiu) h = std::fmax(h, D.predios[i].monte(x, z, predios[i].sorte) * subiuMonte(static_cast<int>(i))); return h;
 }
 double Partida::subiuMonte(int i) const { const double T = D.predios[i].dura(); return predios[i].tCai < 0 ? 0 : altura2(0.62, 1.05, predios[i].tCai / T); }
 double Partida::atravessa(const V& de, V& dir) const

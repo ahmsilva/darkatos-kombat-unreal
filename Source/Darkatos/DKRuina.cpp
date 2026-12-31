@@ -1,6 +1,7 @@
 #include "DKRuina.h"
 #include "DKArena.h"
 #include "DKPonte.h"
+#include "Async/Async.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -20,11 +21,11 @@ namespace
 	float Fundura(const dk::Ruina& Q, float X, float Y)
 	{
 		const FVector2f A(Q.a.x, Q.a.z), B(Q.b.x, Q.b.z), T(Q.torto().x, Q.torto().z), P(X, Y), D = B - A; const float Raso = Q.raso, U = FMath::Clamp(FVector2f::DotProduct(P - A, D) / FMath::Max(D.SizeSquared(), 1e-4f), 0.f, 1.f); const FVector2f V = P - A - D * U;
-		const float R = Q.boca() * FMath::Lerp(FMath::Lerp(Raso, 1.f, 0.3f), 1.f, Sv(0.f, 0.35f, U)); if (V.SizeSquared() >= R * R) return 0.f;
+		const float Longe = V.Size(); if (Longe >= Q.boca() * dk::Ruina::MAIOR) return 0.f; const FVector2f Base = A + D * U, Fora = Longe > 1e-3f ? V / Longe : FVector2f(1, 0); const float R = Q.raioEm(Base.X, Base.Y, Fora.X, Fora.Y, U); if (Longe >= R) return 0.f; const float Jeito = Q.ladeira(Base.X, Base.Y, Fora.X, Fora.Y);
 		const float F = FMath::Max(0.5f, static_cast<float>(Q.fundura()) * FMath::Lerp(Raso, 1.f, Sv(0.f, 0.45f, U))), R0 = FMath::Min(static_cast<float>(Q.piso), R * 0.8f);
 		for (int32 i = 1; i <= 12; i++) // desce em linha reta até bater na parede, que vai fechando e entortando
 		{
-			const float K = i / 12.f, Raio = FMath::Lerp(R0, R, FMath::Pow(1 - K, 1.6f)); if ((V - T * K).SizeSquared() > Raio * Raio) return -FMath::Lerp(0.5f, F, K - 0.5f / 12);
+			const float K = i / 12.f, Raio = FMath::Lerp(R0, R, FMath::Pow(1 - K, Jeito)); if ((V - T * K).SizeSquared() > Raio * Raio) return -FMath::Lerp(0.5f, F, K - 0.5f / 12);
 		}
 		return -F;
 	}
@@ -54,12 +55,12 @@ namespace
 		M.Vai(C, 0);
 	}
 
-	/** chão cortado em pedaços de Voronoi; cada um leva no desenho a distância até o próprio meio e dois sorteios, e M_Placa o move inteiro. Meia: metade do tamanho; bRoda: só o que cabe no círculo */
-	void FazerPlacas(UProceduralMeshComponent* C, FVector2D Meia, double Celula, bool bRoda, int32 Semente)
+	/** chão cortado em pedaços de Voronoi; cada um leva no desenho a distância até o próprio meio e dois sorteios, e M_Placa o move inteiro. Meia: metade do tamanho; bRoda: só o que cabe no círculo. Roda fora do jogo, em outro núcleo: não mexe em nada do Unreal */
+	void FazerPlacas(FMalha& Topo, FMalha& Lado, FVector2D Meia, double Celula, bool bRoda, int32 Semente)
 	{
-		FRandomStream Sorte(Semente); const int32 NX = FMath::CeilToInt32(Meia.X * 2 / Celula), NY = FMath::CeilToInt32(Meia.Y * 2 / Celula); TArray<FVector2D> Meios;
+		FRandomStream Sorte(Semente); const FVector2D Sal(Sorte.FRandRange(-90.f, 90.f), Sorte.FRandRange(-90.f, 90.f)); const int32 NX = FMath::CeilToInt32(Meia.X * 2 / Celula), NY = FMath::CeilToInt32(Meia.Y * 2 / Celula); TArray<FVector2D> Meios;
 		for (int32 y = -2; y < NY + 2; y++) for (int32 x = -2; x < NX + 2; x++) Meios.Add(FVector2D((x + 0.5 + Sorte.FRandRange(-0.42f, 0.42f)) * Celula - Meia.X, (y + 0.5 + Sorte.FRandRange(-0.42f, 0.42f)) * Celula - Meia.Y));
-		FMalha Topo, Lado; const int32 Fila = NX + 4;
+		const int32 Fila = NX + 4;
 		for (int32 y = 0; y < NY; y++) for (int32 x = 0; x < NX; x++)
 		{
 			const int32 Eu = (y + 2) * Fila + x + 2; const FVector2D O = Meios[Eu]; if (bRoda && O.Size() > Meia.X) continue;
@@ -79,7 +80,7 @@ namespace
 			for (int32 i = 0; i < F.Num(); i++)
 			{
 				const FVector2D P = F[i], R = F[(i + 1) % F.Num()]; const int32 N = FMath::Max(1, FMath::RoundToInt32((R - P).Size() / 0.3));
-				for (int32 k = 0; k < N; k++) { const FVector2D V = P + (R - P) * (double(k) / N); Beira.Add(V + FVector2D(FMath::PerlinNoise2D(V * 1.7 + 11.3), FMath::PerlinNoise2D(V * 1.7 + 57.9)) * 0.22 - O); }
+				for (int32 k = 0; k < N; k++) { const FVector2D V = P + (R - P) * (double(k) / N); const FVector2D S = V * 1.7 + Sal; Beira.Add(V + FVector2D(FMath::PerlinNoise2D(S + 11.3), FMath::PerlinNoise2D(S + 57.9)) * 0.22 - O); }
 			}
 			const double A = Sorte.FRand(), B = Sorte.FRand(), Grossa = 0.5 + 0.6 * Sorte.FRand(), Tam = Beira[0].Size(); const int32 N = Beira.Num(); const FVector2D U3(B, Tam);
 			auto Poe = [&](FMalha& M, const FVector2D& V, double Z, const FVector& Face) { return M.Ponto(FVector(O + V, Z), Face, V, V, FVector2D(Z, A), U3); };
@@ -94,8 +95,17 @@ namespace
 			for (int32 h = 0; h + 1 < Alturas; h++) for (int32 i = 0; i < N; i++) { const int32 P = L0 + h * N + i, Q = L0 + h * N + (i + 1) % N; Lado.T.Append({ P, Q, P + N, Q, Q + N, P + N }); }
 			const int32 Fim = Poe(Lado, FVector2D::ZeroVector, -Grossa * 1.1, FVector::DownVector), B0 = L0 + (Alturas - 1) * N; for (int32 i = 0; i < N; i++) Lado.T.Append({ Fim, B0 + i, B0 + (i + 1) % N });
 		}
-		Topo.Vai(C, 0); Lado.Vai(C, 1);
 	}
+}
+
+/** um jogo de placas pronto para vestir um buraco */
+struct FDKPlacas { FMalha Topo, Lado; };
+
+/** encomenda o próximo jogo de placas, sempre outro: o tamanho e o corte dos pedaços são sorteados. Fica pronto em outro núcleo enquanto a luta corre */
+void ADKRuina::Pedir(bool bFaixa)
+{
+	const int32 Semente = FMath::Rand() ^ (FMath::Rand() << 15); const double Celula = bFaixa ? FMath::FRandRange(1.6, 2.4) : FMath::FRandRange(1.4, 2.2);
+	Vindo[bFaixa] = Async(EAsyncExecution::ThreadPool, [bFaixa, Semente, Celula] { TSharedPtr<FDKPlacas> P = MakeShared<FDKPlacas>(); FazerPlacas(P->Topo, P->Lado, bFaixa ? FVector2D(Comp, Larg) * 0.5 : FVector2D(RDisco, RDisco), Celula, !bFaixa, Semente); return P; });
 }
 
 ADKRuina::ADKRuina()
@@ -115,7 +125,7 @@ void ADKRuina::BeginPlay()
 {
 	Super::BeginPlay();
 	auto Mat = [this](const TCHAR* Nome) -> UMaterialInstanceDynamic* { UMaterialInterface* X = DK::Material(Nome); if (!X) { Faltando++; return nullptr; } return UMaterialInstanceDynamic::Create(X, this); };
-	FazerPoco(Pecas[0].Poco); FazerPlacas(Pecas[0].Placas[0], FVector2D(RDisco, RDisco), 1.7, true, 7); FazerPlacas(Pecas[0].Placas[1], FVector2D(Comp, Larg) * 0.5, 1.9, false, 19); Vestir(Pecas[1], false);
+	FazerPoco(Pecas[0].Poco); Pedir(false); Pedir(true); // as placas entram em Vestir
 	for (int32 i = 0; i < PECAS; i++)
 	{
 		FDKBuraco& B = Pecas[i];
@@ -128,11 +138,11 @@ void ADKRuina::BeginPlay()
 	for (auto& T : Mapas) { T = NewObject<UTextureRenderTarget2D>(this); T->RenderTargetFormat = RTF_RGBA8; T->ClearColor = FLinearColor(0, 0, 0.5f, 1); T->bAutoGenerateMips = false; T->AddressX = T->AddressY = TA_Clamp; T->Filter = TF_Bilinear; T->bForceLinearGamma = true; T->TargetGamma = 1.f; T->InitCustomFormat(Lado, Lado, PF_B8G8R8A8, true); T->UpdateResourceImmediate(true); }
 }
 
-/** as outras peças copiam a primeira, só quando são precisas: a conta das placas é feita uma vez só */
+/** a parede é igual em todas as peças, porque quem lhe dá forma é o material; as placas são novas a cada buraco */
 void ADKRuina::Vestir(FDKBuraco& B, bool bFaixa)
 {
-	auto Copia = [](UProceduralMeshComponent* De, UProceduralMeshComponent* Para) { if (De != Para && !Para->GetNumSections()) for (int32 k = 0; k < De->GetNumSections(); k++) Para->SetProcMeshSection(k, *De->GetProcMeshSection(k)); };
-	Copia(Pecas[0].Poco, B.Poco); Copia(Pecas[0].Placas[bFaixa], B.Placas[bFaixa]);
+	if (UProceduralMeshComponent *De = Pecas[0].Poco, *Para = B.Poco; De != Para && !Para->GetNumSections()) for (int32 k = 0; k < De->GetNumSections(); k++) Para->SetProcMeshSection(k, *De->GetProcMeshSection(k));
+	if (B.bVestida[bFaixa]) return; B.bVestida[bFaixa] = true; const TSharedPtr<FDKPlacas> P = Vindo[bFaixa].Get(); P->Topo.Vai(B.Placas[bFaixa], 0); P->Lado.Vai(B.Placas[bFaixa], 1); Pedir(bFaixa);
 }
 
 void ADKRuina::Asfalto(bool bNaPraca, bool bDestruido)
@@ -192,9 +202,11 @@ void ADKRuina::Refazer(const dk::Partida& P)
 
 void ADKRuina::Esconder(FDKBuraco& B) { for (UPrimitiveComponent* C : { static_cast<UPrimitiveComponent*>(B.Poco), static_cast<UPrimitiveComponent*>(B.Placas[0]), static_cast<UPrimitiveComponent*>(B.Placas[1]) }) if (C->IsVisible()) C->SetVisibility(false); }
 
+FDKBuraco* ADKRuina::Proxima() { FDKBuraco* Melhor = nullptr; for (FDKBuraco& B : Pecas) if (!B.bUsado) return &B; else if (!Melhor || B.Ordem < Melhor->Ordem) Melhor = &B; return Melhor; }
+
 FDKBuraco* ADKRuina::Livre()
 {
-	FDKBuraco* Melhor = nullptr; for (FDKBuraco& B : Pecas) if (!B.bUsado) { Melhor = &B; break; } else if (!Melhor || B.Ordem < Melhor->Ordem) Melhor = &B;
+	FDKBuraco* Melhor = Proxima(); if (Melhor->bGasta) Melhor->bVestida[0] = Melhor->bVestida[1] = false; Melhor->bGasta = true;
 	Esconder(*Melhor); Melhor->bUsado = true; Melhor->Numero = 0; Melhor->Ordem = ++Vez; Melhor->R = dk::Ruina(); return Melhor;
 }
 
@@ -206,8 +218,8 @@ void ADKRuina::Encostar()
 		if (!B.bUsado) continue; int32 n = 0; FLinearColor VA[3], VB[3]; for (int32 i = 0; i < 3; i++) VA[i] = VB[i] = FLinearColor(0, 0, 0, 0);
 		if (B.R.boca() > 0.5 && B.R.area() > 0) for (const FDKBuraco& O : Pecas)
 		{
-			if (&O == &B || !O.bUsado || n == 3 || O.R.boca() < 0.5 || O.R.area() <= 0 || Distancia(B.R, O.R) > B.R.area() + O.R.area() + 3) continue;
-			FLinearColor Q[4]; Numeros(O.R, true, Q); const bool bNova = O.Ordem > B.Ordem; VA[n] = Q[0]; VB[n++] = FLinearColor(bNova ? Q[1].R : Q[1].G, Q[1].G, Q[1].A, bNova ? 1.f : 2.f);
+			if (&O == &B || !O.bUsado || n == 3 || O.R.boca() < 0.5 || O.R.area() <= 0 || Distancia(B.R, O.R) > B.R.area() + O.R.area() + 3 + (B.R.boca() + O.R.boca()) * (dk::Ruina::MAIOR - 1)) continue;
+			FLinearColor Q[4]; Numeros(O.R, true, Q); const bool bNova = O.Ordem > B.Ordem; VA[n] = Q[0]; VB[n++] = FLinearColor(Q[1].R, Q[1].G, Q[1].A, bNova ? 1.f : 2.f);
 		}
 		for (UMaterialInstanceDynamic* M : { B.Parede.Get(), B.TopoIlha.Get(), B.TopoPraca.Get(), B.Lado.Get() }) if (M) for (int32 i = 0; i < 3; i++) { M->SetVectorParameterValue(NA[i], VA[i]); M->SetVectorParameterValue(NB[i], VB[i]); }
 	}
@@ -224,7 +236,7 @@ void ADKRuina::Aplicar(FDKBuraco& Bu, bool bAgora)
 	Vestir(Bu, bVala); Bu.bVala = bVala; Bu.bMostra = bAberto; Bu.Poco->SetWorldLocationAndRotation(bVala ? A + Eixo * 2400 : A, Eixo.Rotation()); Bu.Placas[0]->SetWorldLocationAndRotation(A, FRotator::ZeroRotator); Bu.Placas[1]->SetWorldLocationAndRotation(A + Eixo * (Comp * 0.5 - Antes) * 100, Eixo.Rotation());
 	if (!bAgora) return;
 	for (UMaterialInstanceDynamic* M : Chaos) if (M) Poe(M);
-	const double Alcance = FMath::Max(R.corte + R.racha * 1.3, R.queima + 2) + (B - A).Size2D() / 200; Rachas->SetWorldLocation(FVector(Meio.X, Meio.Y, 0)); Rachas->SetWorldScale3D(FVector(4.5, Alcance, Alcance)); // a caixa alcança as placas erguidas
+	const double Alcance = FMath::Max(R.corte * dk::Ruina::MAIOR + R.racha * 1.65, R.queima + 2) + (B - A).Size2D() / 200; Rachas->SetWorldLocation(FVector(Meio.X, Meio.Y, 0)); Rachas->SetWorldScale3D(FVector(4.5, Alcance, Alcance)); // a caixa alcança as placas erguidas
 	for (int32 i = 0; i < Luzes.Num(); i++)
 	{
 		const double U = bVala ? 0.25 + 0.3 * i : 0, Desce = bVala ? 0.45 : 0.85 - 0.42 * i; const float Forca = Calor * (bVala ? 90.f : i == 2 ? 70.f : 160.f) * FMath::Clamp(Corte / 3, 0.f, 1.f) * (0.92f + 0.08f * FMath::Sin(Relogio * (9 + i * 2) + i)) * (R.eletrico > 0.5 ? 0.6f + 0.6f * FMath::FRand() : 1.f);
@@ -264,6 +276,10 @@ void ADKRuina::Mostrar(const dk::Partida& P, float Dt)
 	else if (Resfria > 0.f) { Resfria = Resfria < 0.02f ? 0.f : Resfria * FMath::Exp(-Dt * 0.5f); if (Brasa) { Brasa->SetScalarParameterValue("t", Relogio); Brasa->SetScalarParameterValue("Acende", 0.15f * Resfria); } for (UPointLightComponent* L : Luzes) if (L->IsVisible()) L->SetVisibility(false); } // o fundo das fendas esfria aos poucos
 	const bool bBrasa = bAqui && Resfria > 0.f; if (Rachas->IsVisible() != bBrasa) Rachas->SetVisibility(bBrasa); if (!bAqui) for (UPointLightComponent* L : Luzes) if (L->IsVisible()) L->SetVisibility(false);
 	for (FDKBuraco& B : Pecas) { const bool b = bAqui && B.bUsado && B.bMostra; if (B.Poco->IsVisible() != b) B.Poco->SetVisibility(b); for (int32 i = 0; i < 2; i++) if (const bool q = b && (i == 1) == B.bVala; B.Placas[i]->IsVisible() != q) B.Placas[i]->SetVisibility(q); }
+	if (!bAbrindo && !Vivo) if (FDKBuraco& B = *Proxima(); !B.bUsado) // o próximo buraco já se veste agora, com calma, e não na hora em que o chão se abre
+	{
+		if (B.bGasta) { B.bGasta = false; B.bVestida[0] = B.bVestida[1] = false; } if (!B.bVestida[0] && Vindo[0].IsReady()) Vestir(B, false);
+	}
 }
 
 void ADKRuina::Limpar()
@@ -281,6 +297,6 @@ void ADKRuina::Aquecer(const FVector& Olho, const FVector& Frente)
 
 float ADKRuina::Piso(float X, float Y) const
 {
-	const FDKBuraco* Dono = nullptr; for (const FDKBuraco& B : Pecas) if (B.bUsado && B.bMostra && (!Dono || B.Ordem > Dono->Ordem)) { const double L = B.R.boca() + 0.5; const dk::V &P = B.R.a, &Q = B.R.b; if (X > FMath::Min(P.x, Q.x) - L && X < FMath::Max(P.x, Q.x) + L && Y > FMath::Min(P.z, Q.z) - L && Y < FMath::Max(P.z, Q.z) + L && Fundura(B.R, X, Y) < 0.f) Dono = &B; }
+	const FDKBuraco* Dono = nullptr; for (const FDKBuraco& B : Pecas) if (B.bUsado && B.bMostra && (!Dono || B.Ordem > Dono->Ordem)) { const double L = B.R.boca() * dk::Ruina::MAIOR + 0.5; const dk::V &P = B.R.a, &Q = B.R.b; if (X > FMath::Min(P.x, Q.x) - L && X < FMath::Max(P.x, Q.x) + L && Y > FMath::Min(P.z, Q.z) - L && Y < FMath::Max(P.z, Q.z) + L && Fundura(B.R, X, Y) < 0.f) Dono = &B; }
 	return Dono ? Fundura(Dono->R, X, Y) : 0.f;
 }

@@ -76,6 +76,16 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		else if (Qual == 7) { const double q = 1 - exp(-(T - R.lendaTroca) * 1.6); const double Olhos_ = Tr->corpo->rosto(0).y; qPos = Q; qPos.soma(F, 1.22 + 0.12 * q); qPos.soma(S, -0.88); qPos.y = FMath::Max(Olhos_ - 0.86, Tr->piso + 0.3); qOlha = Q; qOlha.soma(S, 0.08); qOlha.y = Olhos_ - 0.30; fov = 50; k = 60; } // de baixo, com o punho dele quase na lente
 		else { const double q = 1 - exp(-(T - R.lendaEstouro) * 2.6); qPos = Livre(2.2 + 4.6 * q, 1.0 + 1.6 * q, -0.55, 0.4); qOlha = Q; qOlha.y += 1.25; fov = 64 - 8 * q; k = 40; }
 	}
+	else if (Tr && Tr->cfg.chamas) // o Sol Carmesim: o fogo entrando no peito, os olhos, a volta em torno dele enquanto a espada sobe, e o sol que se acende às costas
+	{
+		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.solOlhos ? 1 : T < R.solErgue ? 2 : T < R.solAcende ? 3 : 4; corte = corte || Qual != Plano; Plano = Qual;
+		const dk::V Q = Onde(*Tr), F = Tr->rumoSol, S(F.z, 0, -F.x); dk::V Meio = Q; Meio.y += 1.1;
+		auto Livre = [&](double Frente, double Lado, double Alto_) { dk::V V = Meio; V.soma(F, Frente); V.soma(S, Lado); V.y += Alto_; const double q = P.livreAte(Meio, V, 0.3); V = Meio + (V - Meio) * FMath::Max(0.4, q); V.y = FMath::Max(V.y, Tr->piso + 0.3); return V; }; // parede ou pedra no caminho: chega mais perto
+		if (Qual == 1) { const double q = FMath::SmoothStep(0.0, R.solOlhos, T); qPos = Livre(3.3 - 1.5 * q, 1.5 - 1.1 * q, -0.6 + 0.3 * q); qOlha = Q; qOlha.y += 1.1 + 0.18 * q; fov = 46 - 6 * q; k = 40; }
+		else if (Qual == 2) { const double q = (T - R.solOlhos) / (R.solErgue - R.solOlhos); const dk::V O = Tr->corpo->rosto(0); qPos = O; qPos.soma(F, 0.84 - 0.14 * q); qPos.soma(S, 0.10); qPos.y = FMath::Max(O.y - 0.05, Tr->piso + 0.3); qOlha = O; qOlha.y -= 0.01; fov = 24; k = 400; }
+		else if (Qual == 3) { const double q = (T - R.solErgue) / (R.solAcende - R.solErgue), g = 2.75 - 2.45 * FMath::SmoothStep(0.0, 1.0, q), d = 3.5 + 1.1 * q; qPos = Livre(cos(g) * d, sin(g) * d, -0.7 + 0.5 * q); qOlha = Q; qOlha.y += 1.2 + 0.55 * q; fov = 56; k = 60; } // das costas para a frente, com a lâmina subindo
+		else { const double q = 1 - exp(-(T - R.solAcende) * 2.4); qPos = Livre(2.6 + 4.2 * q, 0.5 + 0.7 * q, -0.72 + 0.1 * q); qOlha = Q; qOlha.y += 1.45; fov = 64 - 8 * q; k = 40; }
+	}
 	else if (Tr) // a transformação: os dois olhos fechados, um de cada vez abrindo, os dois juntos e, quando explode, o corpo inteiro
 	{
 		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.transOlhoD ? 1 : T < R.transOlhoE ? 2 : T < R.transDois ? 3 : T < R.transRaio ? 4 : 5; corte = corte || Qual != Plano; Plano = Qual;
@@ -114,7 +124,8 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	else
 	{
 		if (Falando >= 0) { Falando = -1; corte = true; }
-		const bool bLivre = a.olhoLivre() && !P.troca.ativo && !P.choque.ativo; // solta do rival: quem gira é o mouse, o analógico direito ou Q e E. As disputas têm enquadramento próprio
+		const dk::Lutador* Cq = P.troca.ativo || P.choque.ativo ? nullptr : a.caca.ativo && !a.caca.some ? &a : b.caca.ativo && !b.caca.some ? &b : nullptr; // Cq: quem está no meio da caçada, a sequência atrás do rival arremessado
+		const bool bLivre = a.olhoLivre() && !P.troca.ativo && !P.choque.ativo && !Cq; // solta do rival: quem gira é o mouse, o analógico direito ou Q e E. As disputas têm enquadramento próprio
 		if (bLivre)
 		{
 			const double Real = Dt > 0 ? FMath::Min(FApp::GetDeltaTime(), 0.1) : 0.0, GiraX = E.camX * 2.8 * Real + Rato.X * 0.0026, GiraY = E.camY * 1.9 * Real + /* na câmera lenta do Treino ela gira na velocidade de sempre */ Rato.Y * 0.0022; Yaw -= GiraX; Sobe = FMath::Clamp(Sobe + GiraY, -0.75, 1.25);
@@ -124,10 +135,11 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		else { const double alvoYaw = a.olhoLivre() ? std::atan2(B.x - A.x, B.z - A.z) : std::atan2(a.dir.x, a.dir.z), dif = std::atan2(sin(alvoYaw - Yaw), cos(alvoYaw - Yaw)); Yaw += dif * (1 - exp(-Dt * 8.0)); }
 		// analógico direito espia em volta; ao soltar, a câmera volta a mirar o rival
 		const double kc = 1 - exp(-Dt * 6.0); GiroOlho += ((bLivre ? 0 : E.camX * -1.5) - GiroOlho) * (bLivre ? 1 : kc); Alto += ((bLivre ? 0 : E.camY * 2.4) - Alto) * kc; P.l[Quem]->olho = Yaw;
-		const double fx = sin(Yaw + GiroOlho), fz = cos(Yaw + GiroOlho), dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, dist = FMath::Max((B - A).tam(), 0.001), perto = FMath::Max(0.0, 1 - dist / 9), inc = FMath::Clamp(dy / dist, -0.75, 0.75);
-		const double atras = 4.3 + perto * 1.1 - FMath::Abs(inc) * 0.9, ld = (0.95 + perto * 1.9) * (bDividida ? 0.62 : 1.0);
+		const int32 Seguidos = bLivre || Cq || P.troca.ativo || P.choque.ativo ? 0 : FMath::Max(a.comboTomado, b.comboTomado); GiroCombo += ((Seguidos >= 2 ? FMath::Min(0.34, -0.16 + 0.075 * Seguidos) : 0.0) - GiroCombo) * (1 - exp(-Dt * 2.6)); // no combo ela anda em volta, chega perto e desce: os golpes vêm na direção de quem vê
+		const double fx = sin(Yaw + GiroOlho + GiroCombo), fz = cos(Yaw + GiroOlho + GiroCombo), dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, dist = FMath::Max((B - A).tam(), 0.001), perto = FMath::Max(0.0, 1 - dist / 9), inc = FMath::Clamp(dy / dist, -0.75, 0.75);
+		const double Entrou = FMath::Clamp((GiroCombo + 0.05) / 0.39, 0.0, 1.0) * (Seguidos >= 2 ? 1 : 0), atras = 4.3 + perto * 1.1 - FMath::Abs(inc) * 0.9 - 0.9 * Entrou, ld = (0.95 + perto * 1.9) * (bDividida ? 0.62 : 1.0);
 		auto Solo = [&P, &A](const dk::V& O) { const double T = P.terraEm(O.x, O.z); return T + 0.35 + 0.55 * FMath::Max(0.0, T - A.y - 0.3); }; // o chão debaixo da câmera; se ele está numa cratera e ela ficou na beira, sobe para olhar lá dentro
-		qPos.set(A.x - fx * atras - fz * ld, A.y + 2.15 - inc * 4.2 + Alto, A.z - fz * atras + fx * ld); qPos.y = FMath::Max(qPos.y, Solo(qPos));
+		qPos.set(A.x - fx * atras - fz * ld, A.y + 2.15 - 0.75 * Entrou - inc * 4.2 + Alto, A.z - fz * atras + fx * ld); qPos.y = FMath::Max(qPos.y, Solo(qPos));
 		const double m = FMath::Min(dist, 16.0) * 0.5 / dist; qOlha.set(A.x + dx * m, A.y + 1.15 + dy * m, A.z + dz * m);
 		if (bLivre) // olha para onde a câmera aponta, com o lutador um pouco para o lado
 		{
@@ -140,7 +152,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		if (!bLivre && (a.vel.tam2() > 400 || a.estado == dk::Est::volta)) k = 20;
 		if (a.raio && a.raio->fogo) { const double g = a.raio->larg > 1 ? 1.9 : 1; qPos.x -= (fx * 1.4 + fz * 1.1) * g; qPos.z -= (fz * 1.4 - fx * 1.1) * g; qPos.y += 0.5 * g; fov = g > 1 ? 70 : 64; } // o feixe do Soberano é largo demais para a câmera de sempre
 		Alvo.set(A.x, A.y + 1.45, A.z); bNele = true;
-		if (!P.troca.ativo) { Troca = -1; RolaTroca = 0; } if (P.troca.ativo) // de lado, bem perto, girando com os dois
+		if (!Cq) { SeqVez = -1; SeqRola *= exp(-Dt * 6.0); } if (!P.troca.ativo) { Troca = -1; RolaTroca = FMath::DegreesToRadians(SeqRola); } if (P.troca.ativo) // de lado, bem perto, girando com os dois
 		{
 			using dk::Partida; struct FPlano { double g, z, alto, olha, fov, rola, vai; }; // g: graus para o lado; alto e olha: altura da câmera e do alvo; rola: imagem inclinada; vai: quanto chega perto por segundo
 			static const FPlano Planos[] = { { 0, 3.7, 1.0, 1.1, 46, 0, 0.35 }, { 30, 3.0, 0.7, 1.15, 46, -7, 0.25 }, { -24, 3.4, 0.55, 1.15, 48, 5, 0.3 }, { 14, 3.0, 1.7, 1.15, 46, 7, 0.25 }, { -32, 3.1, 0.9, 1.15, 46, -5, 0.25 }, { 0, 4.2, 0.6, 1.15, 50, -4, 0.6 }, { 0, 2.8, 1.4, 1.38, 44, 8, 0.6 } }; // um por lance, e o último é a pancada que decide
@@ -159,6 +171,22 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 			Alvo.set((A.x + B.x) / 2, Pe + 1.2, (A.z + B.z) / 2);
 			qPos.set(Alvo.x + Lx * z, FMath::Max(0.4, Pe + O->alto), Alvo.z + Lz * z); qOlha.set(Alvo.x, Pe + O->olha, Alvo.z); fov = bPerto ? O->fov : 50; k = 40; RolaTroca = bPerto ? FMath::DegreesToRadians(O->rola) : 0;
 		}
+		else if (Cq) // em volta dos dois, na diagonal: um sempre mais perto do que o outro. A cada golpe ela passa para outro ângulo, sem cortar; sobe quando o rival é martelado e desce quando ele é lançado para o alto
+		{
+			struct FAngulo { double Lado, Alto, Perto, Rola; }; static const FAngulo Angulos[] = { { 30, 0.16, 1.0, -3 }, { 42, -0.06, 0.9, 5 }, { 24, 0.34, 1.04, -2 }, { 48, 0.02, 0.88, -6 }, { 34, 0.24, 0.96, 4 } }; // Lado: graus fora da linha entre os dois; Alto: radianos; Rola: graus
+			const auto& Q = Cq->caca; const dk::V M = (A + B) * 0.5, Meio(M.x, M.y + 1.05, M.z); const double Sep = (A - B).tam(); const int32 Vez = Q.etapa * 16 + Q.passo;
+			if (SeqVez < 0) { SeqGiro = std::atan2(Pos.x - M.x, Pos.z - M.z); SeqAlto = 0.16; SeqT = 0; SeqVez = Vez; } // parte de onde a câmera já está
+			SeqT += Dt; if (Vez != SeqVez) { SeqVez = Vez; if (SeqT > 0.5) { SeqT = 0; SeqQual = (SeqQual + 1) % UE_ARRAY_COUNT(Angulos); } } // golpes em rajada não a deixam tonta
+			const FAngulo& O = Angulos[SeqQual]; const double z = FMath::Clamp(4.2 + Sep * 0.62, 4.7, 19.0) * O.Perto * (bDividida ? 1.15 : 1.0), Abre = FMath::DegreesToRadians(O.Lado + 1.5 * FMath::Clamp(Sep - 10, 0.0, 16.0));
+			auto Lugar_ = [&](double g, double e) { return Meio + dk::V(sin(g) * cos(e), sin(e), cos(g) * cos(e)) * z; };
+			dk::V Linha(Q.manda.x, 0, Q.manda.z); if (Linha.tam2() < 0.06) Linha = Q.frente; const double Base = std::atan2(-Linha.x, -Linha.z); double Melhor = 1e9, Falta = 0;
+			for (const double g : { Base + Abre, Base - Abre, Base + UE_DOUBLE_PI - Abre, Base + UE_DOUBLE_PI + Abre }) // das quatro diagonais, a mais perto de onde ela já está e sem nada na frente
+			{
+				const double d = std::atan2(sin(g - SeqGiro), cos(g - SeqGiro)), c = FMath::Abs(d) + 2.2 * (1 - P.livreAte(Meio, Lugar_(g, 0.16), 0.4)); if (c < Melhor) { Melhor = c; Falta = d; }
+			}
+			const double Ritmo = 1 - exp(-Dt * 4.6); SeqGiro += Falta * Ritmo; SeqAlto += (FMath::Clamp(O.Alto - Q.manda.y * 0.42, -0.38, 0.72) - SeqAlto) * Ritmo; SeqRola += (O.Rola - SeqRola) * Ritmo; RolaTroca = FMath::DegreesToRadians(SeqRola);
+			Alvo.set(M.x, M.y + 1.2, M.z); qPos = Lugar_(SeqGiro, SeqAlto); qPos.y = FMath::Max(qPos.y, Solo(qPos)); qOlha = Meio; fov = (bDividida ? 64 : 60) + 6 * Pressa; k = FMath::Min(26.0, 6 + 42 * Q.total); // entra suave e depois não os deixa escapar
+		}
 		else if (P.choque.ativo)
 		{
 			const double l = FMath::Min(dist * 0.75 + 5, 40.0); auto Filma = [&](int32 i) { const double s = i % 2 ? 1 : -1; return dk::V(A.x + dx * 0.4 - fz * l * s, FMath::Max(1.0, (A.y + B.y) / 2 + 3 + l * 0.12) + (i - 1) / 2 * 7.0, A.z + dz * 0.4 + fx * l * s); };
@@ -173,6 +201,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		else if (bClose) { bClose = false; corte = true; }
 		if (!P.choque.ativo) Choque = 0;
 		if (bLivre) GiroPedra = QuerGiro = 0; // com ela livre, ninguém gira a câmera além de quem joga: atrás de uma parede, só chega mais perto
+		else if (Cq) GiroPedra = QuerGiro = 0;
 		else if (!P.choque.ativo && !P.troca.ativo && !bClose) // pedra atrás dele: dá a volta até um lado de onde se veja o lutador
 		{
 			auto Gira = [&](double g) { const double x = qPos.x - A.x, z = qPos.z - A.z; return dk::V(A.x + x * cos(g) - z * sin(g), qPos.y, A.z + x * sin(g) + z * cos(g)); };

@@ -1,4 +1,5 @@
 #include "DKEfeitos.h"
+#include "DKFogo.h"
 #include "DKArena.h"
 #include "DKDestrocos.h"
 #include "DKQualidade.h"
@@ -606,7 +607,8 @@ void ADKEfeitos::Soltar(dk::Fx Qual, const FVector& Lugar, const FVector& LugarA
 	case dk::Fx::Relampago: Relampago(P, Ate, Cor, Tam, Outro, Tam > 0.1f ? 0.06f : 0.15f); break;
 	case dk::Fx::Raiao: Raiao(P, Ate, Cor, Tam, Outro); break;
 	case dk::Fx::OlhosGolpe: { const V3 D = Ate - P, Lado = V3(-D.Y, D.X, 0).GetSafeNormal() * 0.031f; for (const float S : { 1.f, -1.f }) Relampago(P + Lado * S, Ate, Cor, 0.09f, 0.2f, 0.f); break; }
-	case dk::Fx::FogoGolpe: if (Escura(Cor)) EstouraNegro(P, Tam); else if (Tam > 2.f) { Explodir(P, CorFogoClaro(), Tam); Labareda(P, 1.3f, V3::ZeroVector, 18); } else Labareda(P, Tam, V3::ZeroVector, Outro >= 1.f ? FMath::RoundToInt32(Outro) : 18); break; // Outro: quantas línguas
+	case dk::Fx::FogoGolpe: if (static const FLinearColor DoMario = DK::Cor("#ff9a3c"); FogoMario && FogoMario->bDoMario && Cor.Equals(DoMario, 0.01f)) { FogoMario->Golpe(P, Tam, Outro); break; }
+		if (Escura(Cor)) EstouraNegro(P, Tam); else if (Tam > 2.f) { Explodir(P, CorFogoClaro(), Tam); Labareda(P, 1.3f, V3::ZeroVector, 18); } else Labareda(P, Tam, V3::ZeroVector, Outro >= 1.f ? FMath::RoundToInt32(Outro) : 18); break; // Outro: quantas línguas
 	case dk::Fx::Congela: Congelar(P, Ate - P); break;
 	case dk::Fx::GeloQuebra: QuebrarGelo(P); break;
 	case dk::Fx::Marca: if (Arena) { static const FLinearColor Terra = Hex("#6e4a2c"), Queimado = Hex("#2a1a12"); Arena->Marcar(Lugar, Tam, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? Queimado : Terra); } if (bRacha && Tam >= 2.2f) Destrocos->Cratera(P, Tam * 0.55f, FMath::IsNearlyEqual(Tam, 2.4f, 0.01f) ? 0.5f : 0.f); break;
@@ -649,7 +651,6 @@ void ADKEfeitos::Aura(const V3& Pes, float Escala, float T, float Acende, const 
 void ADKEfeitos::AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa)
 {
 	FDKPeca X; X.Tipo = ETipo::Solar; X.P = Meio * 100.f; X.Q = Eixo * 100.f; X.Tam = 320.f; X.N[0] = T; X.N[1] = Acende; X.N[2] = Carga; X.N[3] = Puxa.X; X.N[4] = Puxa.Y; X.N[5] = Puxa.Z; Solares.Add(X);
-	Luz(Meio, V3(1.f, 0.66f, 0.30f), Acende * (2.2f + 2.f * Carga) * (0.88f + 0.08f * FMath::Sin(T * 2.3f) + 0.04f * FMath::Sin(T * 5.7f)), 8.f);
 }
 void ADKEfeitos::Ponto(const V3& P, const FLinearColor& Cor, float Tam) { FDKPeca X; X.Tipo = Escura(Cor) ? ETipo::Sombra : ETipo::Ponto; X.P = P * 100.f; X.Cor = Tom(Cor); X.Tam = Tam * (Escura(Cor) ? 80.f : 100.f); X.N[0] = 1; Agora.Add(X); }
 void ADKEfeitos::Entorta(const V3& P, float Raio, float Forca) { FDKPeca X; X.Tipo = ETipo::Onda; X.P = P * 100.f; X.Tam = Raio * 100.f; X.N[0] = Forca; Dobras.Add(X); }
@@ -686,15 +687,7 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 	{
 		dk::V Lugar = T.antes; Lugar.rumo(T.pos, P.entre); const V3 Onde = Metros(DK::Lugar(Lugar)), Vel(DK::Dir(T.vel)); const FLinearColor Cor = T.fogo ? CorFogo() : DK::Cor(T.de->cfg.corRaio); const float Bo = T.bola, Sorteio = FMath::Frac(T.obj * 0.618034);
 		if (T.negro) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f, N = (Bo ? 4 : 2) * Passos; BolaNegra(Onde, R, Vel, Passos > 0 ? FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)) : 0); continue; }
-		if (T.fogo && T.de->cfg.chamas) // o corte que saiu da lâmina: uma meia-lua de fogo deitada no ar; carregada, uma fênix de asas abertas
-		{
-			const V3 D = Vel.GetSafeNormal(1e-6f, V3(1, 0, 0)), L = V3(-D.Y, D.X, 0).GetSafeNormal(1e-6f, V3(0, 1, 0)), U = V3::CrossProduct(D, L) * (V3::CrossProduct(D, L).Z < 0 ? -1.f : 1.f);
-			const float t = static_cast<float>(T.t), Abre = FMath::Min(1.f, 0.35f + t * 7.f), Ang = Sorteio < 0.5f ? 0.55f : -0.55f, R = (Bo ? 0.85f + Bo * 0.95f : 0.62f) * Abre, Bate_ = Bo ? 0.38f + 0.3f * FMath::Sin(t * 13.f) : 0.f; const V3 A = Bo ? L : L * FMath::Cos(Ang) + U * FMath::Sin(Ang);
-			auto Arco = [&](float s) { return Onde + A * (R * s) + U * (R * Bate_ * FMath::Pow(FMath::Abs(s), 1.3f)) - D * (R * 0.7f * s * s); };
-			const int32 N = Bo ? 15 : 9; for (int32 i = 0; i < N; i++) { const float s = -1.f + 2.f * i / (N - 1), G = FMath::Sqrt(FMath::Max(0.f, 1.f - s * s * 0.92f)); Ponto(Arco(s), CorFogoClaro(), (Bo ? 0.3f + Bo * 0.22f : 0.24f) * G); Ponto(Arco(s) - D * 0.12f, CorFogo(), (Bo ? 0.62f + Bo * 0.4f : 0.46f) * G); }
-			if (Bo) { Bola(Onde, 0.2f + Bo * 0.24f); Entorta(Onde, R * 0.9f, 0.45f); }
-			if (Passos > 0) { const float Q = (Bo ? 5.f : 2.f) * Passos; for (int32 i = FMath::FloorToInt32(Q) + Sorte(FMath::Frac(Q)); i > 0; i--) { const float s = Ale(-0.95f, 0.95f); Labareda(Arco(s) - D * Ale(0.f, 0.4f), (Bo ? 0.2f + Bo * 0.16f : 0.13f) * (1.2f - FMath::Abs(s)), Vel, 1); } }
-		}
+		if (T.fogo && T.de->cfg.chamas) { if (FogoMario) FogoMario->Crescente(Onde, Vel, Bo ? 0.85f + Bo * 0.95f : 0.62f, static_cast<float>(T.t), Bo ? 0.f : Sorteio < 0.5f ? 0.55f : -0.55f, T.de->solar()); } // o corte que saiu da lâmina: uma meia-lua de fogo; maior quando é um tiro devolvido pela Roda de Fogo
 		else if (T.fogo) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f; Bola(Onde, R); if (Passos > 0) { const float N = (Bo ? 3 : 1) * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N))); } }
 		else if (T.esfera) { const float R = 0.42f * Bo; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.6f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // o mesmo tamanho que tinha na palma da mão
 		else if (Bo > 0.f && !T.laser) { const float R = 0.3f + Bo * 0.45f; Esfera(Onde, R, Cor); if (Passos > 0) { const float N = 1.4f * Passos; Labareda(Onde, R, Vel, FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)), Cor); } } // bola de chi arremessada (Marcão)
