@@ -233,7 +233,7 @@ void ADKArena::Desimpedir(const dk::Partida& P)
 void ADKArena::Aparecer()
 {
 	const bool bCidade = bAberta && NaPraca(), bIlha = bAberta && !NaPraca(); auto Poe = [](USceneComponent* X, bool b) { if (X && X->IsVisible() != b) X->SetVisibility(b); };
-	for (UStaticMeshComponent* X : { Chao.Get(), Mar.Get(), Montanhas.Get() }) Poe(X, bIlha); Poe(Capim, bIlha && !bFim); Poe(ChaoPraca, bCidade); for (int32 i = 0; i < Predios.Num(); i++) { Poe(Predios[i], bCidade && Vistos[i].Queda < 1.1f && !Vistos[i].bTrocado); Poe(Montes[i], bCidade && Vistos[i].Subiu > 0.f); } for (int32 i = 0; i < Cidade.Num(); i++) { Poe(Cidade[i], bCidade && !(i == 2 && ArvoreCheia) && !(i == 0 && EntornoRua && EntornoRua->GetStaticMesh())); if (const bool b = (i == 2 && DKQualidade::Atual() > 0) || (i == 1 && DKQualidade::Atual() > (DKQualidade::Leve() ? 2 : 0)); Cidade[i]->CastShadow != b) Cidade[i]->SetCastShadow(b); } /* 0 cidade ao longe, 1 rua, 2 árvores de reserva, 3 guarda-corpo: na qualidade baixa só os prédios fazem sombra; na placa integrada, a rua só faz na épica e são duas faixas de sombra, porque cada faixa redesenha tudo */ if (const int32 Faixas = DKQualidade::Leve() && bCidade && DKQualidade::Atual() < 3 ? 2 : FaixasDeFabrica; Sol->DynamicShadowCascades != Faixas) Sol->SetDynamicShadowCascades(Faixas); if (const float L = bCidade ? 45.f : 14.f; Sol->ContactShadowLength != L) { Sol->ContactShadowLength = L; Sol->MarkRenderStateDirty(); } /* na cidade, a sombra de contato desenha cada beirada de janela e de laje */ for (int32 i = 0; i < Postes.Num(); i++) if (UPointLightComponent* L = Postes[i]) Poe(L, (i < 4 || i == 12 || DKQualidade::Atual() > 0) && bCidade && !Agora.bAstro && !Agora.bOrbita && !bPalco);
+	for (UStaticMeshComponent* X : { Chao.Get(), Mar.Get(), Montanhas.Get() }) Poe(X, bIlha); Poe(Capim, bIlha && !bFim); Poe(ChaoPraca, bCidade); for (int32 i = 0; i < Predios.Num(); i++) { Poe(Predios[i], bCidade && Vistos[i].Queda < 1.1f && !Vistos[i].bTrocado && !Vistos[i].bSemPredio); Poe(Montes[i], bCidade && Vistos[i].Subiu > 0.f && !Vistos[i].bSemMonte); } for (int32 i = 0; i < Cidade.Num(); i++) { Poe(Cidade[i], bCidade && !(i == 2 && ArvoreCheia) && !(i == 0 && EntornoRua && EntornoRua->GetStaticMesh())); if (const bool b = (i == 2 && DKQualidade::Atual() > 0) || (i == 1 && DKQualidade::Atual() > (DKQualidade::Leve() ? 2 : 0)); Cidade[i]->CastShadow != b) Cidade[i]->SetCastShadow(b); } /* 0 cidade ao longe, 1 rua, 2 árvores de reserva, 3 guarda-corpo: na qualidade baixa só os prédios fazem sombra; na placa integrada, a rua só faz na épica e são duas faixas de sombra, porque cada faixa redesenha tudo */ if (const int32 Faixas = DKQualidade::Leve() && bCidade && DKQualidade::Atual() < 3 ? 2 : FaixasDeFabrica; Sol->DynamicShadowCascades != Faixas) Sol->SetDynamicShadowCascades(Faixas); if (const float L = bCidade ? 45.f : 14.f; Sol->ContactShadowLength != L) { Sol->ContactShadowLength = L; Sol->MarkRenderStateDirty(); } /* na cidade, a sombra de contato desenha cada beirada de janela e de laje */ for (int32 i = 0; i < Postes.Num(); i++) if (UPointLightComponent* L = Postes[i]) Poe(L, (i < 4 || i == 12 || DKQualidade::Atual() > 0) && bCidade && !Agora.bAstro && !Agora.bOrbita && !bPalco);
 	if (ArvoreCheia) { const int32 Q = DKQualidade::Atual(); const bool bLeve = ArvoreLeve && (Q < 1 || DKQualidade::Leve()); Poe(ArvoreCheia, bCidade && !bLeve); Poe(ArvoreLeve, bCidade && bLeve); for (UPrimitiveComponent* X : { static_cast<UPrimitiveComponent*>(ArvoreCheia.Get()), static_cast<UPrimitiveComponent*>(ArvoreLeve.Get()) }) if (const bool b = Q > (DKQualidade::Leve() ? 1 : 0); X && X->CastShadow != b) X->SetCastShadow(b); }
 	const bool bFeixe = DKQualidade::Atual() > 1 && !DKQualidade::Leve() && bCidade && !Agora.bAstro && !Agora.bOrbita && !bPalco; for (int32 i = 0; i < Fachos.Num(); i++) if (Fachos[i]->IsVisible() != bFeixe) { Fachos[i]->SetVisibility(bFeixe); if (Pisca[i] <= 0.f) Postes[i]->SetIntensity(ForcaPoste[i] * (bFeixe ? 0.55f : 1.f)); } if (!bFeixe) for (USpotLightComponent* F : Farois) Poe(F, false);
 	for (USpotLightComponent* F : Fachos) if (const bool b = DKQualidade::Atual() > 2; F->bCastVolumetricShadow != b) { F->bCastVolumetricShadow = b; F->MarkRenderStateDirty(); } // a sombra dentro do feixe é cara: só na épica
@@ -382,6 +382,22 @@ void ADKArena::MostrarEntorno(TArrayView<const FVista> Vistas, bool bAqui)
 		const bool b = Ate > 0 && Falta < Ate + (EntornoEm[i] ? 1500.0 : 0.0); EntornoEm[i] = b; if (EntornoPerto[i]->IsVisible() != b) EntornoPerto[i]->SetVisibility(b); if (EntornoLonge[i]->IsVisible() == b) EntornoLonge[i]->SetVisibility(!b);
 	}
 }
+void ADKArena::AbrirVista(const FDKVisao& Visao)
+{
+	const dk::Dados* D = DK::Dados(); if (!D) return; const bool bVale = Visao.bForte && NaPraca();
+	for (int32 i = 0; i < Vistos.Num() && i < static_cast<int32>(D->predios.size()); i++)
+	{
+		FPredioVisto& V = Vistos[i]; if (!bVale) { V.bSemPredio = V.bSemMonte = false; continue; } const dk::Predio& Q = D->predios[i]; const double Folga = Q.raio + dk::Predio::BEIRA; bool bPerto = false;
+		for (const FDKVisao::FGente& G : Visao.Gente) bPerto |= FMath::PointDistToSegment(FVector(Q.x, Q.z, 0), FVector(Visao.De.X, Visao.De.Y, 0), FVector(G.Meio.X, G.Meio.Y, 0)) < Folga;
+		const double Alto = Q.alto * (1 - FMath::Square(FMath::Clamp(V.Queda, 0.f, 1.f)));
+		V.bSemPredio = Visao.Some(V.SomePredio, bPerto && !V.bTrocado && V.Queda < 1.1f && Visao.Cruza([&](const FVector& P) { return P.Z < Alto && Q.fora(P.X, P.Y) < 0.1; }, true));
+		V.bSemMonte = Visao.Some(V.SomeMonte, bPerto && V.Subiu > 0.f && Visao.Cruza([&](const FVector& P) { const double H = Q.monte(P.X, P.Y, V.Sorte) * V.Subiu; return H > 0.2 && P.Z < H + 0.15; }, false));
+	}
+}
+bool ADKArena::SemMonte(double X, double Y) const
+{
+	const dk::Dados* D = DK::Dados(); if (D) for (int32 i = 0; i < Vistos.Num(); i++) if (Vistos[i].bSemMonte && D->predios[i].monte(X, Y, Vistos[i].Sorte) > 0.2) return true; return false;
+}
 void ADKArena::MostrarPredios(const dk::Partida& P, bool bAqui)
 {
 	const dk::Dados* D = DK::Dados(); if (!D) return; if (P.praca && MuroVisto != P.muroVersao) { MuroVisto = P.muroVersao; Muro = P.muro; } const float Agora_ = GetWorld()->GetTimeSeconds(); bool bFez = false;
@@ -399,8 +415,8 @@ void ADKArena::MostrarPredios(const dk::Partida& P, bool bAqui)
 				X->SetRelativeLocationAndRotation(Pe + FVector(FMath::PerlinNoise1D(Agora_ * 19 + i) * Treme, FMath::PerlinNoise1D(Agora_ * 23 + i + 50) * Treme, -Desce) * 100, FQuat(FVector::CrossProduct(FVector::UpVector, Lado).GetSafeNormal(1e-6, FVector(1, 0, 0)), Vira));
 			}
 		}
-		const bool bVe = bAqui && Queda < 1.1f && !V.bTrocado, bLuz = V.bTrocado && Queda < 1.1f; if (X->IsVisible() != bVe) X->SetVisibility(bVe); if (static_cast<bool>(X->bAffectIndirectLightingWhileHidden) != bLuz) X->SetAffectIndirectLightingWhileHidden(bLuz);
-		V.Subiu = Subiu; if (Subiu > 0.f && !Montes[i] && !bFez) { bFez = true; FazerMonte(i); } /* um por quadro: no Fim do Mundo a cidade inteira cai junta */ UProceduralMeshComponent* C = Montes[i]; if (!C) continue; const bool bMonte = bAqui && Subiu > 0.f; if (C->IsVisible() != bMonte) C->SetVisibility(bMonte); if (bMonte && C->GetRelativeScale3D().Z != Subiu) C->SetRelativeScale3D(FVector(1, 1, FMath::Max(0.02f, Subiu)));
+		const bool bVe = bAqui && Queda < 1.1f && !V.bTrocado && !V.bSemPredio, bLuz = V.bTrocado && Queda < 1.1f; if (X->IsVisible() != bVe) X->SetVisibility(bVe); if (static_cast<bool>(X->bAffectIndirectLightingWhileHidden) != bLuz) X->SetAffectIndirectLightingWhileHidden(bLuz);
+		V.Subiu = Subiu; if (Subiu > 0.f && !Montes[i] && !bFez) { bFez = true; FazerMonte(i); } /* um por quadro: no Fim do Mundo a cidade inteira cai junta */ UProceduralMeshComponent* C = Montes[i]; if (!C) continue; const bool bMonte = bAqui && Subiu > 0.f && !V.bSemMonte; if (C->IsVisible() != bMonte) C->SetVisibility(bMonte); if (bMonte && C->GetRelativeScale3D().Z != Subiu) C->SetRelativeScale3D(FVector(1, 1, FMath::Max(0.02f, Subiu)));
 	}
 }
 

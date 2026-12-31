@@ -6,7 +6,7 @@
 class UProceduralMeshComponent;
 namespace dk { class Partida; struct BrasaE; }
 
-/** O fogo do Mario, desenhado como em anime: línguas e faixas de forma definida, em três camadas, borda vermelha, meio laranja e miolo claro. A forma é de desenho; o calor que corre por dentro dela, a beirada rasgada e o clarão são de fogo (fogo_mario.hlsl). Não há fumaça, faísca nem filme de fogo de verdade. As formas são refeitas a cada quadro e pintadas por camada: primeiro todas as bordas, depois todos os meios, por fim os miolos; por isso línguas vizinhas viram uma chama só, sem emenda.
+/** O fogo do Mario: a silhueta é de anime, línguas e faixas de forma definida em três camadas, borda vermelha, meio laranja e miolo claro; o que queima dentro dela é de verdade, com os fios de um filme de fogo simulado, a beirada rasgada e o clarão (fogo_mario.hlsl). Não há fumaça; brasas soltas, só nos poderes, nunca nos golpes. As formas são refeitas a cada quadro e pintadas por camada: primeiro todas as bordas, depois todos os meios, por fim os miolos; por isso línguas vizinhas viram uma chama só, sem emenda.
  *  Por dentro as contas são em metros, com Z para cima, como em ADKEfeitos. O que se pede com Lingua, Fita, Tubo e parecidos vale só para o quadro; o que se pede com Golpe e Solta vive sozinho. */
 UCLASS()
 class ADKFogo : public AActor
@@ -58,20 +58,24 @@ private:
 	struct FSolta { V3 P, Vel, Rumo; float Alto, Larg, T, Vida, Fase; uint8 Tipo; bool bSol; }; // Tipo: 0 língua, 1 mancha, 2 pilar
 	struct FAmostra { V3 B, P; float T; bool bNova; };
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Malha;
+	struct FCentelha { V3 P, Vel; float Tam, T, Vida, Fase; }; // uma brasa que se soltou e sobe com o ar quente
 	FCamada Camadas[4], Halos; // borda, meio, miolo e detalhe; e, por baixo de tudo, o ar quente em volta de cada língua
 	float Sorte = 0.f; // para a turbulência não ser a mesma em duas línguas vizinhas
-	TArray<FSolta> Soltas; TArray<FAmostra> Cortes[2]; bool bCortava[2] = {};
+	TArray<FSolta> Soltas; TArray<FCentelha> Centelhas; TArray<FAmostra> Cortes[2]; bool bCortava[2] = {};
 	V3 Olho[2] = { V3::ZeroVector, V3::ZeroVector }; int32 NOlhos = 1; // em metros, os do quadro passado enquanto os lutadores pedem
-	float Relogio = 0.f, Passo = 0.f; bool bTinha = false; // Passo: o relógio em saltos, como desenho feito quadro a quadro
+	float Relogio = 0.f, DtAntes = 0.f; bool bTinha = false; // DtAntes: quanto durou o quadro passado; zero com o jogo pausado
 
 	/** U0 a U3: o que cada par quer dizer está em fogo_mario.hlsl */
 	static int32 Vertice(FCamada& C, const V3& P, const V3& N, const FLinearColor& Cor, const FVector2D& U0, const FVector2D& U1, const FVector2D& U2, const FVector2D& U3);
-	/** S0 e S1: em que ponto da chama, do pé (0) à ponta (1), a faixa começa e acaba. Perto da ponta a beirada se rasga. X0: -1 se A também é beirada; 0 se é o meio de um disco cheio */
-	void Faixa(int32 K, TConstArrayView<V3> A, TConstArrayView<V3> B, bool bSol, float S0 = 0.f, float S1 = 0.f, float X0 = -1.f);
+	/** S0 e S1: em que ponto da chama, do pé (0) à ponta (1), a faixa começa e acaba. Perto da ponta a beirada se rasga. X0: -1 se A também é beirada; 0 se é o meio de um disco cheio. Tipo: 0 faixa, 3 língua, 4 disco, como em fogo_mario.hlsl */
+	void Faixa(int32 K, TConstArrayView<V3> A, TConstArrayView<V3> B, bool bSol, float S0 = 0.f, float S1 = 0.f, float X0 = -1.f, int32 Tipo = 0);
 	void Folha(int32 K, const V3& Base, const V3& Rumo, const V3& Lado, float Alto, float Larg, float Fase, float S0, float S1, float KLarg, bool bSol);
 	/** Cor e Brilho só valem para o detalhe (K = 3): as outras camadas tiram a cor do calor */
 	void Cano(int32 K, TConstArrayView<V3> P, TConstArrayView<float> R, float Escala, bool bSol, const FLinearColor& Cor = FLinearColor::White, float Brilho = 0.f);
 	void Halo(const V3& P, float Raio, float Forca, bool bSol);
+	/** solta brasas em volta de P, tantas por segundo; Sobe: a velocidade delas, em metros por segundo */
+	void Brasas(const V3& P, float Raio, float PorSegundo, float Sobe);
+	void Centelha(const FCentelha& C);
 	V3 Para(const V3& P) const;
 	void Tigre(const dk::BrasaE& B, const V3& P, float Some);
 	void Mare(const dk::BrasaE& B, const V3& P, float Some);

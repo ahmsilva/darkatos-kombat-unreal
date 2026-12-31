@@ -47,4 +47,17 @@ Aspereza = lerp(asp, 0.92, desfiado * 0.5);
 float travaGola = K.sv(0.26, 0.16, UV.y);
 Mascara = saturate(max(vivoBorda * (1.0 - furo) * (1.0 - corteAbre), travaGola));
 Passa = cor * float3(0.60, 0.62, 0.80) * 0.35 * (1.0 - 0.4 * desfiado);
+
+// a transformação: o sol desbota o preto, o chamusca e mostra o vermelho, da gola e das beiradas para a barra (os mesmos passos de queima.hlsl). Só em M_Capa_Sol, que ele veste enquanto queima
+#ifdef QUEIMA_SOL
+{
+	float grao = K.rn(UV * float2(9.0, 13.0) + 2.6) * 0.55 + K.rn(UV * float2(23.0, 33.0) + 8.1) * 0.30 + K.rn(UV * float2(61.0, 88.0)) * 0.15;
+	float falta = saturate(UV.y * 0.55 + grao * 0.35 + 0.10 - abs(UV.x - 0.5) * 0.2) + 0.34 - Sol * 1.54;
+	float desbota = K.sv(0.34, 0.09, falta), chamusca = K.sv(0.085, 0.02, falta), brasa = K.sv(0.045, 0.0, falta), foi = step(falta, 0.0), quente = K.sv(-0.24, 0.0, falta) * foi;
+	float3 velha = lerp(cor, (dot(cor, float3(0.3, 0.59, 0.11)) * 2.6 + 0.05) * float3(1.0, 0.87, 0.68), desbota * 0.85) * (1.0 - 0.88 * chamusca), nova = float3(0.165, 0.0055, 0.009) * Tecido.tom();
+	cor = lerp(velha, nova * (1.0 + 0.5 * quente), foi);
+	Brilho = float3(1.0, 0.30, 0.05) * (brasa * brasa * (1.0 - foi) * 1.9 + quente * quente * 0.45);
+	Passa = lerp(cor * float3(0.60, 0.62, 0.80) * 0.35, cor * float3(1.0, 0.55, 0.45) * 0.42, foi);
+}
+#endif
 return cor;

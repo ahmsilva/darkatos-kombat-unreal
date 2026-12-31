@@ -109,7 +109,7 @@ void Cena::passo(double dt)
 	espada[a.lado].fora = espada[a.lado].risca = false; quadro(std::fmin(1.0, t / dur), dt);
 	for (Lutador* q : { &a, &v }) { q->t += dt; q->tRajada += dt; q->brilhoHit -= dt; q->pos.y = std::fmax(q == &v && ruina.viva ? -ruina.fundura() : 0.0, q->pos.y); } // só quem apanha entra no buraco
 	v.tCombo = 1; if (t >= dur) { prox(); if (!acabou && (qual == meteoro || qual == tengai || qual == aviso)) quadro(0, 0); } // esta cena vai e volta do espaço: a câmera muda junto com o cenário, no mesmo passo
-	if (cam.corte) { cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; esferaAntes = esfera; planetaAntes = planeta; massaAntes = massa; subida.antes = subida.altura; for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; } else cam.corte = pendente;
+	if (cam.corte) { cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; massaAntes = massa; subida.antes = subida.altura; for (int x = 0; x < 2; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; } else cam.corte = pendente;
 }
 void Cena::fim()
 {
@@ -925,7 +925,7 @@ void Cena::iniPurgatorio()
 	case 2: foi = false; jogo.saida.abafar(1.1); break;
 	case 3: foi = som = false; ang = -1; tick = tickR = 0; brasa.cor = LAVA; brasa.onde = no(a.pos, 0); tocar("tremor"); break;
 	case 4: ang = -1; tick = 0; foi = false; break;
-	case 5: a1 = a.pos; foi = false; ang = -1; tick = 0; tocar("decola_forte"); tocar("fogao"); clarao(0.35); onda(no(a.pos, 0.3), CLARO, 12, 0.5); poRasteiro(a.pos, 9, 1); pedra(a.pos, 16, 1.2, 12); marcar(a.pos, 3, "#2a120a"); break;
+	case 5: a1 = a.pos; foi = som = false; ang = -1; tick = 0; tocar("decola_forte"); tocar("fogao"); clarao(0.35); onda(no(a.pos, 0.3), CLARO, 12, 0.5); poRasteiro(a.pos, 9, 1); pedra(a.pos, 16, 1.2, 12); marcar(a.pos, 3, "#2a120a"); break;
 	case 6: a.pos = soma(p0, dir, 8); a.pos.y = 0; olhar(a, dir); foi = caiu = false; ang = -1; tick = tickR = 0; jogo.saida.abafar(0.6); break; // silêncio: a explosão espera
 	default: break;
 	}
@@ -976,17 +976,17 @@ void Cena::passoPurgatorio(double k, double dt)
 		else { cam.pos = soma(soma(v.pos, dir, 2.5), lado, 0.95); cam.pos.y = 1.45; cam.olha = soma(a.pos, dir, 3); cam.olha.y = 1.5; cam.fov = 44; cam.k = 14; } // por cima do ombro do rival: ele lá longe, no meio do fogo
 		corta(troca); break;
 	}
-	case 4: // a base baixa em cima do chão em brasa; e o rosto dele à luz do fogo
+	case 4: // agachado para o saque em cima do chão em brasa, a espada na bainha e a mão no cabo; o polegar solta a guarda, e vem o rosto dele à luz do fogo
 	{
-		const int nn = t < 1.3 ? 0 : 1; const bool troca = nn != ang; ang = nn; escurece(0.85); a.aura = nn ? 0 : 0.35; corteEspada(false, 1.7); brasa.forca = 0.9 + 0.08 * std::sin(t * 17); ruina.acende = 1; tremor(0.08 + 0.1 * k);
+		const int nn = t < 1.3 ? 0 : 1; const bool troca = nn != ang; ang = nn; escurece(0.85); a.aura = nn ? 0 : 0.35; if (doSaque() > -1.92 && !foi) { foi = true; tocar("clique"); } brasa.forca = 0.9 + 0.08 * std::sin(t * 17); ruina.acende = 1; tremor(0.08 + 0.1 * k);
 		incendio(a.pos, 3.5, 22, 2, 1.0); if ((tick -= dt) <= 0) { tick = 0.45; tocar("fogo"); brasas(a.pos, LAVA, 7, 40); }
 		if (!nn) { cam.pos = soma(soma(a.pos, dir, 4.0 - 0.5 * t), lado, -1.5); cam.pos.y = 0.42; cam.olha = a.pos; cam.olha.y += 0.95; cam.fov = 50; cam.k = 16; }
 		else { const V o = a.corpo->rosto(0); V f = a.corpo->frente(); if (f.tam2() < 0.1) f = dir; f.y = 0; f.normaliza(); cam.pos = soma(soma(o, f, 0.98 - 0.12 * (t - 1.3)), lado, 0.18); cam.pos.y = o.y - 0.05; cam.olha = o; cam.olha.y -= 0.03; cam.fov = 27; cam.k = 60; }
 		corta(troca); break;
 	}
-	case 5: // atravessa catorze metros e o rival num passo só
+	case 5: // atravessa catorze metros e o rival num passo só; a katana só sai da bainha em cima dele, já cortando
 	{
-		constexpr double SAI = 0.2, CORTA = 0.6, PARA = 1.05; const double u = lim((t - SAI) / (CORTA - SAI)), s = u * u; const int nn = t < CORTA - 0.05 ? 0 : 1; const bool troca = nn != ang; ang = nn; escurece(0.85); brasa.forca = 0.9; ruina.acende = 1; a.aura = 0.3; corteEspada(t > SAI && t < 0.8, 1.9); v.pos = p0;
+		constexpr double SAI = 0.2, CORTA = 0.6, PARA = 1.05; const double u = lim((t - SAI) / (CORTA - SAI)), s = u * u; const int nn = t < CORTA - 0.05 ? 0 : 1; const bool troca = nn != ang; ang = nn; escurece(0.85); brasa.forca = 0.9; ruina.acende = 1; a.aura = 0.3; if (t >= SACA) { corteEspada(t > SACA + 0.08 && t < 0.8, 1.9); if (!som) { som = true; tocar("esp_saca"); } } v.pos = p0;
 		a.pos = a1; if (t < CORTA) a.pos.rumo(p0, s); else a.pos = soma(p0, dir, 8 * (1 - std::pow(1 - lim((t - CORTA) / (PARA - CORTA)), 3)));
 		if (u > 0 && t < PARA) for (int x = 0; x < 3; x++) { const V p = soma(a.pos, dir, -ale(0.3, 2.6)) + V(0, ale(0.2, 1.5), 0); fogo(p, ale(0.6, 1.1), 3); }
 		if (t >= CORTA && !foi)
@@ -1218,7 +1218,7 @@ void Cena::iniAviso()
 	case aDesce: bateu = foi = som = false; a.pos = alto; corta(); break;
 	case aImpacto: // de volta à arena, pelo buraco das nuvens
 		subida.ativo = false; ate = soma(a1, dir, 5); jogo.paraRua(ate, 84); limparPerto(ate, 11); bateu = false; corta(); for (const char* s : { "sonico", "vento" }) tocar(s); break;
-	case aPaira: ang = -1; berrou = false; break;
+	case aPaira: ang = -1; berrou = false; assenta(1); break; // a cratera assenta de uma vez no corte da câmera: assim ela já aparece como vai ficar na luta. Deixada aberta, quem a assentava era Partida::simular, e o buraco se mexia na frente de quem joga
 	default: break;
 	}
 }

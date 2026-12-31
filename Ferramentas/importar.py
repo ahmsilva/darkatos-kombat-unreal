@@ -197,6 +197,7 @@ def acabamento(m, no, fotos, nome, rosto=False):
     for n, p in [('return', PROP.MP_BASE_COLOR)] + [(n, p) for n, _, p in saidas]:
         if not MEL.connect_material_property(x, n, p):
             erros.append(f'{nome}: o acabamento não ligou {n}')
+    return x
 
 
 def pele_do_lee():
@@ -806,10 +807,55 @@ def fotos_de(quem, comeco=''):
     return fotos
 
 
-def pele_com_calor(nome, olhos, fotos, rosto=True):
+def queimar_ao_sol(m, x, no, nova):
+    """a última camada de M_Dedos_Sol e M_Soberano_Sol, que só vestem na transformação (materiais/queima.hlsl). x: o acabamento; no: a pele com calor; nova: é a roupa de baixo"""
+    F = unreal.CustomMaterialOutputType
+    antes = next(e for e in MEL.get_inputs_for_material_expression(m, x) if isinstance(e, unreal.MaterialExpressionVertexInterpolator))  # o mesmo do acabamento: com mais um, não cabe no que o vértice manda ao pixel
+    q = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 700, 0)
+    q.set_editor_property('description', 'Queima ao sol')
+    q.set_editor_property('output_type', F.CMOT_FLOAT3)
+    q.set_editor_property('code', f'#define NOVA {int(nova)}\n' + ''.join(le_material(a) + '\n' for a in ('comum', 'espaco', 'queima')))
+    ligas = [('Cor', x, 'return'), ('Asp', x, 'Aspereza'), ('Passa', x, 'Passa'), ('Brilho', no, 'Brilho'), ('Antes', antes, ''), ('Sol', parametro(m, 'Sol', 0.0, 4000), '')]
+    saidas = [('Mascara', F.CMOT_FLOAT1, PROP.MP_OPACITY_MASK), ('Luz', F.CMOT_FLOAT3, PROP.MP_EMISSIVE_COLOR), ('Aspero', F.CMOT_FLOAT1, PROP.MP_ROUGHNESS)]
+    ini, fora = [], []
+    for n, _, _ in ligas:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini.append(i)
+    for n, t, _ in saidas:
+        o = unreal.CustomOutput()
+        o.set_editor_property('output_name', n)
+        o.set_editor_property('output_type', t)
+        fora.append(o)
+    q.set_editor_property('inputs', ini)
+    q.set_editor_property('additional_outputs', fora)
+    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+    for n, y, s in ligas:
+        if not MEL.connect_material_expressions(y, s, q, n):
+            erros.append(f'queima ao sol: não liguei {n}')
+    for n, p in [('return', PROP.MP_BASE_COLOR)] + [(n, p) for n, _, p in saidas]:
+        if not MEL.connect_material_property(q, n, p):
+            erros.append(f'queima ao sol: não liguei a saída {n}')
+
+
+def roupas_ao_sol(quais=('Dedos', 'Soberano')):
+    """M_Dedos_Sol e M_Soberano_Sol: as duas roupas enquanto o sol queima uma e mostra a outra"""
+    for quem in quais:
+        fotos = fotos_de(quem)
+        if not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+            erros.append(f'M_{quem}_Sol: faltam as texturas')
+            continue
+        pele_com_calor(f'M_{quem}_Sol', 'T_Olhos', fotos, quem == 'Dedos', sol=quem)
+    if 'Dedos' in quais:
+        material_da_capa('M_Capa_Sol')
+
+
+def pele_com_calor(nome, olhos, fotos, rosto=True, sol=''):
     """pele/cabelo realista, trajes técnicos, desgaste de batalha, lip-sync/expressões e a visão de calor em volta dos olhos"""
     m, no = hlsl(nome, ['dano_corpo', 'pele_realista', 'calor_olhos'], ['T'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], [('tO', olhos)], dict(Calor=0.0, Boca=0.0, Raiva=0.0, Dor=0.0, Dano=0.0, Queimado=0.0, Corte=0.0), uvs=3, extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, antes='#define ROSTO_NOVO 1' if rosto else '', used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
-    acabamento(m, no, fotos, nome, rosto)
+    x = acabamento(m, no, fotos, 'M_' + sol if sol else nome, rosto)
+    if sol:
+        queimar_ao_sol(m, x, no, sol == 'Soberano')
     # sem ligar_rosto_wpo: o WPO facial estava retornando zero e apenas forçava passe de WPO no VSM/Velocity/PrePass
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/' + nome)
@@ -924,6 +970,7 @@ def pele_do_dedos(quem='Dedos'):
             erros.append('M_Rosto_Soberano: faltam as texturas; importe o Dedos antes')
             return
         rosto = pele_com_calor('M_Rosto_Soberano', 'T_Olhos', {**do_dedos, 'Cor': cor})
+    roupas_ao_sol((quem,))
     pecas = []
     formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
     unreal.log(f'IMPORTAR: {quem} com as expressões {formas} e as peças {[str(p.get_editor_property("material_slot_name")) for p in corpo.get_editor_property("materials")]}')
@@ -1956,7 +2003,7 @@ def material_do_raio():
 
 
 def material_da_aura_solar():
-    hlsl('M_Aura_Solar', ['aura_solar'], ['Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+    hlsl('M_Aura_Sol', ['aura_solar'], ['Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=8, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
 def material_da_luz():
@@ -1964,7 +2011,7 @@ def material_da_luz():
 
 
 def material_do_fogo_do_mario():
-    hlsl('M_Fogo_Mario', ['fogo_mario'], ['Vc', 'Fundo', 'FundoCena', 'Face', 'Olhar', 'T'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido')], uvs=4, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
+    hlsl('M_Fogo_Mario', ['fogo_mario'], ['Vc', 'Fundo', 'FundoCena', 'Face', 'Olhar', 'T'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido'), ('tF', 'T_Fx_Chama')], uvs=4, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
 def material_do_filme():
@@ -2191,11 +2238,12 @@ def material_do_aco():
     E.save_asset('/Game/Materiais/M_Aco')
 
 
-def material_da_capa():
-    """M_Capa: capa do Dedos com rasgos progressivos na barra inferior (UV.y > 0.55), queimaduras e cortes de espada"""
+def material_da_capa(nome='M_Capa'):
+    """M_Capa: capa do Dedos com rasgos progressivos na barra inferior (UV.y > 0.55), queimaduras e cortes de espada. M_Capa_Sol: a mesma, enquanto o sol a queima na transformação"""
     tecido()
-    hlsl('M_Capa', ['pano', 'capa'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Relevo', 3, PROP.MP_NORMAL), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)], PANO,
-         dict(Dano=0.0, Queimado=0.0, Corte=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=FINO)
+    sol = nome == 'M_Capa_Sol'
+    hlsl(nome, ['pano', 'capa'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Mascara', 1, PROP.MP_OPACITY_MASK), ('Relevo', 3, PROP.MP_NORMAL), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)], PANO,
+         dict(Dano=0.0, Queimado=0.0, Corte=0.0, **(dict(Sol=0.0) if sol else {})), antes='#define QUEIMA_SOL' if sol else '', uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=FINO)
 
 
 partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'soberano', 'marcao', 'boris', 'raff', 'lendario', 'mario', 'sons']
@@ -2339,6 +2387,13 @@ if 'vfx' in partes:  # só os shaders de raios, fogo, aura, bola e as roupas (Bo
     pele_do_mario()
 if 'solar' in partes:  # só a aura do Soberano
     material_da_aura_solar()
+if 'queima' in partes:  # só o que o sol faz na transformação do Dedos: as duas roupas e a capa
+    roupas_ao_sol()
+    for nome in ('M_Dedos_Sol', 'M_Soberano_Sol', 'M_Capa_Sol'):  # espera compilar: conta escrita errada aparece aqui, e não no jogo
+        try:
+            unreal.log(f"IMPORTAR: {nome}: {MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome)).get_editor_property('num_pixel_shader_instructions')} instruções por ponto")
+        except RuntimeError as e:
+            erros.append(f'{nome} não compilou: {e}')
 if 'feixe' in partes:  # só os raios de energia
     material_do_raio()
 if 'vento' in partes:  # só o capim, árvores e as roupas (vento global)

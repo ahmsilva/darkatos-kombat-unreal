@@ -7,6 +7,7 @@
 
 class ADKArena;
 class ADKEfeitos;
+struct FDKVisao;
 struct FDKTijolo;
 class UBodySetup;
 class UCapsuleComponent;
@@ -42,7 +43,8 @@ class ADKEstruturas : public AActor
 public:
 	ADKEstruturas();
 	virtual void BeginPlay() override;
-	void Andar(dk::Partida& P, float Dt, bool bVe, float Ritmo);
+	/** Visao: nas cenas, o que não pode ter nada na frente */
+	void Andar(dk::Partida& P, float Dt, bool bVe, float Ritmo, const FDKVisao* Visao = nullptr);
 	void Limpar();
 	/** um prédio quebrado à vista atrás do aviso de preparo, para o material compilar antes da luta */
 	void Aquecer(const FVector& Olho, const FVector& Frente);
@@ -54,11 +56,12 @@ public:
 	void Entulho(const FVector& Onde, double Raio, int32 Max, TArray<FDKTijolo>& Sai) const;
 private:
 	using FPecas = TArray<uint16>;
-	/** um dos oito. Dados: quatro números por ponto da imagem e quatro pontos por peça: lugar e estado, giro, e os dois do quadro anterior, para o borrão de movimento. A última peça é o próprio prédio, que tomba e afunda quando desaba */
+	/** Some: a tomada em que cada peça saiu da frente da câmera (FDKVisao::Some); Oculta: quem não se desenha agora. Só a imagem muda: na física e nas regras a peça continua lá.
+	 * um dos oito. Dados: quatro números por ponto da imagem e quatro pontos por peça: lugar e estado, giro, e os dois do quadro anterior, para o borrão de movimento. A última peça é o próprio prédio, que tomba e afunda quando desaba */
 	struct FVivo
 	{
 		int32 Predio = -1; const dk::Estrutura* E = nullptr; FVector Pe = FVector::ZeroVector; bool bAberto = false, bCaindo = false, bSombraViva = false; float Mexeu = 0.f, Lascou = 0.f; int32 Blocos = 0;
-		TArray<FVector4f> Dados; TArray<uint8> Estado; FPecas Agora; TBitArray<> Sujas; TMap<int32, FPecas> Celas; FTransform Queda = FTransform::Identity;
+		TArray<FVector4f> Dados; TArray<uint8> Estado; FPecas Agora; TArray<int32> Some; TBitArray<> Oculta; TBitArray<> Sujas; TMap<int32, FPecas> Celas; FTransform Queda = FTransform::Identity;
 	};
 	struct FCorpo { TObjectPtr<UDKCorpo> C; int32 V = 0; FPecas Pecas; FVector Meio = FVector::ZeroVector, Era = FVector::ZeroVector; float Idade = 0.f, Parado = 0.f, Volume = 0.f; }; // Meio: contado do pé do prédio, em cm, onde ele estava inteiro; Era: a velocidade do quadro anterior
 	struct FAssente { TObjectPtr<UDKCorpo> C; int32 V = 0; FPecas Pecas; FVector Meio = FVector::ZeroVector; FTransform Onde; }; // o que já parou: segue à vista e, enquanto couber, segura quem cai em cima
@@ -68,10 +71,10 @@ private:
 	void Abrir(int32 V, const dk::Partida& P); void Fechar(int32 V); void Soltar(dk::Partida& P); void Nascer(const dk::Partida& P); void Desabar(int32 V, const dk::Partida& P, float Dt);
 	bool Corpo(int32 V, FPecas&& Pecas, const FTransform* Onde, const FVector& Vel, const FVector& Giro); void Leve(const dk::Partida& P, int32 V, uint16 Peca, const FTransform& Onde, const FVector& Meio, const FVector& Vel);
 	bool Vaga(); void Assentar(int32 i); void Partir(const dk::Partida& P, int32 i, const FVector& Batida); void Acordar(const dk::Partida& P, const FVector& Onde, float Lado); void Pisar(const dk::Partida& P); void Cercar(const dk::Partida& P); void Cerca(const FCorpo& Q); void FazerCela(int32 Qual, FCela& F); void Bater(dk::Partida& P, FCorpo& Q); void Paredes(const dk::Partida& P);
-	void Mover(int32 V, uint16 Peca, const FQuat& Q, const FVector& T); void Sumir(int32 V, uint16 Peca); void Enviar(); void Caixas(int32 V, const FPecas& Pecas, const FVector& Meio, float Encolhe, int32 Max, TArray<UDKCorpo::FCaixa>& Sai) const; void Luzes(const dk::Partida& P, bool bVe, float Dt);
+	void Mover(int32 V, uint16 Peca, const FQuat& Q, const FVector& T); void Sumir(int32 V, uint16 Peca); void Enviar(); void Desimpedir(const FDKVisao& Visao, bool bVe); void Caixas(int32 V, const FPecas& Pecas, const FVector& Meio, float Encolhe, int32 Max, TArray<UDKCorpo::FCaixa>& Sai) const; void Luzes(const dk::Partida& P, bool bVe, float Dt);
 	FVector MeioDe(int32 V, uint16 k) const { const dk::Estrutura::Peca& Q = Vivos[V].E->pecas[k]; return FVector(Q.x, Q.z, Q.y) * 100; }
 	UDKCorpo* Novo(); void Guardar(UDKCorpo* C);
-	TArray<FVivo> Vivos; TArray<FCorpo> Corpos; TArray<FAssente> Assentes; TArray<FLeve> Leves; TArray<FNovo> Fila; TMap<int32, FCela> Celas; int32 MuroVisto = -1; float Sossego = 0.f, Folego = 0.f, TConfere = 0.f; bool bAquece = false, bAlgum = false;
+	TArray<FVivo> Vivos; TArray<FCorpo> Corpos; TArray<FAssente> Assentes; TArray<FLeve> Leves; TArray<FNovo> Fila; TMap<int32, FCela> Celas; int32 MuroVisto = -1; float Sossego = 0.f, Folego = 0.f, TConfere = 0.f; bool bAquece = false, bAlgum = false, bOcultas = false;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Cascas; // a fachada de cada um
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Miolos; // e o que há dentro
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mats;

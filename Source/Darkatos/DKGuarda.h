@@ -9,8 +9,9 @@ class USkeletalMesh;
 class FDKGuarda
 {
 public:
-	/** Solene: depois de vencer, devagar, com a ponta procurando a boca. Rapida: entre um golpe e outro. Curta: por cima de um clipe gravado, sem mexer nos braços. Saque: da bainha para a mão */
-	enum EModo : uint8 { Nada, Solene, Rapida, Curta, Saque };
+	/** Solene: depois de vencer, devagar, com a ponta procurando a boca. Rapida: entre um golpe e outro. Curta: por cima de um clipe gravado, sem mexer nos braços. Saque: da bainha para a mão.
+	    Pronta: a base do saque do Ultimate do Mario, a espada na bainha, a direita no cabo e a esquerda na boca; o T é Cena::doSaque(), negativo. SaqueArmado: o saque que sai dela */
+	enum EModo : uint8 { Nada, Solene, Rapida, Curta, Saque, Pronta, SaqueArmado };
 	static constexpr float Clique = 2.1f, FimSolene = 2.7f, CliqueRapida = 0.58f, FimRapida = 0.85f, FimCurta = 0.28f, FimSaque = 0.13f; // Clique: a hora em que a guarda encosta na boca da bainha, contada do começo da Solene
 
 	static constexpr float Punho = -180.f; // o osso da mão nasceu com o gume virado para quem segura: na mão, a espada dá meia volta no próprio eixo e o gume olha para o rival

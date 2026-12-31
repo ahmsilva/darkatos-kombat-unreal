@@ -140,7 +140,7 @@ void ADKPedras::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 		if (!C.bDorme) { const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 90.f), 0, 6); for (int32 k = 0; k < Passos && !C.bDorme; k++) Cair(C, Dt / Passos); Acertar(C, P); if (Som && Dt > 0.f && C.V.SizeSquared() > 4.0) Som->Escombros(FMath::Min(2.f, C.Raio), C.P * 100); }
 		else if ((C.Parado += Dt) > (P.praca ? 28.f : 9.f)) { C.P.Z -= Dt * (0.25 + C.Raio * 0.35); if (C.P.Z < -C.Raio * 1.6 - 0.3) { Largar(i); continue; } } // a terra engole
 		M->SetWorldLocationAndRotation(C.P * 100.0, C.Q); if (UMaterialInstanceDynamic* X = Cast<UMaterialInstanceDynamic>(M->GetMaterial(0))) X->SetScalarParameterValue("Esfria", C.Quente);
-		const bool bSome = Visao.Some(C.Some, Visao.Tampa(C.P, C.Raio * 1.15)) || bLonge; if (M->IsVisible() == bSome) M->SetVisibility(!bSome);
+		const bool bSome = Visao.Some(C.Some, Visao.TampaSolto(C.P, C.Raio * 1.15, C.P.Z + C.Raio)) || bLonge; if (M->IsVisible() == bSome) M->SetVisibility(!bSome);
 	}
 }
 

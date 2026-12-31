@@ -5,6 +5,7 @@
 #include "DKQualidade.h"
 #include "DKSom.h"
 #include "DKTombo.h"
+#include "DKVisao.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -91,7 +92,7 @@ void ADKEstruturas::Guardar(UDKCorpo* C) { if (!C) return; C->Desfazer(); Livres
 /** o prédio inteiro sai de cena e entra o pré-quebrado, no mesmo lugar e com a mesma cara */
 void ADKEstruturas::Abrir(int32 i, const dk::Partida& P)
 {
-	FVivo& V = Vivos[i]; if (V.bAberto) return; V.bAberto = true; V.bCaindo = false; V.Lascou = 0.f; V.Blocos = 0; V.Queda = FTransform::Identity; V.Estado.Init(Inteiro, V.E->pecas.size()); V.Agora.Reset();
+	FVivo& V = Vivos[i]; if (V.bAberto) return; V.bAberto = true; V.bCaindo = false; V.Lascou = 0.f; V.Blocos = 0; V.Queda = FTransform::Identity; V.Estado.Init(Inteiro, V.E->pecas.size()); V.Some.Init(0, V.E->pecas.size()); V.Oculta.Init(false, V.E->pecas.size()); V.Agora.Reset();
 	V.Dados.Init(FVector4f(0, 0, 0, 0), LARGO * ALTO); for (int32 k = 0; k < LARGO * ALTO; k += 2) V.Dados[k + 1] = FVector4f(0, 0, 0, 1); V.Sujas.SetRange(0, ALTO, true);
 	if (V.Celas.IsEmpty()) for (int32 k = 0; k < static_cast<int32>(V.E->pecas.size()); k++) if (const E_::Peca& Q = V.E->pecas[k]; !Q.vazia && Q.tipo != E_::movel) V.Celas.FindOrAdd(Chave(i, CelaDe(Q.x), CelaDe(Q.z), FMath::FloorToInt32(Q.y / 3.3f))).Add(static_cast<uint16>(k));
 	if (Arena) Arena->Trocar(V.Predio, true); if (UDKCorpo* C = Muros[V.Predio]) { Guardar(C); Muros[V.Predio] = nullptr; }
@@ -114,10 +115,44 @@ void ADKEstruturas::Limpar()
 /** Q e T levam a peça de onde ela estava inteira até onde está agora; T em cm, contado do pé do prédio */
 void ADKEstruturas::Mover(int32 i, uint16 k, const FQuat& Q, const FVector& T)
 {
-	FVivo& V = Vivos[i]; FVector4f* X = &V.Dados[k * 4]; if (V.Estado[k] == Sumiu) return; if (V.Estado[k] == Inteiro) { V.Estado[k] = Solto; X[2] = FVector4f(0, 0, 0, 1); X[3] = FVector4f(0, 0, 0, 1); }
-	X[0] = FVector4f(V3(T / 100), 1); X[1] = FVector4f(Q.X, Q.Y, Q.Z, Q.W); V.Agora.Add(k); V.Sujas[k / POR_LINHA] = true;
+	FVivo& V = Vivos[i]; FVector4f* X = &V.Dados[k * 4]; if (V.Estado[k] == Sumiu) return; if (V.Estado[k] == Inteiro) { V.Estado[k] = Solto; X[2] = FVector4f(0, 0, 0, V.Oculta[k] ? 2 : 1); X[3] = FVector4f(0, 0, 0, 1); }
+	X[0] = FVector4f(V3(T / 100), V.Oculta[k] ? 2 : 1); X[1] = FVector4f(Q.X, Q.Y, Q.Z, Q.W); V.Agora.Add(k); V.Sujas[k / POR_LINHA] = true;
 }
 void ADKEstruturas::Sumir(int32 i, uint16 k) { FVivo& V = Vivos[i]; V.Estado[k] = Sumiu; FVector4f* X = &V.Dados[k * 4]; X[0].W = X[2].W = 2.f; V.Sujas[k / POR_LINHA] = true; V.Mexeu = 0.4f; }
+
+/** nas cenas, tira da imagem o que está entre a câmera e quem luta: o bloco solto sai inteiro, e do que está de pé saem as peças no caminho */
+void ADKEstruturas::Desimpedir(const FDKVisao& Visao, bool bVe)
+{
+	const bool bVale = bVe && Visao.bAtiva; if (!bVale && !bOcultas) return;
+	if (bVale)
+	{
+		/* X leva a peça de onde ela estava inteira, em cm contados do pé do prédio, ao mundo */
+		auto Olha = [&](int32 i, TArrayView<const uint16> Pecas, const FTransform& X)
+		{
+			FVivo& V = Vivos[i]; const FVector Z = X.GetRotation().UnrotateVector(FVector::UpVector).GetAbs(); bool bTampa = false; for (const uint16 k : Pecas) if (V.Some[k] == Visao.Tomada) { bTampa = true; break; }
+			for (int32 n = 0; n < Pecas.Num() && !bTampa; n++)
+			{
+				const uint16 k = Pecas[n]; if (V.Estado[k] == Sumiu) continue; const E_::Peca& Q = V.E->pecas[k]; const FVector P = X.TransformPosition(MeioDe(i, k)) / 100; const double Lado = FMath::Max(Q.mx, Q.mz);
+				bTampa = Visao.TampaSolto(P, FMath::Sqrt(Q.mx * Q.mx + Q.my * Q.my + Q.mz * Q.mz) * 0.85, P.Z + (Z.X + Z.Y) * Lado + Z.Z * Q.my) || (Arena && Arena->SemMonte(P.X, P.Y));
+			}
+			if (bTampa) for (const uint16 k : Pecas) V.Some[k] = Visao.Tomada;
+		};
+		for (const FCorpo& Q : Corpos) { const FTransform T = Q.C->GetComponentTransform(); Olha(Q.V, Q.Pecas, FTransform(T.GetRotation(), T.TransformPosition(-Q.Meio))); }
+		for (const FAssente& Q : Assentes) Olha(Q.V, Q.Pecas, FTransform(Q.Onde.GetRotation(), Q.Onde.TransformPosition(-Q.Meio)));
+		for (const FLeve& Q : Leves) Olha(Q.V, MakeArrayView(&Q.Peca, 1), FTransform(Q.Q, Q.P - Q.Q.RotateVector(MeioDe(Q.V, Q.Peca))));
+		if (Visao.bForte && !Visao.bAcao) for (int32 i = 0; i < Vivos.Num(); i++) // o prédio aberto, com a câmera dentro ou atrás dele, e o que vem caindo na direção dela
+		{
+			FVivo& V = Vivos[i]; if (!V.bAberto) continue; const double Raio = DK::Dados()->predios[V.Predio].raio + 6; bool bPerto = false;
+			for (const FDKVisao::FGente& Q : Visao.Gente) bPerto |= FMath::PointDistToSegment(FVector(V.Pe.X / 100, V.Pe.Y / 100, 0), FVector(Visao.De.X, Visao.De.Y, 0), FVector(Q.Meio.X, Q.Meio.Y, 0)) < Raio + 14; if (!bPerto) continue;
+			for (int32 k = 0; k < V.Estado.Num(); k++) if (V.Estado[k] == Inteiro && V.Some[k] != Visao.Tomada) { const E_::Peca& Q = V.E->pecas[k]; const FVector P = (V.Queda.TransformPosition(MeioDe(i, static_cast<uint16>(k))) + V.Pe) / 100; if (P.Z + Q.my > 0.4 && Visao.TampaDePe(P, FMath::Sqrt(Q.mx * Q.mx + Q.my * Q.my + Q.mz * Q.mz))) V.Some[k] = Visao.Tomada; }
+		}
+	}
+	bOcultas = false; for (FVivo& V : Vivos) if (V.bAberto) for (int32 k = 0; k < V.Estado.Num(); k++)
+	{
+		const bool b = bVale && V.Some[k] == Visao.Tomada; bOcultas |= b; if (V.Oculta[k] == b) continue; V.Oculta[k] = b; if (V.Estado[k] == Sumiu) continue;
+		FVector4f* X = &V.Dados[k * 4]; X[0].W = X[2].W = b ? 2.f : V.Estado[k] == Solto ? 1.f : 0.f; V.Sujas[k / POR_LINHA] = true; V.Mexeu = 0.4f;
+	}
+}
 
 /** manda para a placa de vídeo só as linhas em que alguma peça se mexeu */
 void ADKEstruturas::Enviar()
@@ -333,7 +368,7 @@ void ADKEstruturas::Luzes(const dk::Partida& P, bool bVe, float Dt)
 	}
 }
 
-void ADKEstruturas::Andar(dk::Partida& P, float Dt, bool bVe, float Ritmo)
+void ADKEstruturas::Andar(dk::Partida& P, float Dt, bool bVe, float Ritmo, const FDKVisao* Visao)
 {
 	UWorld* W = GetWorld(); if (bAquece) { bAquece = false; for (int32 i = 0; i < Vivos.Num(); i++) { Cascas[i]->SetRelativeLocation(Vivos[i].Pe); Miolos[i]->SetRelativeLocation(Vivos[i].Pe); Cascas[i]->SetVisibility(false); Miolos[i]->SetVisibility(false); } } if (!P.praca || Vivos.IsEmpty()) { P.soltas.clear(); if (bAlgum || !Muros.IsEmpty()) for (const FVivo& V : Vivos) if (V.bAberto) { Limpar(); break; } return; }
 	Dt *= Ritmo; Sossego -= Dt; Soltar(P);
@@ -369,7 +404,7 @@ void ADKEstruturas::Andar(dk::Partida& P, float Dt, bool bVe, float Ritmo)
 		}
 		Folego = FMath::Max(0.f, Folego - Dt * 30.f); Nascer(P); Pisar(P); Cercar(P); Paredes(P);
 	}
-	Enviar(); const bool bDentro = DKQualidade::Atual() > 1 && !DKQualidade::Leve();
+	if (Visao) Desimpedir(*Visao, bVe); Enviar(); const bool bDentro = DKQualidade::Atual() > 1 && !DKQualidade::Leve();
 	for (int32 i = 0; i < Vivos.Num(); i++)
 	{
 		FVivo& V = Vivos[i]; const bool b = V.bAberto && bVe; for (UStaticMeshComponent* C : { Cascas[i].Get(), Miolos[i].Get() }) if (C->IsVisible() != b) C->SetVisibility(b); if (Miolos[i]->CastShadow != bDentro) Miolos[i]->SetCastShadow(bDentro); if (!b) continue;

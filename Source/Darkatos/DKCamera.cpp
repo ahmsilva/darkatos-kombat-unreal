@@ -23,27 +23,27 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	}
 	else if (Tr && Tr->cfg.soberano) // o Soberano: a raiva no rosto, o salto visto do chão, a silhueta de braços abertos contra o sol, a luz varrendo o peito, os olhos, a capa enorme de costas, o mergulho e o meteoro chegando na ilha
 	{
-		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < 0.95 ? 1 : T < R.soberEspaco ? 2 : T < R.soberCarga + 0.2 ? 3 : T < R.soberOlhar ? 4 : T < R.soberTroca ? 5 : T < R.soberDesce ? 6 : T < R.soberCai ? 7 : 8; corte = corte || Qual != Plano; Plano = Qual;
+		const dk::Regras& R = P.R; const double T = Tr->t, Corta = R.soberCarga + 0.35; const int32 Qual = T < 0.95 ? 1 : T < R.soberEspaco ? 2 : T < Corta ? 3 : T < R.soberOlhar ? 4 : T < R.soberTroca ? 5 : T < R.soberDesce ? 6 : T < R.soberCai ? 7 : 8; corte = corte || Qual != Plano; Plano = Qual;
 		const dk::V Q = Onde(*Tr), F = Tr->rumoSol, S(F.z, 0, -F.x), Base(Tr->decolou.x, Tr->piso, Tr->decolou.z); auto Suave = [T](double De, double Ate) { return FMath::SmoothStep(De, Ate, T); }; // S: a esquerda dele, que é a de quem filma de trás. Base: de onde saiu e onde cai
 		auto DoChao = [&](double Frente, double Lado, double Alto, const dk::V& Meio) // escolhe o lado sem pedra na frente; se os dois têm, chega mais perto
 		{
 			auto Poe = [&](double s) { dk::V V = Meio; V.soma(F, Frente); V.soma(S, Lado * s); V.y += Alto; return V; };
 			const double a1 = P.livreAte(Meio, Poe(1), 0.3), a2 = P.livreAte(Meio, Poe(-1), 0.3); const bool b2 = a2 > a1 + 0.01; return Meio + (Poe(b2 ? -1 : 1) - Meio) * FMath::Max(0.35, b2 ? a2 : a1);
 		};
-		auto DeTras = [&](double d, double Lado, double e = 0.27) { qPos = Q; qPos.soma(F, -d * cos(e)); qPos.soma(S, Lado); qPos.y += 1.12 + d * sin(e); qOlha = Q; qOlha.y += 1.12; }; // de cima o bastante para o horizonte passar na altura do peito e o sol ficar atrás dele
+		auto DeTras = [&](double d, double Lado, double e = 0.27, double Volta = 0) { qPos = Q; qPos.soma(F, -d * cos(e) * cos(Volta) + Lado * sin(Volta)); qPos.soma(S, d * cos(e) * sin(Volta) + Lado * cos(Volta)); qPos.y += 1.12 + d * sin(e); qOlha = Q; qOlha.y += 1.12; }; // de cima o bastante para o horizonte passar na altura do peito e o sol ficar atrás dele. Volta: quanto a câmera andou em roda dele, de trás para a esquerda
 		if (Qual == 1) { const dk::V O = Tr->corpo->rosto(0); const double q = Suave(0.0, 0.95); qPos = O; qPos.soma(F, 0.98 - 0.36 * q); qPos.soma(S, 0.20); qPos.y -= 0.12; qOlha = O; qOlha.y -= 0.02; fov = 26; k = 60; }
 		else if (Qual == 2) // do chão: ele treme, agacha e some no céu; quem filma só levanta a cabeça
 		{
 			dk::V Meio = Base; Meio.y = FMath::Max(Tr->piso, Tr->ergueu) + 1.05; qPos = DoChao(2.5 - 0.3 * Suave(0.95, R.soberPunho), 1.5, -0.78, Meio); qOlha = Q; qOlha.y += 0.95; fov = 52 - 10 * Suave(R.soberPunho + 0.4, R.soberEspaco); k = 40;
 		}
-		else if (Qual == 3) // sobe colada nele, olhando para cima; lá no alto nivela, a curva da Terra e o sol entram no quadro, e sem cortar vira o quadro da cena: ele de costas, os braços se abrindo, o sol e a Terra na frente
+		else if (Qual == 3) // sobe colada nele, vendo o rosto e os punhos de baixo; enquanto ele freia e os braços descem, ela dá a volta devagar, a curva da Terra e o sol entram no quadro, e sem cortar vira o quadro da cena: ele de costas, os braços se abrindo, o sol e a Terra na frente
 		{
-			const double Falta = 1 - Suave(R.soberEspaco + 0.55, R.soberEspaco + 2.0), Fugiu = Suave(R.soberEspaco, R.soberEspaco + 0.8); // Fugiu: sai na frente e quem filma o alcança
-			DeTras(3.6 + 4.2 * Suave(R.soberOrbita - 0.4, R.soberCarga + 0.2) + Falta * (1.1 * Fugiu - 0.9), 0.55 * (1 - Suave(R.soberOrbita, R.soberCarga)) + 1.25 * Falta, 0.27 - 1.22 * Falta); fov = 40 + 14 * Falta; k = T < R.soberOrbita ? 400 : 30; // ele passa de 100 m/s: qualquer atraso o tiraria do quadro
+			const double Falta = 1 - Suave(R.soberEspaco + 0.55, R.soberEspaco + 2.0), Fugiu = Suave(R.soberEspaco, R.soberEspaco + 0.8), Roda = 2.5 * (1 - Suave(R.soberEspaco + 0.9, R.soberEspaco + 3.4)); // Fugiu: sai na frente e quem filma o alcança
+			DeTras(3.6 + 4.2 * Suave(R.soberOrbita - 0.4, Corta) + Falta * (1.1 * Fugiu - 0.9), 0.55 * (1 - Suave(R.soberOrbita, R.soberCarga)) + 1.25 * Falta, 0.27 - 1.05 * Falta, Roda); fov = 40 + 14 * Falta; k = T < R.soberOrbita ? 400 : 30; // ele passa de 100 m/s: qualquer atraso o tiraria do quadro
 		}
 		else if (Qual == 4) // pela frente, de lado, dando a volta: o sol bate no peito e os braços jogam sombra
 		{
-			const double q = (T - R.soberCarga - 0.2) / (R.soberOlhar - R.soberCarga - 0.2), g = 1.12 - 0.42 * q, d = 3.7 - 0.9 * q; qPos = Q; qPos.soma(F, cos(g) * d); qPos.soma(S, -sin(g) * d); qPos.y += 0.75 + 0.25 * q; qOlha = Q; qOlha.y += 1.22 + 0.10 * q; fov = 38; k = 30;
+			const double q = (T - Corta) / (R.soberOlhar - Corta), g = 1.12 - 0.42 * q, d = 3.7 - 0.9 * q; qPos = Q; qPos.soma(F, cos(g) * d); qPos.soma(S, -sin(g) * d); qPos.y += 0.75 + 0.25 * q; qOlha = Q; qOlha.y += 1.22 + 0.10 * q; fov = 38; k = 30;
 		}
 		else if (Qual == 5) // os olhos acendem de perto; em soberPleno quem filma recua, sem cortar, e mostra ele inteiro de braços abertos até o clarão
 		{

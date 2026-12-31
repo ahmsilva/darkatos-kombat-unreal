@@ -655,7 +655,7 @@ const FDKPose& FDKMovimento::Fim(float Dt, bool bNoChao)
 	}
 	P.Soma(Resto, 1.f);
 	// micro-respiração e maleabilidade humana sutil em poses sustentadas (evita boneco congelado/duro ao carregar ki ou poder)
-	if (Atual != TEXT("chao") && Atual != TEXT("voo"))
+	if (Atual != TEXT("chao") && Atual != TEXT("voo") && Atual != TEXT("soberano3")) // no espaço o Dedos tem a respiração própria, lenta
 	{
 		const float Pulso = FMath::Sin(Tempo * 3.4f) * 0.55f + FMath::Sin(Tempo * 7.8f) * 0.25f;
 		P[TroncoFrente] += Pulso * 1.1f;

@@ -4,7 +4,7 @@
 // solDia = de onde vem o sol da arena (x, para cima, z); noite = 1 na Praça Sete; furo = o raio, em km, do buraco que ele deixa nas nuvens
 float3 d0 = normalize(WSDemote(Lugar) - WSDemote(Olho)).xzy, frente = normalize(float3(sol.x, 0.0, sol.z)); float3 d = normalize(float3(dot(d0, float3(-frente.z, 0.0, frente.x)), d0.y, dot(d0, frente))), s = normalize(float3(0.0, sol.y, length(sol.xz))); // s e d no referencial de quem olha para o sol: x para a direita dele
 float H = 1.0 + 0.0329 * max(altura, 0.02), b = d.y * H, sob = b * b - (H * H - 1.0), perto = sqrt(max(H * H - b * b, 0.0)), alt = max((b < 0.0 ? perto : H) - 1.0, 0.0); // a Terra tem raio 1 e a câmera está a H do centro: o horizonte cai 14,5 graus
-float ang = acos(clamp(dot(d, s), -1.0, 1.0)), lado = 0.5 + 0.5 * dot(normalize(d.xz + float2(0.0, 0.0001)), float2(0.0, 1.0)), doSol = pow(lado, 5.0), pulsa = 1.0 + carga * (0.55 + 0.08 * sin(t * 9.0) + 0.05 * sin(t * 23.0));
+float ang = acos(clamp(dot(d, s), -1.0, 1.0)), lado = saturate(0.5 + 0.5 * dot(normalize(d.xz + float2(0.0, 0.0001)), float2(0.0, 1.0))), doSol = pow(lado, 5.0), pulsa = 1.0 + carga * (0.55 + 0.08 * sin(t * 9.0) + 0.05 * sin(t * 23.0));
 // 1. o escuro, morno perto do sol, com poucas estrelas
 float3 e0 = d * 150.0, ei = floor(e0), ef = frac(e0) - 0.5; float es = E.h3(ei); float3 eo = (float3(E.h3(ei + 3.0), E.h3(ei + 7.0), E.h3(ei + 11.0)) - 0.5) * 0.5;
 float estrela = step(0.965, es) * (1.0 - E.sv(0.0, 0.10 * (0.4 + E.h3(ei + 5.0)), length(ef - eo))) * (0.75 + 0.25 * sin(t * 1.7 + es * 900.0));

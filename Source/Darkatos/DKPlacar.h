@@ -29,6 +29,9 @@ public:
 	int32 Combo[2] = { 0, 0 };
 private:
 	float VeCombo[2] = { 0, 0 }, Faixa = 0.f, TCartao = 0.f; int32 CartaoVisto = 0;
+	float Briga[2] = { 0, 0 }, Brava[2] = { 0, 0 }; // Briga: quanto falta para a cara voltar a ficar séria; Brava: de 0, sério, a 1, a cara de luta
+	/** o ícone do lutador, sério ou brigando */
+	void Cara(FDKPincel& P, const ADKModo& M, int32 i, float X, float Y, float Lado) const;
 	void Painel(FDKPincel& P, const ADKModo& M, int32 i) const;
 	void Alvo(FDKPincel& P, const ADKModo& M, int32 i) const;
 	void Dica(FDKPincel& P, const ADKModo& M) const;

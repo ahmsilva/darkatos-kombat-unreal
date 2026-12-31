@@ -1,6 +1,7 @@
 #include "DKCena.h"
 #include "DKEfeitos.h"
 #include "DKPonte.h"
+#include "DKVisao.h"
 #include "Async/ParallelFor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -353,6 +354,7 @@ void ADKCena::Destrocos(const dk::Cena* C, double Entre)
 			P = Meio + FVector(X * U, Z * U, (Relevo(X, Z) + R * 0.2) * U + 4 * Alto * U * (1 - U)) * 100;
 		}
 		Cacos[i]->SetWorldLocationAndRotation(P, FQuat(Eixo, Roda * Hora) * Giro.Quaternion()); Cacos[i]->SetWorldScale3D(FVector(R));
+		if (Visao && !Y.noEspaco) { SomeCaco.SetNumZeroed(Cacos.Num()); if (const bool b = !Visao->Some(SomeCaco[i], Visao->TampaSolto(P / 100, R, P.Z / 100 + R)); Cacos[i]->IsVisible() != b) Cacos[i]->SetVisibility(b); }
 	}
 }
 

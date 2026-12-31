@@ -4,6 +4,7 @@
 #include "DKPonte.h"
 #include "DKQualidade.h"
 #include "DKSom.h"
+#include "DKVisao.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -207,7 +208,7 @@ void ADKDestrocos::PorRombos(int32 Predio)
 	if (M2) M2->SetScalarParameterValue("Feridas", Tem); M->SetScalarParameterValue("Feridas", Tem); // altura no meio, como em praca.hlsl
 }
 
-void ADKDestrocos::Andar(float Dt, bool bVe, float Ritmo)
+void ADKDestrocos::Andar(float Dt, bool bVe, float Ritmo, const FDKVisao* Visao)
 {
 	if (bAquece) { bAquece = false; Limpar(); } // os blocos do preparo não ficam para a luta
 	Folego = FMath::Min(1.f, Folego + Dt * 1.6f); Sossego -= Dt; bool bAlgum = false; TArray<int32, TInlineAllocator<8>> Esfriam;
@@ -228,11 +229,15 @@ void ADKDestrocos::Andar(float Dt, bool bVe, float Ritmo)
 		if (Som && bVe && Dt > 0.f && !B.bDorme && B.V.SizeSquared() > 4.f) Som->Escombros(B.E, FVector(B.P) * 100); if (B.bDorme || Dt <= 0.f) continue; B.Idade += Dt; const int32 Passos = FMath::Clamp(FMath::CeilToInt32(Dt * 75.f), 1, 4); for (int32 k = 0; k < Passos && !B.bDorme; k++) Cair(B, i % 3, Dt / Passos); B.bMudou = true;
 		if (B.Rastro > 0.f && Efeitos && B.V.SizeSquared() > 16.f) { B.Rastro -= Dt; if (FMath::FRand() < Dt * 22.f) { FDKPontoOp O; O.Cresce = 1.7f; O.Alfa = 0.4f; O.Freio = 1.f; Efeitos->Poeira(B.P, B.V * 0.12f, Po(), B.E * 1.7f, Ale(0.7f, 1.2f), O); } }
 	}
+	if (Visao) for (FBloco& B : Blocos) if (B.bVivo) // nas cenas, nenhum bloco fica entre a câmera e quem luta
+	{
+		const FVector P(B.P); const bool b = Visao->bAtiva && Visao->Some(B.Some, Visao->TampaSolto(P, B.E * 1.1, P.Z + B.E * 0.8) || (Arena && Arena->SemMonte(P.X, P.Y))); if (b != B.bFora) { B.bFora = b; B.bMudou = true; }
+	}
 	/* só o que se mexeu vai para a placa de vídeo, em trechos seguidos: a sombra do entulho parado fica guardada */
 	TArray<FTransform> T; for (int32 f = 0; f < 3; f++) for (int32 k = 0; k < MaxBlocos / 3; k++)
 	{
 		if (!Blocos[k * 3 + f].bMudou) continue; int32 Fim = k; for (int32 j = k + 1; j < MaxBlocos / 3 && j - Fim <= 6; j++) if (Blocos[j * 3 + f].bMudou) Fim = j; T.Reset();
-		for (int32 j = k; j <= Fim; j++) { FBloco& B = Blocos[j * 3 + f]; B.bMudou = false; T.Emplace(FQuat(B.Q), FVector(B.P) * 100, FVector(B.F) * (B.bVivo ? B.E : 0.0001f)); } Formas[f]->BatchUpdateInstancesTransforms(k, T, true, true, true); k = Fim;
+		for (int32 j = k; j <= Fim; j++) { FBloco& B = Blocos[j * 3 + f]; B.bMudou = false; T.Emplace(FQuat(B.Q), FVector(B.P) * 100, FVector(B.F) * (B.bVivo && !B.bFora ? B.E : 0.0001f)); } Formas[f]->BatchUpdateInstancesTransforms(k, T, true, true, true); k = Fim;
 	}
 	const bool bMostra = bAlgum && bVe, bSombra = DKQualidade::Atual() > 0; if (bMostra != bHa) { bHa = bMostra; for (UInstancedStaticMeshComponent* C : Formas) C->SetVisibility(bHa); } for (UInstancedStaticMeshComponent* C : Formas) if (C->CastShadow != bSombra) C->SetCastShadow(bSombra);
 }

@@ -100,6 +100,14 @@ private:
 	void Ascensao(const FVector3f& Pes, float DtLuta);
 	/** a aura solar do Soberano: acende na transformação, some 2 s depois do pouso e só volta em outra transformação */
 	void AuraDoSol(float DtLuta);
+	/** a energia que sai do sol: fitas de luz que vêm de lá, entram pelo peito, dão a volta no corpo e sobem, virando a aura. Devolve a força delas, de 0 a 1 */
+	float ForcaDoSol(const FVector3f& Peito, const FVector3f& Sol);
+	/** o sol queima a roupa preta e mostra a do Soberano por baixo: enquanto dura, os dois corpos ficam no mesmo lugar e dividem a máscara (materiais/queima.hlsl). Fora da transformação, desfaz */
+	void QueimarTraje(bool bQueima);
+	/** quanto do traje já queimou, de 0 a 1 */
+	float SolNoTraje() const;
+	/** um ponto qualquer dentro do corpo, em metros */
+	FVector3f PontoDoCorpo() const;
 	/** o feixe colossal: sai fino dos dois olhos e vira uma coluna de força, com o ar dobrado, ondas de choque e o chão varrido embaixo */
 	void FeixeSoberano(const FVector3f& Meio, const FVector3f& Fim, float Grosso, float Tempo, float DtLuta);
 	/** veste o modelo de outro corpo sem mudar de lutador: a pose, as molas e a luta seguem de onde estavam */
@@ -161,6 +169,9 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatGeada;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaGeada;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatManto; // a capa do Soberano; nulo em quem não vira um
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> MalhaBaixo; // a roupa do Soberano por baixo da preta, só na transformação
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBaixo;
+	bool bQueimando = false;
 	UPROPERTY() TObjectPtr<USkeletalMesh> OutroCorpo; // já carregado, para a troca não travar a imagem
 	UPROPERTY() TObjectPtr<USkeletalMesh> CorpoPortao6;
 	UPROPERTY() TObjectPtr<USkeletalMesh> CorpoPortao8;

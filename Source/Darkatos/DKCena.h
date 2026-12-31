@@ -20,6 +20,7 @@ public:
 	ADKCena();
 	virtual void BeginPlay() override;
 	/** C nula: nada no ar. Entre: quanto falta para o próximo passo das regras */
+	const struct FDKVisao* Visao = nullptr; TArray<int32> SomeCaco; // nem os estilhaços do meteoro ficam na frente de quem luta
 	void Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O = nullptr); // O: a transformação do Soberano, em órbita
 	/** deixa tudo à vista atrás do aviso de preparo, para os efeitos compilarem antes da luta */
 	void Aquecer(const FVector& Olho, const FVector& Frente);

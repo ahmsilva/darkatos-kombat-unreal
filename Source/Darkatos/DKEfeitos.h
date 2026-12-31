@@ -114,6 +114,8 @@ public:
 	/** a coroa do sol em volta do corpo, por trás dele. Eixo: do meio até a cabeça; Acende: 0 apagada, 1 forte; Carga: 0 a 1, os fios se alongam; Puxa: para onde o movimento a leva, em metros */
 	void AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende, float Carga, const V3& Puxa);
 	void Ponto(const V3& P, const FLinearColor& Cor, float Tam);
+	/** uma fita macia de luz por este quadro. P: 33 pontos, em metros; F: quanto cada um acende; Larg em metros */
+	void Fita(const TArray<V3>& P, const TArray<float>& F, const V3& Cor, const V3& Quente, float Larg, float Alfa);
 	/** entorta a imagem num anel em volta de P. Forca positiva empurra para fora, negativa puxa para dentro */
 	void Entorta(const V3& P, float Raio, float Forca);
 	/** o ar vibra em volta de P, translúcido, até a distância Raio; F de 0 a 1. bDentro: a vibração corre para o meio em vez de sair dele */
@@ -143,7 +145,7 @@ public:
 	float Chao(const V3& P) const { return Piso ? Piso(P.X, P.Y) : 0.f; }
 private:
 	bool bPedraDaPraca = false; void VestirPedras(); // na praça as lascas são de concreto, asfalto e tijolo
-	struct FLivra { V3 De, Ate; float Fica; }; TArray<FLivra, TInlineAllocator<4>> Livres;
+	struct FLivra { V3 De, Ate; float Fica; }; TArray<FLivra, TInlineAllocator<4>> Livres; TArray<FDKFio> Fitas;
 	/** quanto sobra de uma nuvem de largura Tam em P: 0 na frente do lutador, 1 fora do caminho ou atrás dele */
 	float Sobra(const V3& P, float Tam) const;
 	struct FPonto { V3 P, Vel, Cor; float Vida, Max, Tam, G, Freio, Cresce, Alfa, Sorteio; FDKPeca::ETipo Tipo; float Turb; };

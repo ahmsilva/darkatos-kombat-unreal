@@ -27,6 +27,8 @@ namespace
 		for (const FCheio& C : L) { const float V = Wi * FMath::Clamp(C.V, 0.f, 1.f), Xv = bDireita ? Xi + Wi - V : Xi; const FDKParada G[4] = { { 0, C.Cima.Mistura(Branco, 0.3f) }, { 0.45f, C.Cima }, { 0.5f, C.Baixo }, { 1, C.Baixo.Mistura(Tinta, 0.25f) } }; if (V > 0.f) { P.Degrade(Xv, Yi, V, Hi, G, false); P.Ret(Xv, Yi + 1, V, 1.5f, Branco.Com(0.45f)); } }
 		P.Volta();
 	}
+	/** batendo, apanhando ou soltando poder; parado, andando, na defesa ou caído ele fica sério */
+	bool Brigando(dk::Est E) { using dk::Est; switch (E) { case Est::livre: case Est::defesa: case Est::percepcao: case Est::caido: case Est::congelado: case Est::vitoria: case Est::espera: return false; default: return true; } }
 	/** a animação de quase todas as mensagens: chega grande, para, some */
 	void Pula(float Q, float& Escala, float& Alfa)
 	{
@@ -34,7 +36,7 @@ namespace
 	}
 }
 
-void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = 0.f; Duelo = {}; Luva = {}; }
+void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = Briga[0] = Briga[1] = Brava[0] = Brava[1] = 0.f; Duelo = {}; Luva = {}; }
 
 bool FDKPlacar::Transformando(const dk::Partida& P) { return P.a.estado == dk::Est::transformando || P.b.estado == dk::Est::transformando || P.a.noPlaneta() || P.b.noPlaneta(); }
 
@@ -45,6 +47,8 @@ void FDKPlacar::Passo(const ADKModo& M, float Dt)
 	{
 		const int32 N = P.l[i]->alvo->comboTomado; if (N >= 2) Combo[i] = N;
 		VeCombo[i] = FMath::Clamp(VeCombo[i] + (N >= 2 ? Dt : -Dt) / 0.25f, 0.f, 1.f);
+		Briga[i] = Brigando(P.l[i]->estado) ? 0.7f : FMath::Max(0.f, Briga[i] - Dt); // a cara de luta dura um pouco mais que o golpe, senão piscaria entre um soco e outro
+		Brava[i] = FMath::Clamp(Brava[i] + (Briga[i] > 0.f ? Dt / 0.07f : -Dt / 0.25f), 0.f, 1.f);
 	}
 	const auto& H = P.choque; if (H.ativo && !Duelo.bNoAr) Duelo = {}; if (!H.ativo && Duelo.bNoAr) Duelo.Fim = 0.f; Duelo.bNoAr = H.ativo; Duelo.T += Dt; Duelo.Fim += H.ativo ? 0.f : Dt;
 	for (int32 i = 0; i < 2; i++) { Duelo.Pulso[i] += Dt; if (H.ativo && H.apertos[i] != Duelo.Visto[i]) { Duelo.Visto[i] = H.apertos[i]; Duelo.Pulso[i] = 0.f; } }
@@ -60,12 +64,18 @@ void FDKPlacar::Fundo(FDKPincel& P, const ADKModo& M) const
 	if (M.bDividida) P.Ret(P.Larg / 2 - 3, 128, 6, P.Alt - 128, Tinta);
 }
 
+void FDKPlacar::Cara(FDKPincel& P, const ADKModo& M, int32 i, float X, float Y, float Lado) const
+{
+	if (!M.Palco) return; const dk::Ficha& Q = M.Luta->l[i]->cfg; UMaterialInstanceDynamic* const Seria = M.Palco->Icone(Q, i); UMaterialInstanceDynamic* const Luta = M.Palco->Icone(Q, i, true); const float V = Luta ? Brava[i] : 0.f;
+	if (Seria && V < 1.f) P.Foto(Seria, X, Y, Lado, Lado); if (V > 0.f) P.Foto(Luta, X, Y, Lado, Lado, FBox2f(FVector2f(0, 0), FVector2f(1, 1)), 1.f, V); // na troca uma aparece por cima da outra
+}
+
 void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 {
 	const dk::Partida& L = *M.Luta; const dk::Lutador& Q = *L.l[i]; const dk::Regras& R = L.R; const bool bD = i == 1; const float S = bD ? -1.f : 1.f;
 	const float W = FMath::Min(0.41f * P.Larg, 600.f), Col = W - 104, Fora = bD ? P.Larg - 28 : 28.f; auto X = [&](float De, float Tam) { return bD ? Fora - De - Tam : Fora + De; }; // De: distância da beirada de fora
 	/* retrato: a cabeça passa por cima da moldura */
-	if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Icone(Q.cfg, i)) P.Foto(F, bD ? P.Larg - 140 : 16.f, 12, 120, 120);
+	Cara(P, M, i, bD ? P.Larg - 140 : 16.f, 12, 120);
 	FDKLetra N = Letra(EDKFonte::Teko, 25, Osso, 4, bD); N.Espaco = 30; DKVisual::Dito(P, (L.op.dois ? FString::Printf(TEXT("J%d "), i + 1) : FString()) + DK::Maiusculas(DK::Texto(Q.cfg.nome)), bD ? Fora - 118 : Fora + 118, 35, N);
 	/* 3 barras de vida estilo Dragon Ball Budokai Tenkaichi: um terço da vida em cada: verde -> laranja -> vermelho -> Preta */
 	const float Pct = FMath::Clamp(float(Q.vida / Q.cfg.vida), 0.f, 1.f), Ghost = FMath::Clamp(float(Q.vidaFantasma / Q.cfg.vida), Pct, 1.f);
@@ -90,9 +100,9 @@ void FDKPlacar::Painel(FDKPincel& P, const ADKModo& M, int32 i) const
 		Vida[2] = { FMath::Clamp(Pct * 3.f, 0.f, 1.f), "#ff4a4a", "#a80c1e" };
 	}
 	Barra(P, X(104, Col), 51, Col, 30, 3, -24, Tinta, Vida, bD);
-	/* ki ou concentração, em cinco partes; cheio, a borda acende */
-	const float Wk = Col * 0.72f, Xk = X(110, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 93); P.Brilho(Xk, 86, Wk, 14, 3, 12, Osso); P.Volta(); }
-	const FCheio Ki[1] = { { float(Q.ki / R.ki), "#ffffff", Q.cfg.usaKi ? "#a9b0ba" : "#a9adb5" } }; Barra(P, Xk, 86, Wk, 14, 2, -24, bCheio ? Branco : Tinta, Ki, bD);
+	/* ki ou concentração, em cinco partes; cheio, a borda acende. O ki é azul, cor que a vida nunca tem (verde, laranja, vermelho e branco); a concentração do Dedos é cinza */
+	const float Wk = Col * 0.72f, Xk = X(110, Wk); const bool bCheio = Q.ki >= R.ki - 0.5; if (bCheio) { P.Inclina(-24, 93); P.Brilho(Xk, 86, Wk, 14, 3, 12, Q.cfg.usaKi ? FDKCor("#2f9bff") : Osso); P.Volta(); }
+	const FCheio Ki[1] = { { float(Q.ki / R.ki), Q.cfg.usaKi ? "#58ccff" : "#ffffff", Q.cfg.usaKi ? "#0f5fe6" : "#a9adb5" } }; Barra(P, Xk, 86, Wk, 14, 2, -24, bCheio ? Branco : Tinta, Ki, bD);
 	P.Inclina(-24, 93); for (int32 k = 1; k < 5; k++) P.Ret(Xk + 2 + (Wk - 4) * k / 5 - 2, 86, 4, 14, Tinta); P.Volta();
 	P.Texto(Q.cfg.usaKi ? TEXT("KI") : TEXT("CONCENTRAÇÃO"), bD ? Fora - 110 - Wk - 12 : Fora + 110 + Wk + 12, 93, Letra(EDKFonte::RajdhaniForte, 14, bCheio ? Branco : Osso, 3, bD));
 	/* habilidades */
@@ -210,7 +220,7 @@ void FDKPlacar::Choque(FDKPincel& P, const ADKModo& M) const
 	{
 		const dk::Ficha& Q = L.l[i]->cfg; const float S = 92, X = i ? X0 + W + 26 : X0 - 26 - S, Y = Yc - S / 2, G = 1 + 0.14f * FMath::Exp(-Duelo.Pulso[i] * 12); const bool bGanha = i ? V < 0.5f : V > 0.5f;
 		P.Aumenta(G, X + S / 2, Yc); if (bGanha) { P.Inclina(DKVisual::Pende, Yc); P.Brilho(X, Y, S, S, 3, 18, C[i]); P.Volta(); }
-		if (M.Palco) if (UMaterialInstanceDynamic* F = M.Palco->Icone(Q, i)) P.Foto(F, X + S / 2 - 78, Yc - 95, 156, 156);
+		Cara(P, M, i, X + S / 2 - 78, Yc - 95, 156);
 		P.Volta();
 	}
 	P.Volta();

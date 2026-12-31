@@ -107,6 +107,7 @@ public:
 	enum Mata { pEmpurra, pCarga, pAvanca, pPrende, pQuebra, pEstrondo, pGrito };                       // os trechos do mata-leão; o final troca o último, pGrito, pelo mesmo grito e por ele de joelhos até a tela fechar
 	enum Aviso { aSobe, aDecola, aFura, aBorda, aSolta, aDesce, aImpacto, aPaira };                      // os trechos do Último Aviso; PULA: quando ele sai do chão, em aDecola; PEGA: quando alcança o rival, em aDesce; CHEGA: quando os dois batem no chão, em aImpacto
 	static constexpr double GUARDA_PURGATORIO = 0.45, GUARDA_ALVORADA = 0.6, GUARDA_CLIQUE = 2.1; // no último trecho do Mario: quando ele começa a guardar a katana, e quanto depois a guarda bate na boca da bainha (FDKGuarda::Solene)
+	static constexpr double SACA = 0.47; /** o saque do Purgatório: segundos desde que a katana começa a sair da bainha; negativo: ele espera agachado, ou já corre, com a mão no cabo. 9 fora disso (FDKGuarda::Pronta e SaqueArmado) */ double doSaque() const { return qual != purgatorio || final || i < 4 || i > 5 ? 9 : i == 4 ? t - dura(4) - SACA : t - SACA; }
 	static constexpr double PULA = 0.38, PEGA = 0.45, CHEGA = 0.42;
 	enum FinalDedos { dRaio, dEntra, dAtravessa, dRacha, dExplode, dPaira };                           // e os do Fim do Mundo. De dEntra em diante é uma tomada só, sem corte: tomadaTerra
 	struct { bool ativo = false; Eixos e; double t = 0, onda = 0, puxa = 0; } galaxia;                   // onda: até onde ela já se apagou, em metades do tamanho dela; puxa: quanto já escorreu para dentro da massa (2,3 = tudo)

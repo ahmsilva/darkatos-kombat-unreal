@@ -20,6 +20,9 @@ namespace
 	const FChave CURTA[] = { { 0.f, { 0, 0, 0, 70, 0, 0, 0, 0, 0 } }, { 0.12f, { 0, 0, 0, 60, 0, 0, 0, 0, 0 } }, { 0.28f, { 0, 0, 0, 11.5f, 0, 0, 0, 0, 0 } } };
 	const FChave SAQUE[] = { { 0.f, { 0, 0, 2, 11.5f, 0, 0, 0, 46, 32 } }, { 0.055f, { 34, 0, 6, 48, 0, 0, 0, 50, 15 } }, { 0.09f, { 40, 0, 6, 80, 0, 0, 0, 55, -5 } }, { 0.13f, { 0, 0, 0, 88, -6, 0, 2, 55, -5 } } };
 
+	const FChave PRONTA[] = { { -1.92f, { 24, 2, 6, 11.5f, 0, 0, 0, 46, 32 } }, { -1.84f, { 24, 2, 6, 13.5f, 0, 0, 0, 46, 32 } } }; // o polegar empurra a guarda dois centímetros: a espada está solta
+	const FChave ARMADO[] = { { 0.f, { 24, 2, 6, 13.5f, 0, 0, 0, 46, 32 } }, { 0.055f, { 36, 1, 6, 48, 0, 0, 0, 50, 15 } }, { 0.09f, { 40, 0, 6, 80, 0, 0, 0, 55, -5 } }, { 0.13f, { 0, 0, 0, 88, -6, 0, 2, 55, -5 } } };
+
 	/** passa pelas chaves sem passar do ponto: onde o movimento volta ou para, a rampa é zero */
 	template <int32 N> void Curva(const FChave (&K)[N], float T, float* S)
 	{
@@ -48,6 +51,8 @@ void FDKGuarda::Em(EModo Modo, float T, const FDKEsqueleto* Esqueleto, const FDK
 	case Rapida: Curva(RAPIDA, T, K); Trilho = { 0, 0.22f, 9, 9 }; Direita = { 0, 0, 0.6f, 0.82f }; Esquerda = { 0, 0.15f, 0.7f, 0.85f }; Arqueia = 5.f; break;
 	case Curta: Curva(CURTA, T, K); Trilho = { 0, 0.14f, 9, 9 }; break;
 	case Saque: Curva(SAQUE, T, K); K[Lamina] = FMath::Max(K[Lamina], SacaDe); Trilho = { 0, 0, 0.045f, 0.12f }; Direita = { -0.02f, 0.03f, 9, 9 }; Esquerda = { -0.01f, 0.03f, 0.08f, 0.13f }; break;
+	case Pronta: Curva(PRONTA, T, K); Trilho = Direita = Esquerda = { 0, 0, 9, 9 }; break;
+	case SaqueArmado: Curva(ARMADO, T, K); Trilho = { 0, 0, 0.045f, 0.12f }; Direita = { 0, 0, 9, 9 }; Esquerda = { 0, 0, 0.08f, 0.13f }; break;
 	default: K[Lamina] = BocaDaBainha; break;
 	}
 	Es::FCorpo C; const bool bBraco = Esqueleto && Pose && Modo != Curta; FTransform Osso = OssoBainha, Solta = OssoEspada; Osso.SetScale3D(FVector::OneVector); Solta.SetScale3D(FVector::OneVector);

@@ -116,6 +116,7 @@ void UDKCapa::DefinirDano(float Dano, float Queimado, float Corte)
 		MatDano->SetScalarParameterValue(TEXT("Dano"), DanoAtual);
 		MatDano->SetScalarParameterValue(TEXT("Queimado"), QueimadoAtual);
 		MatDano->SetScalarParameterValue(TEXT("Corte"), CorteAtual);
+		if (!Molda) MatDano->SetScalarParameterValue(TEXT("Sol"), SolAtual); // só o pano do Dedos queima
 	}
 }
 void UDKCapa::Tranco(const FVector& Vel)
@@ -127,7 +128,7 @@ void UDKCapa::Tranco(const FVector& Vel)
 void UDKCapa::Reiniciar()
 {
 	bPronta = false; EnergiaAlvo = EnergiaKi = CampoAlvo = Campo = Grandeza = GrandezaAlvo = Envolve = EnvolveAlvo = 0.f; Sopra = SopraAlvo = FVector::ZeroVector; if (Manto) Manto->Reiniciar();
-	DefinirDano(0.f, 0.f, 0.f);
+	SolAtual = 0.f; DefinirDano(0.f, 0.f, 0.f);
 }
 void UDKCapa::TickComponent(float Dt, ELevelTick Tipo, FActorComponentTickFunction* Funcao)
 {
@@ -218,7 +219,7 @@ void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 	Carrega(Antes.Bacia, QC); Carrega(Antes.Peito, QC); Antes.CostasBacia = QC.RotateVector(Antes.CostasBacia); Antes.CostasPeito = QC.RotateVector(Antes.CostasPeito);
 	if (bSalto) Antes = Agora; else VelCorpo += (Pulo / Dt - VelCorpo) * (1.0 - FMath::Exp(-15.0 * Dt));
 	const float TaxaKi = EnergiaAlvo > EnergiaKi ? 22.f : 8.f;
-	EnergiaKi += (EnergiaAlvo - EnergiaKi) * (1.f - FMath::Exp(-TaxaKi * Dt)); Campo += (CampoAlvo - Campo) * (1.f - FMath::Exp(-(CampoAlvo > Campo ? 4.f : 2.5f) * Dt));
+	EnergiaKi += (EnergiaAlvo - EnergiaKi) * (1.f - FMath::Exp(-TaxaKi * Dt)); Campo += (CampoAlvo - Campo) * (1.f - FMath::Exp(-(CampoAlvo > Campo ? 4.5f : 2.5f) * Dt));
 
 	Grandeza += (GrandezaAlvo - Grandeza) * (1.f - FMath::Exp(-(GrandezaAlvo > Grandeza ? 2.6f : 1.8f) * Dt)); Sopra += (SopraAlvo - Sopra) * (1.0 - FMath::Exp(-2.2 * Dt)); Envolve += (EnvolveAlvo - Envolve) * (1.f - FMath::Exp(-2.2f * Dt)); // cresce como quem enche os pulmões, sem esticão
 
@@ -237,7 +238,7 @@ void UDKCapa::Passo(float H, float Parte)
 
 	static TArray<FVector> Era; Era = P;
 	FVector Ar = (VelCorpo * -0.7).GetClampedToMaxSize(3500.0); const FVector Baixo = (Meio.Bacia - Meio.Peito).GetSafeNormal(); if (const double Sobe = FVector::DotProduct(Ar, Baixo); Sobe < 0.0) Ar -= Baixo * (Sobe * 0.85); // de marcha a ré ela abre atrás, sem virar capuz
-	const double Sopro = Ar.Size(), Aperta = Peso * FMath::Max(0.0, Meio.CostasBacia.Z) * FMath::Min(1.0, Sopro / 2500.0), Atrito = FMath::Exp(-H * 2.4); // o ar empurra a capa para trás no voo e some na freada
+	const double Sopro = Ar.Size(), Aperta = Peso * FMath::Max(0.0, Meio.CostasBacia.Z) * FMath::Min(1.0, Sopro / 2500.0), Atrito = FMath::Exp(-H * (2.4 + 2.2 * Campo)); // o ar empurra a capa para trás no voo e some na freada
 	// vento global da arena (m/s -> cm/s²), mantendo a direção N/S/L/O com ondulação natural e estabilidade em tempestades
 	const FVector VentoAr(DKVento::Vetor());
 	const double ForcaVento = FMath::Clamp(double(DKVento::Forca()), 0.3, 2.0);
@@ -252,6 +253,24 @@ void UDKCapa::Passo(float H, float Parte)
 	const double Quieto = 1.0 - FMath::Min(1.0, Sopro / 900.0); // no voo rápido quem manda é o ar da corrida
 	// envolvendo: cada ponto é puxado, com jeito, para um sino em volta do corpo, das costas até o lado das pernas
 	const FVector AtrasPlano = Meio.CostasBacia.GetSafeNormal2D(), LadoPlano = FVector::CrossProduct(Meio.CostasPeito, Baixo).GetSafeNormal2D(); const int32 Macias = M.Ombros.Num() / Col; // LadoPlano: para onde vão as colunas
+	double Topo = 0.0; for (int32 k = 1; k < Col; k++) Topo += FVector::Dist(Agora.Gola[(K - 1) * Col + k], Agora.Gola[(K - 1) * Col + k - 1]);
+	// concentrando: onde cada ponto do pano ficaria boiando, sem peso. Dos ombros para baixo ele se ergue atrás do corpo, cada vez mais deitado, e ondas lentas descem até a barra. A conta parte da inclinação das costas: agachado, com a mão no chão, elas já estão quase deitadas, e o pano tem de se erguer acima delas. O pano é puxado de leve para lá (abaixo), e por isso ainda balança e não atravessa o corpo
+	static TArray<FVector> Boia; const int32 Raiz = FMath::Min(K + Macias, Lin - 1) - 1; const bool bBoia = Campo > 0.001f;
+	if (bBoia)
+	{
+		Boia.SetNumUninitialized(P.Num()); const FVector Eixo = P[Raiz * Col + Col / 2]; const double Cheio = 0.30 + 0.70 * Campo, LargoRaiz = Largo((Raiz - K + 1) / double(Lin - K), Topo);
+		const double Costas = FMath::Clamp(FMath::Atan2(FVector::DotProduct(Baixo, AtrasPlano), -Baixo.Z) * 180.0 / UE_DOUBLE_PI, 0.0, 80.0), Deitado = FMath::Min(1.0, Costas / 60.0), SobeDe = FMath::Lerp(28.0, 16.0, Deitado), SobeAte = FMath::Lerp(84.0, 46.0, Deitado); // em graus: 0, o pano cai reto; 90, corre deitado atrás dele
+		for (int32 k = 0; k < Col; k++)
+		{
+			const double Beirada = k * 2.0 / (Col - 1) - 1.0; FVector X = P[Raiz * Col + k]; const double Fundo = FVector::DotProduct(X - Eixo, AtrasPlano); // Fundo: nas beiradas a gola vem para a frente; embaixo o pano se endireita
+			for (int32 l = Raiz + 1; l < Lin; l++)
+			{
+				const double f = (l - Raiz) / double(Lin - 1 - Raiz), Sobe = FMath::DegreesToRadians(Costas + Cheio * FMath::Lerp(SobeDe, SobeAte, f) + (0.35 + 0.65 * f) * (12.0 * FMath::Sin(FaseCampo * 1.9 - f * 4.2) + 6.0 * FMath::Sin(FaseCampo * 3.1 - f * 6.5 + Beirada * 1.8))), Vira = FMath::DegreesToRadians(13.0 * f * FMath::Sin(FaseCampo * 1.15 - f * 2.0));
+				X += ((AtrasPlano * FMath::Cos(Vira) + LadoPlano * FMath::Sin(Vira)) * FMath::Sin(Sobe) - FVector::UpVector * FMath::Cos(Sobe)) * Dl;
+				Boia[l * Col + k] = X + LadoPlano * (Beirada * 0.46 * (Largo((l - K + 1) / double(Lin - K), Topo) - LargoRaiz)) - AtrasPlano * (Fundo * 0.8 * f);
+			}
+		}
+	}
 	for (int32 l = K; l < Lin; l++)
 	{
 		const double F = (l - K + 1) / double(Lin - K);
@@ -273,13 +292,11 @@ void UDKCapa::Passo(float H, float Parte)
 				const FVector KiForca = (Meio.CostasBacia * (EnergiaKi * (320.0 + 980.0 * F) + ChicoteTras) - Baixo * (EnergiaKi * (180.0 + 480.0 * F)) + LadoCorpo * ChicoteLado).GetClampedToMaxSize(2800.0);
 				ForcaAr = (ForcaAr + KiForca).GetClampedToMaxSize(3200.0);
 			}
-			if (Campo > 0.001f)
+			if (bBoia && l > Raiz)
 			{
-				// o campo gravitacional de quem concentra: o peso do pano vai e volta em pulsos que sobem da barra, ele se abre em volta do corpo, gira devagar e ondula. Nada aqui é constante: força parada deixaria a capa esticada e dura
-				const double Pulso = 0.5 + 0.5 * FMath::Sin(FaseCampo * 2.1 + F * 1.4), Fase = FaseCampo * 4.6 + F * 6.0, Ligeira = FaseCampo * 8.3 + F * 11.0;
-				const FVector Longe = (P[i] - Meio.Bacia).GetSafeNormal2D(KINDA_SMALL_NUMBER, Meio.CostasBacia), Volta(-Longe.Y, Longe.X, 0.0), Trama = P[l * Col + FMath::Min(k + 1, Col - 1)] - P[l * Col + FMath::Max(k - 1, 0)], Face = FVector::CrossProduct(Trama, P[i] - P[i - Col]).GetSafeNormal(KINDA_SMALL_NUMBER, Meio.CostasBacia);
-				ForcaAr += (FVector(0, 0, Peso * Leveza * (0.52 + 0.66 * Pulso) * (0.35 + 0.65 * F)) + Longe * (Peso * 0.24 * F * (0.7 + 0.6 * Pulso)) + Volta * (Peso * 0.30 * F * FMath::Sin(FaseCampo * 1.15))
-					+ Face * (F * (FMath::Sin(Fase + k * 0.35) * 1100.0 + FMath::Sin(Ligeira - k * 0.6) * 850.0))) * Campo;
+				// o campo de quem concentra: o peso some, uma mola macia leva o pano para onde ele boia, e um tremular miúdo corre por cima
+				const double Fase = FaseCampo * 4.6 + F * 6.0, Ligeira = FaseCampo * 8.3 + F * 11.0; const FVector Trama = P[l * Col + FMath::Min(k + 1, Col - 1)] - P[l * Col + FMath::Max(k - 1, 0)], Face = FVector::CrossProduct(Trama, P[i] - P[i - Col]).GetSafeNormal(KINDA_SMALL_NUMBER, Meio.CostasBacia);
+				ForcaAr += (FVector(0, 0, Peso * Leveza) + ((Boia[i] - P[i]) * 90.0).GetClampedToMaxSize(6000.0) + Face * (F * (FMath::Sin(Fase + k * 0.35) * 520.0 + FMath::Sin(Ligeira - k * 0.6) * 380.0))) * Campo;
 			}
 			if (G > 0.01)
 			{
@@ -295,7 +312,6 @@ void UDKCapa::Passo(float H, float Parte)
 			V[i] = V[i] * Atrito + (FVector(0, 0, -Peso * Leveza) + Ar + ForcaAr + Meio.CostasBacia * Ergue) * H; P[i] += V[i] * H;
 		}
 	}
-	double Topo = 0.0; for (int32 k = 1; k < Col; k++) Topo += FVector::Dist(Agora.Gola[(K - 1) * Col + k], Agora.Gola[(K - 1) * Col + k - 1]);
 	for (int32 v = 0; v < 3; v++) for (int32 l = K; l < Lin; l++)
 	{
 		const double W = Largo((l - K + 1) / double(Lin - K), Topo) / (Col - 1), Dg = FMath::Sqrt(W * W + Dl * Dl); const bool bFixo = l == K;

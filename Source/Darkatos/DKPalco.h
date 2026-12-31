@@ -78,8 +78,8 @@ public:
 	int32 Borrados = 0; // retratos tirados sem as texturas inteiras, para o teste automático; na qualidade baixa é normal
 	bool RetratosProntos() const { return Fila.IsEmpty(); }
 	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
-	/** o ícone do placar, já com a moldura e a energia da cor do lutador; a cabeça passa por cima da borda. Lado 0 fica à esquerda e olha para a direita; 1, o contrário */
-	UMaterialInstanceDynamic* Icone(const dk::Ficha& F, int32 Lado) const;
+	/** o ícone do placar, já com a moldura e a energia da cor do lutador; a cabeça passa por cima da borda. Lado 0 fica à esquerda e olha para a direita; 1, o contrário. bBriga: a cara de luta, no lugar da séria */
+	UMaterialInstanceDynamic* Icone(const dk::Ficha& F, int32 Lado, bool bBriga = false) const;
 
 	/** fotografa um lutador da luta só ele, sem fundo, com a luz do palco, e guarda num .png. Lado: de onde a câmera olha */
 	void Recortar(const AActor* Quem, const FVector& Meio, const FVector& Lado, const FLinearColor& Cor, const FString& Arquivo);

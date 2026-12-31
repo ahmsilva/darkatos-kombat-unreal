@@ -379,16 +379,16 @@ void ADKModo::Lutar(float Dt, float Real)
 		else if (bChuva) { Nuvem = FMath::Min(1.f, Nuvem + Dt / 3.f); Furo = FMath::Max(0.f, Furo - Dt * 0.12f); } else if (Luta->fase == dk::Fase::intro) Nuvem = 0.f; else if (Nuvem > 0.f) { Nuvem = FMath::Max(0.f, Nuvem - Dt / (bTemporal ? 6.f : 14.f)); Furo += Dt * 0.03f; }
 		Arena->Nublar(FMath::SmoothStep(0.f, 1.f, Nuvem), Furo, OndeFuro, bTemporal);
 	}
-	Cena->Mostrar(Luta->cena.get(), Luta->entre, Fora); if (const FVector P = C0.Lugar; !Luta->b.cfg.sombra.empty() && !(Luta->cena && !Luta->cena->visivel[1])) for (int32 l : { 1, -1 }) // os olhos do chefão, em brasa quando estão de frente para a câmera
+	Arena->AbrirVista(*Visao); Cena->Visao = Visao.Get(); Cena->Mostrar(Luta->cena.get(), Luta->entre, Fora); if (const FVector P = C0.Lugar; !Luta->b.cfg.sombra.empty() && !(Luta->cena && !Luta->cena->visivel[1])) for (int32 l : { 1, -1 }) // os olhos do chefão, em brasa quando estão de frente para a câmera
 	{
 		const FVector O = Rival->Olho(l), D = P - O; if (FVector::DotProduct(D, Rival->GetActorForwardVector()) > 0) Efeitos->Ponto(FVector3f((O + D * FMath::Min(0.3, 9.0 / FMath::Max(D.Size(), 1.0))) / 100), DK::Cor(Luta->b.cfg.corRaio), 0.16f);
 	}
 	{ const bool bOutra = bPronto ? Luta->praca : GFrameCounter / 40 % 2 == 0; Arena->Escolher(bOutra); Ruina->Asfalto(bOutra, bPronto && Luta->lava.ativo); } // no preparo, as duas arenas
 	if (bPronto) Ruina->Mostrar(*Luta, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Fim(bPronto ? Luta->lava.ativo : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::tengai && Q->visivel[Q->a.lado]) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->a.pos) / 100.0) + FVector3f(0, 0, 0.95f)); // a fumaça da cratera nunca tampa o Boris
-	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::aco && Visao->bForte && Visao->bPerto && Q->visivel[Q->v.lado]) // nem a poeira do Ultimate do Dedos tampa quem se desintegra. Para um metro antes dele: a cinza que sai do corpo fica
+	if (const dk::Cena* Q = Luta->cena.get(); Q && Visao->bForte) for (const FDKVisao::FGente& G : Visao->Gente) // nem a poeira e a fumaça tampam quem aparece num Ultimate. Param um metro antes dele: o pó dos pés e a cinza que sai do corpo ficam
 	{
-		const FVector3f De(C0.Lugar / 100.0), D = FVector3f(DK::Lugar(Q->v.pos) / 100.0) + FVector3f(0, 0, 0.95f) - De; if (const float S = D.Size(); S > 1.5f) Efeitos->Livrar(De, De + D * ((S - 1.f) / S));
+		const FVector3f De(C0.Lugar / 100.0), D = FVector3f(G.Meio) - De; if (const float S = D.Size(); S > 1.5f && S < 25.f) Efeitos->Livrar(De, De + D * ((S - 1.f) / S), Q->qual == dk::Cena::aco ? 0.f : 0.1f);
 	}
 	if (!Luta->cena && Luta->fase == dk::Fase::luta) for (const dk::Lutador* Q : Luta->l) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->pos) / 100.0) + FVector3f(0, 0, 1.2f), Q->estado == dk::Est::transformando ? 0.f : 0.2f); // pó e fumaça nunca escondem quem está lutando
 	Efeitos->Visao = (Visao->bForte || Visao->Berra) && Visao->bPerto ? Visao.Get() : nullptr;
@@ -396,8 +396,8 @@ void ADKModo::Lutar(float Dt, float Real)
 	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->cfg.soberano ? 0.f /* o Dedos não puxa tempestade: o céu dele fica na cor de sempre */ : Q->cfg.chamas ? (Q->estado == dk::Est::transformando ? (Q->t < Luta->R.solAcende ? 0.7f : 0.25f) : Q->solar() ? 0.1f : 0.f) /* escurece só para o sol dele nascer */ : Q->estado == dk::Est::transformando ? (Q->cfg.lendario ? (Q->t < Luta->R.lendaTroca ? 0.9f : 0.6f) : 1.f) : Q->lendario() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
 	Pedras->Mostrar(*Luta, DtFx, *Visao); if (!bPronto) Pedras->Aquecer(C0.Lugar, C0.Giro.Vector());
-	Destrocos->Andar(DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora, Luta->cena ? Luta->cena->ritmoDaQueda() : 1.0); if (!bPronto) Destrocos->Aquecer(C0.Lugar, C0.Giro.Vector());
-	Estruturas->Andar(*Luta, DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora, Luta->cena ? Luta->cena->ritmoDaQueda() : 1.f); if (!bPronto) Estruturas->Aquecer(C0.Lugar, C0.Giro.Vector());
+	Destrocos->Andar(DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora, Luta->cena ? Luta->cena->ritmoDaQueda() : 1.0, Visao.Get()); if (!bPronto) Destrocos->Aquecer(C0.Lugar, C0.Giro.Vector());
+	Estruturas->Andar(*Luta, DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora, Luta->cena ? Luta->cena->ritmoDaQueda() : 1.f, Visao.Get()); if (!bPronto) Estruturas->Aquecer(C0.Lugar, C0.Giro.Vector());
 	if (Arvores) Arvores->Mostrar(*Luta, DtFx, *Visao);
 	Arena->Retratar(!Ascende || Ascende->naOrbita() ? 0.f : Ascende->t < Luta->R.soberRaio ? 1.f : FMath::Clamp(static_cast<float>(Luta->R.soberPrep - Ascende->t) / 0.8f, 0.f, 1.f), FMath::Min(Dt, 0.1f)); // no close da transformação quem ilumina o rosto é a luz da cena
 	Arena->Molhar(bChuva, FMath::Min(Dt, 0.1f)); Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N), *Visao);

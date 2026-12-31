@@ -19,7 +19,7 @@ public:
 	virtual ~UDKCapa() override;
 	/** move o pano com a pose que o corpo tem agora */
 	void Atualizar(USkeletalMeshComponent* Corpo, float Dt);
-	/** na luta: move o pano neste mesmo quadro, mas só depois que a animação do corpo terminar. Antes dela, o pano desviaria da pose do quadro passado. CargaKi em [0, 2] joga a capa para trás com chicoteio rápido de baixo para cima; QuantoCampo em [0, 1] é o campo gravitacional de quem concentra: ergue o pano e o faz flutuar, sem parar */
+	/** na luta: move o pano neste mesmo quadro, mas só depois que a animação do corpo terminar. Antes dela, o pano desviaria da pose do quadro passado. CargaKi em [0, 2] joga a capa para trás com chicoteio rápido de baixo para cima; QuantoCampo em [0, 1] é o campo gravitacional de quem concentra: tira o peso do pano, que se ergue aos poucos atrás dele e fica boiando, balançando devagar */
 	void Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi = 0.f, float QuantoCampo = 0.f);
 	/** ajusta a intensidade de carga de ki/especial [0, 2] sem precisar reagendar */
 	void DefinirEnergia(float CargaKi) { EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); }
@@ -31,6 +31,8 @@ public:
 	void Engrandecer(float Quanto, const FVector& Vento, float QuantoEnvolve = 0.f) { GrandezaAlvo = FMath::Clamp(Quanto, 0.f, 1.f); SopraAlvo = Vento; EnvolveAlvo = FMath::Clamp(QuantoEnvolve, 0.f, 1.f); }
 	/** aplica dano, queimadura e cortes de espada [0, 1] no material da capa (M_Capa) */
 	void DefinirDano(float Dano, float Queimado, float Corte);
+	/** a transformação do Dedos: quanto o sol já queimou do pano preto, de 0 a 1 (capa.hlsl). Vale a partir do próximo DefinirDano, que é de todo quadro */
+	void DefinirSol(float Quanto) { SolAtual = FMath::Clamp(Quanto, 0.f, 1.f); }
 	/** uma pancada no corpo: o pano solto ganha esta velocidade (cm/s, no mundo) de uma vez, mais na barra do que na gola */
 	void Tranco(const FVector& Vel);
 	/** a próxima vez começa com a capa já caída nas costas e sem dano */
@@ -54,7 +56,7 @@ private:
 	FVector Tronco = FVector::ZeroVector, VelCorpo = FVector::ZeroVector; FQuat Giro = FQuat::Identity;
 	float Tempo = 0.f, Escala = 1.f, Chao = 0.f, EnergiaAlvo = 0.f, EnergiaKi = 0.f, CampoAlvo = 0.f, Campo = 0.f, FaseCampo = 0.f; // FaseCampo: o relógio do campo, que corre mais depressa quanto mais forte ele é
 	int32 Molda = 0; float Grandeza = 0.f, GrandezaAlvo = 0.f, Envolve = 0.f, EnvolveAlvo = 0.f; FVector Sopra = FVector::ZeroVector, SopraAlvo = FVector::ZeroVector;
-	float DanoAtual = 0.f, QueimadoAtual = 0.f, CorteAtual = 0.f;
+	float DanoAtual = 0.f, QueimadoAtual = 0.f, CorteAtual = 0.f, SolAtual = 0.f;
 	bool bPronta = false;
 	TSharedPtr<FDKManto> Manto; // só existe com a capa do Mario
 };
