@@ -610,6 +610,8 @@ struct Opcoes { std::string p1 = "dedos", p2 = "dedos", nivel = "normal", arena 
 };
 /** uma fala da conversa antes da luta */
 struct Conversa { std::string evento, texto; };
+/** a cena com que cada um entra na luta, em segundos: voz é quando ele começa a falar; dura é o mínimo, mesmo sem gravação. O corpo está em ADKLutador::Pose, a câmera em FDKCamera e o lugar em Partida::encenar */
+struct CenaDeEntrada { double voz, dura; }; CenaDeEntrada cenaDeEntrada(const Ficha& quem);
 /** o que quem diz a rival na entrada; evento vazio: nada */
 Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte = 0); // sorte, de 0 a 1: qual das versões; cada uma tem a sua gravação e a sua legenda
 /** quem fala primeiro nesta dupla; as que não têm regra começam pelo primeiro */
@@ -626,7 +628,7 @@ struct Carro
 {
 	struct Tipo { V meia; double leve; }; static const Tipo TIPOS[6]; // 0 Punto, 1 Logan, 2 Duster, 3 ônibus, 4 Uno, 5 Kombi. meia: metade do comprimento, da altura e da largura; leve: quanto o golpe empurra
 	const V& meia() const { return TIPOS[tipo].meia; } static constexpr double ESCALA = 1.3; // quanto o carro é maior do que o de verdade: a cidade é 1,25 vez a real e os lutadores passam de 2 m, e ao lado deles um carro do tamanho certo parece de brinquedo. meia já vem com ela
-	int tipo = 0, cor = 0, via = 0, pista = 0; V pos, vel, gira; double q[4] = { 0, 0, 0, 1 }, s = 0, v = 0, dano = 0, queimado = 0, parado = 0, presa = 0, descanso = 0, tSolto = 0, tFumo = 0, tSom = -9, tPedra = -9, tDe = -9, vidro = 0, fogo = 0, roda = 0, tChama = 0; bool solto = false, dorme = false, freia = false; class Lutador* de = nullptr; // de: quem o jogou. vidro: 0 inteiro, 1 sem nenhum; fogo: segundos até o tanque estourar; roda: o quanto as rodas já giraram
+	int tipo = 0, cor = 0, via = 0, pista = 0; unsigned vez = 0; /* de quantos já entraram por esta via e pista: muda quando é outro carro */ V pos, vel, gira; double q[4] = { 0, 0, 0, 1 }, s = 0, v = 0, dano = 0, queimado = 0, parado = 0, presa = 0, descanso = 0, tSolto = 0, tFumo = 0, tSom = -9, tPedra = -9, tDe = -9, vidro = 0, fogo = 0, roda = 0, tChama = 0; bool solto = false, dorme = false, freia = false; class Lutador* de = nullptr; // de: quem o jogou. vidro: 0 inteiro, 1 sem nenhum; fogo: segundos até o tanque estourar; roda: o quanto as rodas já giraram
 	struct Mossa { V p; double f = 0; } mossa[8]; // onde a lataria afundou, contado do meio do carro, e quanto, de 0 a 1
 	double esmaga[5] = {}; // quanto o carro encolheu inteiro por um lado, de 0 a 1: frente, traseira, teto, lado +z e lado -z. As mossas são as covas; isto é a estrutura que cedeu
 	enum Peca : unsigned { CAPO = 1, TAMPA = 2, PORTA = 4 /* as quatro: 4, 8, 16, 32 */, FRENTE = 64, TRASEIRA = 128, RODA = 256 /* as quatro: 256 a 2048 */ }; unsigned falta = 0; // o que já se soltou
@@ -697,6 +699,10 @@ public:
 	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
+	static constexpr double DEDOS_POUSA = 1.5, RAFF_CAI = 0.3, RAFF_BATE = 0.85, MARCAO_SALTA = 0.15, MARCAO_POUSA = 1.0, BORIS_PARA = 1.9, MARIO_SACA = 1.55; // as horas de cada entrada; as chaves de entra_... em movimentos.json contam com elas
+	/** há quantos segundos a entrada dele começou; -1: não está em cena nenhuma; -2: ainda não entrou, e ninguém o vê. imagem: a conta do meio do caminho entre dois passos, para quem desenha */
+	double naEntrada(int lado, bool imagem = false) const;
+	V marca[2]; // o lugar de cada um no começo do round, onde a entrada termina
 
 	/** o mapa destruído pelo especial de quem está transformado: chão rachado em lava até o fim da luta, com jatos que machucam pouco. Atravessa os rounds; só comecar() devolve o mapa inteiro */
 	struct Jorro { V p; double t = 0, alt = 6, raio = 0.8; bool saiu = false, pegou[2] = { false, false }; }; // borbulha, jorra e só então queima
@@ -772,6 +778,8 @@ public:
 	std::vector<Queda> quedas;
 	/** os carros da praça; na ilha e no mapa destruído, nenhum. Nas cenas ficam parados e fora da imagem */
 	static constexpr int CARROS = 20; std::vector<Carro> carros; double tSinal = 0;
+	/** a fila de quem entra na praça: por CARRO_LONGE metros do Pirulito o carro passa do trânsito da cidade (DKTransito.cpp) para as regras, e volta. fila é o sorteio desta luta; entrou, quantos já vieram por cada via e pista (via * 2 + pista). O que vem na vez n sai sempre igual, para a cidade já trazer o carro certo de longe */
+	static constexpr double CARRO_LONGE = 270; unsigned fila = 0, entrou[8] = {}; static void daFila(unsigned fila, int porta, unsigned vez, int& tipo, int& cor);
 	void amassar(Carro& c, const V& onde, double f); void porCarros(); void porCarro(Carro& c, double s); void passoCarros(double dt);
 	Carro* carroEm(const V& p, double folga);
 	/** o golpe joga o carro. estrago: quanto amassa; passando de 2, ele explode ao cair */
@@ -792,8 +800,10 @@ public:
 	/** a cena final acabou de contar o resultado; ela continua no fundo da tela de fim */
 	void encerrarFinal(Lutador* q) { ganhou(q); fase = Fase::fim; }
 private:
-	struct Fala { double quando; int quem; Conversa c; };
+	struct Fala { double quando; int quem; Conversa c; double voz = 0; bool disse = false; };
 	std::vector<Fala> roteiro; size_t vez = 0;
+	void encenar(double dt);
+	void fecharEntradas();
 	Prova prova = Prova::nada; int ladoProva = 0; double tProva = 99, tRaioRival = 0; bool provaFinal = false; // provaFinal: o especial desta prova termina no Ultimate
 	void derrubar(Pedra& q, std::vector<CacoPedra>&& cacos, const V& impulso, const V& onde);
 	void iniciarProva();
@@ -801,7 +811,7 @@ private:
 	void simular(double dt);
 	void passoLava(double dt);
 	void conversar();
-	double descansoTroca = 0; // para o choque de socos não virar rotina
+	double descansoTroca = 0; bool jaTrocou = false; // para o choque de socos não virar rotina: espera um pouco e só sai uma vez por round
 	bool podeTrocar() const;
 	void iniciarTroca();
 public:

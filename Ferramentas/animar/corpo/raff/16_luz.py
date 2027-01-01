@@ -1,12 +1,12 @@
-# Blender: a última passada do Raff, depois de 15_cabelo.py. Mede a luz na cabeça e enxuga o arquivo:
+# Blender: a última passada do Raff e do Mario (DK_QUEM), depois de 15_cabelo.py. Mede a luz na cabeça e enxuga o arquivo:
 #   blender -b --factory-startup -P Ferramentas/animar/corpo/raff/16_luz.py -- SK_Raff_cabelo.glb saida.glb
-# No corpo (M_Raff), TEXCOORD_1 passa a dizer: x = quanto a luz atravessa ali (orelha e asa do nariz são finas); y = o quanto o lugar é fechado (0 aberto, 1 fundo). Quem usa é materiais/vivo_*.hlsl
+# No corpo (M_Raff ou M_Mario), TEXCOORD_1 passa a dizer: x = quanto a luz atravessa ali (orelha e asa do nariz são finas); y = o quanto o lugar é fechado (0 aberto, 1 fundo). Quem usa é materiais/vivo_*.hlsl
 # As expressões só mexem uns poucos pontos do corpo: ele vai em dois pedaços, com o mesmo material, e o que não mexe repete sempre os mesmos zeros. O jogo junta os dois.
 import sys,os,copy,numpy as np
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','lee')); from glb import Abre,Grava,vira
 from mathutils.bvhtree import BVHTree; from mathutils import Vector
 ENTRA,SAI=sys.argv[-2:]; A=Abre(ENTRA); G=A.G; ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); prs=G['meshes'][0]['primitives']; nome=lambda p:G['materials'][p['material']]['name']
-corpo=next(p for p in prs if nome(p)=='M_Raff'); at=corpo['attributes']; P=vira(A.ler(at['POSITION'])); N=vira(A.ler(at['NORMAL'])); I=A.ler(corpo['indices']).reshape(-1,3).astype(int); oculos=(A.ler(at['TEXCOORD_3'])==0).all(1)&(P[:,2]>1.59)&(P[:,2]<1.68)
+corpo=next(p for p in prs if nome(p)=='M_'+os.environ.get('DK_QUEM','Raff')); at=corpo['attributes']; P=vira(A.ler(at['POSITION'])); N=vira(A.ler(at['NORMAL'])); I=A.ler(corpo['indices']).reshape(-1,3).astype(int); oculos=(A.ler(at['TEXCOORD_3'])==0).all(1)&(P[:,2]>1.59)&(P[:,2]<1.68)
 # ---- raios lançados na própria cabeça
 _,g=np.unique(np.round(P*2e5),axis=0,return_inverse=True); g=g.ravel(); n=g.max()+1; Q=np.zeros((n,3)); Q[g]=P; NQ=np.zeros((n,3)); np.add.at(NQ,g,N); NQ/=np.maximum(np.linalg.norm(NQ,axis=1),1e-9)[:,None]; oq=np.zeros(n,bool); oq[g]=oculos
 T=g[I]; T=T[(Q[T][:,:,2]>1.42).any(1)]; pele=BVHTree.FromPolygons(Q.tolist(),T[~oq[T].any(1)].tolist()); tudo=BVHTree.FromPolygons(Q.tolist(),T.tolist())

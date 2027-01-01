@@ -1,10 +1,10 @@
 # abre os olhos e a boca do Mario e cria as expressões. Rode na raiz do projeto:
-#   uv run --no-project --with numpy --with pillow python Ferramentas/animar/corpo/mario/13_rosto.py SK_Mario.glb saida.glb pasta_de_trabalho
-# SK_Mario.glb: como sai de 9_junta.py, com o olho só pintado na pele. Como em raff/13_rosto.py, a cabeça é levada às medidas do Lendário, lendario/13_rosto.py faz o serviço (globo, pálpebras, cílios, sobrancelha, boca e as oito formas) e tudo volta para o lugar.
-# A pele continua a da foto do modelo: aqui não há pintura nova (14_pele.py).
+#   uv run --no-project --with numpy --with pillow python Ferramentas/animar/corpo/mario/13_rosto.py SK_Mario.glb saida.glb pasta_das_imagens pasta_de_trabalho
+# SK_Mario.glb: como sai de 9_junta.py, com o olho só pintado na pele. Como em raff/13_rosto.py, a cabeça é levada às medidas do Lendário, lendario/13_rosto.py faz o serviço (globo, pálpebras, cílios, sobrancelha, bigode, barba, boca e as 38 formas do ARKit, as do Raff e do Marcão do Mal: raff/formas.py) e tudo volta para o lugar.
+# A pele nova (T_Rosto_Mario, _D e _R) é pintada por lendario/14_pele.py a partir da foto do modelo. Depois vêm o cabelo (15_cabelo.py) e a luz da cabeça (../raff/16_luz.py).
 import json,struct,sys,os,io,subprocess,numpy as np
 from PIL import Image
-ENTRA,SAI,T=sys.argv[1:4]; LEN=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','lendario'); os.makedirs(T,exist_ok=True); os.environ['DK_QUEM_ROSTO']='Mario'
+ENTRA,SAI,PASTA,T=sys.argv[1:5]; LEN=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','lendario'); os.makedirs(T,exist_ok=True); os.environ['DK_QUEM_ROSTO']='Mario'
 sys.path.insert(0,LEN); import medidas as MD
 TIPO={5126:'<f4',5123:'<u2',5125:'<u4'}; QTD={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}; R_IRIS=.0060
 def le(arq): b=open(arq,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; return json.loads(b[20:20+n]),bytearray(b[28+n:])
@@ -30,7 +30,7 @@ v=G['bufferViews'][G['images'][0]['bufferView']]; F=np.array(Image.open(io.Bytes
 np.save(T+'/cabelo.npy',((lum<.36)&(P[:,2]>1.672)|(P[:,2]>1.700)).astype(float))
 q=(abs(P[:,2]-1.6378)<.004)&(P[:,1]<-.08); print('LOG frente do olho',[P[q&(abs(P[:,0]-c)<.008),1].round(4)[[0,-1]] for c in(-.0399,.0273)])
 poe(G,B,at['POSITION'],volta(ida(P))); poe(G,B,at['NORMAL'],volta(dgrad(P,N))); salva(G,B,T+'/ida.glb')
-subprocess.run([sys.executable,LEN+'/13_rosto.py',T+'/ida.glb',T+'/rosto.glb',T+'/foto.npy'],env=dict(os.environ,DK_OLHO='M_Olho',DK_CABELO=T+'/cabelo.npy',PYTHONUTF8='1'),check=True)
+amb=dict(os.environ,DK_OLHO='M_Olho',DK_CABELO=T+'/cabelo.npy',PYTHONUTF8='1'); a=subprocess.Popen([sys.executable,LEN+'/14_pele.py',T+'/ida.glb',PASTA,T+'/foto.npy'],env=amb); r=subprocess.run([sys.executable,LEN+'/13_rosto.py',T+'/ida.glb',T+'/rosto.glb',T+'/foto.npy'],env=amb); assert a.wait()==0 and r.returncode==0
 # ---- volta
 G2,B2=le(T+'/rosto.glb'); vistos=set()
 for p in G2['meshes'][0]['primitives']:

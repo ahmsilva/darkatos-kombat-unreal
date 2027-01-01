@@ -19,6 +19,8 @@ public:
 	/** a cena da transformação está no ar: o placar sai da frente */
 	/** a imagem é toda de quem se transforma ou dá a Volta ao Mundo: uma tela só, sem barras */
 	static bool Transformando(const dk::Partida& P);
+	/** alguém está entrando na luta: faixas pretas, nada de barras, e o nome dele num canto */
+	static bool Entrando(const dk::Partida& P);
 	/** Dt: tempo de verdade; parado enquanto o jogo está pausado */
 	void Passo(const ADKModo& M, float Dt);
 	/** a divisória das duas telas: por baixo de tudo */

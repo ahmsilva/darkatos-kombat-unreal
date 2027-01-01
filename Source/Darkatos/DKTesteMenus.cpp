@@ -80,7 +80,7 @@ void ADKTeste::MontarMenus()
 	Botao(9); Ve(TEXT("Controle_pausa"), [T, M] { return M->bPausado && T->CombosDe == 1; }); Foto(TEXT("Controle_Pausa"), 0.2f); Botao(9); Ve(TEXT("Controle_continua"), [M] { return !M->bPausado; });
 	Faz([M] { M->Entrada->bPerdeuFoco = true; }); Ve(TEXT("Alt_Tab_pausa"), [M] { return M->bPausado; }); Faz([T, M] { M->Entrada->bFalso = false; T->AbrirMenu(-1); });
 	/* a ordem da conversa e o Marcão calado contra ele mesmo */
-	Faz([T] { T->P[0] = 1; T->P[1] = 0; T->Etapa = 2; T->bDois = false; T->Ativar(210); }); Ve(TEXT("Dedos_fala_primeiro"), [M] { return M->Luta->quemFala == 1; }, 4.f); Ve(TEXT("Marcao_responde"), [M] { return M->Luta->quemFala == 0; }, 6.f); Faz([T] { T->AbrirMenu(-1); T->P[0] = T->P[1] = 1; T->Etapa = 2; T->Ativar(210); });
+	Faz([T] { T->P[0] = 1; T->P[1] = 0; T->Etapa = 2; T->bDois = false; T->Ativar(210); }); Ve(TEXT("Dedos_fala_primeiro"), [M] { return M->Luta->quemFala == 1; }, 4.f); Ve(TEXT("Marcao_responde"), [M] { return M->Luta->quemFala == 0; }, 8.f); Faz([T] { T->AbrirMenu(-1); T->P[0] = T->P[1] = 1; T->Etapa = 2; T->Ativar(210); });
 	Ve(TEXT("Marcao_contra_ele"), [M] { return M->Luta->quemFala == 0 && !M->Luta->legenda.empty(); }, 4.f); Ve(TEXT("So_um_fala"), [M] { return M->Luta->quemFala < 0 && M->Luta->anunciou; }, 5.f); Faz([T] { T->AbrirMenu(-1); T->P[0] = 0; });
 	/* o que foi escolhido fica guardado */
 	Ve(TEXT("Ajustes_guardados"), [T] { T->Aj.Rounds = 1; T->Aj.Vol[3] = 0.25f; T->Aj.Guardar(); FDKAjustes N; N.Abrir(); return N.Rounds == 1 && FMath::IsNearlyEqual(N.Vol[3], 0.25f) && N.P[0] == T->Aj.P[0]; });

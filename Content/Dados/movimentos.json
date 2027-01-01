@@ -1,6 +1,21 @@
 {
  "_leia": "Movimentos feitos à mão, em graus e centímetros. q=[direita,frente,cima,inclina,gira,cai de lado,torce no próprio eixo] do corpo; t=tronco e c=cabeça [inclina,gira,lado]; od/oe=ombro [sobe,frente]; bd/be=braço direito/esquerdo [frente,abre,torce para dentro,cotovelo]; md/me=mão [torce,dobra]; pd/pe=perna solta [frente,abre,torce para fora,joelho,ponta do pé]; id/ie=pé no chão [para fora,frente,altura,gira para fora,ponta]; fio=espada; duas=1 leva a mão esquerda ao cabo, embaixo da direita. 'de' herda de outra pose. '_m' no fim do nome espelha. golpes: chaves [parte do tempo (1=impacto, 2=fim), pose, volta a mais, cambalhota]; passa=quanto o corpo passa do ponto depois do impacto. sequencias: chaves em segundos.",
  "poses": {
+  "entra_dedos_toca": {"de": "repouso_dedos", "q": [0, 2, -9, 4, 0, 0], "t": [6, 0, 0], "c": [9, 0, 0], "od": [0, -10], "oe": [0, -10], "bd": [-10, 36, 18, 26], "be": [-10, 36, 18, 26], "md": [14, 4], "me": [14, 4], "id": [14, 6, 0, 16, 10], "ie": [14, -8, 0, 18, 24]},
+  "vitoria_dedos_alto": {"de": "repouso_dedos", "q": [0, 0, 0, -4, 0, 0], "t": [-9, 0, 0], "c": [10, 0, 0], "pd": [-2, 4, 6, 6, 46], "pe": [16, 3, 5, 38, 46]},
+  "entra_raff_cai": {"q": [0, 0, 0, 8, 0, 0], "t": [14, 0, 0], "c": [12, 0, 0], "od": [8, 4], "oe": [8, 4], "bd": [24, 84, 0, 46], "be": [24, 84, 0, 46], "pd": [52, 14, 8, 78, 20], "pe": [26, 14, 8, 60, 26]},
+  "entra_raff_bate": {"q": [0, 2, -42, 26, 0, 0], "t": [26, 0, 0], "c": [4, 0, 0], "od": [6, 12], "oe": [6, 12], "bd": [26, 48, 8, 30], "be": [26, 48, 8, 30], "md": [18, 6], "me": [18, 6], "id": [28, 6, 0, 32, 0], "ie": [28, -8, 0, 34, 12]},
+  "entra_raff_sobe": {"de": "repouso_raff", "q": [0, 0, -15, 10, -2, 0], "t": [10, 0, 0], "c": [24, 2, 0], "od": [6, 8], "oe": [6, 8], "bd": [2, 32, 20, 34], "be": [4, 32, 20, 32], "id": [20, 10, 0, 22, 0], "ie": [21, -10, 0, 26, 0]},
+  "entra_marcao_pousa": {"de": "g", "q": [0, 4, -40, 24, 20, 0], "t": [20, -6, 0], "c": [-26, -10, 0], "od": [2, 0], "oe": [2, 8], "bd": [-38, 34, 10, 26], "be": [48, 20, 26, 64], "id": [16, -24, 2, 16, 44], "ie": [17, 20, 0, 10, 0]},
+  "entra_marcao_chama": {"de": "guarda_lee", "q": [0, 0, -13, 0, -34, 0], "t": [-4, -8, 0], "c": [3, 38, 0], "od": [2, 12], "oe": [0, -10], "bd": [72, 34, 0, 20], "be": [-42, 12, 64, 88], "md": [-92, -6], "me": [30, 8], "id": [13, 26, 0, 2, 0], "ie": [15, -24, 0, 46, 0]},
+  "vitoria_marcao_junta": {"de": "g", "q": [0, 0, -26, 14, 18, 0], "t": [14, 14, 0], "c": [-10, -28, 0], "bd": [-20, 20, 30, 120], "be": [36, 24, 24, 98], "id": [17, -12, 0, 26, 6], "ie": [17, 14, 0, 12, 0]},
+  "vitoria_marcao_ceu": {"de": "g", "q": [0, 0, 1, -5, -14, 0], "t": [-10, -12, -4], "c": [-22, 16, 0], "od": [18, 0], "bd": [172, 10, 0, 8], "oe": [-3, -6], "be": [-33, 44, 36, 104], "me": [51, 3], "id": [14, 5, 0, 14, 0], "ie": [15, -8, 0, 30, 0]},
+  "vitoria_marcao_joinha": {"de": "g", "q": [0, 0, -5, -2, -24, 0], "t": [-6, -8, 2], "c": [3, 30, -6], "od": [2, 10], "bd": [48, 26, -4, 60], "md": [0, 0], "oe": [-3, -6], "be": [-33, 44, 36, 104], "me": [51, 3], "id": [15, 13, 0, 6, 0], "ie": [17, -13, 0, 40, 0]},
+  "entra_boris_baixo": {"de": "repouso_boris", "c": [9, 20, -2]},
+  "entra_boris_olha": {"de": "repouso_boris", "q": [0, 0, -3, 1, -26, -2], "c": [0, 23, -2]},
+  "entra_boris_cabo": {"de": "repouso_boris", "q": [0, 2, -10, 7, -26, 0], "t": [8, -12, 0], "c": [2, 35, -2], "bd": [30, -30, 54, 86], "id": [14, 20, 0, 8, 0], "ie": [15, -18, 0, 42, 0]},
+  "vitoria_boris_olha": {"de": "repouso_boris", "q": [0, 0, -2, -1, -34, 0], "t": [0, -26, 0], "c": [5, -50, 5], "id": [13, 8, 0, 4, 0], "ie": [13, -10, 0, 48, 0], "bd": [-6, 12, 14, 14]},
+  "entra_mario_pega": {"de": "repouso_boris", "q": [0, 3, -18, 10, -26, 0], "t": [10, -14, 0], "c": [0, 37, 0], "bd": [32, -26, 54, 86], "id": [15, 26, 0, 4, 0], "ie": [16, -24, 0, 46, 10]},
   "sol_peito": {
    "de": "repouso_mario",
    "t": [
@@ -26278,6 +26293,12 @@
   }
  },
  "sequencias": {
+  "entra_dedos": [[0, "imponente"], [1.18, "imponente"], [1.5, "entra_dedos_toca"], [1.62, "entra_dedos_toca"], [2.3, "repouso_dedos"]],
+  "entra_raff": [[0, "entra_raff_cai"], [0.8, "entra_raff_cai"], [0.88, "entra_raff_bate"], [0.94, "entra_raff_bate", 0, 5], [1.1, "entra_raff_bate"], [1.45, "entra_raff_bate"], [2.1, "entra_raff_sobe"], [2.8, "repouso_raff"]],
+  "entra_marcao": [[0, "pulo_sobe_marcao"], [0.28, "recolhe"], [0.7, "recolhe"], [0.95, "pulo_cai"], [1.03, "entra_marcao_pousa"], [1.3, "entra_marcao_pousa"], [1.75, "entra_marcao_chama"], [2.2, "entra_marcao_chama"]],
+  "entra_boris": [[0, "entra_boris_baixo"], [2.1, "entra_boris_baixo"], [2.55, "entra_boris_olha"], [3.0, "entra_boris_olha"], [3.35, "entra_boris_cabo"]],
+  "entra_mario": [[0, "mario_bracos"], [0.95, "mario_bracos"], [1.3, "entra_mario_pega"], [1.55, "entra_mario_pega"], [1.68, "m_volta_fim"], [1.74, "m_volta_fim", 4], [2.15, "m_volta_fim"], [2.75, "repouso_mario"]],
+  "vitoria_dedos": [[0, "repouso_dedos"], [1.5, "repouso_dedos"], [2.3, "vitoria_dedos_alto"]],
   "orbita_dedos": [
    [
     0,
@@ -28948,40 +28969,7 @@
     "g"
    ]
   ],
-  "vitoria_boris": [
-   [
-    0,
-    "corte_lado_fim"
-   ],
-   [
-    0.21,
-    "corte_lado_fim"
-   ],
-   [
-    0.81,
-    "embainha_abre"
-   ],
-   [
-    1.02,
-    "embainha_abre"
-   ],
-   [
-    1.49,
-    "embainha_entra"
-   ],
-   [
-    1.785,
-    "embainha_fecha"
-   ],
-   [
-    2,
-    "embainha_fecha"
-   ],
-   [
-    2.55,
-    "repouso_boris"
-   ]
-  ],
+  "vitoria_boris": [[0, "corte_lado_fim"], [0.21, "corte_lado_fim"], [0.81, "embainha_abre"], [1.02, "embainha_abre"], [1.49, "embainha_entra"], [1.785, "embainha_fecha"], [2, "embainha_fecha"], [2.55, "repouso_boris"], [2.75, "repouso_boris"], [3.3, "vitoria_boris_olha"]],
   "ki_mario": [
    [
     0,
@@ -29891,20 +29879,7 @@
     "caido"
    ]
   ],
-  "vitoria_marcao": [
-   [
-    0,
-    "guarda_lee"
-   ],
-   [
-    0.55,
-    "vitoria_marcao_pose"
-   ],
-   [
-    3.5,
-    "vitoria_marcao_pose"
-   ]
-  ],
+  "vitoria_marcao": [[0, "guarda_lee"], [0.26, "vitoria_marcao_junta"], [0.38, "vitoria_marcao_junta"], [0.52, "vitoria_marcao_ceu"], [1.25, "vitoria_marcao_ceu"], [1.7, "vitoria_marcao_joinha"]],
   "leque": [
    [
     0,

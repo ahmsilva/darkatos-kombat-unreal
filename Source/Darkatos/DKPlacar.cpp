@@ -38,6 +38,7 @@ namespace
 
 void FDKPlacar::Zerar() { Aviso.Idade = Letreiro.Idade = 99.f; Combo[0] = Combo[1] = 0; VeCombo[0] = VeCombo[1] = Briga[0] = Briga[1] = Brava[0] = Brava[1] = 0.f; Duelo = {}; Luva = {}; }
 
+bool FDKPlacar::Entrando(const dk::Partida& P) { return P.naEntrada(0) >= 0 || P.naEntrada(1) >= 0; }
 bool FDKPlacar::Transformando(const dk::Partida& P) { return P.a.estado == dk::Est::transformando || P.b.estado == dk::Est::transformando || P.a.noPlaneta() || P.b.noPlaneta(); }
 
 void FDKPlacar::Passo(const ADKModo& M, float Dt)
@@ -55,7 +56,7 @@ void FDKPlacar::Passo(const ADKModo& M, float Dt)
 	const float Lim = dk::Partida::CHOQUE_LIMITE, Quer = H.ativo ? FMath::Clamp((float(H.pos) - Lim) / (1 - 2 * Lim), 0.f, 1.f) : H.pos >= 0.5 ? 1.f : 0.f; Duelo.Pos += (Quer - Duelo.Pos) * (1 - FMath::Exp(-Dt * 14.f));
 	const auto& S = P.troca; if (S.ativo && !Luva.bNoAr) Luva = {}; if (!S.ativo && Luva.bNoAr) Luva.Fim = 0.f; Luva.bNoAr = S.ativo; Luva.T += Dt; Luva.Fim += S.ativo ? 0.f : Dt;
 	Luva.Pos += (float(S.pos) - Luva.Pos) * (1 - FMath::Exp(-Dt * 12.f));
-	const dk::Cena* C = P.cena.get(); Faixa = FMath::Clamp(Faixa + ((C && C->cartao < 3) || Transformando(P) ? Dt : -Dt) / 0.25f, 0.f, 1.f);
+	const dk::Cena* C = P.cena.get(); Faixa = FMath::Clamp(Faixa + ((C && C->cartao < 3) || Transformando(P) || Entrando(P) ? Dt : -Dt) / 0.25f, 0.f, 1.f);
 	const int32 Cartao = C ? C->cartao : 0; TCartao = Cartao == CartaoVisto ? TCartao + Dt : 0.f; CartaoVisto = Cartao;
 }
 
@@ -337,7 +338,7 @@ void FDKPlacar::Desenha(FDKPincel& P, const ADKModo& M) const
 	const dk::Partida& L = *M.Luta; const dk::Cena* C = L.cena.get(); const float Cx = P.Larg / 2; float E, A;
 	if (!(C && C->final) && L.fase != dk::Fase::fim)
 	{
-		const bool bCena = C || Transformando(L), bLimpa = bCena || L.troca.ativo; // sem barras nem comandos por cima da cena, nem no choque de socos
+		const bool bCena = C || Transformando(L) || Entrando(L), bLimpa = bCena || L.troca.ativo; // sem barras nem comandos por cima da cena, nem no choque de socos
 		if (!bLimpa) { const FDKParada Topo[2] = { { 0, Tinta.Com(0.55f) }, { 1, Tinta.Com(0) } }; P.Degrade(0, 0, P.Larg, 170, Topo, false); } // um escuro leve em cima, para as barras se lerem no céu claro
 		if (!bLimpa) for (int32 i = 0; i < 2; i++) Painel(P, M, i); // nas cenas a faixa preta de cima cobre os dois
 		if (!bLimpa && !L.treino)
@@ -380,6 +381,11 @@ void FDKPlacar::Cena(FDKPincel& P, const ADKModo& M) const
 	if (F > 0.3f) { P.Ret(0, -2, P.Larg, F + 2, "#000000"); P.Ret(0, P.Alt - F, P.Larg, F + 2, "#000000"); }
 	const FString Legenda = M.bPausado ? FString() : DK::Texto(L.legenda);
 	if (!Legenda.IsEmpty()) { FDKLetra T = Letra(EDKFonte::Rajdhani, 36, Branco, 5, 0.5f); T.CorContorno = "#000000"; const float W = FMath::Min(900.f, P.Larg * 0.9f), Alt = 43.2f * P.Quebra(Legenda, W, T).Num(); P.Bloco(Legenda, Cx - W / 2, P.Alt - H - 14 - Alt, W, 43.2f, T); }
+	if (const float T = L.quemFala >= 0 ? static_cast<float>(L.naEntrada(L.quemFala, true)) : -1.f; T > 0.9f && T < 3.3f) // quem está entrando: o nome e o estilo de luta
+	{
+		const dk::Ficha& Q = L.l[L.quemFala]->cfg; const float K = DKCurva::Sai(FMath::Min(1.f, (T - 0.9f) / 0.3f)) * (1.f - DKCurva::Entra(FMath::Clamp((T - 3.f) / 0.3f, 0.f, 1.f))), Y = P.Alt * 0.7f;
+		FDKLetra N = Letra(EDKFonte::Metal, 84, Osso, 7), E = Letra(EDKFonte::RajdhaniForte, 30, Sol, 4); const FString Nome = DK::Texto(Q.nome).ToUpper(); P.Anda(-60.f * (1.f - K), 0, K); P.Ret(90, Y - 46, 6, 112, Cor(Q.corUI)); P.Texto(Nome, 116, Y, N); P.Texto(DK::Texto(Q.estilo), 118, Y + 56, E); P.Volta();
+	}
 	const int32 Cartao = C ? C->cartao : 0; if (Cartao != 1 && Cartao != 2) return;
 	auto Bate = [&](const FString& S, float Y, const FDKLetra& T, bool bEste) { const float K = bEste ? DKCurva::Entra(FMath::Clamp(TCartao / 0.3f, 0.f, 1.f)) : 1.f; P.Aumenta(3 - 2 * K, Cx, Y, K); P.Texto(S, Cx, Y, T); P.Volta(); };
 	FDKLetra U = Letra(EDKFonte::Metal, 230, Brasa, 11.5f, 0.5f), N = Letra(EDKFonte::Metal, 60, Osso, 7.2f, 0.5f); U.CorContorno = N.CorContorno = "#1a0403";

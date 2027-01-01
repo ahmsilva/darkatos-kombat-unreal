@@ -13,3 +13,6 @@ LARGO=.0222; vinco=lambda x:1.5345-.8*np.minimum(abs(x-X0),.030)**2-900*np.minim
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 def sobrancelha(x,z): # quanto o ponto é sobrancelha (0 a 1): grossa e baixa perto do nariz, fina e alta para fora
     ax=abs(x-X0); c=np.interp(ax,(.010,.018,.030,.041,.055),(1.5993,1.6010,1.6050,1.6076,1.6052)); h=np.interp(ax,(.010,.016,.034,.055),(.0030,.0036,.0029,.0010)); return (1-ss(.75,1.15,abs(z-c)/h))*ss(.0095,.0125,ax)*(1-ss(.051,.055,ax))
+if os.environ.get('DK_QUEM_ROSTO')=='Mario':
+    def sobrancelha(x,z): # a da foto dele: fina, em arco, com a ponta comprida
+        ax=abs(x-X0); c=np.interp(ax,(.015,.020,.027,.035,.042,.050,.058,.064),(1.6018,1.6026,1.6042,1.6061,1.6069,1.6054,1.6022,1.5996)); h=np.interp(ax,(.015,.020,.035,.050,.058,.064),(.0024,.0029,.0027,.0020,.0012,.0005)); return (1-ss(.75,1.15,abs(z-c)/h))*ss(.0140,.0185,ax)*(1-ss(.061,.065,ax))

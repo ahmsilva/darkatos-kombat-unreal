@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), horizonte (o chão e as luzes da cidade ao longe), cidade (os prédios dela), horizonte_materiais (só os materiais dos dois), transito (os carros dela; transito_materiais, só os materiais), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
@@ -112,8 +112,8 @@ def acabamento(m, no, fotos, nome, rosto=False):
     for a in ('T_Detalhe_Pele_N', 'T_Detalhe_Pano_N', dano):
         if mais_nova(a):
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
-    vivo = rosto == 'Raff'  # a pele com rugas, sangue e luz que atravessa (materiais/vivo_*.hlsl)
-    perfil = perfil_da_pele('SSP_Raff', surface_albedo=unreal.LinearColor(0.90, 0.48, 0.35, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.28, 0.14, 1), mean_free_path_distance=1.55, roughness0=0.75, roughness1=1.22, lobe_mix=0.78) if vivo else perfil_da_pele()
+    vivo = rosto in ('Raff', 'Mario')  # a pele com rugas, sangue e luz que atravessa (materiais/vivo_*.hlsl)
+    perfil = E.load_asset('/Game/Materiais/SSP_Raff') if rosto == 'Mario' and E.does_asset_exist('/Game/Materiais/SSP_Raff') else perfil_da_pele('SSP_Raff', surface_albedo=unreal.LinearColor(0.90, 0.48, 0.35, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.28, 0.14, 1), mean_free_path_distance=1.55, roughness0=0.75, roughness1=1.22, lobe_mix=0.78) if vivo else perfil_da_pele()
     F = unreal.CustomMaterialOutputType
     x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 200, 0)
     x.set_editor_property('description', nome + ' Acabamento')
@@ -130,7 +130,7 @@ def acabamento(m, no, fotos, nome, rosto=False):
         fixos += vetor('float3', n, [((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)])
     texto = le['comum'] + fixos + le['olhos'] + le['acabamento'].replace('//DESGASTE', le['desgaste'])
     if vivo:
-        texto = '#define ROSTO_VIVO\n' + texto.replace(le['comum'], le['comum'] + le_material('rugas') + '\n', 1)
+        texto = '#define ROSTO_VIVO\n' + ('#define VIVO_MARIO\n' if rosto == 'Mario' else '') + texto.replace(le['comum'], le['comum'] + le_material('rugas') + '\n', 1)
     if rosto:
         for marca in ('rosto_cor', 'rosto_relevo', 'rosto_fim'):
             assert '//' + marca.upper() + '\n' in texto, marca
@@ -174,6 +174,8 @@ def acabamento(m, no, fotos, nome, rosto=False):
                   ('Grisalho', constante(m, 1.0 if quem == 'Rosto_Soberano' else 0.0), '')]
         if vivo:
             ligas += [(n, parametro(m, n, 0.0, 3800 + 100 * i), '') for i, n in enumerate(('Franze', 'Ergue', 'Fecha', 'Nariz', 'Riso'))]
+        if rosto == 'Mario':
+            ligas.append(('Fogo', no, 'Brilho'))  # a luz das chamas na beira do corpo (pele_mario.hlsl) soma com a que atravessa a pele
     ini, fora = [], []
     for n, _, _ in ligas:
         i = unreal.CustomInput()
@@ -518,14 +520,17 @@ def le_material(nome):
 
 
 def pele_do_mario():
-    """M_Mario: a pele e o uniforme, a íris que acende, a luz do fogo na beira e a roupa ao vento (WPO). Quem mexe nos números é DKLutador"""
+    """M_Mario: o rosto novo (animar/corpo/mario/13_rosto.py), com a pele viva do Raff, a luz do fogo na beira e a roupa ao vento (WPO). Quem mexe nos números é DKLutador"""
     fotos = fotos_de('Mario')
     corpo = E.load_asset('/Game/Mario/SK_Mario')
     if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
         erros.append('M_Mario: faltam o modelo ou as texturas do Mario')
         return
+    for a in ('T_Rosto_Mario', 'T_Rosto_Mario_D', 'T_Rosto_Mario_R'):
+        if mais_nova(a):
+            textura(os.path.join(FONTE, 'Arena', a + '.png'))
     m, no = hlsl('M_Mario', ['pele_mario'], ['T', 'Face', 'Olhar'], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], (), dict(Chama=0.0), extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500), 'Antes': em_repouso}, liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
-    acabamento(m, no, fotos, 'M_Mario')
+    acabamento(m, no, fotos, 'M_Mario', 'Mario')
     wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
     wpo.set_editor_property('description', 'M_Mario Roupa Vento')
     wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
@@ -558,7 +563,7 @@ def pele_do_mario():
     E.save_asset('/Game/Materiais/M_Mario')
     if not all(E.does_asset_exist('/Game/Materiais/' + n) for n in ('M_Boca', 'M_Pelo')):
         pecas_do_rosto()
-    vestir_rosto(corpo, 'Mario', m)
+    vestir_rosto(corpo, 'Mario', m, 5, 38)
     E.save_asset('/Game/Mario/SK_Mario', only_if_is_dirty=False)
 
 
@@ -868,13 +873,13 @@ def olho_castanho():
 
 
 def cabelos():
-    """M_Cabelo* e as versões leves. Louro: só o Raff usa, e quem liga é DKLutador e DKPalco"""
+    """M_Cabelo* e as versões leves. Louro: só o Raff usa, e Castanho, só o Mario; quem liga é DKLutador e DKPalco"""
     asp, ocl, esp = ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR)
     corpo = dict(liga=PROP.MP_BASE_COLOR, uvs=2, used_with_skeletal_mesh=True, used_with_morph_targets=True)
     fio = unreal.MaterialShadingModel.MSM_HAIR
     for nome, grisalho, escuro in (('M_Cabelo', 0.0, 0.0), ('M_Cabelo_Soberano', 1.0, 0.0), ('M_Cabelo_Boris', 0.0, 1.0)):
-        hlsl(nome, ['cabelo'], ['Pixel'], [asp, ocl, esp, ('Espalha', 1, PROP.MP_METALLIC), ('Relevo', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(Grisalho=grisalho, Escuro=escuro, Louro=0.0, Cobre=0.0, Sombra=0.0), extra={'Antes': em_repouso}, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=fio, has_pixel_animation=True, **corpo)
-        hlsl(nome + '_Leve', ['cabelo_leve'], [], [asp, ocl, esp, ('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(Grisalho=grisalho, Escuro=escuro, Louro=0.0, Cobre=0.0, Sombra=0.0), extra={'Antes': em_repouso}, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT, **corpo)
+        hlsl(nome, ['cabelo'], ['Pixel'], [asp, ocl, esp, ('Espalha', 1, PROP.MP_METALLIC), ('Relevo', 3, PROP.MP_NORMAL), ('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(Grisalho=grisalho, Escuro=escuro, Louro=0.0, Castanho=0.0, Cobre=0.0, Sombra=0.0), extra={'Antes': em_repouso}, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=fio, has_pixel_animation=True, **corpo)
+        hlsl(nome + '_Leve', ['cabelo_leve'], [], [asp, ocl, esp, ('Mascara', 1, PROP.MP_OPACITY_MASK)], [], dict(Grisalho=grisalho, Escuro=escuro, Louro=0.0, Castanho=0.0, Cobre=0.0, Sombra=0.0), extra={'Antes': em_repouso}, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT, **corpo)
 
 
 def pecas_do_rosto():
@@ -1558,7 +1563,7 @@ def chao_da_praca():
 
 def material_do_horizonte():
     """M_Horizonte: a Belo Horizonte de longe (Ferramentas/arena/horizonte.mjs), com as janelas, as ruas e a serra calculadas"""
-    m, _ = hlsl('M_Horizonte', ['horizonte'], ['T', 'Fundo'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], (), dict(NevoaLonge=0.0006), uvs=3, liga=PROP.MP_BASE_COLOR, two_sided=False)
+    m, _ = hlsl('M_Horizonte', ['horizonte'], ['T', 'Fundo', 'Olhar', 'Lugar', 'Olho'], [('Empurra', 3, PROP.MP_WORLD_POSITION_OFFSET), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], (), dict(NevoaLonge=0.0006), uvs=3, liga=PROP.MP_BASE_COLOR, so_pixel=('Fundo', 'Olhar'), two_sided=True)  # dos dois lados: as luzes giram com a câmera
     n = MEL.get_statistics(m).get_editor_property('num_pixel_shader_instructions')
     unreal.log(f'IMPORTAR: M_Horizonte: {n} instruções por ponto')
     if n <= 0:
@@ -1578,6 +1583,54 @@ def forma_de_longe(arquivo):
     E.save_loaded_asset(m)
     c = m.get_bounding_box()
     unreal.log(f'IMPORTAR: {m.get_name()} de {c.min.x / 100:.0f},{c.min.y / 100:.0f},{c.min.z / 100:.0f} a {c.max.x / 100:.0f},{c.max.y / 100:.0f},{c.max.z / 100:.0f} m, coordenadas inteiras: {ED.get_lod_build_settings(m, 0).get_editor_property("use_full_precision_u_vs")}')
+
+
+def no_nanite(arquivo, precisao=None, reserva=0.35, guarda_uv=True):
+    """um modelo em Nanite que só se vê de longe ou aos montes: sem luz indireta nem campo de distância. precisao: o passo dos pontos é de 2 elevado a menos isto, em cm; reserva: quanto sobra dos triângulos onde não há Nanite"""
+    forma(arquivo)
+    m = E.load_asset('/Game/Arena/' + os.path.splitext(os.path.basename(arquivo))[0])
+    if not m:
+        return None
+    ED = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    b = ED.get_lod_build_settings(m, 0)
+    for k, v in dict(use_full_precision_u_vs=True, recompute_normals=False, generate_lightmap_u_vs=False, distance_field_resolution_scale=0.0).items():
+        b.set_editor_property(k, v)
+    n = m.get_editor_property('nanite_settings')
+    muda = dict(enabled=True, lerp_u_vs=guarda_uv, fallback_target=unreal.NaniteFallbackTarget.PERCENT_TRIANGLES, fallback_percent_triangles=reserva)
+    if precisao is not None:
+        muda['position_precision'] = precisao
+    for k, v in muda.items():
+        try:
+            n.set_editor_property(k, v)
+        except Exception as e:
+            erros.append(f'{m.get_name()}: {k} não entrou: {e}')
+    m.set_editor_property('nanite_settings', n)
+    ED.set_lod_build_settings(m, 0, b)  # refaz o modelo com as duas coisas
+    E.save_loaded_asset(m)
+    c = m.get_bounding_box()
+    unreal.log(f'IMPORTAR: {m.get_name()} em Nanite, {m.get_num_triangles(0)} triângulos na reserva, de {c.min.x / 100:.1f},{c.min.y / 100:.1f},{c.min.z / 100:.1f} a {c.max.x / 100:.1f},{c.max.y / 100:.1f},{c.max.z / 100:.1f} m')
+    return m
+
+
+def confere(*nomes):
+    for nome in nomes:
+        n = MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome)).get_editor_property('num_pixel_shader_instructions')
+        unreal.log(f'IMPORTAR: {nome}: {n} instruções por ponto')
+        if n <= 0:
+            erros.append(f'{nome} não compilou')
+
+
+def material_da_cidade():
+    """M_Cidade: os prédios, as casas e as árvores de longe (Ferramentas/arena/cidade.mjs), com as janelas fundas"""
+    hlsl('M_Cidade', ['cidade'], ['Face', 'Fundo', 'Olhar'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], (), dict(NevoaLonge=0.0006), uvs=3, liga=PROP.MP_BASE_COLOR, two_sided=False, used_with_nanite=True)
+    confere('M_Cidade')
+
+
+def materiais_do_transito():
+    """M_Transito e M_Transito_Luz: os carros da cidade em volta da Praça Sete e as luzes deles (DKTransito.cpp); cada cópia leva a sua tinta, o freio e a seta"""
+    hlsl('M_Transito', ['transito'], ['Face', 'Fundo'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Espelho', 1, PROP.MP_SPECULAR), ('Metal', 1, PROP.MP_METALLIC), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [('tA', 'T_Carro_0')], dict(NevoaLonge=0.0006), uvs=4, extra={'Tinta': por_peca(3), 'Estado': por_peca(3, 3)}, trocaveis=('tA',), liga=PROP.MP_BASE_COLOR, used_with_nanite=True, used_with_instanced_static_meshes=True)
+    hlsl('M_Transito_Luz', ['transito_luz'], ['Lugar', 'Face', 'T', 'Fundo', 'Olhar', 'Olho'], [('Empurra', 3, PROP.MP_WORLD_POSITION_OFFSET)], (), dict(NevoaLonge=0.0006), uvs=3, extra={'Aceso': por_peca(3)}, so_pixel=('Fundo', 'Olhar'), two_sided=True, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, used_with_instanced_static_meshes=True)
+    confere('M_Transito', 'M_Transito_Luz')
 
 
 def material_do_carro():
@@ -2264,8 +2317,21 @@ if {'praca', 'praca_texturas'} & set(partes):  # as fotos dos materiais (Ferrame
 if 'horizonte' in partes:  # só a cidade ao longe; antes, node Ferramentas/arena/horizonte.mjs .
     for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Horizonte_*.glb'))):
         forma_de_longe(a)
-    forma(os.path.join(FONTE, 'Praca', 'SM_Praca_Cidade.glb'), True)
     material_do_horizonte()
+if 'cidade' in partes:  # os prédios, as casas e as árvores dela; antes, node Ferramentas/arena/cidade.mjs . (uns 12 minutos)
+    for i, a in enumerate(sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Cidade_*.glb')))):  # as oito primeiras são o anel de perto
+        no_nanite(a, 1 if i < 8 else 0)
+    material_da_cidade()
+if 'transito' in partes:  # os carros da cidade; antes, node Ferramentas/arena/transito.mjs .
+    for i in range(6):
+        no_nanite(os.path.join(FONTE, 'Praca', f'SM_Transito_{i}.glb'), None, 0.06)
+        forma_de_longe(os.path.join(FONTE, 'Praca', f'SM_Transito_Luz_{i}.glb'))
+    materiais_do_transito()
+if 'transito_materiais' in partes:
+    materiais_do_transito()
+if 'horizonte_materiais' in partes:
+    material_do_horizonte()
+    material_da_cidade()
 if 'entorno' in partes:  # os quarteirões em volta da Praça Sete, até o fim do mapa, e a neblina que vai com a luta; antes, node Ferramentas/arena/entorno.mjs .
     for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Entorno_*.glb'))):
         forma(a, True)
@@ -2277,6 +2343,8 @@ if 'praca' in partes:  # a Praça Sete inteira; antes, node Ferramentas/arena/pr
     for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_*.glb'))):
         if 'SM_Horizonte' in a:
             forma_de_longe(a)
+            continue
+        if 'SM_Cidade_' in a or 'SM_Transito_' in a:  # horizonte e transito
             continue
         if 'SM_Arvore_' in a:  # arvores_da_praca
             continue

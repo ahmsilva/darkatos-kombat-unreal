@@ -5,4 +5,7 @@ Oclusao = saturate(Oclusao * lerp(1, 0.35, vvFecha) * lerp(1, 0.72, vvVinco)); E
 {
 	float3 vvN = Parameters.TangentToWorld[2], vvL = View.DirectionalLightDirection.xyz; float vvTras = saturate(0.35 - 0.65 * dot(vvN, vvL)), vvContra = pow(saturate(-dot(Parameters.CameraVector, vvL)), 3);
 	Brilho = View.DirectionalLightColor.rgb * Cor * float3(1.0, 0.34, 0.20) * vvFino * vvFino * pele * (1 - sg) * vvTras * (0.10 + 0.55 * vvContra); // com o sol por trás, a orelha acende em vermelho
+#ifdef VIVO_MARIO
+	Brilho += Fogo; // as chamas dele
+#endif
 }

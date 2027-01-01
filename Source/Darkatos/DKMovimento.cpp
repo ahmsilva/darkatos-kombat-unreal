@@ -508,7 +508,7 @@ void FDKMovimento::Andar(float Dt)
 	}
 	RAntes = R;
 	// mais depressa que a captura: metade vira passada maior, metade vira ritmo
-	const float Nat = FMath::Max(100.f, Passada) * S.Escala, Quer = R * 100.f / Nat; Estica = S.bPasseio && R < 4.f ? FMath::Clamp(FMath::Pow(Quer / 0.94f, 0.5f), 0.55f, 1.25f) : FMath::Clamp(FMath::Pow(Quer / 1.75f, 0.55f), 0.55f, 1.5f); Ritmo = Quer / Estica; Fase += Ritmo * Dt; Fase -= FMath::FloorToFloat(Fase);
+	const float Nat = FMath::Max(100.f, Passada) * S.Escala, Quer = R * 100.f / Nat; Estica = S.bPasseio && R < 4.f ? FMath::Clamp(FMath::Pow(Quer / 0.94f, 0.5f), 0.55f, 1.25f) * (S.bMarcha ? 1.1f : 1.f) : FMath::Clamp(FMath::Pow(Quer / 1.75f, 0.55f), 0.55f, 1.5f); Ritmo = Quer / Estica; Fase += Ritmo * Dt; Fase -= FMath::FloorToFloat(Fase);
 	if (Anda < 0.03f && R < 0.5f) Fase = 0.f;
 	if (Unica >= 0)
 	{
@@ -539,6 +539,19 @@ float FDKMovimento::CorridaNinja() const
 	return Anda * FMath::SmoothStep(0.12f, 0.72f, Trota) * FMath::SmoothStep(0.18f, 0.58f, static_cast<float>(RumoChao.Y));
 }
 
+/** o passo capturado pisa quase numa linha só e joga o quadril 6 graus para cada lado, com o tronco compensando: no corpo do Boris, rebola. Aqui os pés vão na largura do quadril, com a ponta para fora; o quadril e os ombros mal se mexem, o peito fica aberto e quem anda são as pernas */
+static void Marchar(FDKPose& C)
+{
+	C[QuadrilX] *= 0.5f; C[QuadrilLado] *= 0.12f; C[QuadrilGira] *= 0.35f; C[QuadrilFrente] *= 0.5f;
+	C[TroncoLado] *= 0.12f; C[TroncoGira] = (C[TroncoGira] - 2.7f) * 0.4f; C[TroncoFrente] = -4.f + (C[TroncoFrente] + 3.f) * 0.25f; // 2,7 e -3: o meio de cada balanço na captura
+	static constexpr float MeioX[2] = { 10.9f, 2.f }, MeioGira[2] = { 2.f, 3.f };
+	for (int32 l = 0; l < 2; l++)
+	{
+		const int32 o = l * PorLado; C[PlantaX + o] = 13.5f + (C[PlantaX + o] - MeioX[l]) * 0.3f; C[PlantaGira + o] = 9.f + (C[PlantaGira + o] - MeioGira[l]) * 0.3f;
+		C[OmbroFrente + o] = -5.f; C[BracoFrente + o] *= 0.65f; C[BracoAbre + o] = 11.f + (C[BracoAbre + o] - 6.f) * 0.3f; C[BracoTorce + o] = 6.f; C[Cotovelo + o] = 20.f + (C[Cotovelo + o] - 20.f) * 0.3f; // o braço balança do ombro, pesado, sem o cotovelo dobrar a cada passo
+	}
+}
+
 FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 {
 	FDKPose P = Parado; Vida(P, 1.f, Cruzados);
@@ -551,6 +564,7 @@ FDKPose FDKMovimento::Chao(const FDKPose& Parado, float Cruzados) const
 		C.Soma(Q, PesoLado[i]); Soma += PesoLado[i];
 	}
 	for (int32 k = 0; k < Total; k++) C[k] /= FMath::Max(Soma, 0.01f);
+	if (S.bMarcha) Marchar(C);
 	float Uma = 0.f;
 	if (Unica >= 0 && UnicaPeso > 0.001f) // a arrancada, a virada ou o pouso entram no lugar da passada, no mesmo ponto dela
 	{

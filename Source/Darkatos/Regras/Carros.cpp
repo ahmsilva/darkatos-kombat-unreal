@@ -8,7 +8,7 @@ static V medida(double x, double y, double z) { return V(x, y, z) * Carro::ESCAL
 const Carro::Tipo Carro::TIPOS[6] = { { medida(1.88, 0.725, 0.81), 1 }, { medida(2.125, 0.76, 0.865), 1 }, { medida(2.155, 0.84, 0.91), 0.85 }, { medida(5.95, 1.475, 1.25), 0.4 }, { medida(1.82, 0.705, 0.80), 1 }, { medida(2.14, 0.955, 0.875), 0.8 } }; // as medidas de Ferramentas/arena/carros_reais.py
 namespace
 {
-constexpr double LONGE = 235, LINHA = 50.5, SEGUE = 11, FREIA = 12, PESO = 20; // LINHA: a linha de parada, contada do Pirulito
+constexpr double LONGE = Partida::CARRO_LONGE, LINHA = 50.5, SEGUE = 11, FREIA = 12, PESO = 20; // LINHA: a linha de parada, contada do Pirulito
 /** a que distância do meio da avenida corre a pista: na Amazonas (via par) e na Afonso Pena, mais larga; perto do Pirulito as duas abrem para passar por fora do círculo vermelho. As mesmas contas estão em chao_praca.hlsl */
 double daPista(int via, int pista, double s) { const double a = std::fabs(s), u = std::fmin(1.0, std::fmax(0.0, (a - 24) / 36)), k = u * u * (3 - 2 * u), longe = via % 2 ? (pista ? 14.0 : 9.0) : (pista ? 10.6 : 6.2), perto = pista ? 15.6 : 12.4; return perto + (longe - perto) * k; }
 V eixoDa(int via) { const double a = 0.78539816 + (via % 2) * 1.57079633; const double s = via < 2 ? 1 : -1; return V(std::cos(a) * s, 0, -std::sin(a) * s); }
@@ -26,13 +26,19 @@ double daCaixa(const Carro& c, const V& p, V* fora = nullptr)
 
 void Partida::porCarro(Carro& c, double s)
 {
-	const int via = c.via, pista = c.pista; c = Carro(); c.via = via; c.pista = pista; const double k = ale(); c.tipo = k < 0.25 ? 4 : k < 0.47 ? 0 : k < 0.69 ? 1 : k < 0.84 ? 2 : k < 0.92 ? 5 : 3; if (c.tipo == 3) c.pista = 1; c.cor = static_cast<int>(ale() * 1000); c.s = s; c.v = SEGUE * (0.85 + 0.3 * ale());
+	const int via = c.via, pista = c.pista, porta = via * 2 + pista; c = Carro(); c.via = via; c.pista = pista; c.vez = entrou[porta]++; daFila(fila, porta, c.vez, c.tipo, c.cor); c.s = s; c.v = s > -LONGE + 1 ? SEGUE * (0.85 + 0.3 * ale()) : 2.5; // quem entra vinha parado na fila
 	const V d = eixoDa(via), lado(-d.z, 0, d.x); deitar(c, d); c.pos = V(D.pedrasPraca[0].x, c.meia().y, D.pedrasPraca[0].z) + d * s + lado * daPista(via, c.pista, s); c.vel = d * c.v;
+}
+/** o n-ésimo carro de cada porta. O ônibus só anda pela direita */
+void Partida::daFila(unsigned fila, int porta, unsigned vez, int& tipo, int& cor)
+{
+	unsigned h = fila * 2654435761u ^ (static_cast<unsigned>(porta) * 40503u + 977u) * 2246822519u ^ (vez + 1) * 3266489917u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16;
+	const double k = (h % 10000) / 10000.0; cor = static_cast<int>(h / 10000 % 1000); tipo = k < 0.25 ? 4 : k < 0.47 ? 0 : k < 0.69 ? 1 : k < 0.84 ? 2 : k < (porta % 2 ? 0.88 : 0.96) ? 5 : porta % 2 ? 3 : 1;
 }
 void Partida::porCarros()
 {
-	carros.clear(); if (!praca || lava.ativo) return; carros.resize(CARROS); tSinal = ale() * 20;
-	for (int i = 0; i < CARROS; i++) { Carro& c = carros[i]; c.via = i % 4; c.pista = i / 4 % 2; porCarro(c, i / 8 == 1 ? -LINHA - 34 + 22 * ale() : -LONGE + (i / 8) * 150 + 25 * ale() + (i / 4 % 2) * 60); } // ninguém começa dentro da praça
+	carros.clear(); if (!praca || lava.ativo) return; carros.resize(CARROS); tSinal = ale() * 20; fila = 1 + static_cast<unsigned>(ale() * 1e6); for (unsigned& q : entrou) q = 0;
+	for (int i = 0; i < CARROS; i++) { Carro& c = carros[i]; c.via = i % 4; c.pista = i / 4 % 2; porCarro(c, i / 8 == 1 ? -LINHA - 34 + 22 * ale() : -235 + (i / 8) * 150 + 25 * ale() + (i / 4 % 2) * 60); } // ninguém começa dentro da praça
 }
 Carro* Partida::carroEm(const V& p, double folga) { if (!cena) for (Carro& c : carros) if ((p - c.pos).tam2() < 100 && daCaixa(c, p) < folga) return &c; return nullptr; }
 
@@ -83,7 +89,7 @@ void Partida::cairCarro(Carro& c, double dt)
 	if (c.fogo > 0) { if ((c.tFumo -= dt) <= 0) { c.tFumo = 0.18; saida.efeito(Fx::Brasas, motor, {}, "#ff7a1a", 0.6, 5); saida.efeito(Fx::Fumaceira, motor, {}, "#ff6a1a", 0.5, 1.1); } if ((c.fogo -= dt) <= 0) { c.fogo = 0; explodirCarro(c); return; } }
 	if (c.queimado > 0 && (c.tFumo -= dt) <= 0) { c.tFumo = 1.1; saida.efeito(Fx::Fumaceira, c.pos + V(0, 0.5, 0), {}, "#ff5a1a", 0.9, 2.6); if (c.tSolto < 9) saida.efeito(Fx::Brasas, c.pos, {}, "#ff7a1a", 1.2, 8); }
 	if (c.queimado > 0 && c.tSolto < 11 && (c.tChama -= dt) <= 0) { c.tChama = 0.13; saida.efeito(Fx::FogoGolpe, c.pos + giraV(c.q, V((ale() - 0.5) * c.meia().x * 1.3, c.meia().y * 0.4, (ale() - 0.5) * c.meia().z)), {}, "#ff7a1a", 0.55, c.tSolto < 7 ? 3 : 1); } // a carcaça continua ardendo
-	if (c.dorme) { if ((c.parado += dt) > 16) { c.pos.y -= dt * 0.6; if (c.parado > 21) porCarro(c, -LONGE - 20 * ale()); } return; } // depois de um tempo o asfalto engole, e outro entra pela avenida
+	if (c.dorme) { if ((c.parado += dt) > 16) { c.pos.y -= dt * 0.6; if (c.parado > 21) { bool cabe = true; for (const Carro& o : carros) if (&o != &c && !o.solto && o.via == c.via && o.s < -LONGE + 20) cabe = false; if (cabe) porCarro(c, -LONGE); } } return; } // depois de um tempo o asfalto engole, e outro entra pela avenida
 	const V m = c.meia(); const double inercia = 1 / ((m.x * m.x + m.y * m.y + m.z * m.z) * 0.45); c.vel.y -= PESO * dt; c.pos.soma(c.vel, dt);
 	const V w = c.gira * (dt / 2); const double* q = c.q; const double n[4] = { q[0] + w.x * q[3] + w.y * q[2] - w.z * q[1], q[1] + w.y * q[3] + w.z * q[0] - w.x * q[2], q[2] + w.z * q[3] + w.x * q[1] - w.y * q[0], q[3] - w.x * q[0] - w.y * q[1] - w.z * q[2] }, l4 = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] + n[3] * n[3]); for (int i = 0; i < 4; i++) c.q[i] = n[i] / l4;
 	double fundo = 0, batida = 0; int toques = 0; V onde;

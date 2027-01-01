@@ -70,7 +70,7 @@ private:
 struct FDKSituacao
 {
 	FVector Vel = FVector::ZeroVector; double RumoMundo = 0.0; // para onde vai no mundo, em graus: mede a curva
-	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false, bPasseio = false, bSalta = false, bQueda = false; // bSalta: está no ar sem voar, num pulo; bQueda: caindo com força; bPasseio: anda no passo de propósito, e a caminhada aparece inteira
+	bool bAr = false, bRapido = false, bEsquiva = false, bTurbo = false, bHeroi = false, bNovaArrancada = false, bPasseio = false, bMarcha = false, bSalta = false, bQueda = false; // bSalta: está no ar sem voar, num pulo; bQueda: caindo com força; bPasseio: anda no passo de propósito, e a caminhada aparece inteira; bMarcha: esse passo é o de quem impõe respeito (FDKMovimento::Marchar)
 	float Altura = 0.f; FTransform Ator; // sem escala
 	/** a altura do chão num ponto do mundo e a do chão em que o corpo está, em cm. Sem Relevo, o chão é plano */
 	TFunction<double(double X, double Y)> Relevo; double Solo = 0.0;

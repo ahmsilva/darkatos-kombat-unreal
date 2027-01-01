@@ -82,7 +82,7 @@ void ADKBoneco::AtualizarQualidade()
 			? (iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano_Leve") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris_Leve") : TEXT("M_Cabelo_Leve"))
 			: BaseNome;
 		UMaterialInterface* Base = DK::Material(Nome); if (!Base) Base = DK::Material(BaseNome);
-		if (Base) if (UMaterialInstanceDynamic* Mc = Malha->CreateDynamicMaterialInstance(i, Base)) { Mc->SetScalarParameterValue("Sombra", bSombra ? 1.f : 0.f); if (Pasta == TEXT("/Game/Raff")) Mc->SetScalarParameterValue("Louro", 1.f); }
+		if (Base) if (UMaterialInstanceDynamic* Mc = Malha->CreateDynamicMaterialInstance(i, Base)) { Mc->SetScalarParameterValue("Sombra", bSombra ? 1.f : 0.f); if (Pasta == TEXT("/Game/Raff")) Mc->SetScalarParameterValue("Louro", 1.f); if (Pasta == TEXT("/Game/Mario")) Mc->SetScalarParameterValue("Castanho", 1.f); }
 	}
 	Malha->SetForcedLOD(1); // nos retratos/menu (1 ou 2 bonecos sem arena), garante LOD0 para manter cílios, bigode e olhos lisos mesmo com LODBias=1; PCs fracos ainda usam M_Cabelo*_Leve
 }
@@ -164,9 +164,9 @@ void ADKBoneco::Mostrar(float Dt)
 	}
 	else if (bRostoARKit) // novo Marcao no menu/selecao: olhar vivo, piscada natural e sorriso confiante sutil! O Raff encara sério, de testa mais fechada
 	{
-		const bool bRaff = Pasta == TEXT("/Game/Raff"); UMaterialInstanceDynamic* const Rugas = bRaff ? MatPele.Get() : MatRosto.Get();
+		const bool bMario = Pasta == TEXT("/Game/Mario"), bRaff = bMario || Pasta == TEXT("/Game/Raff"); /* nos dois o rosto é do mesmo material do corpo */ UMaterialInstanceDynamic* const Rugas = bRaff ? MatPele.Get() : MatRosto.Get();
 		const float Ciclo = FMath::Fmod(TempoVivo + 1.1f, 3.9f), Bate = Ciclo < 0.17f ? FMath::Sin(Ciclo / 0.17f * UE_PI) : 0.f;
-		const float Sorri = bRaff ? 0.09f + 0.05f * FMath::Sin(TempoVivo * 0.43f) : 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f), Testa = (bRaff ? 0.32f : 0.14f) + 0.06f * FMath::Sin(TempoVivo * 0.7f);
+		const float Sorri = bMario ? 0.20f + 0.07f * FMath::Sin(TempoVivo * 0.43f) : bRaff ? 0.09f + 0.05f * FMath::Sin(TempoVivo * 0.43f) : 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f), Testa = (bRaff ? 0.32f : 0.14f) + 0.06f * FMath::Sin(TempoVivo * 0.7f);
 		Malha->SetMorphTarget("eyeBlinkLeft", Bate); Malha->SetMorphTarget("eyeBlinkRight", Bate);
 		Malha->SetMorphTarget("eyeSquintLeft", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("eyeSquintRight", 0.18f * (1.f - Bate));
 		Malha->SetMorphTarget("browDownLeft", Testa); Malha->SetMorphTarget("browDownRight", Testa);
@@ -201,7 +201,7 @@ void ADKBoneco::Mostrar(float Dt)
 		else if (Quem.Contains(TEXT("mario")))
 		{
 			const float Sopro = 0.5f + 0.5f * FMath::Sin(TempoVivo * 2.3f + FMath::Sin(TempoVivo * 5.1f)); // as chamas da lâmina e os olhos respiram juntos
-			MatPele->SetScalarParameterValue("VentoF", 0.2f); MatPele->SetScalarParameterValue("Olhos", 0.35f + 0.35f * Sopro); MatPele->SetScalarParameterValue("Chama", 0.12f);
+			MatPele->SetScalarParameterValue("VentoF", 0.2f); if (MatGlobo) MatGlobo->SetScalarParameterValue("Olhos", 0.35f + 0.35f * Sopro); MatPele->SetScalarParameterValue("Chama", 0.12f);
 			if (MatAco) MatAco->SetScalarParameterValue("Forca", 0.7f + 0.45f * Sopro);
 		}
 	}
@@ -223,7 +223,7 @@ void ADKBoneco::Careta(const FCareta& C)
 			Um(TEXT("browDown"), Franze); Um(TEXT("browOuterUp"), 0.35f * C.Raiva * Lado); Um(TEXT("eyeBlink"), C.Dor * (Lado == 1.f ? 1.f : 0.45f)); Um(TEXT("eyeSquint"), FMath::Max(Aperta, 0.6f * C.Riso)); Um(TEXT("eyeWide"), FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala)); Um(TEXT("noseSneer"), FMath::Max(C.Raiva, C.Grito) * Lado);
 			Um(TEXT("mouthUpperUp"), 0.95f * Dentes * Lado); Um(TEXT("mouthLowerDown"), 0.6f * Dentes); Um(TEXT("mouthStretch"), 0.5f * Dentes); Um(TEXT("mouthSmile"), 0.65f * C.Riso); Um(TEXT("mouthFrown"), 0.35f * C.Raiva * (1.f - C.Riso)); Um(TEXT("cheekSquint"), 0.6f * Dentes);
 		}
-		if (UMaterialInstanceDynamic* const Rugas = MatRosto ? MatRosto.Get() : Pasta == TEXT("/Game/Raff") ? MatPele.Get() : nullptr) // no Raff o rosto é do mesmo material do corpo
+		if (UMaterialInstanceDynamic* const Rugas = MatRosto ? MatRosto.Get() : Pasta == TEXT("/Game/Raff") || Pasta == TEXT("/Game/Mario") ? MatPele.Get() : nullptr) // no Raff e no Mario o rosto é do mesmo material do corpo
 		{
 			Rugas->SetScalarParameterValue(MatRosto ? "Raiva" : "Franze", FMath::Clamp(Franze, 0.f, 1.f)); Rugas->SetScalarParameterValue("Dor", C.Dor); Rugas->SetScalarParameterValue("Dano", C.Dano); Rugas->SetScalarParameterValue("Ergue", 0.25f * C.Dor); Rugas->SetScalarParameterValue("Fecha", FMath::Clamp(FMath::Max3(Aperta, 0.8f * C.Dor, 0.7f * C.Riso), 0.f, 1.f)); Rugas->SetScalarParameterValue("Nariz", FMath::Clamp(FMath::Max(C.Raiva, C.Grito), 0.f, 1.f)); Rugas->SetScalarParameterValue("Riso", C.Riso);
 			if (MatGlobo) { MatGlobo->SetScalarParameterValue("FechaE", FMath::Clamp(C.Dor, 0.f, 1.f)); MatGlobo->SetScalarParameterValue("FechaD", FMath::Clamp(0.45f * C.Dor, 0.f, 1.f)); MatGlobo->SetScalarParameterValue("Arregala", FMath::Clamp(FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala), 0.f, 1.f)); }

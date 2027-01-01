@@ -111,7 +111,7 @@ void ADKEnsaio::Tick(float Dt)
 	{
 		const FTrecho& X = Trechos[Atual]; T += Dt; Ritmo += Dt; Medir(Dt);
 		// os comandos de agora valem para o próximo quadro
-		P.travado = dk::Comandos(); if (X.Joga) X.Joga(P.travado);
+		P.travado = dk::Comandos(); if (X.Joga) X.Joga(P.travado); if (FParse::Param(FCommandLine::Get(), TEXT("DKForma"))) P.a.tTrans = 25; // -DKForma: o ensaio todo com ele já transformado, sem a cena
 		const ADKLutador* Q = X.bRival ? Modo->Rival : Modo->Jogador; const FVector Aqui = Q->GetActorLocation() + FVector(0, 0, 95.f), Anda = (Aqui - Foco).Size() < 170.f ? Aqui - Foco : FVector::ZeroVector, Alvo = Aqui + Anda; // a imagem sai um quadro depois
 		const FVector Lado = FRotator(0.f, Olhar + X.Angulo, 0.f).Vector(); Foco = Aqui;
 		const FVector De = Alvo + Lado * X.Longe + FVector(0, 0, 25.f); Camera->SetActorLocationAndRotation(De, (Alvo - De).Rotation()); PC->SetViewTarget(X.bJogo && DoJogo.IsValid() ? DoJogo.Get() : Camera.Get());

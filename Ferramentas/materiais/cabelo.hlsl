@@ -9,11 +9,12 @@ float ruido = frac(52.9829189 * frac(dot(Pixel + 5.588238 * float(View.StateFram
 float3 cor = lerp(float3(0.017, 0.0078, 0.0036), float3(0.092, 0.043, 0.019), h * h * 0.75 + 0.25 * K.hh(float2(U1.x * 97, 5)));
 cor = lerp(cor, lerp(float3(0.0055, 0.0042, 0.0034), float3(0.024, 0.0155, 0.0110), h * h * 0.75 + 0.25 * K.hh(float2(U1.x * 97, 5))), Escuro);
 cor = lerp(cor, lerp(float3(0.105, 0.052, 0.018), float3(0.400, 0.225, 0.080), h * h * 0.65 + 0.35 * K.hh(float2(U1.x * 97, 5))), Louro); // louro escuro, com mechas mais claras: o Raff
+cor = lerp(cor, lerp(float3(0.0115, 0.0050, 0.0028), float3(0.066, 0.0305, 0.0175), h * h * 0.65 + 0.35 * K.hh(float2(U1.x * 97, 5))), Castanho); // castanho, medido na foto dele: o Mario
 cor *= lerp(0.60, 1.20, K.sv(0, 0.55, v));
 float grisalho = Grisalho * step(lerp(0.12, 0.66, K.sv(170.5, 175.5, Antes.z)), h2 * 0.65 + 0.35 * K.hh(float2(U1.x * 131, 9))); // prata nos lados e na costeleta, mechas soltas no topo
 cor = lerp(cor, float3(0.40, 0.385, 0.37) * (0.65 + 0.5 * h), grisalho);
 float funda = lerp(0.16, 1, pow(ao, 1.3)) * lerp(0.55, 1, K.sv(0, 0.35, v)); cor *= lerp(lerp(0.35, 0.55, grisalho), 1.15, funda); // entre as mechas é escuro
 cor = lerp(cor, float3(0.62, 0.72, 0.80), saturate(Cobre) * lerp(0.35, 0.85, h) * K.sv(0.1, 0.7, ao)); cor = lerp(cor, 0.003, Sombra);
-Aspereza = lerp(lerp(0.22, 0.36, h), 0.62, Cobre); Oclusao = funda; Espelho = 0.85 * funda * (1 - 0.8 * Sombra); Espalha = 0.35;
+Aspereza = lerp(lerp(0.22, 0.36, h) + 0.14 * Castanho, 0.62, Cobre); Oclusao = funda; Espelho = 0.85 * funda * (1 - 0.8 * Sombra) * lerp(1, 0.26, Castanho); Espalha = 0.35;
 Relevo = normalize(float3((h - 0.5) * 0.35, 1, (h2 - 0.5) * 0.30)); // no cabelo do Unreal esta é a direção do fio, não a frente da superfície
 return cor;

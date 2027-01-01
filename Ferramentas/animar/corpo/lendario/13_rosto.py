@@ -8,7 +8,7 @@ ENTRA=sys.argv[1]; SAI=sys.argv[2]; FOTO=sys.argv[3] if len(sys.argv)>3 else Non
 OLHO_MAT=os.environ.get('DK_OLHO','M_Olho_Lendario') # raff/13_rosto.py leva o rosto do Raff sem transformação às medidas do Lendário e usa este mesmo arquivo
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from medidas import *
 EXPR=['Abre','Dentes','Franze','Ergue','Pisca','Aperta','Sorri','Bico']; CILIO=(('Pisca',52,4),('Aperta',12,-6)); FORMAS=None # quantos graus o cílio de cima e o de baixo viram em cada uma
-if os.environ.get('DK_QUEM_ROSTO')=='Raff': sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','raff')); import formas as FORMAS; EXPR,CILIO=FORMAS.EXPR,FORMAS.CILIO # o Raff tem as 38 do ARKit, como o Marcão do Mal
+if os.environ.get('DK_QUEM_ROSTO') in('Raff','Mario'): sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','raff')); import formas as FORMAS; EXPR,CILIO=FORMAS.EXPR,FORMAS.CILIO # o Raff e o Mario têm as 38 do ARKit, como o Marcão do Mal
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); g2=lambda dx,dz,rx,rz:np.exp(-(dx/rx)**2-(dz/rz)**2); un=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
 b=open(ENTRA,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; G=json.loads(b[20:20+n]); B=b[28+n:]
 assert 'rosto' not in G['asset'].get('extras',{}),'este modelo já tem o rosto novo'
@@ -186,20 +186,21 @@ def fios(onde,densidade,escuro,comp,rumo,tipo,grosso,ergue,lim=-.12,barba=1,fund
     eixo=p[:,None]+r[:,None]*(L[:,None]*k)[...,None]+no_[:,None]*((L[:,None]*ergue*np.sin(k*2.2))[...,None]+.00015)+cai*((L[:,None]*.16*k**2)[...,None]); lat=un(np.cross(r,no_)); lg=np.array([1.,.80,.06])*grosso
     v=np.stack([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],2).reshape(-1,3); f=np.array([[0,1,3],[0,3,2],[2,3,5],[2,5,4]]); tri=(f[None]+np.arange(n)[:,None,None]*6).reshape(-1,3); raiz=np.repeat(p,6,0)
     poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(n),6),np.tile(np.repeat(k,2),n)],1),move(raiz,np.where(raiz[:,2]>=vinco(raiz[:,0]),1,-1)),np.stack([np.full(n*6,float(tipo)),np.full(n*6,float(barba))],1),un(np.repeat(no_,6,0)+np.tile(np.array([-.45,.45]*3),n)[:,None]*np.repeat(lat,6,0))); print('LOG fios',n)
-SO_SOB=os.environ.get('DK_QUEM_ROSTO')=='Mario' # do Mario só a sobrancelha ganha fios: o bigode e a barba dele, bem ralos, são os da foto
+MARIO=os.environ.get('DK_QUEM_ROSTO')=='Mario' # o bigode, a mosca e a barba dele são curtos e ralos: os fios nascem só onde a foto é escura
 # bigode (acima do lábio de cima)
 big=lambda p:(abs(p[:,0]-X0)<.030)&(p[:,2]>vinco(p[:,0])+.0050-.0048*ss(.017,.024,abs(p[:,0]-X0)))&(p[:,2]<1.5515-.16*abs(p[:,0]-X0))
-if not SO_SOB: fios(big,1.0,.50,lambda p:.0026+.0014*ss(.004,.022,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.28+.95*ss(.002,.020,abs(p[:,0]-X0))),p[:,0]*0,-1.0+.35*ss(.008,.024,abs(p[:,0]-X0))],1),0,.000090,.15)
+if MARIO: fios(lambda p:(abs(p[:,0]-X0)<.029)&(p[:,2]>vinco(p[:,0])+.0072-.0070*ss(.016,.024,abs(p[:,0]-X0)))&(p[:,2]<1.5535-.16*abs(p[:,0]-X0)),1.5,.43,lambda p:.0022+.0012*ss(.004,.022,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.28+.95*ss(.002,.020,abs(p[:,0]-X0))),p[:,0]*0,-1.0+.35*ss(.008,.024,abs(p[:,0]-X0))],1),0,.000062,.14)
+else: fios(big,1.0,.50,lambda p:.0026+.0014*ss(.004,.022,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.28+.95*ss(.002,.020,abs(p[:,0]-X0))),p[:,0]*0,-1.0+.35*ss(.008,.024,abs(p[:,0]-X0))],1),0,.000090,.15)
 # sobrancelhas: o desenho está em medidas.py, porque a foto do modelo tinha os óculos por cima
 sob=lambda p:sobrancelha(p[:,0],p[:,2])>rng.uniform(.25,.8,len(p))
-if SO_SOB: sob=lambda p:(p[:,2]>1.5985)&(p[:,2]<1.6100)&(abs(p[:,0]-X0)>.012)&(abs(p[:,0]-X0)<.062)
-fios(sob,1.15 if SO_SOB else 3.6,.40 if SO_SOB else 9.,lambda p:.0046+.0012*ss(.014,.030,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.35+.90*ss(.010,.024,abs(p[:,0]-X0))),p[:,0]*0,.70-.95*ss(.012,.046,abs(p[:,0]-X0))],1),0,.000070 if SO_SOB else .000105,.10,barba=0)
+fios(sob,3.6,9.,lambda p:.0046+.0012*ss(.014,.030,abs(p[:,0]-X0)),lambda p:np.stack([np.sign(p[:,0]-X0)*(.35+.90*ss(.010,.024,abs(p[:,0]-X0))),p[:,0]*0,.70-.95*ss(.012,.046,abs(p[:,0]-X0))],1),0,.000080 if MARIO else .000105,.10,barba=0)
 # barba: queixo e lados do rosto, seguindo a mandíbula
 qxo=lambda p:(p[:,2]>1.489)&(p[:,2]-(1.498+.24*p[:,1])>-.003)&(p[:,2]<1.545)&((p[:,2]<vinco(p[:,0])-.0085)|(abs(p[:,0]-X0)>.036))&(abs(p[:,0]-X0)<.062)&(rng.random(len(p))<1-.9*ss(1.510,1.545,p[:,2]))
-if not SO_SOB: fios(qxo,.80,.46,lambda p:.0042+.0016*(1-ss(1.495,1.520,p[:,2])),lambda p:np.stack([np.sign(p[:,0]-X0)*(.18+.25*ss(.008,.032,abs(p[:,0]-X0))),.30*ss(.02,.05,abs(p[:,0]-X0)),np.full(len(p),-1.0)],1),0,.000105,.16,.25)
+if MARIO: fios(lambda p:(p[:,2]>1.487)&(p[:,2]<1.5262)&((p[:,2]<1.512+.35*np.maximum(abs(p[:,0]-X0)-.022,0))|((abs(p[:,0]-X0)<.013)&(p[:,2]>1.5165)))&(abs(p[:,0]-X0)<.062),1.5,.43,lambda p:.0026+.0016*(1-ss(1.492,1.512,p[:,2])),lambda p:np.stack([np.sign(p[:,0]-X0)*(.18+.25*ss(.008,.032,abs(p[:,0]-X0))),.30*ss(.02,.05,abs(p[:,0]-X0)),np.full(len(p),-1.0)],1),0,.000066,.15,.25)
+else: fios(qxo,.80,.46,lambda p:.0042+.0016*(1-ss(1.495,1.520,p[:,2])),lambda p:np.stack([np.sign(p[:,0]-X0)*(.18+.25*ss(.008,.032,abs(p[:,0]-X0))),.30*ss(.02,.05,abs(p[:,0]-X0)),np.full(len(p),-1.0)],1),0,.000105,.16,.25)
 if FORMAS: # Raff: a barba dos lados e a costeleta, que no modelo são gomos escuros, também ganham fios
     lad=lambda p:(p[:,2]>1.503)&(p[:,2]<1.592)&(p[:,1]>-.014)&(p[:,1]<.047)&(abs(p[:,0]-X0)>.040)&(rng.random(len(p))<1-.75*ss(1.570,1.592,p[:,2]))
-    fios(lad,.62,.40,lambda p:.0088-.0040*ss(1.525,1.585,p[:,2]),lambda p:np.stack([np.sign(p[:,0]-X0)*.10,-.34+.25*ss(1.52,1.56,p[:,2]),np.full(len(p),-1.0)],1),0,.000165,.20,.62,fundo=.047)
+    fios(lad,*((1.1,.40,lambda p:.0036+.0010*ss(1.560,1.590,p[:,2])) if MARIO else (.62,.40,lambda p:.0088-.0040*ss(1.525,1.585,p[:,2]))),lambda p:np.stack([np.sign(p[:,0]-X0)*.10,-.34+.25*ss(1.52,1.56,p[:,2]),np.full(len(p),-1.0)],1),0,.000072 if MARIO else .000165,.20,.62,fundo=.047)
 # ---- formas da pele e as normais
 limpa_m=lambda a:np.where(np.linalg.norm(a,axis=1,keepdims=True)<5e-5,0.,a) # corta caudas gaussianas abaixo de 0,05 mm: invisíveis e pesavam 2/3 dos deltas de morph
 P=D['POSITION']; LADO=np.r_[LADO[:base],np.zeros(len(P)-base)]; des=move(P[:base],LADO[:base]); solto=1-ss(.05,.5,D['VERDE'][:base]); des={k:v*solto for k,v in des.items()}; des={k:np.concatenate([v,np.zeros((len(P)-base,3))]) for k,v in des.items()}

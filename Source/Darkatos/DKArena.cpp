@@ -2,6 +2,7 @@
 #include "DKEfeitos.h"
 #include "DKPonte.h"
 #include "DKQualidade.h"
+#include "DKTransito.h"
 #include "DKVento.h"
 #include "DKVisao.h"
 #include "Regras/Cena.h"
@@ -127,6 +128,12 @@ void ADKArena::BeginPlay()
 			UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetCastShadow(false); X->bAffectDistanceFieldLighting = false; X->bAffectDynamicIndirectLighting = false; X->SetRelativeLocation(Meio); X->SetVisibility(false);
 			X->RegisterComponent(); Vestir(X, DK::Forma(*FString::Printf(TEXT("SM_Horizonte_%d"), i)), TEXT("M_Horizonte")); Horizonte.Add(X);
 		}
+		for (int32 i = 0; i < 16; i++) // os prédios, as casas e as árvores dela: oito fatias de perto e oito de longe
+		{
+			UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetCastShadow(false); X->bAffectDistanceFieldLighting = false; X->bAffectDynamicIndirectLighting = false; X->SetRelativeLocation(Meio); X->SetVisibility(false);
+			X->RegisterComponent(); Vestir(X, DK::Forma(*FString::Printf(TEXT("SM_Cidade_%02d"), i)), TEXT("M_Cidade")); Horizonte.Add(X);
+		}
+		if (Transito = GetWorld()->SpawnActor<ADKTransito>(); Transito && !Transito->Preparar(Meio)) Faltando++;
 		Muro = D->muro;
 		for (int32 i = 0; i < static_cast<int32>(D->predios.size()); i++) // os que podem desabar, cada um contado do próprio pé
 		{
@@ -335,7 +342,7 @@ void ADKArena::Atualizar(const dk::Partida& P, TArrayView<const FVista> Vistas, 
 	}
 	const bool bDuas = Vistas.Num() > 1; const FVector Foco = bDuas ? (Vistas[0].Foco + Vistas[1].Foco) / 2 : Vistas[0].Foco;
 	if (Nevoa->IsVisible()) Ceu->SetWorldLocation(FVector(Foco.X, Foco.Y, 0));
-	if (P.praca) Desimpedir(P); Falhar(FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f)); MostrarCarros(P, Foco); MostrarPredios(P, bAberta && NaPraca()); MostrarEntorno(Vistas, bAberta && NaPraca()); if (P.praca && !bFim && NaPraca() && BrumaPraca && MatBruma == BrumaPraca && P.temEntorno()) if (const FVector B(Foco.X, Foco.Y, LugarBruma.Z); FVector::DistSquared2D(B, Bruma->GetRelativeLocation()) > FMath::Square(300.0)) { Bruma->SetRelativeLocation(B); BrumaPraca->SetVectorParameterValue("Praca", FLinearColor(B.X / 100, B.Y / 100, 50.5f, 0.f)); } /* a neblina vai com a luta */ TArray<TObjectPtr<UStaticMeshComponent>>& As = P.praca ? PedrasPraca : Pedras; const int32 Nq = FMath::Min(As.Num(), static_cast<int32>(P.pedras.size())); if (Trocas.Num() < Nq) Trocas.SetNum(Nq); SomePedra.SetNumZeroed(Nq);
+	if (P.praca) Desimpedir(P); Falhar(FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f)); MostrarCarros(P, Foco, Vistas); MostrarPredios(P, bAberta && NaPraca()); MostrarEntorno(Vistas, bAberta && NaPraca()); if (P.praca && !bFim && NaPraca() && BrumaPraca && MatBruma == BrumaPraca && P.temEntorno()) if (const FVector B(Foco.X, Foco.Y, LugarBruma.Z); FVector::DistSquared2D(B, Bruma->GetRelativeLocation()) > FMath::Square(300.0)) { Bruma->SetRelativeLocation(B); BrumaPraca->SetVectorParameterValue("Praca", FLinearColor(B.X / 100, B.Y / 100, 50.5f, 0.f)); } /* a neblina vai com a luta */ TArray<TObjectPtr<UStaticMeshComponent>>& As = P.praca ? PedrasPraca : Pedras; const int32 Nq = FMath::Min(As.Num(), static_cast<int32>(P.pedras.size())); if (Trocas.Num() < Nq) Trocas.SetNum(Nq); SomePedra.SetNumZeroed(Nq);
 	if (P.praca == bPraca) for (int32 i = 0; i < Nq; i++) // no preparo o cenário mostrado pode ser o outro
 	{
 		UPrimitiveComponent* const T2 = Trocas[i]; const dk::Pedra& Q = P.pedras[i]; bool bVe = Q.viva;
@@ -425,9 +432,8 @@ struct FMedida { float Frente, Tras, Raio; }; static const FMedida Medidas[] = {
 /** a tinta e as medidas do carro, no material dele e no das peças que voam */
 void ADKArena::Vestir(UMaterialInstanceDynamic* M, const dk::Carro& Q) const
 {
-	static const TCHAR* Tintas[] = { TEXT("#e4e3df"), TEXT("#e4e3df"), TEXT("#dcdbd6"), TEXT("#9a9da0"), TEXT("#a8abad"), TEXT("#5c6063"), TEXT("#17181a"), TEXT("#1c1d20"), TEXT("#8f1512"), TEXT("#a51d17"), TEXT("#23324a"), TEXT("#5a4a3a") }; static const TCHAR* Linhas[] = { TEXT("#1d4f94"), TEXT("#c9cdd0"), TEXT("#c47a1c"), TEXT("#2b7a4a") };
 	const dk::V H = Q.meia() * (1 / dk::Carro::ESCALA); const FMedida& E = Medidas[Q.tipo]; /* o material conta tudo no tamanho de fábrica do modelo: quem aumenta é a peça na tela */ if (UTexture* F = FotosCarro.IsValidIndex(Q.tipo) ? FotosCarro[Q.tipo].Get() : nullptr) M->SetTextureParameterValue("tA", F);
-	M->SetVectorParameterValue("Pintura", DK::Cor(DK::Simples(Q.tipo == 3 ? Linhas[Q.cor % 4] : Tintas[Q.cor % 12]))); M->SetVectorParameterValue("Dim", FLinearColor(H.x, H.y * 2, H.z, E.Raio)); M->SetVectorParameterValue("Eixo", FLinearColor(E.Frente, E.Tras, Q.tipo == 3 ? 1.f : 0.f));
+	M->SetVectorParameterValue("Pintura", ADKTransito::Tinta(Q.tipo, Q.cor)); M->SetVectorParameterValue("Dim", FLinearColor(H.x, H.y * 2, H.z, E.Raio)); M->SetVectorParameterValue("Eixo", FLinearColor(E.Frente, E.Tras, Q.tipo == 3 ? 1.f : 0.f));
 }
 static void Estragar(UMaterialInstanceDynamic* M, const dk::Carro& Q)
 {
@@ -472,16 +478,17 @@ void ADKArena::VoarPecas(const dk::Partida& P, bool bAqui)
 }
 
 /** cada carro no lugar e no giro das regras, com as mossas, os vidros e a tinta dele */
-void ADKArena::MostrarCarros(const dk::Partida& P, const FVector& Foco)
+void ADKArena::MostrarCarros(const dk::Partida& P, const FVector& Foco, TArrayView<const FVista> Vistas)
 {
-	const bool bAqui = P.praca == bPraca && NaPraca() && bAberta && !P.cena && !Agora.bOrbita && !Agora.bAstro; const int32 N = bAqui ? static_cast<int32>(P.carros.size()) : 0;
+	const bool bAqui = P.praca == bPraca && NaPraca() && bAberta && !P.cena && !Agora.bOrbita && !Agora.bAstro; if (Transito) { TArray<FVector, TInlineAllocator<2>> Cameras; for (const FVista& V : Vistas) Cameras.Add(V.Camera); Transito->Atualizar(P, bLonge && P.praca == bPraca, bAqui, Cameras); } /* antes dos de baixo: é ele que diz quais carros inteiros e longe desenha por aqui */ const int32 N = bAqui ? static_cast<int32>(P.carros.size()) : 0;
 	for (int32 i = 0; i < FMath::Max(N, Carros.Num()); i++)
 	{
 		if (i >= N) { if (Carros[i]->IsVisible()) Carros[i]->SetVisibility(false); continue; }
 		if (!Carros.IsValidIndex(i))
 		{
-			UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetMobility(EComponentMobility::Movable); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetBoundsScale(1.3f); X->SetRelativeScale3D(FVector(dk::Carro::ESCALA)); X->RegisterComponent(); Carros.Add(X); QualCarro.Add(-1); FaltaVista.Add(0);
+			UStaticMeshComponent* X = NewObject<UStaticMeshComponent>(this); X->SetupAttachment(RootComponent); X->SetMobility(EComponentMobility::Movable); X->SetCollisionEnabled(ECollisionEnabled::NoCollision); X->SetReceivesDecals(false); X->SetBoundsScale(1.3f); X->SetRelativeScale3D(FVector(dk::Carro::ESCALA)); X->RegisterComponent(); Carros.Add(X); QualCarro.Add(-1); FaltaVista.Add(0); CarroSujo.Add(false);
 		}
+		if (Transito && Transito->Cuida(i)) { if (Carros[i]->IsVisible()) Carros[i]->SetVisibility(false); FaltaVista[i] = 0; continue; }
 		const dk::Carro& Q = P.carros[i]; UStaticMeshComponent* X = Carros[i]; const int32 Qual = Q.cor * 8 + Q.tipo; UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(X->GetMaterial(0));
 		if (QualCarro[i] != Qual)
 		{
@@ -489,7 +496,7 @@ void ADKArena::MostrarCarros(const dk::Partida& P, const FVector& Foco)
 		}
 		if (const uint32 Novas = Q.falta & ~FaltaVista[i]) for (int32 k = 0; k < 12; k++) if (Novas >> k & 1) Soltar(Q, k); FaltaVista[i] = Q.falta;
 		X->SetRelativeLocationAndRotation(DK::Lugar(Q.pos + Q.vel * (Q.dorme ? 0.0 : P.entre * dk::Partida::PASSO)), GiroDo(Q));
-		if (M) { Estragar(M, Q); M->SetScalarParameterValue("Falta", Q.falta); M->SetScalarParameterValue("Roda", FMath::Fmod(Q.roda / dk::Carro::ESCALA, 1000.0)); M->SetScalarParameterValue("Farol", Q.dano > 1.4 ? 0.f : 1.f); M->SetScalarParameterValue("Freio", Q.freia ? 1.f : 0.f); }
+		if (M) { const bool bSujo = Q.dano > 0 || Q.solto || Q.vidro > 0 || Q.queimado > 0 || Q.mossa[0].f > 0; if (bSujo || CarroSujo[i]) Estragar(M, Q); CarroSujo[i] = bSujo; /* o carro inteiro não gasta dezesseis números por quadro */ M->SetScalarParameterValue("Falta", Q.falta); M->SetScalarParameterValue("Roda", FMath::Fmod(Q.roda / dk::Carro::ESCALA, 1000.0)); M->SetScalarParameterValue("Farol", Q.dano > 1.4 ? 0.f : 1.f); M->SetScalarParameterValue("Freio", Q.freia ? 1.f : 0.f); }
 		if (const int32 Ate = Q.dano > 0 || Q.solto ? 0 : 12000; X->WorldPositionOffsetDisableDistance != Ate) X->SetWorldPositionOffsetDisableDistance(Ate); // longe, a roda de um carro inteiro não precisa girar
 		if (!X->IsVisible()) X->SetVisibility(true);
 	}

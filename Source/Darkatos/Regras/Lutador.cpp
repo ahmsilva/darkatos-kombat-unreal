@@ -352,7 +352,7 @@ void Lutador::atualizar(double dt, const Comandos& it)
 		vel = V(); if (ataca || it.defesaP || it.dashP) t += 0.09; // apertar botões ajuda a sair do gelo
 		if (t > tGelo) { invul = 0.3; muda(Est::livre); }
 		break;
-	case Est::vitoria: vel = V(); if (soberano()) pos.y += (piso + 0.9 - pos.y) * amort(2.2, dt); else pos.y = std::fmax(piso, pos.y - (semAsas() ? 6 + 22 * std::fmin(1.0, t) : 6) * dt); break; // o Soberano não pousa nem para vencer
+	case Est::vitoria: vel = V(); if (soberano()) pos.y += (piso + 0.9 - pos.y) * amort(2.2, dt); else if (cfg.heroi && !semAsas() && t > 1.5) { vel.y = 0.02; pos.y += (piso + 1.05 - pos.y) * amort(1.5, dt); } /* de punhos na cintura, sai do chão devagar */ else pos.y = std::fmax(piso, pos.y - (semAsas() ? 6 + 22 * std::fmin(1.0, t) : 6) * dt); break; // o Soberano não pousa nem para vencer
 	case Est::espera: vel = V(); mirar(dt); break;
 	}
 	if (transformado() && !derrotado()) aura = std::fmax(aura, 0.5);

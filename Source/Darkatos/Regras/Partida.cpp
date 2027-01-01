@@ -32,23 +32,23 @@ void Partida::iniciarRound()
 	if (!segue) { pedras = deFabrica(); restaurarPredios(); } if (!segue || carros.empty()) porCarros(); /* o que se quebrou num round continua quebrado no outro */ lava.jorros.clear(); lava.prox = 2.5; quedas.clear(); soltas.clear(); projeteis.clear(); a.reset({ 0, 0, 9 }); b.reset({ 0, 0, -9 }); for (Lutador* q : l) { q->piso = pisoEm(q->pos); q->pos.y = q->piso; } if (segue) { a.stats = sa; b.stats = sb; }
 	a.dir.set(0, 0, -1); b.dir.set(0, 0, 1); a.olho = 3.14159265358979; b.olho = 0; a.estado = b.estado = Est::espera; a.guardar(); b.guardar();
 	const Nivel& n = *D.nivel(op.nivel); ia[0].reset(op.demo ? new Rival(n, a.cfg.jeito, *this) : nullptr); ia[1].reset(op.dois ? nullptr : new Rival(n, b.cfg.jeito, *this)); prova = Prova::nada; provaFinal = false; tProva = 99; tRaioRival = 0;
-	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; troca = {}; descansoTroca = 3; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
+	fase = Fase::intro; tFase = 0; lento = 1; gelo = 0; choque = {}; troca = {}; descansoTroca = 3; jaTrocou = false; vencedor = nullptr; cena.reset(); acabou = empate = false; faltaFalaFim = false; tempo = op.tempo;
 	b.multDano = op.dois ? 1 : op.bate >= 0 ? op.bate : n.forca; a.multDano = op.couro; if (treino) mudarRival(op.rival);
 	static const char* NUMERO[] = { "", "um", "dois", "tres", "quatro" };
 	const bool rounds = vitAlvo > 1, ultimo = rounds && vit[0] == vitAlvo - 1 && vit[1] == vitAlvo - 1; const std::string fala = !rounds ? "prontos" : ultimo ? "round_final" : std::string("round_") + NUMERO[round < 5 ? round : 4];
 	anuncio = rounds ? std::fmax(1.5, saida.duracaoNarrador(fala) - 0.5) : 1.2; anunciou = false;
 	// conversa antes da luta, própria de cada dupla; sem gravação, aparece só a legenda
-	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); double quando = 0.15;
+	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); double quando = 0; for (int i = 0; i < 2; i++) marca[i] = l[i]->pos;
 	if (op.conversa && !op.demo && !segue)
 	{
 		const bool iguais = &a.cfg == &b.cfg || (op.dupla() && a.cfg.id == b.cfg.id); const int um = iguais || quemComeca(a.cfg.id, b.cfg.id) == a.cfg.id ? 0 : 1;
 		for (int k = 0; k < (iguais ? 1 : 2); k++)
 		{
 			const int q = k ? 1 - um : um; const Conversa c = entradaDe(l[q]->cfg, l[1 - q]->cfg, ale()); if (c.texto.empty()) continue;
-			const double grava = std::fmin(6.0, saida.duracaoExata(q, c.evento.c_str())); roteiro.push_back({ quando, q, c }); quando += (grava > 0 ? grava : 1.1 + letras(c.texto) * 0.05) + 0.35;
+			const double grava = std::fmin(6.0, saida.duracaoExata(q, c.evento.c_str())); const CenaDeEntrada cena_ = cenaDeEntrada(l[q]->cfg); roteiro.push_back({ quando, q, c, cena_.voz }); quando += std::fmax(cena_.dura, cena_.voz + (grava > 0 ? grava : 1.1 + letras(c.texto) * 0.05) + 0.35);
 		}
 	}
-	introFim = (roteiro.empty() ? 0 : quando) + anuncio;
+	introFim = (roteiro.empty() ? 0 : quando) + anuncio; conversar(); encenar(0); // a primeira imagem do round já é a da entrada
 }
 /** no Treino o rival pode ficar parado, defender, soltar raios ou lutar de verdade, no nível Normal */
 void Partida::mudarRival(RivalTreino r)
@@ -58,7 +58,7 @@ void Partida::mudarRival(RivalTreino r)
 bool Partida::voltarAoLugar()
 {
 	if (!treino || fase != Fase::luta || cena) return false; for (Lutador* q : l) if (q->estado == Est::transformando || q->estado == Est::volta || q->estado == Est::cine) return false;
-	choque = {}; troca = {}; descansoTroca = 2; projeteis.clear(); gelo = 0; lento = 1; tRaioRival = 0;
+	choque = {}; troca = {}; descansoTroca = 2; jaTrocou = false; projeteis.clear(); gelo = 0; lento = 1; tRaioRival = 0;
 	for (Lutador* q : l) // reset zera tudo, como num round novo: o que ele já tinha juntado volta
 	{
 		const double ki = q->ki, hab = q->hab, trans = q->tTrans; const int portao = q->portao; const auto stats = q->stats; const bool primeiro = q == &a;
@@ -69,7 +69,7 @@ bool Partida::voltarAoLugar()
 }
 void Partida::iniciarProva()
 {
-	roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); anunciou = true; fase = Fase::luta; tFase = tProva = 0; a.muda(Est::livre); b.muda(Est::livre);
+	fecharEntradas(); roteiro.clear(); vez = 0; quemFala = -1; legenda.clear(); anunciou = true; fase = Fase::luta; tFase = tProva = 0; a.muda(Est::livre); b.muda(Est::livre);
 	Lutador &x = *l[ladoProva], &o = *x.alvo; a.ki = b.ki = R.ki; a.hab = b.hab = R.habMax;
 	if (prova == Prova::ultimateTrans || prova == Prova::especialTrans || prova == Prova::transformado || prova == Prova::chamas || prova == Prova::puxao) x.tTrans = R.transDura;
 	if (prova == Prova::ultimate || prova == Prova::ultimateTrans) { provaFinal = true; o.vida = o.vidaFantasma = 120; } // tão pouca vida que o especial sempre decide
@@ -98,10 +98,57 @@ void Partida::comandosDoTreino(Comandos* cmd, double dt)
 }
 void Partida::conversar()
 {
-	while (vez < roteiro.size() && tFase >= roteiro[vez].quando) { const Fala& f = roteiro[vez++]; quemFala = f.quem; legenda = f.c.texto; saida.falaExata(f.quem, f.c.evento.c_str()); }
+	while (vez < roteiro.size() && tFase >= roteiro[vez].quando) { quemFala = roteiro[vez++].quem; legenda.clear(); }
+	if (!vez) return; Fala& f = roteiro[vez - 1]; if (f.disse || tFase < f.quando + f.voz) return; // primeiro ele entra, depois fala
+	f.disse = true; legenda = f.c.texto; saida.falaExata(f.quem, f.c.evento.c_str());
 }
 /** um aperto pula a conversa inteira e vai direto ao anúncio */
-void Partida::pularConversa() { saida.calar(); tFase = introFim - anuncio; vez = roteiro.size(); }
+void Partida::pularConversa() { saida.calar(); tFase = introFim - anuncio; vez = roteiro.size(); for (Fala& f : roteiro) f.disse = true; fecharEntradas(); }
+
+CenaDeEntrada cenaDeEntrada(const Ficha& q)
+{
+	if (q.heroi) return { 1.55, 3.7 }; if (q.portoes) return { 1.45, 3.5 }; if (q.explode) return { 1.5, 3.6 }; if (q.chamas) return { 2.1, 4.0 }; if (q.espada) return { 2.0, 4.2 }; return { 0.15, 2.0 };
+}
+double Partida::naEntrada(int lado, bool imagem) const
+{
+	if (fase != Fase::intro || anunciou) return -1;
+	for (const Fala& f : roteiro) if (f.quem == lado) return tFase < f.quando ? -2 : std::fmax(0.0, tFase - f.quando + (imagem ? (entre - 1) * PASSO : 0));
+	return -1;
+}
+/** quem ainda estava a caminho aparece no lugar; depois do anúncio todos já chegaram, e ninguém mais é movido */
+void Partida::fecharEntradas() { if (fase != Fase::intro || anunciou) return; for (const Fala& f : roteiro) { l[f.quem]->pos = marca[f.quem]; l[f.quem]->vel = V(); } }
+/** o caminho de cada um até o seu lugar: o Dedos desce do céu, o Raff cai, o Marcão chega num mortal, o Boris vem andando e o Mario já está lá, de braços cruzados */
+void Partida::encenar(double dt)
+{
+	if (fase != Fase::intro || anunciou) return;
+	for (const Fala& f : roteiro)
+	{
+		Lutador& q = *l[f.quem]; const double T = tFase - f.quando; if (T < 0) continue; const auto passou = [&](double h) { return T >= h && T - dt < h; };
+		const V &m = marca[f.quem], frente = q.dir; V onde = m, vel;
+		const auto vemDeTras = [&](double longe) { V de = m; de.soma(frente, -longe); return livreAte(m + V(0, 1, 0), de + V(0, 1, 0), 0.5) < 1 ? 0.0 : longe; }; // com pedra ou parede atrás, ele já começa no lugar
+		if (q.cfg.heroi) // devagar e reto, freando até encostar a ponta do pé
+		{
+			const double k = std::fmax(0.0, 1 - T / DEDOS_POUSA); onde.y += 4.6 * k * k; vel.y = -2 * 4.6 * k / DEDOS_POUSA; if (passou(0.03)) saida.tocar("vento"); if (passou(DEDOS_POUSA)) saida.tocar("pouso");
+		}
+		else if (q.cfg.explode) // um instante de chão vazio, e ele despenca
+		{
+			const double k = std::fmin(1.0, std::fmax(0.0, (T - RAFF_CAI) / (RAFF_BATE - RAFF_CAI))); onde.y += 16 * (1 - k * k); if (k < 1) vel.y = -2 * 16 * k / (RAFF_BATE - RAFF_CAI);
+			if (passou(RAFF_CAI)) saida.tocar("dash"); if (passou(RAFF_BATE)) { saida.tocar("tremor"); tremor = std::fmax(tremor, 0.9); saida.efeito(Fx::Marca, m, {}, "#2a1a12", 2.8, 0); saida.efeito(Fx::Pedra, m, {}, "#a98d6c", 0.9, 10); }
+		}
+		else if (q.cfg.portoes)
+		{
+			const double k = std::fmin(1.0, std::fmax(0.0, (T - MARCAO_SALTA) / (MARCAO_POUSA - MARCAO_SALTA))), longe = vemDeTras(5.5); onde.soma(frente, -longe * (1 - k)); onde.y = pisoEm(onde) + 4 * 2.6 * k * (1 - k);
+			if (k > 0 && k < 1) { vel = frente * (longe / (MARCAO_POUSA - MARCAO_SALTA)); vel.y = 4 * 2.6 * (1 - 2 * k) / (MARCAO_POUSA - MARCAO_SALTA); } if (passou(MARCAO_SALTA)) saida.tocar("vento");
+		}
+		else if (q.cfg.chamas) { if (passou(MARIO_SACA)) { saida.tocar("esp_saca"); saida.tocar("esp_vento"); saida.tocar("fogo"); } }
+		else if (q.cfg.espada) // no passo, sem pressa nenhuma e sem frear aos pouquinhos: ele para de uma vez
+		{
+			const double u = std::fmin(1.0, T / BORIS_PARA), longe = vemDeTras(3.0); onde.soma(frente, -longe * std::pow(1 - u, 1.15)); onde.y = pisoEm(onde);
+			if (u < 1 && longe > 0) { vel = frente * (longe * 1.15 / BORIS_PARA * std::pow(1 - u, 0.15)); q.passeia = true; } if (passou(3.3)) saida.tocar("clique"); // o polegar solta a espada da bainha
+		}
+		q.pos = onde; q.vel = vel;
+	}
+}
 
 std::string quemComeca(const std::string& a, const std::string& b)
 {
@@ -402,7 +449,7 @@ void Partida::disputa(double dt, const Comandos& ca, const Comandos& cb)
 /* ---- choque de socos ---- */
 bool Partida::podeTrocar() const
 {
-	if (!op.troca || troca.ativo || choque.ativo || descansoTroca > 0 || fase != Fase::luta || (a.pos - b.pos).tam() > 2.7) return false;
+	if (!op.troca || jaTrocou || troca.ativo || choque.ativo || descansoTroca > 0 || fase != Fase::luta || (a.pos - b.pos).tam() > 2.7) return false;
 	for (const Lutador* q : l) if (q->estado != Est::ataque || q->acertou || q->derrotado() || q->comboTomado > 0) return false;
 	return true;
 }
@@ -673,9 +720,9 @@ void Partida::simular(double dt)
 	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); if (q->cfg.lendario) { passoCarros(dt); passoPredios(dt); } q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // o Raff arrebenta o cenário durante a cena dele: os carros voam e os prédios caem
 	for (Lutador* q : l) if (q->noPlaneta()) { q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // na Volta ao Mundo, enquanto se vê a Terra, o rival espera
 	if (lava.ativo) passoLava(dt);
-	descansoTroca -= dt; if (podeTrocar()) iniciarTroca();
+	descansoTroca -= dt; if (podeTrocar()) { jaTrocou = true; iniciarTroca(); }
 	if (troca.ativo) { passoTroca(dt, cmd); return; }
-	passoCarros(dt); passoPredios(dt); disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]);
+	passoCarros(dt); passoPredios(dt); disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]); encenar(dt);
 	if (cena) return;
 	for (int i = static_cast<int>(projeteis.size()) - 1; i >= 0; i--)
 	{
@@ -731,7 +778,7 @@ void Partida::simular(double dt)
 			saida.narrador(ev); fimNarra = tFase + std::fmax(saida.duracaoNarrador(ev), 0.2); faltaFalaFim = acabou; vencedor->dir = camera - vencedor->pos; vencedor->dir.y = 0; vencedor->dir.normaliza();
 		}
 		if (faltaFalaFim && tFase > fimNarra) { saida.fala(vencedor->lado, "vitoria"); faltaFalaFim = false; }
-		if (vencedor->estado == Est::vitoria && tFase > std::fmax(4.2, fimNarra + 0.3)) { if (acabou) fase = Fase::fim; else { round++; saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); iniciarRound(); } }
+		if (vencedor->estado == Est::vitoria && tFase > std::fmax(acabou ? 6.2 : 4.2, fimNarra + 0.3) /* quem ganhou a luta tem tempo para a cena inteira */) { if (acabou) fase = Fase::fim; else { round++; saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.6, 0); iniciarRound(); } }
 	}
 }
 

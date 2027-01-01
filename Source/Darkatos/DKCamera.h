@@ -19,6 +19,8 @@ struct FDKCamera
 	FVector Vento = FVector::ZeroVector; // a velocidade dele nos eixos desta câmera (direita, cima, frente), em m/s, já pesada por Pressa: é por ela que o fundo borra (ADKModo::Borrar)
 	bool bCortou = false; // a imagem pulou: nada de rastro entre o quadro velho e o novo
 private:
+	bool DeEntrada(const dk::Partida& P, dk::V& qPos, dk::V& qOlha, double& fov, double& k, bool& corte);
+	bool DeVitoria(const dk::Partida& P, const dk::Lutador& v, const dk::V& W, dk::V& qPos, dk::V& qOlha, double& fov, double& k, bool& corte);
 	double SeqGiro = 0, SeqAlto = 0, SeqRola = 0, SeqT = 0, GiroCombo = 0; int32 SeqVez = -1, SeqQual = 0; // a câmera das sequências: de que lado dos dois ela está, a que altura, quanto deita, há quanto tempo está neste ângulo e em que passo. GiroCombo: a volta que ela dá nos combos comuns
 	double Sobe = 0.2, TMexeu = 0; // câmera livre: quanto ela olha de cima, em radianos, e há quanto tempo ninguém mexe nela
 	double Yaw = UE_PI, GiroOlho = 0, Alto = 0, Fov = 58, Rola = 0; int32 Falando = -1; dk::V Pos, Olha; bool bPronta = false, bClose = false, bCena = false; int32 Plano = 0, Choque = 0; double GiroPedra = 0, QuerGiro = 0, Livre = 1; double Embalo = 0, Inclina = 0; bool bCorria = false; // Embalo: o tranco da arrancada, que passa logo; Inclina: graus que a câmera deita na curva. GiroPedra: quanto a câmera deu a volta para uma pedra não tapar o lutador; Livre: até onde ela pode recuar; Choque: de que lado filma a disputa de raios. Plano: qual tomada da transformação está no ar; 0 é nenhuma

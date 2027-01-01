@@ -139,6 +139,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Vestia; // o que cada parte vestia antes de virar carvão
 	void UsarEspada(float DtLuta);
 	float HoraDaGuarda() const;
+	/** há quantos segundos ele está entrando na luta (Partida::encenar); negativo: não é hora disso */
+	float Entrada() const;
+	static float Chamando(float Te);
 	FVector BocaDoRaio() const;
 	void Pouso(float DtLuta);
 	/** voando ou correndo depressa rente ao chão, o ar que ele empurra abre a poeira para os dois lados */

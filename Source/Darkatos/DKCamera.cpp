@@ -2,6 +2,106 @@
 #include "Regras/Cena.h"
 #include "Misc/App.h"
 
+namespace
+{
+	double Passou(double De, double Ate, double T) { return FMath::SmoothStep(De, Ate, T); }
+	/** os lugares de filmar em volta de alguém: tantos metros à frente dele, para a esquerda dele e para cima do chão dele */
+	struct FVolta { dk::V O, F, S; FVolta(const dk::V& Lugar, const dk::V& Dir) : O(Lugar), F(dk::V(Dir.x, 0, Dir.z).normaliza()), S(F.z, 0, -F.x) {} dk::V Em(double Frente, double Lado, double Alto) const { dk::V V = O; V.soma(F, Frente); V.soma(S, Lado); V.y += Alto; return V; } };
+}
+
+/** a entrada de cada um na luta: as horas são as de Partida::encenar. Falando guarda quem está em cena e em que tomada, para cortar quando muda */
+bool FDKCamera::DeEntrada(const dk::Partida& P, dk::V& qPos, dk::V& qOlha, double& fov, double& k, bool& corte)
+{
+	using dk::Partida; const int32 Quem = P.quemFala; const dk::Lutador& q = *P.l[Quem]; const double T = P.naEntrada(Quem, true), h = q.cfg.altura; int32 Qual = 0;
+	dk::V Q = q.pos; if (!q.pulou()) { Q = q.posAntes; Q.rumo(q.pos, P.entre); } const FVolta M(P.marca[Quem], q.dir), C(Q, q.dir); const dk::V Olho = q.corpo ? q.corpo->rosto(0) : C.Em(0.1, 0, h * 0.9); k = 30;
+	if (q.cfg.heroi) // de baixo, ele descendo do céu; depois perto, de peito aberto
+	{
+		Qual = T < 1.8 ? 0 : 1;
+		if (!Qual) { qPos = M.Em(3.5, 1.15, 0.35); qOlha = C.Em(0, 0, 1.0); fov = 46; }
+		else { const double s = Passou(1.8, 4.6, T); qPos = M.Em(2.6 - 0.6 * s, 0.6, h * 0.62); qOlha = M.Em(0, 0, h * 0.78); fov = 37; }
+	}
+	else if (q.cfg.portoes) // de lado para o mortal; depois de frente para a mão que chama
+	{
+		Qual = T < 1.5 ? 0 : 1;
+		if (!Qual) { qPos = M.Em(4.3, 2.2, 0.7); qOlha = C.Em(0, 0, 1.05); fov = 50; }
+		else { const double s = Passou(1.5, 4.4, T); qPos = M.Em(2.9 - 0.45 * s, 0.85, h * 0.7); qOlha = M.Em(0.1, 0, h * 0.74); fov = 39; }
+	}
+	else if (q.cfg.explode) // rente ao chão vazio, e o Raff cai nele; depois sobe junto com o rosto
+	{
+		Qual = T < 1.65 ? 0 : 1;
+		if (!Qual) { qPos = M.Em(5.0, 1.7, 0.42); qOlha = M.Em(0, 0, 1.15); fov = 50; }
+		else { const double s = Passou(1.65, 4.4, T); qPos = M.Em(2.35 - 0.5 * s, 0.55, h * 0.5); qOlha.set(M.O.x, Olho.y - 0.12, M.O.z); fov = 37; k = 9; }
+	}
+	else if (q.cfg.chamas) // de costas, com a capa no vento; de frente para o corte em brasa; e o sorriso
+	{
+		Qual = T < 1.2 ? 0 : T < 2.45 ? 1 : 2;
+		if (!Qual) { qPos = M.Em(-2.7 + 0.2 * T, -1.0, 0.95); qOlha = M.Em(0, 0, h * 0.68); fov = 44; }
+		else if (Qual == 1) { qPos = M.Em(3.0, -0.95, 0.85); qOlha = M.Em(0, 0, h * 0.62); fov = 48; }
+		else { const double s = Passou(2.45, 5.0, T); qPos = M.Em(2.1 - 0.4 * s, 0.5, h * 0.8); qOlha = M.Em(0, 0, h * 0.83); fov = 33; }
+	}
+	else if (q.cfg.espada) // ele inteiro, visto do chão, vindo para cima da câmera; de frente, parando; os olhos; e a mão no cabo
+	{
+		Qual = T < 1.15 ? 0 : T < 2.55 ? 1 : T < 3.25 ? 2 : 3;
+		if (!Qual) { qPos = C.Em(3.0 - 0.35 * T, 0.8, 0.32); qOlha = C.Em(0, 0, h * 0.6); fov = 44; }
+		else if (Qual == 1) { qPos = M.Em(3.3, -0.35, 0.8); qOlha = C.Em(0, 0, h * 0.7); fov = 37; }
+		else if (Qual == 2) { qPos = Olho; qPos.soma(M.F, 0.98 - 0.1 * (T - 2.55)); qPos.soma(M.S, -0.1); qPos.y -= 0.02; qOlha = Olho; fov = 25; }
+		else { const double s = Passou(3.25, 5.4, T); qPos = M.Em(2.3 - 0.25 * s, 0.95, 1.05); qOlha = M.Em(0, 0, 1.2); fov = 38; }
+	}
+	else return false;
+	const int32 Vez = Quem * 10 + Qual; corte = corte || Falando != Vez; Falando = Vez; return true;
+}
+
+/** a vitória de cada um. v.t: há quanto tempo ele está comemorando */
+bool FDKCamera::DeVitoria(const dk::Partida& P, const dk::Lutador& v, const dk::V& W, dk::V& qPos, dk::V& qOlha, double& fov, double& k, bool& corte)
+{
+	const double T = v.estadoAntes == v.estado && v.tAntes <= v.t ? v.tAntes + (v.t - v.tAntes) * P.entre : v.t, h = v.cfg.altura; int32 Qual = 0; const FVolta C(W, v.dir); const dk::V Olho = v.corpo ? v.corpo->rosto(0) : C.Em(0.1, 0, h * 0.9); k = 14;
+	if (v.soberano()) // pairando, visto de baixo; depois a câmera anda em volta dele
+	{
+		Qual = T < 1.9 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(4.2, 1.6, -0.4); qOlha = C.Em(0, 0, 1.1); fov = 48; }
+		else { const double g = -0.6 + 0.16 * (T - 1.9); qPos = C.Em(2.9 * std::cos(g), 2.9 * std::sin(g), 0.95); qOlha = C.Em(0, 0, h * 0.72); fov = 40; }
+	}
+	else if (v.cfg.heroi) // a capa, de costas; depois de frente, e ele sobe
+	{
+		Qual = T < 1.6 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(-2.8, 1.05, 0.45); qOlha = C.Em(0, 0, h * 0.62); fov = 46; }
+		else { const double s = Passou(1.6, 5.5, T); qPos = C.Em(3.1 - 0.7 * s, -0.7, FMath::Lerp(0.55, 0.95, s)); qOlha = C.Em(0, 0, h * 0.72); fov = 40; k = 8; }
+	}
+	else if (v.cfg.portoes) // o salto do punho; depois chega devagar no polegar e no sorriso
+	{
+		Qual = T < 1.35 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(3.0, 1.0, 0.45); qOlha = C.Em(0, 0, 1.3); fov = 52; }
+		else { const double s = Passou(1.35, 3.9, T), g = 0.14 * (1.0 - s * 0.6), d = FMath::Lerp(3.0, 1.75, s); qPos = C.Em(d * std::cos(g), d * std::sin(g), h * FMath::Lerp(0.72, 0.85, s)); qOlha = C.Em(0, 0, h * FMath::Lerp(0.76, 0.86, s)); fov = FMath::Lerp(44.0, 33.0, s); k = 8; }
+	}
+	else if (v.lendario()) // o urro visto do chão; depois ele, enorme, de perto
+	{
+		Qual = T < 1.7 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(4.3, 1.5, 0.4); qOlha = C.Em(0, 0, h * 0.62); fov = 50; }
+		else { const double s = Passou(1.7, 5.0, T); qPos = C.Em(2.9 - 0.6 * s, -0.55, h * 0.58); qOlha.set(W.x, Olho.y - 0.15, W.z); fov = 40; k = 8; }
+	}
+	else if (v.cfg.explode) // a gargalhada de baixo; depois ele encara
+	{
+		Qual = T < 2.5 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(2.7, 0.8, 0.55); qOlha = C.Em(0, 0, h * 0.68); fov = 45; }
+		else { const double s = Passou(2.5, 5.4, T); qPos = C.Em(2.1 - 0.4 * s, -0.4, h * 0.76); qOlha = C.Em(0, 0, h * 0.83); fov = 35; }
+	}
+	else if (v.cfg.chamas) // a espada entrando na bainha; depois de frente, braços cruzados e sorriso
+	{
+		Qual = T < 1.9 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(1.7, 1.15, 1.0); qOlha = C.Em(0, 0, 1.08); fov = 42; }
+		else { const double s = Passou(1.9, 5.5, T); qPos = C.Em(3.1 - 1.0 * s, -0.4, h * 0.74); qOlha = C.Em(0, 0, h * 0.79); fov = 37; }
+	}
+	else if (v.cfg.espada) // a bainha; ele de frente; e, de trás, o rosto por cima do ombro
+	{
+		Qual = T < 1.9 ? 0 : T < 2.85 ? 1 : 2;
+		if (!Qual) { qPos = C.Em(1.6, 1.15, 0.98); qOlha = C.Em(0, 0, 1.05); fov = 40; }
+		else if (Qual == 1) { qPos = C.Em(2.7, -0.5, 1.2); qOlha = C.Em(0, 0, h * 0.74); fov = 38; }
+		else { const double s = Passou(2.85, 5.5, T); qPos = C.Em(-1.45 + 0.2 * s, 1.85 - 0.25 * s, 1.35); qOlha = C.Em(0, 0, h * 0.83); fov = 34; }
+	}
+	else return false;
+	const int32 Vez = 100 + Qual; corte = corte || Falando != Vez; Falando = Vez; return true;
+}
+
 void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao, bool bDividida)
 {
 	using std::sin; using std::cos; using std::exp;
@@ -100,6 +200,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		}
 		else { const dk::V Q = Onde(*Tr); const double g = std::atan2(Tr->dir.x, Tr->dir.z) + 0.55 - (T - R.transRaio) * 0.28, d = 3.6 + (T - R.transRaio) * 0.55; qPos.set(Q.x + sin(g) * d, Q.y + 0.55, Q.z + cos(g) * d); qOlha.set(Q.x, Q.y + 1.2, Q.z); fov = 54; k = 6; } // de baixo, girando em volta
 	}
+	else if (P.fase == dk::Fase::intro && P.quemFala >= 0 && P.naEntrada(P.quemFala) >= 0 && DeEntrada(P, qPos, qOlha, fov, k, corte)) {}
 	else if (P.fase == dk::Fase::intro && P.quemFala >= 0) // a conversa antes da luta: de perto, em quem fala
 	{
 		const dk::Lutador& q = *P.l[P.quemFala]; const dk::V Q = Onde(q); const double h = q.cfg.altura, g = std::atan2(q.dir.x, q.dir.z) + 0.4, d = 2.7 - FMath::Min(0.5, P.tFase * 0.12);
@@ -109,6 +210,7 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 	{
 		const dk::Lutador &v = *P.vencedor, &q = *v.alvo; const dk::V Q = Onde(q), W = Onde(v);
 		if (P.tFase < 2) { const double g = P.tFase * 0.5; qPos.set(Q.x + sin(Yaw + 2 + g) * 6, Q.y + 2.4, Q.z + cos(Yaw + 2 + g) * 6); qOlha.set(Q.x, Q.y + 0.9, Q.z); k = 5; }
+		else if (P.acabou && v.estado == dk::Est::vitoria && DeVitoria(P, v, W, qPos, qOlha, fov, k, corte)) {}
 		else if (v.cfg.portoes)
 		{
 			// Finalização AAA do Marcão: aproximação lenta frontal olhando direto para a câmera enquanto fala a frase de vitória
