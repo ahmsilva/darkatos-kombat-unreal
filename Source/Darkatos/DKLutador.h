@@ -204,7 +204,7 @@ private:
 	float Calor = 0.f; // da visão de calor no rosto: 0 frio, perto de 1 carregada, mais que isso soltando
 	FQuat CaboReto = FQuat::Identity; // a espada na mão em repouso: quanto mais ela deita, mais os dedos se arrumam no cabo
 	FDKMaoViva Dedos[2]; float Aperto[2] = {}; // direita e esquerda; Aperto: força que treme
-	FDKGuarda Guarda; FDKGuarda::EModo ModoGuarda = FDKGuarda::Nada; float TModo = 0.f, SacaDe = 11.5f, TVence = 0.f; bool bGuardaNova = true, bBainhaGira = false; // a katana indo e vindo da bainha; TVence: há quanto tempo ele está de pé na pose de vitória
+	FDKGuarda Guarda; FDKGuarda::EModo ModoGuarda = FDKGuarda::Nada; float TModo = 0.f, SacaDe = 11.5f, TVence = 0.f; bool bGuardaNova = true, bBainhaGira = false; float Pende = 1.f; /* quanto a bainha do Mario pende do cinto, de 0 a 1 */ // a katana indo e vindo da bainha; TVence: há quanto tempo ele está de pé na pose de vitória
 	FDKTombo Tombo; // o corpo solto de quem voa e de quem cai
 	FDKFisica Fisica; FVector VelVista = FVector::ZeroVector; int32 CascaVista = 0;
 	// golpe em par: Par é a sequência de quem apanha e bParE a espelha; Aperta: quanto ela já andou com a imagem parada; Colado: onde ele estava na batida, de onde só sai aos poucos, junto do punho

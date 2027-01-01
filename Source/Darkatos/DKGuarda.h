@@ -21,6 +21,8 @@ public:
 	bool Valida() const { return bValida; }
 	/** onde ficam a espada e a bainha em relação ao osso da bainha, e para onde vão os punhos. Esqueleto e Pose: a pose à mão deste quadro; nulos num clipe, e aí valem os ossos da tela. NaMao: quanto a espada está virada na mão, em graus */
 	void Em(EModo Modo, float T, const FDKEsqueleto* Esqueleto, const FDKPose* Pose, float Piso, const FTransform& OssoBainha, const FTransform& OssoEspada, float SacaDe = 11.5f, float NaMao = Punho);
+	/** sem mão nenhuma nela, a bainha pende: a ponta desce Cai graus em volta do cinto. É assim que ela cabe embaixo da capa do Mario */
+	static constexpr float CaiMario = 20.f; float Cai = 0.f; FTransform Caida() const;
 	FTransform Espada, Bainha; FDKAlvo Alvos[2];
 	float Sobra = 11.5f; // que ponto da lâmina está na boca da bainha, em cm a partir do cabo: 11,5 guardada, 85,5 só com a ponta
 private:

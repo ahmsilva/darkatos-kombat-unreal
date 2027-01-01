@@ -497,7 +497,7 @@ void ADKLutador::Vestir(const dk::Ficha& Qual)
 		MatMario = nullptr; if (Nome == TEXT("Mario")) if (UMaterialInterface* M = DK::Material(TEXT("M_Mario"))) MatMario = Malha->CreateDynamicMaterialInstance(FMath::Max(0, Malha->GetMaterialIndex("M_Mario")), M);
 		MatSoberano = nullptr;
 	}
-	Capa->SetVisibility(F->capa);
+	Capa->SetVisibility(F->capa); Capa->Bainha = F->espada ? Bainha.Get() : nullptr;
 	auto Forma = [this](const TCHAR* N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)); };
 	for (UStaticMeshComponent* X : { Espada.Get(), Bainha.Get() }) { X->SetVisibility(F->espada); X->EmptyOverrideMaterials(); }
 	MatEspada = nullptr; Bainha->SetStaticMesh(F->espada ? Forma(TEXT("SM_Bainha")) : nullptr); Espada->SetStaticMesh(F->espada ? Forma(TEXT("SM_Espada")) : nullptr); MatAco = nullptr;
@@ -2052,6 +2052,7 @@ void ADKLutador::UsarEspada(float DtLuta)
 		if (ModoGuarda == G_::Rapida) { if (TModo >= G_::CliqueRapida) Fecha(); if (TModo >= G_::FimRapida) ModoGuarda = G_::Nada; }
 		if (ModoGuarda == G_::Curta && TModo >= G_::FimCurta) { bFora = false; ModoGuarda = G_::Nada; }
 	}
+	if (L->cfg.chamas) { const bool bSolta = ModoGuarda == G_::Nada; Pende = bGuardaNova ? (bSolta ? 1.f : 0.f) : FMath::FInterpConstantTo(Pende, bSolta ? 1.f : 0.f, DtLuta, bSolta ? 2.f : 6.f); Guarda.Cai = G_::CaiMario * FMath::SmoothStep(0.f, 1.f, Pende); } else Guarda.Cai = 0.f; // a mão esquerda a ergue para a lâmina entrar e sair
 	bGuardaNova = false;
 	{ // o gume vai na frente: no golpe que desce ele já está certo; no que volta ou sobe, o punho vira a espada
 		const FQuat Mao = Malha->GetSocketQuaternion("EspadaMao"); const FVector Ponta = Malha->GetSocketLocation("EspadaMao") + Mao.RotateVector(FVector(0, PontaDaLamina, 0)) - GetActorLocation(), Passo = Ponta - PontaEra; PontaEra = Ponta;
@@ -2066,7 +2067,7 @@ void ADKLutador::UsarEspada(float DtLuta)
 		Espada->SetRelativeLocationAndRotation(Guarda.Espada.GetLocation(), Guarda.Espada.GetRotation()); Bainha->SetRelativeLocationAndRotation(Guarda.Bainha.GetLocation(), Guarda.Bainha.GetRotation()); bBainhaGira = true;
 		if (bPose) for (int32 l = 0; l < 2; l++) if (Guarda.Alvos[l].Peso > 0.f) Tela->Alcancar(l, Guarda.Alvos[l]);
 	}
-	else if (bBainhaGira) { bBainhaGira = false; Bainha->SetRelativeLocationAndRotation(FVector::ZeroVector, FQuat::Identity); if (!bFora) Espada->SetRelativeLocationAndRotation(FVector::ZeroVector, FQuat::Identity); }
+	else if (bBainhaGira || Guarda.Cai > 0.f) { bBainhaGira = Guarda.Cai > 0.f; const FTransform C = Guarda.Caida(); Bainha->SetRelativeLocationAndRotation(C.GetLocation(), C.GetRotation()); if (!bFora) Espada->SetRelativeLocationAndRotation(C.GetLocation(), C.GetRotation()); }
 	if (ModoGuarda == G_::Nada && bFora && L->estado != Est::roda) Espada->SetRelativeRotation(G_::Vira(G_::Punho + Gume));
 	if (Tela) Tela->bLamina = ModoGuarda == G_::Nada && bFora && L->estado != Est::roda;
 	Carga += (Forca - Carga) * DK::Amort(10.f, DtLuta);

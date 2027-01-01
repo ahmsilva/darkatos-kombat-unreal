@@ -6,6 +6,7 @@
 class USkeletalMeshComponent;
 class UMaterialInstanceDynamic;
 class FDKManto;
+class UStaticMeshComponent;
 
 /** Capa de pano. Só a gola, na linha do pescoço, anda presa na pele; dali para baixo, já por cima dos ombros, o pano é solto, puxado pelo peso, pelo vento e pelo movimento, e não atravessa o corpo.
     A gola e a forma do corpo estão em Content/Dados/capa.json, tirados do modelo por Ferramentas/animar/capa.mjs.
@@ -27,6 +28,7 @@ public:
 	void Vestir(int32 Qual);
 	bool Soberano() const { return Molda == 1; }
 	bool Mario() const { return Molda == 2; }
+	TWeakObjectPtr<UStaticMeshComponent> Bainha; // a da katana de quem a veste: a capa do Mario cai por cima dela
 	/** a capa cresce e enche de vento. Quanto: 0 = do tamanho do modelo, 1 = a da pose imponente. Vento: para onde o vento dela puxa, no mundo; o tamanho é a força (1 = segura o pano na horizontal). QuantoEnvolve: 1 = ela se abre como um sino em volta do corpo */
 	void Engrandecer(float Quanto, const FVector& Vento, float QuantoEnvolve = 0.f) { GrandezaAlvo = FMath::Clamp(Quanto, 0.f, 1.f); SopraAlvo = Vento; EnvolveAlvo = FMath::Clamp(QuantoEnvolve, 0.f, 1.f); }
 	/** aplica dano, queimadura e cortes de espada [0, 1] no material da capa (M_Capa) */

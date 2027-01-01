@@ -41,6 +41,12 @@ void FDKGuarda::Ler(const USkeletalMesh* Modelo, bool bCurva)
 	RefBainha = NoModelo(B); RefEspada = NoModelo(M); bValida = true;
 }
 
+FTransform FDKGuarda::Caida() const
+{
+	if (!bValida || Cai <= 0.f) return FTransform::Identity; const FVector Cinto(0, 20, 0); // o mesmo de Em
+	const FQuat Q = (RefBainha.GetRotation().Inverse() * Em3(1, 0, 0, Cai) * RefBainha.GetRotation()).GetNormalized(); return FTransform(Q, Cinto - Q.RotateVector(Cinto));
+}
+
 void FDKGuarda::Em(EModo Modo, float T, const FDKEsqueleto* Esqueleto, const FDKPose* Pose, float Piso, const FTransform& OssoBainha, const FTransform& OssoEspada, float SacaDe, float NaMao)
 {
 	using Es = FDKEsqueleto; Alvos[0] = Alvos[1] = FDKAlvo(); if (!bValida) { Espada = Bainha = FTransform::Identity; return; }
@@ -64,7 +70,7 @@ void FDKGuarda::Em(EModo Modo, float T, const FDKEsqueleto* Esqueleto, const FDK
 	}
 
 	// a bainha gira em volta de onde o cinto a prende, a um palmo da boca
-	const FQuat Quadril = Osso.GetRotation() * RefBainha.GetRotation().Inverse(), RB = (Quadril * Em3(0, 0, 1, K[Gira]) * Em3(1, 0, 0, K[Sobe]) * RefBainha.GetRotation()).GetNormalized();
+	const FQuat Quadril = Osso.GetRotation() * RefBainha.GetRotation().Inverse(), RB = (Quadril * Em3(0, 0, 1, K[Gira]) * Em3(1, 0, 0, K[Sobe] + Cai) * RefBainha.GetRotation()).GetNormalized();
 	const FVector Cinto(0, 20, 0), PB = Osso.TransformPositionNoScale(Cinto) + Quadril.RotateVector(FVector(0, K[Frente], 0)) - RB.RotateVector(Cinto); const FTransform Saia(RB, PB);
 
 	// a espada no caminho: corre pelo eixo (ou pelo arco) da bainha e, antes de entrar, abre em volta da boca

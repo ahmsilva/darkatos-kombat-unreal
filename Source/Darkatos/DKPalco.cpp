@@ -111,7 +111,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	const int32 iBoca = (bRosto || bRostoARKit) ? Malha->GetMaterialIndex("M_Boca") : INDEX_NONE; MatBoca = iBoca == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iBoca);
 	const int32 iRosto = bRostoARKit ? Malha->GetMaterialIndex("M_Rosto_Marco") : INDEX_NONE; MatRosto = iRosto == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iRosto);
 	if (Nome == TEXT("Boris")) for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx) { Mx->SetScalarParameterValue("Poder", 1.f); Mx->SetScalarParameterValue("FechaD", 0.f); Mx->SetScalarParameterValue("FechaE", 0.f); Mx->SetScalarParameterValue("Sangue", 0.f); }
-	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : Nome == TEXT("Soberano") ? 1 : 0); Capa->Reiniciar();
+	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : Nome == TEXT("Soberano") ? 1 : 0); Capa->Bainha = F.espada ? Bainha.Get() : nullptr; Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
 	Bainha->EmptyOverrideMaterials(); Espada->EmptyOverrideMaterials(); Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada")));
 	MatAco = nullptr;
@@ -130,6 +130,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 		}
 	}
 	EspadaNaMao(Nome == TEXT("Mario")); // ele nunca a guarda antes de vencer
+	{ FDKGuarda G; if (Nome == TEXT("Mario")) { G.Ler(Malha->GetSkeletalMeshAsset(), true); G.Cai = FDKGuarda::CaiMario; } const FTransform C = G.Caida(); Bainha->SetRelativeLocationAndRotation(C.GetLocation(), C.GetRotation()); } // a bainha vazia pende embaixo da capa, como na luta
 	AtualizarQualidade();
 	Ensombrar(bSombra, Malha, Capa, Espada, Bainha);
 #if WITH_EDITOR

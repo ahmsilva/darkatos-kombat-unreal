@@ -2,6 +2,7 @@
 #include "DKManto.h"
 #include "DKVento.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -195,7 +196,7 @@ void UDKCapa::Nascer()
 
 void UDKCapa::Atualizar(USkeletalMeshComponent* Corpo, float Dt)
 {
-	if (Mario()) { if (Manto) { Manto->EnergiaAlvo = EnergiaAlvo; Manto->CampoAlvo = CampoAlvo; Manto->SopraAlvo = SopraAlvo; Manto->Atualizar(Corpo, Dt, *this); } return; }
+	if (Mario()) { if (Manto) { Manto->EnergiaAlvo = EnergiaAlvo; Manto->CampoAlvo = CampoAlvo; Manto->SopraAlvo = SopraAlvo; Manto->Atualizar(Corpo, Bainha.Get(), Dt, *this); } return; }
 	if (!Corpo || !Corpo->GetSkeletalMeshAsset() || !Molde(Molda).bValido) return;
 	const FVector Era = Tronco; const FQuat GiroEra = Giro; const int32 Col = Molde(Molda).Col, Lin = Molde(Molda).Lin;
 	Swap(Antes, Agora); Medir(Corpo); Tronco = Agora.Peito; Giro = Corpo->GetSocketQuaternion("Spine1");
