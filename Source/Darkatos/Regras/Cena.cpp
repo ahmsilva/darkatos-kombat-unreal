@@ -40,6 +40,14 @@ const Lenta LENTAS[] = {
 	{ Cena::meteoro, true, Cena::fSai, 1.88, 2.3, 0.45 }, { Cena::meteoro, true, Cena::fLua, 3.28, 3.95, 0.4 }, { Cena::meteoro, true, Cena::fChao, 1.48, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fGira, 3.25, 3.7, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 1.38, 1.8, 0.45 }, { Cena::meteoro, true, Cena::fConsome, 3.58, 4.4, 0.38 }, { Cena::meteoro, true, Cena::fSol, 4.05, 4.5, 0.5 },
 	{ Cena::dragao, false, 1, 0.42, 1.05, 0.45 }, { Cena::dragao, false, 4, 0.95, 1.75, 0.55 }, { Cena::dragao, false, 5, 0.78, FIM, 0.30 }, { Cena::dragao, false, 6, 0.04, 0.85, 0.42 }, // abertura do 8º Portão, rugido do Dragão, impacto do chute final e destruição da arena
 };
+/** os trechos que andam mais depressa do que foram escritos: ate a hora ate, o tempo anda a quanto. A animação, os sons e a câmera vão juntos; nas câmeras lentas vale a lenta */
+struct Pressa { Cena::Qual q; bool final; int i; double ate, quanto; };
+const Pressa PRESSAS[] = {
+	{ Cena::meteoro, false, 3, FIM, 1.35 }, // o Raff juntando a esfera
+	{ Cena::meteoro, true, Cena::fSai, FIM, 1.35 }, { Cena::meteoro, true, Cena::fLua, FIM, 1.4 }, { Cena::meteoro, true, Cena::fSol, FIM, 1.35 }, { Cena::meteoro, true, Cena::fGalaxia, FIM, 1.5 }, { Cena::meteoro, true, Cena::fVazio, 5.1, 1.25 },
+};
+/** os trechos cortados da cena: da lua a Galáxia Apagada vai direto para o sol, sem Marte nem o sistema solar. Para um deles voltar, basta tirá-lo daqui */
+bool cortado(Cena::Qual q, bool final, int i) { return final && q == Cena::meteoro && i >= Cena::fObserva && i <= Cena::fSistema; }
 /** segundos de verdade que os primeiros trechos levam, com a câmera lenta */
 double durasDeVerdade(Cena::Qual q, int trechos) { double s = 0; for (int i = 0; i < trechos; i++) for (double t = 0; t < duracoes(q, false)[i]; t += 1 / 60.0) s += 1 / 60.0 / Cena::ritmoDe(q, false, i, t); return s; }
 /** quanto pesa cada golpe do caminho: as cenas têm números diferentes deles, e o último sempre completa a mesma soma */
@@ -58,7 +66,8 @@ Ruina Ruina::entre(const Ruina& x, const Ruina& y, double u)
 
 double Cena::ritmoDe(Qual q, bool f, int trecho, double hora)
 {
-	double r = 1; for (const Lenta& x : LENTAS) if (x.q == q && x.final == f && x.i == trecho) { const double entra = std::fmin(0.1, (x.ate - x.de) * 0.3); r = std::fmin(r, mix(1, x.quanto, suave(lim((hora - x.de) / entra)) * suave(lim((x.ate - hora) / entra)))); }
+	double base = 1; for (const Pressa& x : PRESSAS) if (x.q == q && x.final == f && x.i == trecho && hora < x.ate) base = x.quanto;
+	double r = base; for (const Lenta& x : LENTAS) if (x.q == q && x.final == f && x.i == trecho) { const double entra = std::fmin(0.1, (x.ate - x.de) * 0.3); r = std::fmin(r, mix(base, x.quanto, suave(lim((hora - x.de) / entra)) * suave(lim((x.ate - hora) / entra)))); }
 	return r;
 }
 double Cena::dura(int k) const { return jogo.praca && final && qual == aco && k == dRaio ? RAIO_NA_PRACA : duracoes(qual, final)[k]; }
@@ -99,6 +108,7 @@ void Cena::prox()
 	i++; t = 0; const auto& D = duracoes(qual, final);
 	// o golpe que decide a luta troca o último trecho pela cena final. No Dedos são os dois últimos: em vez de cavar o poço, o raio já sai para atravessar o planeta
 	if (!final && i == static_cast<int>(D.size()) - (qual == aco ? 2 : 1) && vaiAcabar()) { final = true; i = 0; relogio = relogioAntes = 0; }
+	while (cortado(qual, final, i)) { relogio += duracoes(qual, final)[i++]; relogioAntes = relogio; } // a animação gravada pula junto
 	if (i >= static_cast<int>(duracoes(qual, final).size())) { fim(); return; }
 	viraLado(); lado.normaliza(); ini();
 }
@@ -1352,7 +1362,7 @@ void Cena::iniFinal()
 		if (i == 0) { apaga(); arremata(); v.vida = 0; v.pos = p0; v.fogoNegro = 0; deLonge(true); bateu = false; tick = 0; tocar("astro_racha"); }
 		else { passoF = 0; tick = tickR = 0; tocar("vento"); abreCratera(); visivel[v.lado] = false; cacos.t = 0.9; clarao(0.6); a.pos = doCentro(-15, 0, 17); olhar(a, dir); }
 	}
-	else if (qual == meteoro) // Galáxia Apagada: ele alcança a esfera que saiu da Terra e a empurra, com o rival lá dentro, contra a lua. Ela come a lua e segue para Marte; ele chega antes, gira o planeta e o arremessa nela. Depois vão o sistema solar, o sol e a Via Láctea
+	else if (qual == meteoro) // Galáxia Apagada: ele alcança a esfera que saiu da Terra e a empurra, com o rival lá dentro, contra a lua. Ela come a lua, depois o sol e a Via Láctea. Os trechos de fObserva a fSistema (Marte e o sistema solar) estão cortados: ver cortado()
 	{
 		luzPropria = true; planeta = Planeta(); galaxia.ativo = massa.ativo = cacos.ativo = orbitas.ativo = marte.ativo = foi = som = caiu = bateu = berrou = false; for (Mundo& q : mundos) q.ativo = false; piso = 0; ang = -1; tick = tickR = 0; vez = 0;
 		auto vazio = [&](double luz_) { mostrarAstro(Espaco::lua, longe()); astro.lua = astro.clarao = esfera.ativo = false; visivel[0] = visivel[1] = false; jogo.tremor = 0; if (luz_ > 0) clarao(luz_); }; // só as estrelas em volta
@@ -1366,7 +1376,7 @@ void Cena::iniFinal()
 		case fGira: vazio(0.6); tocar("tremor"); tocar("vento"); break;
 		case fConsome: vazio(0.5); tocar("sonico"); tocar("decola_forte"); break;
 		case fSistema: aoEspaco(Espaco::sol); astro.tam = 0.5; orbitas = { true, 0, {} }; tocar("vento"); break;
-		case fSol: aoEspaco(Espaco::sol); astro.alvo = V(-0.90, -0.10, 0.42).normaliza(); visivel[a.lado] = true; tocar("vento"); break;
+		case fSol: aoEspaco(Espaco::sol); clarao(0.8); tocar("sonico"); astro.alvo = V(-0.90, -0.10, 0.42).normaliza(); visivel[a.lado] = true; tocar("vento"); break;
 		case fGalaxia: vazio(1); galaxia.ativo = true; galaxia.onda = galaxia.puxa = 0; tocar("vento"); break;
 		default: vazio(0.8); astro.brilho = 0; visivel[a.lado] = true; passoF = 0; a.pos = longe() + V(0, -1.32, 188.6); a.dir.set(0, 0, -1); tocar("vento"); break;
 		}
