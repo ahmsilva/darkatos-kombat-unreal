@@ -135,7 +135,7 @@ void FDKTelas::PadsMudaram()
 		if (Novo >= 0) PadDe[i] = Novo; // outro controle ligado assume, mas a luta espera do mesmo jeito
 	}
 }
-void FDKTelas::ComecarLuta() { bMenu = bFim = bPainel = bOpcoes = false; TelaTorre = 0; Etapa = 3; LigarEntradas(); Modo->Comecar(); }
+void FDKTelas::ComecarLuta() { bMenu = bFim = bPainel = bOpcoes = false; TelaTorre = 0; Etapa = 3; LigarEntradas(); Modo->Som->OutraBatalha(); Modo->Comecar(); }
 
 /* ===== pausa, resultado ===== */
 void FDKTelas::Pausar(bool bSim, int32 Quem, bool bCaiu)
@@ -379,7 +379,7 @@ void FDKTelas::Passo(float Dt)
 	Vai(AlfaMoldura, Etapa == 3 ? 0.f : 1.f, 0.3f); for (int32 i = 0; i < 2; i++) Vai(AlfaFaixa[i], i > Etapa ? 0.4f : 1.f, 0.25f / 0.6f); for (int32 i = 0; i < 3; i++) Vai(Ergue[i], TelaTorre == 1 && Foco(EDKJanela::Torre) == 60 + i ? 1.f : 0.f, 0.15f);
 	if (Etapa < 0) { const float Quer = LugarNoMenu(Foco(EDKJanela::Menu)); if (Quer != Marca) { const float K = DKCurva::Sai(MarcaT); MarcaDe = MarcaT < 1.f ? FMath::Lerp(MarcaDe, Marca, K) : Marca; Marca = Quer; MarcaT = 0.f; } MarcaT = FMath::Min(1.f, MarcaT + Dt / 0.12f); }
 	if (TelaTorre == 2) { TSobe += Dt; TDesce += Dt; if (TSobe >= 0.45f && bSomSobe) { bSomSobe = false; Som(TEXT("escolhe")); } if (Subida.ativa()) { const float Fim = FMath::Min(Subida.andar, Subida.total() - 1); if (TSobe >= 0.45f && Sobe < Fim) Sobe = Fim - 1 + DKCurva::Bezier(FMath::Min(1.f, (TSobe - 0.45f) / 1.1f), .4f, 0.f, .2f, 1.f); } }
-	if (bMenu && Etapa == 3 && !TelaTorre) { TempoVS += Dt; if (TempoVS >= 2.3f) ComecarLuta(); }
+	if (bMenu && Etapa == 3 && !TelaTorre) { TempoVS += Dt; if (TempoVS >= DuraVS) ComecarLuta(); }
 }
 
 /** o que o palco fotografa neste quadro */

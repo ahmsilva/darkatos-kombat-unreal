@@ -9,7 +9,7 @@ Porte do jogo do navegador para o Unreal Engine 5.9, com tudo o que o original t
 1. Unreal Engine 5.9, pelo Epic Games Launcher.
 2. No Visual Studio Installer: "Desenvolvimento para desktop com C++" e "Desenvolvimento de jogos com C++".
 3. `powershell -ExecutionPolicy Bypass -File Ferramentas\montar.ps1` compila e importa a arena, os três lutadores, os sons e os materiais.
-4. Para jogar, abra `Jogar.bat` (Alt+F4 fecha). Por enquanto ele abre em janela, porque em tela cheia a imagem some em PC com AMD e dois monitores; `Jogar.bat -fullscreen` abre em tela cheia, e Alt+Enter troca. Para editar, abra `Darkatos.uproject` e aperte Play.
+4. Para jogar, abra `Jogar.bat` (Alt+F4 fecha). Ele abre em tela cheia; `Jogar.bat -windowed` abre em janela, e Alt+Enter troca. Se a tela cheia ficar preta (acontecia em PC com AMD e dois monitores, com o driver 26.6.4), aperte Alt+Enter. Para editar, abra `Darkatos.uproject` e aperte Play.
 
 ## Comandos
 
@@ -122,6 +122,7 @@ As árvores da Praça Sete vêm do pacote **HighPoly_Tree_Model**. Ele e o que s
 | `Source/Darkatos/DKTelas.cpp`, `DKTelasDesenho.cpp` | Menus, pausa, resultado e torre: o que cada comando faz e, no segundo, o desenho |
 | `Source/Darkatos/DKColisao.cpp` | Braços que não atravessam o próprio corpo e pontas de faixa que balançam (só o Marcão do Mal) |
 | `Source/Darkatos/DKPincel.cpp`, `DKBotoes.cpp` | O pincel das telas (formas, letras, símbolos e botões), numa folha de 1080 de altura que acompanha a janela |
+| `Source/Darkatos/DKCarga.cpp` | A tela de carregamento: logo, lutadores, dicas, barra e a cortina que abre para o menu |
 | `Source/Darkatos/DKPalco.cpp` | Os lutadores em 3D do menu e da escolha, e os retratos |
 | `Source/Darkatos/DKEntrada.cpp`, `DKAjustes.cpp` | Teclado, mouse e controles; o que fica guardado de um dia para o outro |
 | `Source/Darkatos/DKSom.cpp`, `DKMusica.cpp` | Sons e falas; mesa de som e qual música toca em cada momento |
@@ -266,6 +267,10 @@ O do Marcão também, com `Ferramentas/animar/corpo/gerar_marcao.sh`: esqueleto 
 **O resto do Mario.** Nas poses, `duas` diz quanto a mão esquerda segura o cabo junto com a direita. O especial sem transformação, Purgatório Carmesim (`iniPurgatorio` e `passoPurgatorio`, em `Cena.cpp`), usa as sequências `cena_purgatorio` e `cena_vitima_purgatorio`; se o golpe fecha a luta, vêm as `_final`, com o dragão de `Fera.cpp`. Os tempos delas são os de `duracoes`: mudou um, mude o outro. Antes de atravessar o rival ele se agacha para o saque (pose `u_iai`, corrida `u_iai_corre`): a katana está na bainha, a direita no cabo e a esquerda na boca, e quem leva as mãos até lá é `FDKGuarda::Pronta`; ela sai em `Cena::SACA`, já cortando (`SaqueArmado`). Sem vozes nem música por enquanto, só o narrador fala dele: os arquivos seriam `Fonte/Vozes/mario_*.wav`.
 
 **Masterização das vozes.** As gravações como vieram do microfone ficam em `Fonte/Vozes/gravadas`; `Ferramentas/sons/vozes.py` lê de lá, corrige o tom de leve, comprime pouco, acerta o volume pelo tipo de fala (`VOLUME`, igual para todos os lutadores), põe o eco do grito do Sem Escolha (`ECO`) e escreve as prontas em `Fonte/Vozes`. Só as do Dedos e do narrador têm gravação ali. As do Boris e do Marcão não são regravadas: `vozes.py nivelar` mede cada uma, e também as do narrador, e escreve em `ganhos`, de `sons.json`, quanto o jogo a sobe ou desce para ficarem no mesmo volume. O narrador foi refeito em 30/12/2026, de um áudio só, cortado fala por fala; quem tem mais de um Ultimate tem uma gravação para cada nome (`ult_sem_escolha`, `ult_olhar_negro` e `ult_tengai`; a escolha é em `Cena::encerramento`). Depois, apague de `Content/Sons` as que mudaram e rode `importar.py sons`.
+
+**Tela de carregamento.** Enquanto o Unreal liga, o Windows mostra `Content/Splash/Splash.png` (sai de `Ferramentas/telas/splash.html`). Depois, `ADKModo::StartPlay` cria só as telas e o som, e `ADKModo::Carregar` traz o resto um pouco por quadro, atrás de `FDKCarga`: as arenas com a logo na tela, a pasta de cada lutador com o cartaz dele, os sons nas trocas e, no fim, um ator por vez (`ListarObras`). Um modelo de lutador prende o jogo por um ou dois segundos e não dá para dividir: por isso ele só começa quando a tela está parada. Ator novo na abertura entra em `ListarObras`, na ordem de quem ele precisa. Os cartazes são fotos prontas, `Fonte/Telas/T_Cartaz_*.png`: mudou a aparência de um lutador, abra o jogo com `-DKCartaz` (ele fotografa todos e fecha) e rode `importar.py` com `cartazes`.
+
+**Música do menu e de batalha.** `menu` toca do carregamento ao menu, e na escolha de quem não tem `escolha_` própria. As de batalha estão em `DeBatalha` (`DKMusica.cpp`): cada luta sorteia uma, sem repetir a última, e a mesma segue em todos os rounds.
 
 **Rostos do placar.** São fotos do próprio modelo, tiradas na abertura por `ADKPalco::FazerIcones`: duas por lutador e por lado, uma séria, de boca fechada, e uma de luta. `FDKPlacar::Cara` passa de uma para a outra: a de luta entra quando ele bate, apanha ou solta poder (`Brigando`, em `DKPlacar.cpp`) e sai 0,7 s depois. As duas caras são as `FCareta` no começo do laço de `FazerIcones`.
 

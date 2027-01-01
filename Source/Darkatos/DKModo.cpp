@@ -25,6 +25,8 @@
 #include "DKTelas.h"
 #include "DKTeste.h"
 #include "AssetCompilingManager.h"
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -41,7 +43,11 @@
 #include "Widgets/SLeafWidget.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/PackageName.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UObject/Package.h"
+#include "UObject/UObjectHash.h"
 #include "UnrealEngine.h"
 
 namespace
@@ -103,28 +109,100 @@ ADKModo::ADKModo()
 void ADKModo::StartPlay()
 {
 	Super::StartPlay(); // depois disto, quem nasce já recebe BeginPlay na hora
-	const dk::Dados* D = DK::Dados();
-	if (!D) return;
-	TArray<FString> Pastas = { TEXT("/Game/Sons"), TEXT("/Game/Arena"), TEXT("/Game/Materiais") };
-	for (const dk::Ficha& F : D->fichas) { const FString Id = DK::Texto(F.modelo); Pastas.AddUnique(TEXT("/Game/") + Id.Left(1).ToUpper() + Id.Mid(1)); } // o corpo que ele usa na luta, que nem sempre tem o nome dele: o do Marcão é o Lee
-	for (const FString& Pasta : Pastas)
-	{
-		TArray<UObject*> Achados;
-		EngineUtils::FindOrLoadAssetsByPath(Pasta, Achados, EngineUtils::ATL_Regular);
-		for (UObject* O : Achados) Guardados.Add(O);
-	}
+	if (!DK::Dados()) return;
 	AcertarTela(); DKQualidade::Iniciar();
-	Arena = GetWorld()->SpawnActor<ADKArena>();
-	Som = NewObject<UDKSom>(this); Som->Preparar(this);
-	Efeitos = GetWorld()->SpawnActor<ADKEfeitos>(); Efeitos->Arena = Arena;
-	Cena = GetWorld()->SpawnActor<ADKCena>(); Cena->Efeitos = Efeitos;
-	Ruina = GetWorld()->SpawnActor<ADKRuina>(); Ruina->Preparar(Arena); Cena->Faltando += Ruina->Faltando; Efeitos->Piso = [R = TWeakObjectPtr<ADKRuina>(Ruina)](float X, float Y) { const ADKRuina* Q = R.Get(); return Q ? Q->Piso(X, Y) : 0.f; }; // pedras e fagulhas caem dentro do buraco
-	Pedras = GetWorld()->SpawnActor<ADKPedras>(); Pedras->Arena = Arena; Pedras->Efeitos = Efeitos; Pedras->Som = Som;
-	Destrocos = GetWorld()->SpawnActor<ADKDestrocos>(); Destrocos->Arena = Arena; Destrocos->Efeitos = Efeitos; Destrocos->Som = Som; Efeitos->Destrocos = Destrocos; Arena->Efeitos = Efeitos; Cena->Faltando += Destrocos->Faltando;
-	Estruturas = GetWorld()->SpawnActorDeferred<ADKEstruturas>(ADKEstruturas::StaticClass(), FTransform::Identity); Estruturas->Arena = Arena; Estruturas->Efeitos = Efeitos; Estruturas->Som = Som; Estruturas->FinishSpawning(FTransform::Identity); Cena->Faltando += Estruturas->Faltando;
-	Arvores = GetWorld()->SpawnActor<ADKArvores>(); Arvores->Arena = Arena; Arvores->Efeitos = Efeitos; Arvores->Som = Som;
-	Chuva = GetWorld()->SpawnActor<ADKChuva>(); Cena->Faltando += Chuva->Faltando;
-	Fogo = GetWorld()->SpawnActor<ADKFogo>(); Efeitos->FogoMario = Fogo; Cena->Faltando += Fogo->Faltando;
+	/* só o que a tela de carregamento precisa: ela aparece no primeiro quadro, já com a música, e o resto vem atrás dela (Carregar) */
+	Som = NewObject<UDKSom>(this); Som->Preparar(this); Entrada = MakeShared<FDKEntrada>(); Entrada->bSoTeste = FDKAjustes::Teste(); Entrada->Ouvir(); Telas = MakeShared<FDKTelas>(this); Som->Volumes(Telas->Aj.Vol);
+	ListarCarga(); ListarObras(); bCarregando = bAbertura = true; Telas->Carga.Abrir(true);
+	if (UGameViewportClient* V = GetWorld()->GetGameViewport()) { V->SetForceDisableSplitscreen(true); V->AddViewportWidgetContent(SAssignNew(Telas->Folha, SDKFolha, Telas.ToWeakPtr()), 10); V->bDisableWorldRendering = true; }
+}
+
+/** o que trazer do disco antes de jogar, para nada engasgar no meio da luta: primeiro a arena e os materiais, depois a pasta de cada lutador */
+void ADKModo::ListarCarga()
+{
+	TSet<FName> Ja; auto Lista = [&Ja](const FString& Pasta, TFunctionRef<void(FName)> Poe)
+	{
+		auto Um = [&](FName N) { bool bTinha = false; Ja.Add(N, &bTinha); if (!bTinha) Poe(N); };
+		TArray<FString> Arquivos; FPackageName::FindPackagesInDirectory(Arquivos, FPackageName::LongPackageNameToFilename(Pasta));
+		for (const FString& A : Arquivos) if (FPaths::GetExtension(A, true) != FPackageName::GetMapPackageExtension()) Um(FName(*FPackageName::FilenameToLongPackageName(A)));
+		TArray<FAssetData> Achados; if (FAssetRegistryModule* R = FModuleManager::LoadModulePtr<FAssetRegistryModule>(TEXT("AssetRegistry"))) R->Get().GetAssetsByPath(FName(*Pasta), Achados, true); // no jogo empacotado os arquivos não ficam soltos na pasta: quem sabe deles é o registro
+		for (const FAssetData& A : Achados) if (!(A.PackageFlags & PKG_ContainsMap)) Um(A.PackageName);
+	};
+	for (const TCHAR* P : { TEXT("/Game/Arena"), TEXT("/Game/Materiais") }) Lista(P, [this](FName N) { Pecas.Add({ N, -1 }); });
+	int32 i = 0; for (const dk::Ficha& F : DK::Dados()->fichas) { const FString Id = DK::Texto(F.modelo); Lista(TEXT("/Game/") + Id.Left(1).ToUpper() + Id.Mid(1), [this, i](FName N) { Pecas.Add({ N, i }); }); i++; } // o corpo que ele usa na luta, que nem sempre tem o nome dele: o do Marcão é o Lee
+	Lista(TEXT("/Game/Sons"), [this](FName N) { Leves.Add(N); });
+}
+
+void ADKModo::Trazer(FName Pacote)
+{
+	const FString Nome = Pacote.ToString(); UPackage* P = FindPackage(nullptr, *Nome); if (P) P->FullyLoad(); else P = LoadPackage(nullptr, *Nome, LOAD_None); if (!P) return;
+	ForEachObjectWithOuter(P, [this](UObject* O) { if (O->IsAsset()) Guardados.Add(O); }, EGetObjectsFlags::None);
+}
+
+/** um pedaço do carregamento. Arquivo grande prende o jogo por um ou dois segundos e não há como dividir: só começa quando a tela está parada, e a tela segue de onde estava */
+void ADKModo::Carregar(float Real)
+{
+	FDKCarga& C = Telas->Carga; const double Ini = FPlatformTime::Seconds(); auto Sobra = [Ini](double Ms) { return (FPlatformTime::Seconds() - Ini) * 1000.0 < Ms; };
+	C.Passo(Real); Entrada->Fechar(); Som->Reger(*this); Som->Tick(FMath::Min(Real, 0.1f));
+	auto TrazLeves = [&](double Ms) { while (iLeve < Leves.Num() && Sobra(Ms)) Trazer(Leves[iLeve++]); };
+	constexpr float PesoLeve = 0.3f, AteArquivos = 0.5f, AteObras = 0.62f; const float Peso = Pecas.Num() + PesoLeve * Leves.Num();
+	auto Conta = [&] { C.Ate(AteArquivos * (iPeca + PesoLeve * iLeve) / FMath::Max(1.f, Peso)); };
+	if (iPeca < Pecas.Num())
+	{
+		const int32 Quem = Pecas[iPeca].Quem, Visto = C.Mostrado();
+		if (Quem != Visto) // acabou o que está na tela: o próximo entra, mas ninguém passa correndo
+		{
+			if (Visto >= 0) C.Chegou(Visto); if (C.Parada() && (Visto < 0 || Ini - MostrouEm >= 1.5)) { C.Mostrar(Quem); MostrouEm = Ini; } TrazLeves(12.0); Conta(); return;
+		}
+		C.Fase = Quem < 0 ? FString(TEXT("Carregando as arenas")) : TEXT("Carregando ") + Telas->Nome(Quem);
+		if (Quem >= 0 && !C.Parada()) { TrazLeves(12.0); Conta(); return; }
+		const double Ms = Quem < 0 ? 28.0 : 50.0; do Trazer(Pecas[iPeca++].Pacote); while (iPeca < Pecas.Num() && Pecas[iPeca].Quem == Quem && Sobra(Ms)); Conta(); return;
+	}
+	if (iLeve < Leves.Num()) { C.Fase = TEXT("Carregando vozes e sons"); TrazLeves(28.0); Conta(); return; }
+	if (C.Mostrado() >= 0) C.Chegou(C.Mostrado());
+	if (iObra < Obras.Num())
+	{
+		if (!bAvisouObra) { C.Fase = Obras[iObra].Diz; bAvisouObra = true; return; } // primeiro o texto aparece
+		if (!C.Parada()) return;
+#if WITH_EDITOR
+		if (iObra + 1 == Obras.Num()) // o que o Unreal ainda compila na primeira vez termina em segundo plano, com a tela andando
+		{
+			if (CompilaDesde == 0.0) CompilaDesde = Ini; if (const int32 N = FAssetCompilingManager::Get().GetNumRemainingAssets(); N > 0 && Ini - CompilaDesde < 120.0) { C.Fase = FString::Printf(TEXT("Preparando %d arquivos, só na primeira vez"), N); if (C.HaQuanto() > 3.2f) C.Proximo(); return; }
+		}
+#endif
+		Obras[iObra++].Faz(); bAvisouObra = false; C.Ate(FMath::Lerp(AteArquivos, AteObras, float(iObra) / Obras.Num())); return;
+	}
+	Pecas.Empty(); Leves.Empty(); Obras.Empty(); bCarregando = false;
+}
+
+/** o mundo, um ator por vez, na ordem em que um precisa do outro */
+void ADKModo::ListarObras()
+{
+	Obras.Add({ TEXT("Montando a ilha e a Praça Sete"), [this] { Arena = GetWorld()->SpawnActor<ADKArena>(); } });
+	Obras.Add({ TEXT("Montando os poderes"), [this] { Efeitos = GetWorld()->SpawnActor<ADKEfeitos>(); Efeitos->Arena = Arena; Cena = GetWorld()->SpawnActor<ADKCena>(); Cena->Efeitos = Efeitos; } });
+	Obras.Add({ TEXT("Montando o que se quebra"), [this]
+	{
+		Ruina = GetWorld()->SpawnActor<ADKRuina>(); Ruina->Preparar(Arena); Cena->Faltando += Ruina->Faltando; Efeitos->Piso = [R = TWeakObjectPtr<ADKRuina>(Ruina)](float X, float Y) { const ADKRuina* Q = R.Get(); return Q ? Q->Piso(X, Y) : 0.f; }; // pedras e fagulhas caem dentro do buraco
+		Pedras = GetWorld()->SpawnActor<ADKPedras>(); Pedras->Arena = Arena; Pedras->Efeitos = Efeitos; Pedras->Som = Som;
+		Destrocos = GetWorld()->SpawnActor<ADKDestrocos>(); Destrocos->Arena = Arena; Destrocos->Efeitos = Efeitos; Destrocos->Som = Som; Efeitos->Destrocos = Destrocos; Arena->Efeitos = Efeitos; Cena->Faltando += Destrocos->Faltando;
+	} });
+	Obras.Add({ TEXT("Erguendo os prédios"), [this]
+	{
+		Estruturas = GetWorld()->SpawnActorDeferred<ADKEstruturas>(ADKEstruturas::StaticClass(), FTransform::Identity); Estruturas->Arena = Arena; Estruturas->Efeitos = Efeitos; Estruturas->Som = Som; Estruturas->FinishSpawning(FTransform::Identity); Cena->Faltando += Estruturas->Faltando;
+	} });
+	Obras.Add({ TEXT("Plantando as árvores"), [this]
+	{
+		Arvores = GetWorld()->SpawnActor<ADKArvores>(); Arvores->Arena = Arena; Arvores->Efeitos = Efeitos; Arvores->Som = Som;
+		Chuva = GetWorld()->SpawnActor<ADKChuva>(); Cena->Faltando += Chuva->Faltando;
+		Fogo = GetWorld()->SpawnActor<ADKFogo>(); Efeitos->FogoMario = Fogo; Cena->Faltando += Fogo->Faltando;
+	} });
+	Obras.Add({ TEXT("Chamando os lutadores"), [this] { MontarElenco(); } });
+}
+
+/** os lutadores, as câmeras e a primeira luta. Vai num passo só: os dois corpos já se mexem assim que nascem, e sem a luta não teriam o que mostrar */
+void ADKModo::MontarElenco()
+{
+	const dk::Dados* D = DK::Dados();
 	Jogador = GetWorld()->SpawnActor<ADKLutador>();
 	Rival = GetWorld()->SpawnActor<ADKLutador>();
 	for (TObjectPtr<ACameraActor>& O : Olhos) { O = GetWorld()->SpawnActor<ACameraActor>(); O->GetCameraComponent()->SetConstraintAspectRatio(false); }
@@ -133,7 +211,6 @@ void ADKModo::StartPlay()
 	for (TSharedPtr<FDKCamera>& C : Cams) C = MakeShared<FDKCamera>(); Visao = MakeShared<FDKVisao>(); Liga = MakeShared<FLiga>(this);
 	Palco = GetWorld()->SpawnActor<ADKPalco>(); Palco->Arena = Arena;
 	for (ADKLutador* Q : { Jogador.Get(), Rival.Get() }) { Q->Efeitos = Efeitos; Q->Som = Som; Q->Estruturas = Estruturas; Q->Malha->AddTickPrerequisiteActor(this); } // primeiro as regras, depois a animação do mesmo quadro
-	Entrada = MakeShared<FDKEntrada>(); Entrada->bSoTeste = FDKAjustes::Teste(); Entrada->Ouvir(); Telas = MakeShared<FDKTelas>(this); Som->Volumes(Telas->Aj.Vol);
 	/* testes, medições e quem pede uma dupla na linha de comando entram direto na luta */
 	dk::Opcoes Op = Telas->Pedido(); FString S; const TCHAR* Linha = FCommandLine::Get(); bool bDireto = FDKAjustes::Teste(); Op.demo = FParse::Param(Linha, TEXT("DKDemo")); Op.conversa = !Op.demo && !bDireto; bDireto |= Op.demo;
 	if (FDKAjustes::Teste()) { Op.p1 = "dedos"; Op.p2 = "marcao"; }
@@ -146,7 +223,6 @@ void ADKModo::StartPlay()
 	FAssetCompilingManager::Get().FinishAllCompilation(); // no editor, espera animações e materiais ficarem prontos
 #endif
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->bAutoManageActiveCameraTarget = false; PC->SetViewTarget(Olhos[0]); PC->SetInputMode(FInputModeGameAndUI().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock).SetHideCursorDuringCapture(false)); }
-	if (UGameViewportClient* V = GetWorld()->GetGameViewport()) { V->SetForceDisableSplitscreen(true); V->AddViewportWidgetContent(SAssignNew(Telas->Folha, SDKFolha, Telas.ToWeakPtr()), 10); }
 	if (FParse::Param(Linha, TEXT("DKTeste"))) GetWorld()->SpawnActor<ADKTeste>()->Modo = this;
 	if (FString So; FParse::Value(Linha, TEXT("DKEnsaio="), So)) GetWorld()->SpawnActor<ADKEnsaio>()->Modo = this;
 	if (FParse::Param(Linha, TEXT("DKMedir"))) GetWorld()->SpawnActor<ADKMedir>()->Modo = this;
@@ -195,7 +271,7 @@ void ADKModo::Escalar(const FString& Eu, const FString& Outro)
 
 void ADKModo::MudarNivel(const FString& Qual) { if (DK::Dados()->nivel(DK::Simples(Qual))) { Luta->op.nivel = DK::Simples(Qual); Comecar(); } }
 
-void ADKModo::Preparar(EDepois Entao) { bPronto = false; TempoPreparo = Quieto = 0.f; MaisFaltam = 0; Depois = Entao; if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->bDisableWorldRendering = false; }
+void ADKModo::Preparar(EDepois Entao) { bPronto = false; TempoPreparo = Quieto = 0.f; MaisFaltam = 0; Depois = Entao; if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->bDisableWorldRendering = false; if (Telas && !bAbertura) Telas->Carga.Abrir(false, Telas->P[0]); }
 void ADKModo::MudarQualidade(int32 Nivel) { DKQualidade::Usar(Nivel, !FDKAjustes::Teste()); if (Jogador) Jogador->AtualizarQualidade(); if (Rival) Rival->AtualizarQualidade(); if (Palco) Palco->AtualizarQualidade(); Preparar(EDepois::Continua); }
 /** na tela cheia o jogo desenha sempre no tamanho do monitor. O tamanho guardado pode ser o da janela (TelaCheia), e com ele a imagem abria em 1080p esticada num monitor 2K */
 void ADKModo::AcertarTela()
@@ -255,17 +331,22 @@ void ADKModo::Dividir(bool bSim)
 void ADKModo::Tick(float Dt)
 {
 	Super::Tick(Dt); DKJanela::Acertar(); DKQualidade::Conferir();
+	if (bCarregando) { Carregar(FApp::GetDeltaTime()); return; }
 	APlayerController* PC = GetWorld()->GetFirstPlayerController(); UGameViewportClient* V = GetWorld()->GetGameViewport(); if (!Luta || !PC || !Telas) return;
 	const float Real = FApp::GetDeltaTime(); if (Real > 0.f) Quadros += (1.f / Real - Quadros) * 0.05f;
 	if (!bPronto)
 	{
 		TempoPreparo += Real; const int32 Faltam = DKQualidade::Faltam(); MaisFaltam = FMath::Max(MaisFaltam, Faltam); Quieto = Faltam > 0 ? 0.f : Quieto + Real; // meio segundo sem pedido novo quer dizer que acabou
-		Entrada->Fechar(); Lutar(0.f, 0.f); if (!((Quieto >= 0.5f && TempoPreparo >= 1.f) || TempoPreparo >= 180.f)) return;
-		Chuva->Parar(); if (!bRetratou) { bRetratou = true; Palco->PedirRetratos(); } if (Palco->Retratar()) return; // as fotos do elenco, uma vez só
-		Palco->Fechar(); bPronto = true; if (Depois == EDepois::Luta) { Telas->bMenu = false; Telas->LigarEntradas(); Comecar(); } else if (Depois == EDepois::Menu) Telas->AbrirMenu(-1); return;
+		FDKCarga& C = Telas->Carga; const float De = bAbertura ? 0.62f : 0.f, Meio = bAbertura ? 0.76f : 1.f; C.Passo(Real); C.Ate(FMath::Lerp(De, Meio, MaisFaltam > 0 ? 1.f - float(Faltam) / MaisFaltam : FMath::Min(1.f, TempoPreparo)));
+		if (!bRetratou || !bAbertura) C.Fase = TempoPreparo > 12.f ? TEXT("Preparando os efeitos visuais, só na primeira vez em cada PC") : TEXT("Preparando os efeitos visuais"); else { C.Fase = TEXT("Últimos retoques"); if (MaisRetratos > 0) C.Ate(FMath::Lerp(Meio, 1.f, 1.f - float(Palco->RetratosQueFaltam()) / MaisRetratos)); }
+		if (C.HaQuanto() > 3.2f) C.Proximo(); // enquanto espera, o elenco se reveza
+		Entrada->Fechar(); Lutar(0.f, 0.f); Som->Tick(FMath::Min(Real, 0.1f)); if (!((Quieto >= 0.5f && TempoPreparo >= 1.f) || TempoPreparo >= 180.f)) return;
+		Chuva->Parar(); if (!bRetratou) { bRetratou = true; Palco->PedirRetratos(); MaisRetratos = Palco->RetratosQueFaltam(); } if (Palco->Retratar()) return; // as fotos do elenco, uma vez só
+		if (static const bool bCartaz = FParse::Param(FCommandLine::Get(), TEXT("DKCartaz")); bCartaz) { if (!Palco->Cartaz()) FPlatformMisc::RequestExit(false); return; }
+		Palco->Fechar(); bPronto = true; if (Depois == EDepois::Luta) { Telas->bMenu = false; Telas->LigarEntradas(); Comecar(); } else if (Depois == EDepois::Menu) Telas->AbrirMenu(-1); bAbertura = false; if (!FDKAjustes::Teste()) C.AbrirCortina(); return;
 	}
 	const bool bLutando = !Telas->NoMenu() && !Telas->bFim; bool Usados[FDKEntrada::MaxPads]; for (int32 i = 0; i < FDKEntrada::MaxPads; i++) Usados[i] = Telas->PadDe[0] == -2 || Telas->PadDe[0] == i || Telas->PadDe[1] == i;
-	Entrada->Ler(Real, !bLutando || bPausado, Usados); Atalhos(); if (bPronto) Telas->Passo(Real);
+	Entrada->Ler(Real, !bLutando || bPausado, Usados); Atalhos(); if (bPronto) { Telas->Passo(Real); Telas->Carga.Passo(Real); }
 	const bool bMenu = Telas->NoMenu(), bRato = bMenu || bPausado || Telas->bFim; if (PC->bShowMouseCursor != bRato) PC->bShowMouseCursor = bRato;
 	if (V) V->bDisableWorldRendering = bMenu && bPronto;
 	if (bMenu) { Dividir(false); Telas->Palco(FMath::Min(Real, 0.1f)); Efeitos->Clarao *= FMath::Exp(-FMath::Min(Real, 0.05f) * 5.f); Som->Reger(*this); Som->Tick(Real); }

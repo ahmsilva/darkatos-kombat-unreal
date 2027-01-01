@@ -76,7 +76,9 @@ public:
 	/** quanta luz tem o lutador neste retrato, de 0 a 1, para o teste automático: perto de zero, saiu preto */
 	float Claridade(const FString& Chave) const;
 	int32 Borrados = 0; // retratos tirados sem as texturas inteiras, para o teste automático; na qualidade baixa é normal
-	bool RetratosProntos() const { return Fila.IsEmpty(); }
+	bool RetratosProntos() const { return Fila.IsEmpty(); } int32 RetratosQueFaltam() const { return Fila.Num(); }
+	/** -DKCartaz: fotografa cada lutador para a tela de carregamento, em Fonte/Telas/T_Cartaz_*.png. Uma vez por quadro, até devolver false. Depois: importar.py cartazes */
+	bool Cartaz();
 	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
 	/** o ícone do placar, já com a moldura e a energia da cor do lutador; a cabeça passa por cima da borda. Lado 0 fica à esquerda e olha para a direita; 1, o contrário. bBriga: a cara de luta, no lugar da séria */
 	UMaterialInstanceDynamic* Icone(const dk::Ficha& F, int32 Lado, bool bBriga = false) const;
@@ -125,7 +127,7 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UTextureRenderTarget2D>> Retratos;
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatRetratos;
 	UPROPERTY() TMap<FString, TObjectPtr<UMaterialInstanceDynamic>> MatIcones;
-	TArray<FString> Fila; int32 Espera = 0, Calmos = 0; double Desde = 0, Agitado = 0;
+	int32 iCartaz = 0; TArray<FString> Fila; int32 Espera = 0, Calmos = 0; double Desde = 0, Agitado = 0;
 	FString Mostrando[2]; float Entrada[2] = { 0, 0 }, Troca[2] = { 0, 0 };
 	float TempoDupla = 0.f, Raio = 0.f; bool bAceso = false, bVitrine = false;
 	TSharedPtr<struct FStreamableHandle> Proximo; float Espera0 = 0.f;

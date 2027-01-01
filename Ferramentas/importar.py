@@ -2,6 +2,7 @@
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
 Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), meteoro (só a pedra do Tengai Shinsei e o fogo da queda dela; antes, Ferramentas/cenas/meteoro.py), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), horizonte (o chão e as luzes da cidade ao longe), cidade (os prédios dela), horizonte_materiais (só os materiais dos dois), transito (os carros dela; transito_materiais, só os materiais), tigre (o Tigre de Brasa do Mario; tigre_materiais, só os materiais), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
+Para trazer as músicas novas de Fonte/Musicas: musicas. Para os lutadores da tela de carregamento (fotos de -DKCartaz, em Fonte/Telas): cartazes.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 Para pôr só a musculatura dos ombros e dos braços (antes, Ferramentas/animar/musculos/gerar.py <quem>): musculos, ou musculos=Raff para um lutador.
 """
@@ -1143,7 +1144,7 @@ def textura(arquivo):
     if filme or inteira or astro:
         t.set_editor_property('address_x', unreal.TextureAddress.TA_CLAMP if filme else unreal.TextureAddress.TA_WRAP)
         t.set_editor_property('address_y', unreal.TextureAddress.TA_CLAMP)
-    t.set_editor_property('never_stream', filme or ruido or inteira or astro)
+    t.set_editor_property('never_stream', filme or ruido or inteira or astro or nome.startswith('T_Cartaz_'))  # os cartazes aparecem no primeiro segundo: não dá para esperar chegarem
     if nome in ('T_Rosto_Dedos', 'T_Rosto_Boris', 'T_Rosto_Lendario', 'T_Rosto_Raff'):
         t.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
     elif nome.startswith('T_Rosto_') and nome.endswith(('_D', '_R')):
@@ -2360,6 +2361,13 @@ def materiais_do_sol(fim=''):
     hlsl('M_Jato_Sol' + fim, ['espaco', 'jato_sol'], ['Lugar', 'Centro', 'Olho', 'Fundo', 'FundoCena'], cobre, [], anda, alvo, disable_depth_test=True, **luz)
 
 
+def cartazes():
+    """os lutadores da tela de carregamento. Antes, para refazer as fotos: o jogo com -DKCartaz, que as guarda em Fonte/Telas e fecha"""
+    for f in sorted(glob.glob(os.path.join(FONTE, 'Telas', 'T_Cartaz_*.png'))):
+        textura(f)
+    hlsl('M_Cartaz', ['cartaz'], [], [('Alfa', 1, PROP.MP_OPACITY)], [('Foto', 'T_Cartaz_Dedos')], uvs=2, trocaveis=('Foto',), material_domain=unreal.MaterialDomain.MD_UI, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
+
+
 def materiais_das_telas():
     tela = dict(material_domain=unreal.MaterialDomain.MD_UI, blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT)
     cobre = [('Alfa', 1, PROP.MP_OPACITY)]
@@ -2862,6 +2870,8 @@ if 'predios' in partes or any(p.startswith('predios_') for p in partes):  # os o
             predio_quebrado(f)
 if 'berro' in partes:  # só a luz do grito do Raff
     material_do_berro()
+if 'cartazes' in partes:  # só os lutadores da tela de carregamento
+    cartazes()
 if 'musicas' in partes:
     # tocadas do disco, aos poucos: são onze minutos de som
     todas = sorted(glob.glob(os.path.join(FONTE, 'Musicas', '*.ogg')))
@@ -2872,7 +2882,7 @@ if 'musicas' in partes:
         som = E.load_asset('/Game/Musicas/' + os.path.splitext(os.path.basename(s))[0])
         som.set_editor_property('looping', 'especial_' not in s)
         som.set_editor_property('virtualization_mode', unreal.VirtualizationMode.PLAY_WHEN_SILENT)
-if set(partes) - {'sons', 'musicas', 'meteoro', 'terra'}:  # carvao: só o corpo que o Amaterasu carboniza
+if set(partes) - {'sons', 'musicas', 'cartazes', 'meteoro', 'terra'}:  # carvao: só o corpo que o Amaterasu carboniza
     carbonizar('carvao' in partes)
 E.save_directory('/Game', only_if_is_dirty=True, recursive=True)
 for e in erros:

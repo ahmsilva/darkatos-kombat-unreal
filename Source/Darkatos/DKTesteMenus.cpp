@@ -25,9 +25,9 @@ void ADKTeste::MontarMenus()
 	/* retratos: nenhum pode sair preto */
 	Ve(TEXT("Retratos_com_luz"), [this, M] { bool bOk = true; for (const dk::Ficha& F : DK::Dados()->fichas) { const float C = M->Palco->Claridade(DK::Texto(F.id)); Anotar(FString::Printf(TEXT("retrato %s: claridade %.3f"), *DK::Texto(F.id), C)); bOk &= C > 0.03f; } return bOk; });
 	/* menu principal */
-	Faz([T] { T->AbrirMenu(-1); }, 1.6f); Ve(TEXT("Menu_abre"), [T, M] { return T->bMenu && T->Etapa == -1 && T->Foco(EDKJanela::Menu) == 0 && M->Som->NoAr().IsEmpty(); }); Foto(TEXT("Menu"));
+	Faz([T] { T->AbrirMenu(-1); }, 1.6f); Ve(TEXT("Menu_abre"), [T, M] { return T->bMenu && T->Etapa == -1 && T->Foco(EDKJanela::Menu) == 0 && M->Som->NoAr() == TEXT("menu"); }); Foto(TEXT("Menu"));
 	Aperta("ArrowUp"); Ve(TEXT("Menu_da_a_volta"), [T] { return T->Foco(EDKJanela::Menu) == 6; }); Aperta("ArrowUp"); Aperta("Enter"); Ve(TEXT("Opcoes_abre"), [T] { return T->bOpcoes; }); Foto(TEXT("Opcoes"), 0.2f);
-	Aperta("ArrowLeft"); Ve(TEXT("Volume_desce"), [T] { return FMath::IsNearlyEqual(T->Aj.Vol[0], 0.65f, 0.001f); }); Aperta("ArrowRight"); Aperta("ArrowDown"); Aperta("ArrowDown"); Aperta("ArrowDown"); Ve(TEXT("Musica_de_amostra"), [M] { return M->Som->NoAr() == TEXT("marcao"); }, 0.5f);
+	Aperta("ArrowLeft"); Ve(TEXT("Volume_desce"), [T] { return FMath::IsNearlyEqual(T->Aj.Vol[0], 0.65f, 0.001f); }); Aperta("ArrowRight"); Aperta("ArrowDown"); Aperta("ArrowDown"); Aperta("ArrowDown"); Ve(TEXT("Musica_de_amostra"), [M] { return M->Som->NoAr() == TEXT("menu"); }, 0.5f);
 	Aperta("Escape"); Ve(TEXT("Opcoes_fecha"), [T] { return !T->bOpcoes && T->Etapa == -1; }); Aperta("ArrowUp"); Aperta("Enter"); Ve(TEXT("Controles_abre"), [T] { return T->bPainel && !T->bAbaCombos; }); Foto(TEXT("Comandos"), 0.2f); Aperta("Escape"); Ve(TEXT("Controles_fecha"), [T] { return !T->bPainel; });
 	/* lutar */
 	Faz([T] { T->Foco(EDKJanela::Menu) = 0; }); Aperta("Enter"); Ve(TEXT("Escolha_abre"), [T, M] { return T->Etapa == 0 && T->Cur == 0 && M->Som->NoAr() == TEXT("escolha_dedos"); }, 0.5f); Foto(TEXT("Escolha_1"), 1.2f);

@@ -53,6 +53,8 @@ public:
 	void Reger(const ADKModo& M);
 	/** luta nova: esquece a música que tocava */
 	void NovaLuta() { MusicaEsp.Reset(); MusicaTrans.Reset(); CineMusica = nullptr; bBatida = false; }
+	/** sorteia a música de fundo da próxima luta; não repete a da última */
+	void OutraBatalha();
 	/** a música no ar e o nível pedido, para os testes; vazio: silêncio */
 	const FString& NoAr() const { return Ativa; }
 	float NivelNoAr() const { const FFaixa* F = Faixas.Find(Ativa); return F ? F->Alvo : 0.f; }
@@ -89,6 +91,7 @@ private:
 	double FimAbafado = -9.0; float Recuo = 1.f, QuerRecuo = 1.f; // quanto os efeitos recuam para a música da transformação aparecer
 	/** sorteio sem repetir: cada volta passa por todas as gravações, em outra ordem, e a primeira nunca é a que acabou de sair */
 	struct FSaco { int32 Ultima = -1; TArray<int32> Restam; int32 Tirar(int32 Quantos); };
+	FString Fundo; bool bFundoNovo = false; FSaco SacoFundo; // a música desta luta
 	TMap<FString, int32> Sons; TMap<FString, FSaco> Sacos;
 	TMap<FString, float> Lacos;
 	TMap<FString, double> Quando, FimLaco;

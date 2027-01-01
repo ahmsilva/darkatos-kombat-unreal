@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "DKAjustes.h"
+#include "DKCarga.h"
 #include "DKEntrada.h"
 #include "DKPlacar.h"
 #include "Regras/Torre.h"
@@ -46,7 +47,7 @@ public:
 	/** liga teclado e controles a cada jogador */
 	void LigarEntradas();
 
-	FDKAjustes Aj; FDKPlacar Placar;
+	FDKAjustes Aj; FDKPlacar Placar; FDKCarga Carga;
 	/* estado, aberto para os testes */
 	int32 Etapa = -1, Cur = 0; // -1 menu, 0 primeiro lutador, 1 segundo, 2 opções da luta, 3 VS
 	bool bMenu = true, bPainel = false, bOpcoes = false, bFim = false, bDois = false, bEscolhaTorre = false, bLutaDaTorre = false;
@@ -66,9 +67,8 @@ public:
 	TSharedPtr<SWidget> Folha;
 	FString Nome(int32 i) const; int32 Elenco() const; bool Treino() const { return Aj.Nivel == TEXT("treino"); }
 	void Palco(float Dt);
-	/** com o cursor no volume da música, ela toca de amostra; na linha da música de fundo, só a de fundo */
+	/** com o cursor no volume da música, ela toca de amostra */
 	bool ProvandoMusica() const { return bOpcoes && Focos[int32(EDKJanela::Opcoes)] == 43; }
-	bool ProvandoFundo() const { return Etapa == 2 && Focos[int32(EDKJanela::Menu)] == 203; }
 	int32 DonoDoTeclado() const; // qual jogador usa o teclado e o mouse
 private:
 	/** quem aparece no lado i da tela de escolha; Elenco() é o sorteio */
@@ -114,7 +114,7 @@ private:
 	float Caixa(FDKPincel* P, TArray<FDKItem>* L, EDKJanela J, float Y);
 	float LargJanela(EDKJanela J) const;
 	void Item(FDKPincel& Pi, const FDKItem& I, EDKJanela J);
-	void DesenhaMenu(FDKPincel& Pi); void DesenhaTorre(FDKPincel& Pi); void DesenhaEspera(FDKPincel& Pi); void DesenhaJanela(FDKPincel& Pi, EDKJanela J);
+	void DesenhaMenu(FDKPincel& Pi); void DesenhaTorre(FDKPincel& Pi); void DesenhaJanela(FDKPincel& Pi, EDKJanela J);
 	/* as listas de Combos e Comandos: desenham só o que cai entre Y0 e Y1 e devolvem a altura inteira */
 	float Combos(FDKPincel* P, float X, float Y, float W, float Y0, float Y1); float Comandos(FDKPincel* P, float X, float Y, float W, float Y0, float Y1);
 	static constexpr int32 LISTA = 23; // o foco na lista: as setas rolam
@@ -126,7 +126,7 @@ private:
 
 	ADKModo* Modo; TSharedPtr<FDKEntrada> E; bool bPeloMouse = false, bPorPad = false;
 	int32 Focos[6] = { 0, 0, 0, 0, 0, -1 }; int32 Sobre = -1, Apertado = -1; float Larg = 1920.f; FVector2D Rato = FVector2D(-1, -1);
-	float TempoVS = 0.f, AlfaMoldura = 1.f, AlfaFaixa[2] = { 1, 1 }, Marca = 0.f, MarcaDe = 0.f, MarcaT = 1.f, Relogio = 0.f, TSobe = 9.f, Ergue[3] = { 0, 0, 0 }, Sobe = 0.f; bool bSomSobe = false, bVaiSubir = false;
+	static constexpr float DuraVS = 2.3f; float TempoVS = 0.f, AlfaMoldura = 1.f, AlfaFaixa[2] = { 1, 1 }, Marca = 0.f, MarcaDe = 0.f, MarcaT = 1.f, Relogio = 0.f, TSobe = 9.f, Ergue[3] = { 0, 0, 0 }, Sobe = 0.f; bool bSomSobe = false, bVaiSubir = false;
 	EDKJanela Vista = EDKJanela::Nenhuma; float TVista = 9.f; int32 SobreAntes = -1; // Vista: a janela de cima e há quanto tempo ela abriu
 	float TDesce = 9.f; // há quanto tempo a torre começou: a câmera mostra o topo e desce até o primeiro andar
 };

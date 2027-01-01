@@ -228,6 +228,10 @@ void FDKTelas::DesenhaMenu(FDKPincel& Pi)
 	{
 		const float K = DKCurva::Entra(FMath::Clamp(TempoVS / 0.3f, 0.f, 1.f)), Desceu = 1160 * K; Pi.Inclina(Pende, 540); Pi.Brilho(Cx - 5, -40, 10, Desceu, 2, 40, Brasa); Pi.Ret(Cx - 7, -40, 14, Desceu, Brasa); Pi.Ret(Cx - 3, -40, 6, Desceu, Osso); Pi.Volta();
 		FDKLetra T = Letra(EDKFonte::Metal, FMath::Min(400.f, 0.28f * W), Osso, 0.5f, 10); T.Halo = 24; T.CorHalo = Brasa; Pi.Aumenta(3 - 2 * K, Cx, 440, K); Pi.Texto(TEXT("VS"), Cx, 440, T); Pi.Volta();
+		/* embaixo, onde e como vai ser a luta, e a linha que se enche do meio para os lados até ela começar */
+		const dk::Partida& Q = *Modo->Luta; const int32 Tempo = FMath::RoundToInt(Q.op.tempo); FString S = Q.praca ? TEXT("Praça Sete") : TEXT("Ilha"); if (Q.treino) S += TEXT("   ·   Treino"); else { if (!Q.op.dupla()) S += FString(TEXT("   ·   ")) + DKOpcao::Mostra(DKOpcao::Rounds, Q.op.rounds); if (DKOpcao::Existe(DKOpcao::Tempo, Tempo)) S += FString(TEXT("   ·   ")) + DKOpcao::Mostra(DKOpcao::Tempo, Tempo); }
+		const float Chega = DKCurva::Sai(FMath::Clamp((TempoVS - 0.25f) / 0.4f, 0.f, 1.f)), Wl = 560, Cheio = Wl * FMath::Clamp(TempoVS / DuraVS, 0.f, 1.f); const FDKParada Fx[3] = { { 0, Noite.Com(0) }, { 0.5f, Noite.Com(0.85f) }, { 1, Noite.Com(0) } }, Li[3] = { { 0, Sangue.Com(0.2f) }, { 0.5f, Rubro }, { 1, Sangue.Com(0.2f) } };
+		Pi.Anda(0, (1 - Chega) * 24, Chega); Pi.Degrade(Cx - 620, 984, 1240, 64, Fx); Pi.Texto(DK::Maiusculas(S), Cx, 1010, Letra(EDKFonte::Teko, 32, Osso, 0.5f, 3, 60)); Pi.Ret(Cx - Wl / 2, 1038, Wl, 2, Fio); Pi.Degrade(Cx - Cheio / 2, 1037, Cheio, 4, Li); Pi.Volta();
 	}
 }
 
@@ -447,17 +451,10 @@ void FDKTelas::DesenhaJanela(FDKPincel& Pi, EDKJanela J)
 	TArray<FDKItem> L; Caixa(&Pi, &L, J, M.Topo); for (const FDKItem& I : L) if (I.Id != LISTA) Item(Pi, I, J); Pi.Volta(); // a lista já se desenhou em Caixa
 }
 
-void FDKTelas::DesenhaEspera(FDKPincel& Pi)
-{
-	const float Cx = Pi.Larg / 2, W = 690, Feito = Modo->MaisFaltam > 0 ? FMath::Clamp(1.f - float(DKQualidade::Faltam()) / Modo->MaisFaltam, 0.f, 1.f) : 1.f; const FDKParada Base[3] = { { 0, "#3a1716" }, { 0.45f, Aco }, { 1, Noite } }; Pi.Radial(0, 0, Pi.Larg, 1080, Cx, 430, 0.5f * Pi.Larg, 810, Base);
-	Logo(Pi, Cx, 400, 1.3f, 0.5f); Pi.Texto(TEXT("Preparando os efeitos visuais. Demora só na primeira vez em cada PC."), Cx, 640, Letra(EDKFonte::Rajdhani, 26, Nevoa, 0.5f)); Vazada(Pi, Cx - W / 2, 684, W, 16, 1.5f, Fio, Noite);
-	const FDKParada G[2] = { { 0, Sangue }, { 1, Brasa } }; Pi.Inclina(Pende, 692); if (Feito > 0.f) Pi.Degrade(Cx - W / 2 + 3, 687, (W - 6) * Feito, 10, G); Pi.Volta();
-}
-
 /** a ordem das camadas do original, de baixo para cima */
 void FDKTelas::Desenha(FDKPincel& Pi)
 {
-	if (!Modo->bPronto) { DesenhaEspera(Pi); return; }
+	if (!Modo->bPronto) { Carga.Desenha(Pi); return; }
 	if (TelaTorre) DesenhaTorre(Pi); else if (bMenu) DesenhaMenu(Pi);
 	else
 	{
@@ -466,5 +463,6 @@ void FDKTelas::Desenha(FDKPincel& Pi)
 	}
 	if (bPainel) DesenhaJanela(Pi, EDKJanela::Painel); if (bFim) DesenhaJanela(Pi, EDKJanela::Fim); if (!bMenu && Modo->bPausado) Placar.Cena(Pi, *Modo); if (bOpcoes) DesenhaJanela(Pi, EDKJanela::Opcoes);
 	if (const float R = 3.f - float(FPlatformTime::Seconds() - E->AvisoEm); R > 0 && !E->Aviso.IsEmpty()) { const float Op = FMath::Min(1.f, R * 3), W = Pi.Mede(E->Aviso, Letra(EDKFonte::RajdhaniForte, 24, Branco)) + 56, X = Pi.Larg / 2 - W / 2, Alto = bMenu || Modo->bPausado ? 24 : 150; Lasca(Pi, X, Alto, W, 48, Noite.Com(0.92f * Op)); Lasca(Pi, X, Alto, 5, 48, Brasa.Com(Op)); Pi.Texto(E->Aviso, Pi.Larg / 2, Alto + 24, Letra(EDKFonte::RajdhaniForte, 24, Branco.Com(Op), 0.5f)); }
+	Carga.Cortina(Pi);
 	if (Aj.bFps) { const int32 N = FMath::RoundToInt(Modo->Quadros); Pi.Texto(FString::Printf(TEXT("%d FPS"), N), 20, 13, Letra(EDKFonte::RajdhaniForte, 20, N >= 50 ? "#99ff99" : N >= 30 ? "#ffd866" : "#ff7a6b", 0.f, 4)); } // no canto, acima do retrato: verde, amarelo abaixo de 50 e vermelho abaixo de 30
 }

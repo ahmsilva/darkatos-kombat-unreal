@@ -30,6 +30,18 @@ USoundSubmix* UDKSom::Mesa(const TCHAR* Nome, USoundSubmix* Mae, bool bAperto, f
 /** a música própria da transformação (transformacao_): quantos dB ela tem a mais que as outras, e quanto sobra dos efeitos durante a cena e da batida no chão em diante. O ganho entra no compressor dela porque o Unreal não deixa o volume de um canal da mesa passar de 1 */
 namespace { constexpr float SobeTrans = 5.f, EfeitosTrans = 0.45f, EfeitosBatida = 0.7f; const TCHAR* const PROPRIA = TEXT("transformacao_"); }
 
+namespace
+{
+	const TCHAR* const DoMenu = TEXT("menu"); // toca desde a tela de carregamento
+	/** as que embalam a luta: cada uma sorteia a sua. Para pôr mais uma, o .ogg em Fonte/Musicas, importar.py musicas e o nome aqui */
+	const TCHAR* const DeBatalha[] = { TEXT("batalha_rock"), TEXT("batalha_colosso") };
+}
+void UDKSom::OutraBatalha()
+{
+	TArray<FString> Ha; for (const TCHAR* N : DeBatalha) if (TemMusica(N)) Ha.Add(N);
+	Fundo = Ha.Num() ? Ha[SacoFundo.Tirar(Ha.Num())] : FString(); bFundoNovo = true;
+}
+
 bool UDKSom::TemMusica(const FString& Nome) { return !Nome.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Musicas/") + Nome); }
 
 void UDKSom::Buscar(const FString& Nome, float Segundos)
@@ -59,7 +71,9 @@ void UDKSom::Adiantar(float S) { if (const FFaixa* F = Faixas.Find(Ativa)) if (F
 /** a primeira regra que servir vale */
 void UDKSom::Reger(const ADKModo& M)
 {
+	const FString Menu = TemMusica(DoMenu) ? FString(DoMenu) : FString(); if (!M.Luta) { QuerRecuo = 1.f; Musica(Menu, 1.f, true); return; } // o jogo ainda está carregando
 	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f; QuerRecuo = 1.f;
+	if (!bMenu) if (FFaixa* F = Faixas.Find(DoMenu); F && F->bParada) F->Onde = 0.f; // depois de uma luta a do menu começa de novo; entre as telas do menu, volta de onde parou
 	/* o som da transformação do Lendário é uma trilha só, montada em cima dos cortes da cena. Entra no ponto em que a cena está, então volta certo de uma pausa; se pularem a cena ou ela acabar, UDKSom::Tick a apaga */
 	if (!bMenu && !C && !M.bPausado && !bMudo) for (const dk::Lutador* Q : { &L.a, &L.b }) if (Q->cfg.lendario && Q->estado == dk::Est::transformando && Q->t < Q->transHora())
 	{
@@ -101,14 +115,13 @@ void UDKSom::Reger(const ADKModo& M)
 	}
 	if (!MusicaTrans.IsEmpty() && !bMenu && !C) if (const float Some = 1.f - static_cast<float>(L.t - FimTrans) / 3.f; Some > 0.f && L.t >= FimTrans) { Musica(MusicaTrans, Some * Pausa, true); return; }
 	MusicaTrans.Reset();
-	/* provando o volume da música nas Opções */
-	const FString Prova = T.ProvandoMusica() ? FString(TEXT("marcao")) : FString(); const bool bNova = Prova != Provando; Provando = Prova; if (TemMusica(Prova)) { Musica(Prova, 1.f, true, bNova); return; }
+	/* provando o volume da música nas Opções; no menu, a prova é a dele mesmo, que já está tocando */
+	const FString Prova = T.ProvandoMusica() && !(bMenu && !Menu.IsEmpty()) ? FString(TEXT("marcao")) : FString(); const bool bNova = Prova != Provando; Provando = Prova; if (TemMusica(Prova)) { Musica(Prova, 1.f, true, bNova); return; }
 	if (bMenu)
 	{
-		if (T.Etapa < 0 || T.ProvandoFundo()) { Musica(FString()); return; }
-		const auto& F = DK::Dados()->fichas; TArray<int32> Quem; if (T.Etapa == 0) Quem = { T.Cur }; else if (T.Etapa == 1) Quem = { T.Cur, T.P[0] }; else Quem = { T.P[1] };
+		const auto& F = DK::Dados()->fichas; TArray<int32> Quem; if (T.Etapa == 0) Quem = { T.Cur }; else if (T.Etapa < 0) Quem.Reset(); else if (T.Etapa == 1) Quem = { T.Cur, T.P[0] }; else Quem = { T.P[1] };
 		for (int32 i : Quem) if (F.size() > size_t(i)) { const FString N = TEXT("escolha_") + DK::Texto(F[i].id); if (TemMusica(N)) { Musica(N); return; } }
-		Musica(FString()); return;
+		Musica(Menu, 1.f, true); return; // o menu, e na escolha quem não tem tema próprio
 	}
 	const bool bIntro = L.fase == dk::Fase::intro; const dk::Lutador* Dono = C ? &C->a : bIntro ? (L.quemFala >= 0 ? L.l[L.quemFala] : nullptr) : !L.empate && (bFim || (L.fase == dk::Fase::ko && L.tFase > 2)) ? L.vencedor : nullptr;
 	if (Dono)
@@ -117,16 +130,17 @@ void UDKSom::Reger(const ADKModo& M)
 		if (Dono->cfg.sombra.empty() && TemMusica(DK::Texto(Dono->cfg.id))) { Musica(DK::Texto(Dono->cfg.id), M.bPausado ? 0.3f : C && !C->final ? 0.7f : 0.5f); return; } // o tema do Marcão
 		if (bIntro && TemMusica(Dele(TEXT("escolha"), *Dono))) { Musica(Dele(TEXT("escolha"), *Dono), 0.6f * Pausa); return; }
 	}
-	/* música Rock dinâmica durante o combate: começa baixinha e sobe volume + pitch conforme a intensidade da luta */
-	if (L.fase == dk::Fase::luta && !C && TemMusica(TEXT("batalha_rock")))
+	/* a música sorteada para esta luta: começa baixinha e sobe volume + pitch conforme a intensidade */
+	if (Fundo.IsEmpty()) OutraBatalha();
+	if (L.fase == dk::Fase::luta && !C && !Fundo.IsEmpty())
 	{
 		const float MinVida = static_cast<float>(FMath::Min(L.a.vida / L.a.cfg.vida, L.b.vida / L.b.cfg.vida));
 		const float Perigo = FMath::Clamp((0.85f - MinVida) / 0.65f, 0.f, 1.f);
 		const int32 MaxCombo = FMath::Max(FMath::Max(L.a.comboTomado, L.b.comboTomado), FMath::Max(L.a.nCorrente, L.b.nCorrente));
 		const float ComboF = FMath::Clamp(static_cast<float>(MaxCombo) / 8.f, 0.f, 1.f);
 		const float Intensidade = FMath::Clamp(Perigo * 0.65f + (L.a.transformado() || L.b.transformado() ? 0.35f : 0.f) + (L.a.furioso || L.b.furioso ? 0.30f : 0.f) + ComboF * 0.25f, 0.f, 1.f);
-		Musica(TEXT("batalha_rock"), FMath::Lerp(0.30f, 0.78f, Intensidade) * Pausa, true);
-		if (UAudioComponent* Comp = Musicos.FindRef(TEXT("batalha_rock"))) Comp->SetPitchMultiplier(M.bPausado ? 1.f : FMath::Lerp(1.f, 1.06f, Intensidade));
+		Musica(Fundo, FMath::Lerp(0.30f, 0.78f, Intensidade) * Pausa, true, bFundoNovo); bFundoNovo = false; // luta nova: do começo; de um round para o outro, de onde parou
+		if (UAudioComponent* Comp = Musicos.FindRef(Fundo)) Comp->SetPitchMultiplier(M.bPausado ? 1.f : FMath::Lerp(1.f, 1.06f, Intensidade));
 		return;
 	}
 	Musica(FString());

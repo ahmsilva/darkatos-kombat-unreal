@@ -78,7 +78,18 @@ public:
 	bool bCarasAntes = false; bool bPronto = false, bPausado = false, bDividida = false;
 	int32 MaisFaltam = 0;
 	float TempoPreparo = 0.f, Quadros = 60.f;
+	/** ainda trazendo os arquivos do disco e montando o mundo, aos poucos, atrás da tela de carregamento: Luta e os atores ainda não existem */
+	bool bCarregando = false;
 private:
+	/* o carregamento: um pouco por quadro, na ordem em que a tela mostra os lutadores (DKCarga) */
+	struct FPeca { FName Pacote; int32 Quem; }; // Quem: o lutador dono do arquivo; -1, a arena e os materiais
+	struct FObra { const TCHAR* Diz; TFunction<void()> Faz; };
+	TArray<FPeca> Pecas; TArray<FName> Leves; TArray<FObra> Obras; // Leves: os sons, trazidos enquanto algo se mexe na tela, porque nenhum deles prende o jogo
+	int32 MaisRetratos = 0, iPeca = 0, iLeve = 0, iObra = 0; double MostrouEm = 0.0, CompilaDesde = 0.0; bool bAvisouObra = false, bAbertura = false; // bAbertura: até o primeiro menu, ou a primeira luta, aparecer
+	void ListarCarga(); void ListarObras();
+	void Carregar(float Real);
+	void Trazer(FName Pacote);
+	void MontarElenco();
 	void LerComandos();
 	void Atalhos();
 	/** com a câmera livre, o mouse some e gira a câmera de quem joga no teclado */

@@ -25,6 +25,7 @@
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "TextureResource.h"
 
 namespace
@@ -382,6 +383,26 @@ bool ADKPalco::Retratar()
 	for (bool bApagado : { false, true }) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DK::Material(TEXT("M_Palco")), this); M->SetTextureParameterValue("Foto", R); M->SetScalarParameterValue("Cinza", bApagado); MatRetratos.Add(bApagado ? Chave + TEXT("!") : Chave, M); }
 	{ const dk::Ficha Vestido = Id == Chave ? *F : dk::chefao(*F); FazerIcones(Chave, Vestido, float(Vestido.altura / F->altura)); }
 	Fila.RemoveAt(0); Espera = 0; if (Fila.IsEmpty()) Negativo = nullptr; return true;
+}
+
+/** do peito para cima, com o fundo vazio e o rosto sempre no mesmo lugar (meio da largura, 19% da altura): a fileira da tela de carregamento recorta daqui */
+bool ADKPalco::Cartaz()
+{
+	constexpr int32 L = 2000, A = 1600; const dk::Ficha* const F = Ficha(iCartaz); if (!F) return false; ADKBoneco* const B = Bonecos[0]; const double Agora = FPlatformTime::Seconds(); Acordar(true);
+	if (Espera == 0) { Desde = Agitado = Agora; Calmos = 0; bVitrine = false; Mostrando[0].Reset(); B->Vestir(*F); PoseDeMenu(B); B->SetActorLocation(No(0, 0, 0)); Virar(B, -0.35, 1); CabecaMenu = B->Cabeca(); }
+	B->Mostrar(1.f / 60); Espera++; if (!Recorte) Recorte = Tela(L, A);
+	const double e = B->Altura / 1.8; const FVector C = CabecaMenu + FVector(0, 0, 6.0 * e); const double Px = (C.X - Base.X) / 100, Cy = (C.Z - Base.Z) / 100, Pz = (C.Y - Base.Y) / 100; // a luz é a do menu principal: quente de lado e o contorno carmesim por trás
+	FTiro T; T.Olho = No(Px, Cy - 0.24 * e, Pz + 2.5 * e); T.SolAlvo = C; T.SolDe = C + Vai(-12, 6.4, 5.2); T.Sol = 3.9f; T.CorSol = DK::Cor("#ffd9b8"); T.Ceu = 0.55f; T.Contra = No(Px + 0.75, Cy + 0.35, Pz - 0.6); T.CorContra = DK::Cor("#ff2a3c"); T.ForcaContra = 6.5f; T.X0 = -1.25f; T.X1 = 1.25f;
+	Camera->SetWorldLocationAndRotation(T.Olho, FRotator(0, -90, 0)); Tirar(B->Pecas(), Recorte, T);
+	bool bChegando = false; const bool bNitido = B->Nitido(bChegando); if (!bNitido) IStreamingManager::Get().StreamAllResources(0.5f); if (bChegando || DKQualidade::Faltam() > 0) { Agitado = Agora; Calmos = 0; } else Calmos++;
+	if (!(Calmos >= 90 && bNitido) && Agora - Desde < 60.0) return true; // um segundo e meio parado: a luz, a capa e o cabelo assentam
+	TArray<FLinearColor> Cores; FReadSurfaceDataFlags Como(RCM_MinMax); Como.SetLinearToGamma(false); const FString Id = DK::Texto(F->id), Arquivo = FPaths::ProjectDir() / TEXT("Fonte/Telas/T_Cartaz_") + Id.Left(1).ToUpper() + Id.Mid(1) + TEXT(".png");
+	if (Recorte->GameThread_GetRenderTargetResource()->ReadLinearColorPixels(Cores, Como))
+	{
+		TArray<FColor> Saida; Saida.Reserve(Cores.Num()); for (const FLinearColor& Q : Cores) { const float Al = FMath::Clamp(1.f - Q.A, 0.f, 1.f); FLinearColor X = Q / FMath::Max(Al, 0.001f); X.A = Al; Saida.Add(X.ToFColor(true)); } // o vazio vem com 1 na transparência
+		TArray64<uint8> Png; FImageUtils::PNGCompressImageArray(L, A, TArrayView64<const FColor>(Saida.GetData(), Saida.Num()), Png); const bool bFoi = FFileHelper::SaveArrayToFile(Png, *Arquivo); UE_LOG(LogTemp, Display, TEXT("CARTAZ: %s %s%s"), *Arquivo, bFoi ? TEXT("pronto") : TEXT("NÃO GRAVOU"), bNitido ? TEXT("") : TEXT(", sem as texturas inteiras"));
+	}
+	Espera = 0; iCartaz++; return true;
 }
 
 void ADKPalco::Recortar(const AActor* Quem, const FVector& Meio, const FVector& Lado, const FLinearColor& Cor, const FString& Arquivo)

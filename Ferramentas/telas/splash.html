@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8">
+<!-- A imagem que o Windows mostra antes de a janela do jogo existir (Content/Splash/Splash.png): a mesma logo de DKVisual::Logo, no mesmo lugar da tela de carregamento.
+Para refazer, na pasta do projeto:
+"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --allow-file-access-from-files --hide-scrollbars --window-size=1280,720 --virtual-time-budget=4000 --screenshot=<projeto>/Content/Splash/Splash.png file:///<projeto>/Ferramentas/telas/splash.html -->
+<style>
+@font-face{font-family:Metal;src:url(../../Content/Fontes/MetalMania-Regular.ttf)}
+@font-face{font-family:Teko;src:url(../../Content/Fontes/Teko-Bold.ttf)}
+@font-face{font-family:Raj;src:url(../../Content/Fontes/Rajdhani-Bold.ttf)}
+html,body{margin:0;background:#0a0607;overflow:hidden}
+body{width:1280px;height:720px;position:relative}
+.luz{position:absolute;inset:0;background:radial-gradient(520px 250px at 640px 318px,#d3122c70,#d3122c28 48%,#d3122c00)}
+.n{position:absolute;left:0;right:0;top:232px;text-align:center;font:135px/135px Metal;color:#f1f3f6;-webkit-text-stroke:5px #1a0703;paint-order:stroke fill;text-shadow:0 0 14px #d3122c,0 0 44px #d3122c99}
+.k{position:absolute;left:0;right:0;top:376px;display:flex;justify-content:center;align-items:center;gap:22px}
+.k b{font:38px/42px Teko;color:#d3122c;letter-spacing:36px;margin-right:-36px;transform:skewX(-8deg);padding-top:5px}
+.k i{height:3px;width:92px;background:linear-gradient(90deg,#d3122c00,#d3122c)}.k i+b+i{transform:scaleX(-1)}
+.c{position:absolute;left:0;right:0;top:610px;text-align:center;font:17px/20px Raj;color:#a9adb5;letter-spacing:5px}
+</style>
+<div class="luz"></div><div class="n">DARKATOS</div><div class="k"><i></i><b>KOMBAT</b><i></i></div><div class="c">CARREGANDO</div>
