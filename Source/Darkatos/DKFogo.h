@@ -3,8 +3,19 @@
 #include "GameFramework/Actor.h"
 #include "DKFogo.generated.h"
 
-class UProceduralMeshComponent;
+class UAnimSequence; class UMaterialInstanceDynamic; class UProceduralMeshComponent; class USkeletalMesh; class USkeletalMeshComponent;
 namespace dk { class Partida; struct BrasaE; }
+
+/** um Tigre de Brasa solto na arena: o corpo com ossos (Ferramentas/cenas/tigre.py), o fogo dele e o que se guarda de um quadro para o outro */
+USTRUCT()
+struct FDKTigre
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Malha = nullptr;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Corpo = nullptr;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Chama = nullptr;
+	uint64 Obj = 0; FVector3f Antes = FVector3f::ZeroVector; float Pula = 0.f, Inclina = 0.f; bool bVivo = false; // Obj: de qual tigre das regras ele é; 0 = livre
+};
 
 /** O fogo do Mario: a silhueta é de anime, línguas e faixas de forma definida em três camadas, borda vermelha, meio laranja e miolo claro; o que queima dentro dela é de verdade, com os fios de um filme de fogo simulado, a beirada rasgada e o clarão (fogo_mario.hlsl). Não há fumaça; brasas soltas, só nos poderes, nunca nos golpes. As formas são refeitas a cada quadro e pintadas por camada: primeiro todas as bordas, depois todos os meios, por fim os miolos; por isso línguas vizinhas viram uma chama só, sem emenda.
  *  Por dentro as contas são em metros, com Z para cima, como em ADKEfeitos. O que se pede com Lingua, Fita, Tubo e parecidos vale só para o quadro; o que se pede com Golpe e Solta vive sozinho. */
@@ -59,6 +70,7 @@ private:
 	struct FAmostra { V3 B, P; float T; bool bNova; };
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Malha;
 	struct FCentelha { V3 P, Vel; float Tam, T, Vida, Fase; }; // uma brasa que se soltou e sobe com o ar quente
+	UPROPERTY() TArray<FDKTigre> Tigres; UPROPERTY() TObjectPtr<USkeletalMesh> ModeloTigre; UPROPERTY() TObjectPtr<UAnimSequence> Galope; UPROPERTY() TObjectPtr<UAnimSequence> Salto;
 	FCamada Camadas[4], Halos; // borda, meio, miolo e detalhe; e, por baixo de tudo, o ar quente em volta de cada língua
 	float Sorte = 0.f; // para a turbulência não ser a mesma em duas línguas vizinhas
 	TArray<FSolta> Soltas; TArray<FCentelha> Centelhas; TArray<FAmostra> Cortes[2]; bool bCortava[2] = {};
@@ -77,7 +89,9 @@ private:
 	void Brasas(const V3& P, float Raio, float PorSegundo, float Sobe);
 	void Centelha(const FCentelha& C);
 	V3 Para(const V3& P) const;
-	void Tigre(const dk::BrasaE& B, const V3& P, float Some);
+	/** Entre: quanto do próximo passo das regras já passou, de 0 a 1 */
+	void Tigre(const dk::BrasaE& B, const V3& P, float Some, float Entre, float Dt);
+	FDKTigre* Jaula(uint64 Obj);
 	void Mare(const dk::BrasaE& B, const V3& P, float Some);
 	void Coluna(const dk::BrasaE& B, const V3& P, float Some, float Alto = 13.f);
 	void DaCena(const dk::Partida& Luta);

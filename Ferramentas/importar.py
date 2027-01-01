@@ -1,7 +1,7 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), horizonte (o chão e as luzes da cidade ao longe), cidade (os prédios dela), horizonte_materiais (só os materiais dos dois), transito (os carros dela; transito_materiais, só os materiais), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), horizonte (o chão e as luzes da cidade ao longe), cidade (os prédios dela), horizonte_materiais (só os materiais dos dois), transito (os carros dela; transito_materiais, só os materiais), tigre (o Tigre de Brasa do Mario; tigre_materiais, só os materiais), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
 """
 import glob
@@ -1080,7 +1080,7 @@ def textura(arquivo):
         erros.append(f'{nome} não entrou')
         return
     filme, ruido = nome.startswith('T_Fx_'), nome.startswith('T_Ruido')
-    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Ceu_HDR', 'T_Chao_Altura', 'T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda') or nome.startswith('T_Dano_') or nome.endswith(('_N', '_ARM', '_E')) or (nome.startswith('T_Rosto_') and nome.endswith(('_D', '_R')))))
+    t.set_editor_property('srgb', not (filme or ruido or nome in ('T_Ceu_HDR', 'T_Chao_Altura', 'T_Olhos', 'T_Geada', 'T_Gelo', 'T_Sol', 'T_Sol_Borda', 'T_Tigre') or nome.startswith('T_Dano_') or nome.endswith(('_N', '_ARM', '_E')) or (nome.startswith('T_Rosto_') and nome.endswith(('_D', '_R')))))
     t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if ruido else unreal.TextureCompressionSettings.TC_HDR_COMPRESSED if nome == 'T_Ceu_HDR' else unreal.TextureCompressionSettings.TC_BC7)
     astro = nome in ('T_Planeta', 'T_Planeta_Cor', 'T_Planeta_N', 'T_Lua', 'T_Lua_N', 'T_Sol', 'T_Sol_Borda', 'T_Saturno', 'T_Saturno_Anel', 'T_Galaxia')  # mapas que dão a volta; com versões menores, para não cintilar de longe
     inteira = nome in ('T_Ceu', 'T_Ceu_HDR')
@@ -2067,6 +2067,41 @@ def material_do_fogo_do_mario():
     hlsl('M_Fogo_Mario', ['fogo_mario'], ['Vc', 'Fundo', 'FundoCena', 'Face', 'Olhar', 'T'], [('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido'), ('tF', 'T_Fx_Chama')], uvs=4, disable_depth_test=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False)
 
 
+def materiais_do_tigre():
+    """o Tigre de Brasa: o corpo em brasa e as labaredas presas nele. Quem mexe nos números é ADKFogo::Tigre"""
+    luz = dict(shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, used_with_skeletal_mesh=True, has_pixel_animation=True)
+    hlsl('M_Tigre', ['tigre'], ['Face', 'Olhar', 'Lugar'], [('Mascara', 1, PROP.MP_OPACITY_MASK)], [('tM', 'T_Tigre'), ('tR', 'T_Tigre_N')], dict(t=0.0, nasce=1.0, sol=0.0), uvs=2, extra={'Rep': em_repouso}, blend_mode=unreal.BlendMode.BLEND_MASKED, **luz)
+    hlsl('M_Tigre_Chama', ['tigre_chama'], ['Solto', 'Olho', 'Face', 'Fundo', 'FundoCena'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET), ('Alfa', 1, PROP.MP_OPACITY)], [('tN', 'T_Ruido'), ('tF', 'T_Fx_Chama')], dict(t=0.0, nasce=1.0, sol=0.0, Tam=1.0), dict(Vento=(0, -1, 0, 0.95)), uvs=3, antes='#define OLHO_MENOS_SOLTO (WSDemote(Olho) - WSDemote(Solto))', so_pixel=('Fundo', 'FundoCena'), blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, use_translucency_vertex_fog=False, **luz)
+    for nome in ('M_Tigre', 'M_Tigre_Chama'):  # espera compilar: conta escrita errada aparece aqui, e não no jogo
+        try:
+            unreal.log(f"IMPORTAR: {nome}: {MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome)).get_editor_property('num_pixel_shader_instructions')} instruções por ponto")
+        except RuntimeError as e:
+            erros.append(f'{nome} não compilou: {e}')
+
+
+def tigre():
+    """o modelo, as máscaras e os clipes do Tigre de Brasa, feitos por Ferramentas/cenas/tigre.py"""
+    for a in ('T_Tigre', 'T_Tigre_N'):
+        textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    lutador('Tigre')
+    materiais_do_tigre()
+    corpo = E.load_asset('/Game/Tigre/SK_Tigre')
+    if not corpo:
+        return
+    pecas = []
+    for p in corpo.get_editor_property('materials'):
+        slot = str(p.get_editor_property('material_slot_name'))
+        if slot not in ('M_Tigre', 'M_Tigre_Chama'):
+            erros.append(f'Tigre: peça desconhecida {slot}')
+        else:
+            p.set_editor_property('material_interface', E.load_asset('/Game/Materiais/' + slot))
+        pecas.append(p)
+    corpo.set_editor_property('materials', pecas)
+    if len(pecas) != 2:
+        erros.append(f'Tigre: {len(pecas)} peças no lugar de duas')
+    E.save_asset('/Game/Tigre/SK_Tigre', only_if_is_dirty=False)
+
+
 def material_do_filme():
     """fogo, fumaça, terra e poeira; o que não é fogo pega a luz do sol e do céu da cena"""
     hlsl('M_Filme', ['filme'], ['Vc', 'Fundo', 'FundoCena'], [('Alfa', 1, PROP.MP_OPACITY)], [('t0', 'T_Fx_Explosao'), ('t1', 'T_Fx_Estouro'), ('t2', 'T_Fx_Fogo'), ('t3', 'T_Fx_Chama'), ('t4', 'T_Fx_Fumaca'), ('t5', 'T_Fx_Terra'), ('t6', 'T_Fx_Nuvem'), ('t7', 'T_Fx_Gasolina'), ('tN', 'T_Ruido')], uvs=8,
@@ -2579,6 +2614,10 @@ if {'mario', 'mario_panos', 'roupas', 'materiais', 'efeitos'} & set(partes):  # 
 if {'mario', 'mario_panos', 'materiais', 'cenas', 'mario_fogo'} & set(partes):  # mario_fogo: só o fogo dele e o dragão
     material_da_fera('M_Fera_Fogo')
     material_do_fogo_do_mario()
+if 'tigre' in partes:  # o modelo, os clipes e o material do Tigre de Brasa; tigre_materiais: só os materiais
+    tigre()
+elif {'tigre_materiais', 'materiais', 'efeitos'} & set(partes):
+    materiais_do_tigre()
 if {'marcao', 'pele', 'materiais', 'efeitos'} & set(partes):
     pele_do_marcao()
 if 'longe_lee' in partes:

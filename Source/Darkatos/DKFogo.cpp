@@ -1,6 +1,11 @@
 #include "DKFogo.h"
+#include "DKAnim.h"
 #include "DKPonte.h"
 #include "Regras/Cena.h"
+#include "Animation/AnimSequence.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
@@ -11,12 +16,6 @@ namespace
 	const V3 Cima(0, 0, 1);
 	float Ale(float A, float B) { return FMath::FRandRange(A, B); }
 	float Suave(float A, float B, float X) { return FMath::SmoothStep(A, B, X); }
-	/** a cor das listras do tigre, já na conta do material (fogo_mario.hlsl eleva ao quadrado o que recebe). As do fogo saem do calor, lá */
-	const FLinearColor& Listra(bool bSol)
-	{
-		static const auto Raiz = [](const TCHAR* H) { const FLinearColor C = DK::Cor(TCHAR_TO_UTF8(H)); return FLinearColor(FMath::Sqrt(C.R), FMath::Sqrt(C.G), FMath::Sqrt(C.B), 1.f); };
-		static const FLinearColor T[2] = { Raiz(TEXT("#6e0d04")), Raiz(TEXT("#8a1004")) }; return T[bSol ? 1 : 0];
-	}
 	/** a largura de uma língua ao longo da altura: nasce redonda, engorda logo e acaba em ponta */
 	float Forma(float S) { return FMath::Pow(FMath::Max(0.f, FMath::Sin(UE_PI * FMath::Sqrt(FMath::Clamp(S, 0.f, 1.f)))), 0.85f) * (1.f - 0.3f * S); }
 	V3 Perto(const V3& A, const V3& B, const V3& C, const V3& D, float U) { return FMath::CubicInterp(B, (C - A) * 0.5f, C, (D - B) * 0.5f, U); }
@@ -27,8 +26,12 @@ ADKFogo::ADKFogo()
 {
 	Malha = CreateDefaultSubobject<UProceduralMeshComponent>("Fogo"); RootComponent = Malha; Malha->SetCollisionEnabled(ECollisionEnabled::NoCollision); Malha->SetCastShadow(false); Malha->SetReceivesDecals(false); Malha->bAffectDistanceFieldLighting = false; Malha->bAffectDynamicIndirectLighting = false; Malha->SetTranslucentSortPriority(1);
 }
-void ADKFogo::BeginPlay() { Super::BeginPlay(); if (UMaterialInterface* M = DK::Material(TEXT("M_Fogo_Mario"))) Malha->SetMaterial(0, M); else Faltando++; }
-void ADKFogo::Limpar() { Soltas.Reset(); Centelhas.Reset(); for (int32 i = 0; i < 2; i++) { Cortes[i].Reset(); bCortava[i] = false; } for (FCamada& C : Camadas) C.Zera(); Halos.Zera(); }
+void ADKFogo::BeginPlay() { Super::BeginPlay(); if (UMaterialInterface* M = DK::Material(TEXT("M_Fogo_Mario"))) Malha->SetMaterial(0, M); else Faltando++;
+	ModeloTigre = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Tigre/SK_Tigre.SK_Tigre")); Galope = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Tigre/Anim/Galope.Galope")); Salto = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Tigre/Anim/Salto.Salto"));
+	if (!ModeloTigre || !Galope || !Salto) { Faltando++; ModeloTigre = nullptr; UE_LOG(LogTemp, Error, TEXT("Falta importar o Tigre de Brasa: rode Ferramentas/importar.py tigre")); return; }
+	Jaula(1); Jaula(2); for (FDKTigre& X : Tigres) X.Obj = 0; // os dois do Sol Carmesim já ficam prontos, para o golpe não engasgar na primeira vez
+}
+void ADKFogo::Limpar() { Soltas.Reset(); Centelhas.Reset(); for (int32 i = 0; i < 2; i++) { Cortes[i].Reset(); bCortava[i] = false; } for (FCamada& C : Camadas) C.Zera(); Halos.Zera(); for (FDKTigre& X : Tigres) { X.Obj = 0; if (X.Malha) X.Malha->SetVisibility(false); } }
 
 /* ---------- as peças ---------- */
 int32 ADKFogo::Vertice(FCamada& C, const V3& P, const V3& N, const FLinearColor& Cor, const FVector2D& U0, const FVector2D& U1, const FVector2D& U2, const FVector2D& U3)
@@ -236,32 +239,48 @@ void ADKFogo::Golpe(const V3& P, float Tam, float Quantas)
 void ADKFogo::Pilar(const V3& P, float Alto, float Boca, float Vida) { Soltas.Add({ P, V3::ZeroVector, Cima, Alto, Boca, 0.f, Vida, FMath::FRand() * 10.f, 2, false }); }
 
 /* ---------- os poderes ---------- */
-void ADKFogo::Tigre(const dk::BrasaE& B, const V3& P, float Some)
+/** o corpo que veste o tigre Obj das regras: o que já era dele, um livre ou um novo */
+FDKTigre* ADKFogo::Jaula(uint64 Obj)
 {
-	const V3 F = V3(DK::Dir(B.dir)).GetSafeNormal(1e-6f, V3(1, 0, 0)), S(-F.Y, F.X, 0); const bool bSol = B.grande; const float E = (bSol ? 1.18f : 1.3f) * FMath::Min(1.f, 0.35f + static_cast<float>(B.t) * 4.f) * Some, f = static_cast<float>(B.t) * 15.f + Conta(B.obj) * 6.f, Pula = FMath::Clamp(static_cast<float>(B.alto) * 0.7f, 0.f, 1.f); if (E < 0.05f) return;
-	const float Bate = FMath::Sin(f), Boca = 0.45f + 0.55f * Pula + 0.15f * Bate; auto L = [&](float X, float Y, float Z) { return P + (F * X + S * Y + Cima * Z) * E; };
-	{ const V3 Q[] = { L(-1.3f, 0, 1.06f + 0.05f * Bate), L(-1.02f, 0, 1.02f + 0.1f * Bate), L(-0.55f, 0, 0.94f + 0.08f * Bate), L(0.f, 0, 0.9f - 0.04f * Bate), L(0.45f, 0, 1.04f - 0.08f * Bate), L(0.86f, 0, 1.2f - 0.05f * Bate), L(1.04f, 0, 1.28f) }; const float R[] = { 0.04f * E, 0.3f * E, 0.32f * E, 0.27f * E, 0.37f * E, 0.27f * E, 0.16f * E }; Tubo(Q, R, bSol); } // o corpo
-	{ const V3 Q[] = { L(0.94f, 0, 1.3f), L(1.08f, 0, 1.35f), L(1.28f, 0, 1.36f), L(1.46f, 0, 1.28f), L(1.62f, 0, 1.24f + 0.03f * Boca), L(1.7f, 0, 1.22f + 0.03f * Boca) }; const float R[] = { 0.12f * E, 0.27f * E, 0.28f * E, 0.19f * E, 0.13f * E, 0.02f * E }; Tubo(Q, R, bSol); } // a cabeça e o focinho
-	{ const V3 Q[] = { L(1.14f, 0, 1.18f), L(1.32f, 0, 1.14f - 0.12f * Boca), L(1.5f, 0, 1.1f - 0.22f * Boca), L(1.58f, 0, 1.1f - 0.24f * Boca) }; const float R[] = { 0.1f * E, 0.13f * E, 0.09f * E, 0.02f * E }; Tubo(Q, R, bSol); } // o queixo
-	for (const float l : { -1.f, 1.f })
+	if (!ModeloTigre) return nullptr;
+	for (FDKTigre& X : Tigres) if (X.Obj == Obj) return &X;
+	FDKTigre* T = Tigres.FindByPredicate([](const FDKTigre& X) { return !X.Obj; });
+	if (!T)
 	{
-		{ const V3 Q[] = { L(1.1f, 0.17f * l, 1.52f), L(1.06f, 0.2f * l, 1.64f), L(1.02f, 0.21f * l, 1.78f) }; const float R[] = { 0.09f * E, 0.07f * E, 0.005f * E }; Tubo(Q, R, bSol); } // orelhas
-		for (int32 i = 0; i < 2; i++) // as patas: as de trás empurram enquanto as da frente alcançam; no salto, esticam
-		{
-			const float g = f + i * 2.6f + (l > 0 ? 0.55f : 0.f), X0 = i ? -0.95f : 0.48f, Passa = FMath::Lerp(0.62f * FMath::Cos(g), i ? -0.7f : 0.75f, Pula), Sobe = FMath::Lerp(FMath::Max(0.05f, 0.34f * FMath::Sin(g)), i ? 0.35f : 0.72f, Pula);
-			const V3 Q[] = { L(X0, 0.2f * l, 0.95f), L(X0 + Passa * 0.35f + (i ? 0.16f : -0.12f), 0.24f * l, 0.55f + Sobe * 0.35f), L(X0 + Passa, 0.23f * l, Sobe + 0.06f), L(X0 + Passa + 0.18f, 0.23f * l, Sobe) }; const float R[] = { 0.2f * E, 0.13f * E, 0.09f * E, 0.06f * E }; Tubo(Q, R, bSol); Lingua(Q[2], -F + Cima * 0.35f, 0.55f * E, 0.1f * E, i * 0.3f + l, bSol);
-		}
-		for (int32 i = 0; i < 2; i++) { const V3 D0 = L(1.56f - 0.02f * i, 0.075f * l, i ? 1.08f - 0.2f * Boca : 1.15f), D1 = D0 + Cima * ((i ? 0.13f : -0.17f) * E); const V3 Q[] = { D0, D1 }; const float R[] = { 0.03f * E, 0.004f * E }; Cano(3, Q, R, 1.f, bSol, FLinearColor(1.f, 0.98f, 0.9f), 1.2f); } // presas
-		{ const V3 O = L(1.4f, 0.16f * l, 1.44f); if (V3::DotProduct(Para(O), F * 0.5f + S * l) > -0.1f) { const V3 Q[] = { O - F * (0.06f * E), O, O + F * (0.07f * E) }; const float R[] = { 0.005f * E, 0.035f * E, 0.005f * E }; Cano(3, Q, R, 1.f, bSol, FLinearColor::White, 4.f); } } // olho
-		for (int32 i = 0; i < 5; i++) // as listras, só do lado que se vê
-		{
-			const float X = -0.85f + 0.33f * i, Z = i > 3 ? 1.02f : 0.96f, R0 = i == 4 ? 0.36f : 0.31f; const V3 N = S * l; if (V3::DotProduct(Para(L(X, 0, Z)), (N + Cima * 0.4f).GetSafeNormal()) < 0.05f) continue;
-			V3 Q[5]; float R[5]; for (int32 k = 0; k < 5; k++) { const float g = 1.45f - k * 0.36f; Q[k] = L(X - 0.05f * k, l * FMath::Cos(g) * R0 * 1.02f, Z + FMath::Sin(g) * R0 * 1.02f); R[k] = 0.042f * E * FMath::Sin(UE_PI * (k + 0.6f) / 5.2f); } Cano(3, MakeArrayView(Q, 5), MakeArrayView(R, 5), 1.f, bSol, Listra(bSol), 0.f);
-		}
+		T = &Tigres.AddDefaulted_GetRef(); USkeletalMeshComponent* const M = NewObject<USkeletalMeshComponent>(this); T->Malha = M;
+		M->SetupAttachment(RootComponent); M->SetUsingAbsoluteLocation(true); M->SetUsingAbsoluteRotation(true); M->SetUsingAbsoluteScale(true); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false); M->SetReceivesDecals(false); M->bAffectDistanceFieldLighting = false; M->bAffectDynamicIndirectLighting = false; M->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones; M->BoundsScale = 2.f; M->bForceMipStreaming = true;
+		M->SetSkeletalMeshAsset(ModeloTigre); M->SetAnimInstanceClass(UDKAnim::StaticClass()); M->SetVisibility(false); M->RegisterComponent();
+		auto Veste = [M](const TCHAR* Nome) { UMaterialInterface* const X = DK::Material(Nome); const int32 i = M->GetMaterialIndex(Nome); return X && i != INDEX_NONE ? M->CreateDynamicMaterialInstance(i, X) : nullptr; };
+		T->Corpo = Veste(TEXT("M_Tigre")); T->Chama = Veste(TEXT("M_Tigre_Chama")); if (!T->Corpo || !T->Chama) Faltando++;
 	}
-	{ constexpr int32 N = 7; V3 Q[N]; float R[N]; for (int32 i = 0; i < N; i++) { const float s = static_cast<float>(i) / (N - 1); Q[i] = L(-1.25f - 0.95f * s, 0.2f * s * FMath::Sin(f * 0.7f - s * 4.f), 1.08f + 0.5f * s + 0.16f * FMath::Sin(f * 0.5f - s * 5.f) * s); R[i] = E * (0.1f - 0.05f * s); } Tubo(MakeArrayView(Q, N), MakeArrayView(R, N), bSol); Lingua(Q[N - 1], (Q[N - 1] - Q[N - 2]) + Cima * 0.1f, 0.6f * E, 0.13f * E, 0.4f, bSol); } // a cauda
-	for (int32 i = 0; i < 9; i++) { const float X = 1.f - 0.25f * i; Lingua(L(X, 0.08f * (i % 3 - 1), (i < 3 ? 1.38f : 1.16f)), -F * (0.95f - 0.03f * i) + Cima * 0.75f, E * (i < 3 ? 0.72f : 0.55f), E * 0.15f, 0.21f * i, bSol); } // a juba e as costas em chamas
-	Brasas(L(-0.5f, 0, 1.1f), 0.5f * E, 16.f * Some, 1.2f);
+	T->Obj = Obj; T->Pula = T->Inclina = 0.f; T->Antes = V3::ZeroVector; return T;
+}
+void ADKFogo::Tigre(const dk::BrasaE& B, const V3& P, float Some, float Entre, float Dt)
+{
+	FDKTigre* const T = Jaula(B.obj); if (!T) return; const bool bNovo = T->Antes.IsZero(), bSol = B.grande; T->bVivo = true;
+	const V3 F = V3(DK::Dir(B.dir)).GetSafeNormal(1e-6f, V3(1, 0, 0)); const float t = static_cast<float>(B.t) + Entre / 60.f, Nasce = FMath::Min(1.f, 0.12f + t * 4.5f) * Some, E = (bSol ? 1.6f : 1.72f) * (0.55f + 0.45f * Suave(0.f, 0.22f, t));
+	// no bote ele estica: as patas da frente sobem com as garras abertas e a boca ruge. O corpo aponta para onde vai, no salto e na ladeira
+	const float Quer = Suave(0.12f, 1.1f, static_cast<float>(B.alto)); T->Pula = bNovo ? Quer : FMath::Lerp(T->Pula, Quer, DK::Amort(11.f, Dt));
+	if (!bNovo && Dt > 0.f) { const V3 D = P - T->Antes; const float Chao = V3(D.X, D.Y, 0).Size(); if (Chao > 0.02f) T->Inclina = FMath::Lerp(T->Inclina, FMath::Clamp(FMath::Atan2(D.Z, Chao), -0.5f, 0.7f), DK::Amort(9.f, Dt)); }
+	T->Antes = P; const V3 Frente = (F * FMath::Cos(T->Inclina) + Cima * FMath::Sin(T->Inclina)).GetSafeNormal();
+	const FTransform Corpo(FRotationMatrix::MakeFromYZ(FVector(Frente), FVector(Cima)).ToQuat(), FVector(P) * 100.0, FVector(E)); // a frente do modelo é +Y
+	T->Malha->SetWorldTransform(Corpo); if (!T->Malha->IsVisible()) T->Malha->SetVisibility(true);
+	const float Passada = FMath::Frac(t * 3.2f + Conta(B.obj));
+	if (UDKAnim* const A = Cast<UDKAnim>(T->Malha->GetAnimInstance())) // quem conta o tempo é a regra: pausa e câmera lenta valem para ele
+	{
+		auto Camada = [](UAnimSequence* Clipe, float Parte, float Peso) { FDKCamada C; C.Anim = Clipe; C.Tempo = Parte * Clipe->GetPlayLength(); C.Ritmo = 0.f; C.Peso = Peso; C.Mistura = 1e6f; C.bLaco = true; return C; };
+		A->Camadas.Reset(); A->Camadas.Add(Camada(Galope, Passada, 1.f)); if (T->Pula > 0.005f) A->Camadas.Add(Camada(Salto, FMath::Frac(t * 1.1f), T->Pula));
+	}
+	for (UMaterialInstanceDynamic* M : { T->Corpo.Get(), T->Chama.Get() }) if (M) { M->SetScalarParameterValue("t", FMath::Fmod(Relogio, 600.f)); M->SetScalarParameterValue("nasce", Nasce); M->SetScalarParameterValue("sol", bSol ? 1.f : 0.f); }
+	if (T->Chama) { T->Chama->SetScalarParameterValue("Tam", E); T->Chama->SetVectorParameterValue("Vento", FLinearColor(-Frente.X, -Frente.Y, -Frente.Z, 0.95f)); }
+	// por cima das labaredas presas no pelo, as línguas grandes do fogo do Mario: na ponta da cauda, nas patas e no dorso
+	auto Osso = [&](FName Nome) { return V3(Corpo.TransformPosition(T->Malha->GetSocketTransform(Nome, RTS_Component).GetLocation()) * 0.01); };
+	const float G = E * Nasce; if (bNovo || G < 0.08f) return; // no primeiro quadro os ossos ainda são os de outra corrida
+	Lingua(Osso("tail_09"), -Frente + Cima * 0.3f, 0.62f * G, 0.12f * G, 0.4f, bSol); Lingua(Osso("tail_06"), -Frente + Cima * 0.5f, 0.42f * G, 0.10f * G, 0.9f, bSol);
+	int32 i = 0; for (const FName Pata : { FName("hand_L"), FName("hand_R"), FName("foot_L"), FName("foot_R") }) { Lingua(Osso(Pata), -Frente + Cima * 0.35f, 0.34f * G, 0.075f * G, 0.3f * i + 0.13f, bSol); i++; }
+	for (const FName Dorso : { FName("neck_02"), FName("spine_05"), FName("spine_03"), FName("pelvis") }) { Lingua(Osso(Dorso) + Cima * (0.07f * E), -Frente * 0.9f + Cima * 0.75f, 0.44f * G, 0.11f * G, 0.21f * i, bSol); i++; }
+	Halo(P + Cima * (0.75f * E), 1.35f * E, 0.16f * Nasce, bSol); Brasas(P + Cima * (0.8f * E) - F * (0.5f * E), 0.45f * E, 22.f * Some, 1.2f);
+	if (B.alto < 0.3 && Some > 0.9f && FMath::FRand() < DtAntes * 15.f) Solta(P + V3(-F.Y, F.X, 0) * Ale(-0.3f, 0.3f) - F * Ale(0.f, 0.6f), V3::ZeroVector, Cima - F * 0.3f, Ale(0.3f, 0.6f), Ale(0.07f, 0.12f), Ale(0.35f, 0.6f), bSol); // onde ele pisa o chão fica aceso um instante
 }
 void ADKFogo::Mare(const dk::BrasaE& B, const V3& P, float Some)
 {
@@ -319,8 +338,9 @@ void ADKFogo::Mostrar(const dk::Partida& Luta, float Dt, TConstArrayView<FVector
 	const float U = static_cast<float>(Luta.entre); const bool bLimpa = Luta.cena && Luta.cena->espaco != dk::Espaco::nenhum;
 	if (!Luta.cena) for (const dk::Lutador* L : Luta.l) for (const dk::BrasaE& B : L->brasas)
 	{
-		dk::V P = B.antes; P.rumo(B.pos, U); const float Some = B.morre < 0 ? 1.f : 1.f - FMath::Clamp(static_cast<float>(B.morre / dk::BrasaE::SOME), 0.f, 1.f); const V3 Q(DK::Dir(P)); if (B.que == dk::BrasaE::tigre) Tigre(B, Q, Some); else if (B.que == dk::BrasaE::onda) Mare(B, Q, Some); else Coluna(B, Q, Some);
+		dk::V P = B.antes; P.rumo(B.pos, U); const float Some = B.morre < 0 ? 1.f : 1.f - FMath::Clamp(static_cast<float>(B.morre / dk::BrasaE::SOME), 0.f, 1.f); const V3 Q(DK::Dir(P)); if (B.que == dk::BrasaE::tigre) Tigre(B, Q, Some, U, Dt); else if (B.que == dk::BrasaE::onda) Mare(B, Q, Some); else Coluna(B, Q, Some);
 	}
+	for (FDKTigre& X : Tigres) { if (!X.bVivo && X.Obj) { X.Obj = 0; X.Malha->SetVisibility(false); } X.bVivo = false; } // o que as regras já apagaram volta para a jaula
 	DaCena(Luta);
 	for (int32 i = Soltas.Num() - 1; i >= 0; i--)
 	{

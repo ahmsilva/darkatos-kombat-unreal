@@ -4,7 +4,7 @@
 float a = 0, vale = saturate((FundoCena - Fundo) / 6); float3 c = float3(0, 0, 0); int tipo = round(U1.x), k = round(U1.y); float sol = U2.y;
 if (tipo == 2) { float r = dot(U0, U0), e = saturate(1 - r); c = lerp(float3(1, 0.13, 0.015), float3(1, 0.3, 0.05), sol) * e * e * exp(-r * 2.2) * U2.x; vale = saturate((FundoCena - Fundo) / 40); }
 else if (tipo == 5) { float e = saturate(1 - dot(U0, U0)); c = lerp(float3(1, 0.10, 0.008), float3(1, 0.52, 0.12), U3.x) * (e * e * 0.9 + pow(e, 7) * 5) * U2.x; } // só soma luz: não tampa nada
-else if (k == 3) { a = U2.x; c = Vc.rgb * Vc.rgb * (1 + U3.y) * a; } // presas, olhos e listras do tigre: a cor de cada um
+else if (k == 3) { a = U2.x; c = Vc.rgb * Vc.rgb * (1 + U3.y) * a; } // detalhe pintado: a cor que vier
 else
 {
 	float t = T * (1 + 0.15 * sol), s = U0.y, f, de, come = 0.10 + 0.40 * s * s; float2 p, q = float2(1.9, 2.3);
