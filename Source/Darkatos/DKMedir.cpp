@@ -15,11 +15,34 @@
 #include "Misc/Paths.h"
 #include "RHI.h"
 #include "UnrealClient.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "UObject/UObjectIterator.h"
 
 namespace
 {
 	struct FCaso { const TCHAR* Nome; int32 Nivel; float Resolucao; };
 	const FCaso Casos[] = { { TEXT("Epica"), 3, 100.f }, { TEXT("Alta"), 2, 100.f }, { TEXT("Media"), 1, 100.f }, { TEXT("Media_67"), 1, 67.f }, { TEXT("Baixa"), 0, 100.f }, { TEXT("Baixa_67"), 0, 67.f } };
+#if !UE_BUILD_SHIPPING
+	/** no log, os modelos que estão na tela, do que tem mais triângulos para o que tem menos */
+	void Pesar(UWorld* W)
+	{
+		TArray<TPair<int64, FString>> Lista; int64 Total = 0;
+		for (TObjectIterator<UMeshComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != W || !It->IsVisible() || !It->WasRecentlyRendered(0.2f)) continue; int64 N = 0; FString Nome;
+			if (const UStaticMeshComponent* C = Cast<UStaticMeshComponent>(*It)) { if (!C->GetStaticMesh()) continue; const UInstancedStaticMeshComponent* I = Cast<UInstancedStaticMeshComponent>(C); const int32 V = I ? I->GetInstanceCount() : 1; N = int64(C->GetStaticMesh()->GetNumTriangles(0)) * V; Nome = FString::Printf(TEXT("%s x%d, %d versoes"), *C->GetStaticMesh()->GetName(), V, C->GetStaticMesh()->GetNumLODs()); }
+			else if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(*It)) { const FSkeletalMeshRenderData* R = S->GetSkeletalMeshRenderData(); if (!R || !R->LODRenderData.Num()) continue; const int32 L = FMath::Clamp(S->GetPredictedLODLevel(), 0, R->LODRenderData.Num() - 1); N = R->LODRenderData[L].GetTotalFaces(); Nome = FString::Printf(TEXT("%s versao %d de %d"), S->GetSkeletalMeshAsset() ? *S->GetSkeletalMeshAsset()->GetName() : TEXT("?"), L, R->LODRenderData.Num()); }
+			else Nome = It->GetClass()->GetName() + TEXT(" ") + It->GetName();
+			Total += N; Lista.Add({ N, Nome + (It->CastShadow ? TEXT(", com sombra") : TEXT("")) });
+		}
+		Lista.Sort([](const TPair<int64, FString>& A, const TPair<int64, FString>& B) { return A.Key > B.Key; }); UE_LOG(LogTemp, Display, TEXT("PESO: %lld mil triangulos em %d modelos"), Total / 1000, Lista.Num());
+		for (int32 i = 0; i < FMath::Min(Lista.Num(), 25); i++) UE_LOG(LogTemp, Display, TEXT("PESO: %6lld mil  %s"), Lista[i].Key / 1000, *Lista[i].Value);
+	}
+#endif
 	constexpr float Assenta = 3.f, Mede = 7.f; // os primeiros segundos depois da troca não contam
 }
 
@@ -64,7 +87,7 @@ void ADKMedir::Tick(float Dt)
 	const float Ciclo = FMath::Fmod(T, 3.5f);
 	if (Ciclo < 1.8f) P.travado.socoP = FMath::Fmod(T, 0.12f) < Dt; else P.travado.raioP = Ciclo - 1.8f < Dt * 2.f;
 #if !UE_BUILD_SHIPPING
-	if (T < 6.f && T + Dt >= 6.f && FParse::Param(FCommandLine::Get(), TEXT("DKPerfil"))) GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); // quanto cada etapa do quadro gasta na placa de vídeo, no log
+	if (T < 6.f && T + Dt >= 6.f && FParse::Param(FCommandLine::Get(), TEXT("DKPerfil"))) { GEngine->Exec(GetWorld(), TEXT("ProfileGPU")); Pesar(GetWorld()); } // quanto cada etapa do quadro gasta na placa de vídeo, no log
 #endif
 	if (T < 2.f && T + Dt >= 2.f && FParse::Param(FCommandLine::Get(), TEXT("DKFoto"))) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Medir") / Casos[Atual].Nome + TEXT(".png"), false, false);
 	T += Dt;

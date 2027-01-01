@@ -85,6 +85,8 @@ void DKQualidade::Usar(int32 Nivel, bool bGuardar)
 		Poe(TEXT("r.Streaming.PoolSize"), 3500); // evita que o pool padrão de 1000 MB derrube as texturas 2K ao girar a câmera para a cidade
 	}
 	Poe(TEXT("r.AntiAliasingMethod"), Leve() || Escolhido == 0 ? 2 : 4); // o TSR sozinho levava 16 dos 43 ms da baixa; o TAA faz o mesmo papel por uma fração
+	Poe(TEXT("r.TemporalAA.Upsampling"), Leve() && Escolhido == 0 ? 0 : 1); // na baixa da placa integrada, o acabamento é feito no tamanho em que o jogo desenha e só o fim é ampliado: de 6,4 para 2,8 ms numa Iris Xe
+	Poe(TEXT("r.Velocity.EnableVertexDeformation"), Leve() && Escolhido == 0 ? 0 : 2); // os prédios quebrados e as árvores não desenham de novo só para dizer para onde cada ponto foi: com vários prédios abertos eram 7 ms
 	Poe(TEXT("r.SkeletalMeshLODBias"), CabeloLeve() ? 1 : 0); // na baixa e em placa integrada (baixa/média), começa no LOD1 para cortar metade do cabelo/rosto e tirar pelos subpixel
 	G->SetResolutionScaleValueEx(Escala(Escolhido, Leve() ? AlturaVista : G->GetScreenResolution().Y));
 	G->ApplyNonResolutionSettings();
