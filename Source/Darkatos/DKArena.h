@@ -112,7 +112,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsSomem; void PlantarArvores(const dk::Dados& D); void Desimpedir(const dk::Partida& P); // MatsSomem: os que ficam pontilhados na frente da luta
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PedrasPraca;
 	/** Belo Horizonte ao longe, só para ver: o chão e as luzes em oito fatias do círculo (Ferramentas/arena/horizonte.mjs), e os prédios, as casas e as árvores em mais dezesseis, em Nanite (cidade.mjs). Com ela à mostra, o céu recua e a névoa afina, para caberem 10 km */
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Horizonte; bool bLonge = false; void ArDeLonge(); UPROPERTY() TObjectPtr<ADKTransito> Transito; // e os carros dela
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Horizonte; bool bLonge = false, bLongeLeve = false; void ArDeLonge(); UPROPERTY() TObjectPtr<ADKTransito> Transito; // e os carros dela
 	/** os quarteirões entre os prédios soltos e o fim do mapa (Ferramentas/arena/entorno.mjs), cada um em dois modelos: o de perto, com as janelas fundas, as lojas e os telhados cheios, e o de longe, com as janelas rasas. Só um dos dois aparece, conforme a distância da câmera. Eles racham (MatsPredio, depois dos prédios soltos), mas não caem */
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> EntornoPerto; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> EntornoLonge; UPROPERTY() TObjectPtr<UStaticMeshComponent> EntornoRua; TArray<bool> EntornoEm; void MostrarEntorno(TArrayView<const FVista> Vistas, bool bAqui);
 	/** os prédios soltos e o entulho de cada um. O estado vem das regras (Regras/Predios.cpp): aqui eles só racham, tombam, afundam e dão lugar ao monte */

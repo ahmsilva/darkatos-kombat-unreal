@@ -2314,6 +2314,9 @@ if 'novos' in partes:  # só o que está em Fonte/Arena e ainda não entrou, sem
 if {'praca', 'praca_texturas'} & set(partes):  # as fotos dos materiais (Ferramentas/arena/praca_texturas.sh e praca_fotos.mjs)
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_Praca_*.png'))):
         textura(a)
+if 'horizonte_leve' in partes:  # só a versão da qualidade baixa; antes, node Ferramentas/arena/horizonte.mjs . leve
+    for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Horizonte_L_*.glb'))):
+        forma_de_longe(a)
 if 'horizonte' in partes:  # só a cidade ao longe; antes, node Ferramentas/arena/horizonte.mjs .
     for a in sorted(glob.glob(os.path.join(FONTE, 'Praca', 'SM_Horizonte_*.glb'))):
         forma_de_longe(a)

@@ -1,14 +1,15 @@
 // O chão e as luzes da cidade que se vê além do mapa da Praça Sete e não se alcança: Belo Horizonte de verdade em volta, até a Serra do Curral, no fim da Afonso Pena. Os prédios, as casas e as árvores são de cidade.mjs; os carros, de transito.mjs; a parte que se alcança, de entorno.mjs.
 // Os lugares, as ruas e o relevo vêm de horizonte_dados.json (horizonte_dados.mjs); o desenho do asfalto, da terra e das luzes é de Ferramentas/materiais/horizonte.hlsl.
-// Uso: node horizonte.mjs <pasta do projeto>: grava Fonte/Praca/SM_Horizonte_0 a 7, uma fatia do círculo cada, para a placa de vídeo só desenhar as que estão na frente; depois, importar.py horizonte.
+// Uso: node horizonte.mjs <pasta do projeto>: grava Fonte/Praca/SM_Horizonte_0 a 7 (e, com "leve" no fim, SM_Horizonte_L_0 a 7), uma fatia do círculo cada, para a placa de vídeo só desenhar as que estão na frente; depois, importar.py horizonte (ou horizonte_leve).
 // Metros, contados do Pirulito, y para cima. U0 = lugar | U1 = sorteio e tipo | U2 = dois números de cada tipo.
 // Tipos: 2 terra (U0 = x e z; U2 = quanto há de cidade ali, altura), 3 lâmpada de rua (U0 de -1 a 1), 4 luz vermelha de topo (U0 de -1 a 1), 5 rua (U0 = metros ao longo e, na largura, de -1 a 1; além de 1 é calçada; U2 = largura, distância).
 import { mkdirSync } from 'node:fs';
 import { D, BORDA, FIM, FATIAS, sorteio, sv, chao, meiaRua, sobeRua, pedacos, vazio, ponto, tri, quadra, grava, contorno, meio } from './horizonte_base.mjs';
 import { escolhe } from './entorno.mjs';
+const LEVE = process.argv[3] === 'leve'; // a versão da qualidade baixa: as luzes têm um triângulo em vez de dois, e a calçada acaba antes. O relevo e o asfalto são os mesmos, senão os prédios e os carros afundariam neles
 const ale = sorteio(5), F = Array.from({ length: FATIAS }, vazio), fatia = (x, z) => F[Math.floor(((Math.atan2(z, x) / (2 * Math.PI) + 1 + 0.5 / FATIAS) % 1) * FATIAS) % FATIAS];
 /** uma luz: um losango miudinho, que o material abre até r metros, sempre virado para a câmera (horizonte.hlsl) */
-const luz = (x, y, z, r, tipo) => { const M = fatia(x, z), d = Math.hypot(x, z), c = [-x / d, 0, -z / d], l = [-c[2], c[0]], s = ale(), g = 0.02; quadra(M, [[-1, 0], [0, -1], [1, 0], [0, 1]].map(([a, b]) => ponto(M, [x + l[0] * a * g, y + b * g, z + l[1] * a * g], c, a, b, s, tipo, d, r))); };
+const luz = (x, y, z, r, tipo) => { const M = fatia(x, z), d = Math.hypot(x, z), c = [-x / d, 0, -z / d], l = [-c[2], c[0]], s = ale(), g = 0.02, q = (LEVE ? [[-1.07, -0.62], [1.07, -0.62], [0, 1.24]] /* a mesma área do losango */ : [[-1, 0], [0, -1], [1, 0], [0, 1]]).map(([a, b]) => ponto(M, [x + l[0] * a * g, y + b * g, z + l[1] * a * g], c, a, b, s, tipo, d, r)); if (LEVE) tri(M, ...q); else quadra(M, q); };
 
 // ---------- as luzes vermelhas no topo dos prédios altos: a antena é de cidade.mjs, que usa a mesma conta ----------
 export const antena = (alto, c) => alto > 78 && (Math.abs(Math.sin(c[0] * 12.9898 + c[1] * 78.233)) * 43758.5453) % 1 < 0.55 ? 6 + 12 * ((Math.abs(Math.sin(c[0] * 3.17 + c[1] * 9.71)) * 9731.17) % 1) : 0;
@@ -29,7 +30,7 @@ if (process.argv[1]?.endsWith('horizonte.mjs')) {
     for (let k = 0; k < N; k++) {
       const p = [k / N, (k + 1) / N].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), d = Math.hypot((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2); if (d < BORDA - 1) continue; const M = fatia(...p[0]);
       const faixa = (v0, v1, baixa) => quadra(M, [[p[0], v0], [p[1], v0], [p[1], v1], [p[0], v1]].map(([o, t]) => ponto(M, [o[0] - e[1] * t * h, chao(...o) + sobeRua(larg, Math.hypot(...o)) - baixa, o[1] + e[0] * t * h], [0, 1, 0], o[0] * e[0] + o[1] * e[1], t, 0.5, 5, h * 2, d)));
-      faixa(-1, 1, 0); if (d > 545 && d < 1900) { const c = 1 + 3.4 / h; faixa(-c, -1, 0.035); faixa(1, c, 0.035); } // a calçada fica um pouco mais baixa: no cruzamento, quem passa por cima é o asfalto da outra rua. Até 545 m ela é de entorno.mjs
+      faixa(-1, 1, 0); if (d > 545 && d < (LEVE ? 900 : 1900)) { const c = 1 + 3.4 / h; faixa(-c, -1, 0.035); faixa(1, c, 0.035); } // a calçada fica um pouco mais baixa: no cruzamento, quem passa por cima é o asfalto da outra rua. Até 545 m ela é de entorno.mjs
     }
   }
   const cidade = (x, z) => { let m = 0; for (const [a, b] of [[0, 0], [125, 0], [-125, 0], [0, 125], [0, -125]]) m += Math.min(1, (cheio.get(casa(x + a, z + b)) ?? 0) / 700) / 5; return m; };
@@ -41,7 +42,7 @@ if (process.argv[1]?.endsWith('horizonte.mjs')) {
   for (const [x, y, z, h] of torres()) for (const k of [0.5, 1]) luz(x, y + h * k + 4, z, 10, 4);
 
   const SAI = process.argv[2] + '/Fonte/Praca'; mkdirSync(SAI, { recursive: true }); let soma = 0;
-  F.forEach((M, f) => { const t = grava(SAI, 'SM_Horizonte_' + f, M); soma += t; console.log('SM_Horizonte_' + f, t, 'triângulos', M.pos.length / 3, 'pontos'); });
+  F.forEach((M, f) => { const nome = 'SM_Horizonte_' + (LEVE ? 'L_' : '') + f, t = grava(SAI, nome, M); soma += t; console.log(nome, t, 'triângulos', M.pos.length / 3, 'pontos'); });
   console.log(lampadas, 'lâmpadas,', soma, 'triângulos');
 }
 

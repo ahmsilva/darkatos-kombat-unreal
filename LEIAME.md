@@ -296,7 +296,7 @@ Os direitos dos sons estão em `Fonte/Sons/CREDITOS.md`, os das músicas em `Fon
 
 **A cidade ao longe, na Praça Sete.** É a Belo Horizonte de verdade em volta da Praça Sete: 14 mil prédios com a altura certa, as ruas e o relevo até a Serra do Curral, no fim da Afonso Pena. `node Ferramentas/arena/horizonte_dados.mjs` baixa os dados abertos da Prefeitura e o relevo (só é preciso de novo se quiser atualizar). Três programas dividem o resto, com as contas comuns em `horizonte_base.mjs`; mudou a altura ou a largura das ruas ali, rode os três:
 
-- `node Ferramentas/arena/horizonte.mjs .` faz o chão, o asfalto e as luzes (`SM_Horizonte_0` a `7`, `materiais/horizonte.hlsl`).
+- `node Ferramentas/arena/horizonte.mjs .` faz o chão, o asfalto e as luzes (`SM_Horizonte_0` a `7`, `materiais/horizonte.hlsl`). Com `leve` no fim, faz os da qualidade Baixa (`SM_Horizonte_L_N`, `importar.py horizonte_leve`): mudou um, refaça os dois.
 - `node Ferramentas/arena/cidade.mjs .` faz os prédios, as casas, as árvores e os postes com volume (`SM_Cidade_00` a `15`: oito fatias até 1,5 km e oito daí em diante). Quanto mais perto, mais coisa sai da parede: laje, sacada, brise, pilar, marquise, cobertura recuada. Vão em Nanite, que corta os triângulos conforme a distância e não desenha o que está atrás de outro prédio. As janelas são de `materiais/cidade.hlsl`: têm fundo, com um quarto atrás do vidro. Nada ali pode ser menor que um ponto da tela nem depender do giro da câmera, do zoom ou da resolução: senão a cidade pisca.
 - `node Ferramentas/arena/transito.mjs .` faz o trânsito (abaixo).
 
