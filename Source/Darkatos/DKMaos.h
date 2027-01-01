@@ -18,6 +18,10 @@ struct FDKMao
 	void Dobra(int32 Dedo, float Base, float Meio, float Ponta) { V[Dedo * 4] += Base; V[Dedo * 4 + 1] += Meio; V[Dedo * 4 + 2] += Ponta; }
 	/** o mesmo para o polegar, em graus: positivo atravessa a palma na direção do mínimo, negativo abre. As falanges da ponta andam mais */
 	void DobraPolegar(float Graus) { const float A = FMath::DegreesToRadians(Graus); for (int32 j = 0; j < 3; j++) { float* P = V + Polegar + j * 3; const float K = A * (0.6f + 0.35f * j); P[1] += K * 0.45f; P[2] += K; } }
+	/** de 0 (aberta, em garra ou segurando alguma coisa) a 1 (punho) */
+	float Fechada() const { float S = 0.f; for (int32 k = 0; k < 4; k++) S += (V[k * 4] + V[k * 4 + 1]) * 0.25f; return FMath::SmoothStep(115.f, 180.f, S); }
+	/** até onde o pulso de gente vai, em graus: Torce no próprio eixo, Dobra para cima e para baixo. De punho fechado ele quase não dobra: as poses de mão aberta vão a 78, e com a mão fechada os dedos apareciam virados para cima */
+	void LimitaPulso(float& Torce, float& Dobra, float Peso = 1.f) const;
 	static const FDKMao& Pegar(const TCHAR* Nome);
 	/** quantas poses o código pediu e o arquivo não tem */
 	static int32 Faltando();

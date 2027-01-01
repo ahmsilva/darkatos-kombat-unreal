@@ -1,5 +1,6 @@
 #include "DKCapa.h"
 #include "DKManto.h"
+#include "DKMusculo.h"
 #include "DKVento.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -18,6 +19,7 @@ namespace
 
 	struct FMolde
 	{
+		FDKMusculoCapa Musculo; // os mesmos pontos, na ordem gola, pele, costas e ombros, quando o corpo tem musculatura
 		struct FBola { FName Osso; FVector Lugar; float R; bool bLivre; }; // bLivre: o pano pode passar pelos dois lados (braços e cabeça)
 		struct FPonto { FVector Lugar, Fora; TArray<TPair<FName, double>> Pesos; };
 		TArray<FBola> Bolas; TArray<FIntPoint> Elos; TArray<FPonto> Gola, Pele, Costas, Ombros; int32 Col = 0, Presas = 0; bool bValido = false;
@@ -27,7 +29,7 @@ namespace
 		/** a capa modelada (corpo/dedos/9_capa.py): cada ponto tem um lugar na grade de pano (coluna e linha, com fração), quanto sai dela e para onde olha quando o pano está esticado */
 		struct FFio { float C, L, Sai; FVector3f N, T; float Sinal; FVector2f Uv; };
 		TArray<FFio> Fios; TArray<int32> Tri; TArray<float> VaoU, VaoW; // em cada nó da grade desenhada, com o pano em repouso: de uma coluna à outra e de uma linha à outra
-		FMolde(const TCHAR* Arquivo)
+		FMolde(const TCHAR* Arquivo, const TCHAR* Quem)
 		{
 			FString T; TSharedPtr<FJsonObject> J;
 			if (FFileHelper::LoadFileToString(T, *(FPaths::ProjectContentDir() / TEXT("Dados") / Arquivo))) FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J);
@@ -43,6 +45,7 @@ namespace
 			for (const FIntPoint& L : Elos) bValido &= Bolas.IsValidIndex(L.X) && Bolas.IsValidIndex(L.Y);
 			if (FString N; J->TryGetStringField(TEXT("malha"), N)) LerMalha(FPaths::ProjectContentDir() / TEXT("Dados") / N);
 			if (!bValido) UE_LOG(LogTemp, Error, TEXT("%s esta incompleto"), Arquivo);
+			Musculo.Ler(Quem, Gola.Num() + Pele.Num() + Costas.Num() + Ombros.Num());
 		}
 		void LerMalha(const FString& Arquivo)
 		{
@@ -54,7 +57,7 @@ namespace
 			Fios.Reserve(NV); for (const float* X = F.GetData(); Fios.Num() < NV; X += 12) Fios.Add({ X[0], X[1], X[2], FVector3f(X[3], X[4], X[5]), FVector3f(X[6], X[7], X[8]), X[9], FVector2f(X[10], X[11]) });
 		}
 	};
-	const FMolde& Molde(int32 Qual) { static const FMolde Dedos(TEXT("capa.json")); if (!Qual) return Dedos; static const FMolde Soberano(TEXT("capa_soberano.json")); return Soberano; }
+	const FMolde& Molde(int32 Qual) { static const FMolde Dedos(TEXT("capa.json"), TEXT("Dedos")); if (!Qual) return Dedos; static const FMolde Soberano(TEXT("capa_soberano.json"), TEXT("Soberano")); return Soberano; }
 
 	/** aproxima ou afasta dois pontos até a distância R. Encurtar custa menos que esticar: é daí que nascem as dobras */
 	void Mola(FVector& A, FVector& B, double R, bool bFixo, double Estica, double Encolhe)
@@ -156,15 +159,22 @@ void UDKCapa::Medir(USkeletalMeshComponent* Corpo)
 		const FMolde::FBola& B = M.Bolas[i]; const FTransform T = Osso(B.Osso); Agora.Bolas[i] = T.TransformPosition(B.Lugar);
 		Agora.Costas[i] = B.bLivre ? FVector::ZeroVector : T.TransformVectorNoScale(Tras);
 	}
-	auto NaPele = [&](const FMolde::FPonto& Q, FVector& Lugar, FVector& Fora) { Lugar = Fora = FVector::ZeroVector; for (const auto& O : Q.Pesos) { const FTransform& T = Osso(O.Key); Lugar += T.TransformPosition(Q.Lugar) * O.Value; Fora += T.TransformVectorNoScale(Q.Fora) * O.Value; } Fora = Fora.GetSafeNormal(); };
-	Agora.Pele.SetNumUninitialized(M.Costas.Num()); Agora.Fora.SetNumUninitialized(M.Costas.Num()); for (int32 i = 0; i < M.Costas.Num(); i++) NaPele(M.Costas[i], Agora.Pele[i], Agora.Fora[i]);
-	Agora.Ombros.SetNumUninitialized(M.Ombros.Num()); Agora.Sai.SetNumUninitialized(M.Ombros.Num()); for (int32 i = 0; i < M.Ombros.Num(); i++) { NaPele(M.Ombros[i], Agora.Ombros[i], Agora.Sai[i]); Agora.Ombros[i] += Agora.Sai[i] * (0.8 * Corpo->GetComponentScale().X); }
+	const bool bCarne = M.Musculo.Serve(R); TArray<FVector> Passo; if (bCarne) M.Musculo.Levar(Corpo, Passo); // com musculatura, o ponto segue também o deltoide e a forma do músculo
+	const int32 DaPele = M.Gola.Num(), DasCostas = DaPele + M.Pele.Num(), DosOmbros = DasCostas + M.Costas.Num();
+	auto NaPele = [&](const FMolde::FPonto& Q, int32 n, FVector& Lugar, FVector& Fora)
+	{
+		Lugar = Fora = FVector::ZeroVector; const FVector Onde = bCarne ? Q.Lugar + Passo[n] : Q.Lugar;
+		auto Soma = [&](FName Nome, double W) { const FTransform& T = Osso(Nome); Lugar += T.TransformPosition(Onde) * W; Fora += T.TransformVectorNoScale(Q.Fora) * W; };
+		if (bCarne) for (const auto& O : M.Musculo.Pesos[n]) Soma(M.Musculo.Ossos[O.Key], O.Value); else for (const auto& O : Q.Pesos) Soma(O.Key, O.Value);
+		Fora = Fora.GetSafeNormal();
+	};
+	Agora.Pele.SetNumUninitialized(M.Costas.Num()); Agora.Fora.SetNumUninitialized(M.Costas.Num()); for (int32 i = 0; i < M.Costas.Num(); i++) NaPele(M.Costas[i], DasCostas + i, Agora.Pele[i], Agora.Fora[i]);
+	Agora.Ombros.SetNumUninitialized(M.Ombros.Num()); Agora.Sai.SetNumUninitialized(M.Ombros.Num()); for (int32 i = 0; i < M.Ombros.Num(); i++) { NaPele(M.Ombros[i], DosOmbros + i, Agora.Ombros[i], Agora.Sai[i]); Agora.Ombros[i] += Agora.Sai[i] * (0.8 * Corpo->GetComponentScale().X); }
 	// a gola anda macia por cima dos ombros; onde um músculo sobe mais que ela, a pele a empurra, e os vizinhos acompanham
 	TArray<FVector, TInlineAllocator<160>> Fora; TArray<double, TInlineAllocator<160>> Sobe; Fora.SetNumUninitialized(M.Gola.Num()); Sobe.SetNumUninitialized(M.Gola.Num());
 	for (int32 i = 0; i < M.Gola.Num(); i++)
 	{
-		FVector S = FVector::ZeroVector, Pele; for (const auto& Q : M.Gola[i].Pesos) S += Osso(Q.Key).TransformPosition(M.Gola[i].Lugar) * Q.Value;
-		NaPele(M.Pele[i], Pele, Fora[i]); Agora.Gola[i] = S; Sobe[i] = FMath::Clamp(M.FolgaGola * Corpo->GetComponentScale().X - FVector::DotProduct(S - Pele, Fora[i]), 0.0, 6.0);
+		FVector S, Pele; NaPele(M.Gola[i], i, S, Fora[i]); NaPele(M.Pele[i], DaPele + i, Pele, Fora[i]); Agora.Gola[i] = S; Sobe[i] = FMath::Clamp(M.FolgaGola * Corpo->GetComponentScale().X - FVector::DotProduct(S - Pele, Fora[i]), 0.0, 6.0);
 	}
 	for (int32 v = 0; v < 3; v++)
 	{

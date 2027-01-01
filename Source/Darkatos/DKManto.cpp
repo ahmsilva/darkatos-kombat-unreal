@@ -1,4 +1,5 @@
 #include "DKManto.h"
+#include "DKMusculo.h"
 #include "DKVento.h"
 #include "ProceduralMeshComponent.h"
 #include "Async/ParallelFor.h"
@@ -17,6 +18,7 @@ namespace
 
 	struct FCorte
 	{
+		FDKMusculoCapa Musculo; // os nós e, depois deles, a pele, quando o corpo tem musculatura
 		struct FNo { FVector Lugar, Fora; double Vai, Manga, Desce; int32 Rumo, Preso; bool bParaCima; TArray<TPair<int32, double>, TInlineAllocator<4>> Pesos; TArray<int32, TInlineAllocator<16>> Rente; }; // Rente: os pontos da pele perto dele // Vai: até onde se afasta do corpo; Desce: distância da gola pelo pano; Rumo: o vizinho que dá a direção da trama
 		struct FLiga { int32 A, B; double Longe; };
 		struct FBola { int32 Osso; FVector Lugar; double R; bool bLivre; }; // bLivre: o pano pode passar pelos dois lados (braços e cabeça)
@@ -50,6 +52,7 @@ namespace
 				const auto& A = X->AsArray(); auto Num = [&A](int32 i) { return A[i]->AsNumber(); }; FPele& Q = Pele.AddDefaulted_GetRef(); Q.Lugar = FVector(Num(0), Num(1), Num(2)); Q.Fora = FVector(Num(3), Num(4), Num(5));
 				double Soma = 0.0; for (int32 k = 6; k + 1 < A.Num(); k += 2) { Q.Pesos.Add({ static_cast<int32>(Num(k)), Num(k + 1) }); Soma += Num(k + 1); } for (auto& W : Q.Pesos) W.Value /= FMath::Max(Soma, 1e-6);
 			}
+			Musculo.Ler(TEXT("Mario"), Nos.Num() + Pele.Num());
 			for (FNo& Q : Nos) // cada ponto do pano só olha para a pele que tem embaixo dele
 			{
 				TArray<TPair<double, int32>> Perto; for (int32 i = 0; i < Pele.Num(); i++) if (const double L = FVector::Dist(Q.Lugar, Pele[i].Lugar); L < 12.0 && FVector::DotProduct(Q.Fora, Pele[i].Fora) > 0.0) Perto.Add({ L, i });
@@ -80,19 +83,19 @@ void FDKManto::Medir(USkeletalMeshComponent* Corpo, const UStaticMeshComponent* 
 		return Ref.Inverse() * Corpo->GetSocketTransform(Nome);
 	};
 	TArray<FTransform, TInlineAllocator<24>> Leva; for (const FName& N : M.Ossos) Leva.Add(Osso(N));
-	Agora.Alvo.SetNumUninitialized(M.Nos.Num()); Agora.Fora.SetNumUninitialized(M.Nos.Num()); Agora.Bolas.SetNumUninitialized(M.Bolas.Num()); Agora.Costas.SetNumUninitialized(M.Bolas.Num());
-	for (int32 i = 0; i < M.Nos.Num(); i++)
+	const bool bCarne = M.Musculo.Serve(R); TArray<FVector> Passo; TArray<FTransform, TInlineAllocator<32>> LevaCarne; if (bCarne) { M.Musculo.Levar(Corpo, Passo); for (const FName& N : M.Musculo.Ossos) LevaCarne.Add(Osso(N)); } // com musculatura, o ponto segue também o deltoide e a forma do músculo
+	auto NaPele = [&](const auto& Q, int32 n, FVector& A, FVector& F)
 	{
-		const FCorte::FNo& Q = M.Nos[i]; FVector A = FVector::ZeroVector, F = FVector::ZeroVector; for (const auto& W : Q.Pesos) { A += Leva[W.Key].TransformPosition(Q.Lugar) * W.Value; F += Leva[W.Key].TransformVectorNoScale(Q.Fora) * W.Value; }
-		Agora.Alvo[i] = A; Agora.Fora[i] = F.GetSafeNormal();
-	}
+		A = F = FVector::ZeroVector; const FVector Onde = bCarne ? Q.Lugar + Passo[n] : Q.Lugar;
+		auto Soma = [&](const FTransform& T, double W) { A += T.TransformPosition(Onde) * W; F += T.TransformVectorNoScale(Q.Fora) * W; };
+		if (bCarne) for (const auto& W : M.Musculo.Pesos[n]) Soma(LevaCarne[W.Key], W.Value); else for (const auto& W : Q.Pesos) Soma(Leva[W.Key], W.Value);
+		F = F.GetSafeNormal();
+	};
+	Agora.Alvo.SetNumUninitialized(M.Nos.Num()); Agora.Fora.SetNumUninitialized(M.Nos.Num()); Agora.Bolas.SetNumUninitialized(M.Bolas.Num()); Agora.Costas.SetNumUninitialized(M.Bolas.Num());
+	for (int32 i = 0; i < M.Nos.Num(); i++) NaPele(M.Nos[i], i, Agora.Alvo[i], Agora.Fora[i]);
 	for (int32 i = 0; i < M.Bolas.Num(); i++) { const FTransform& T = Leva[M.Bolas[i].Osso]; Agora.Bolas[i] = T.TransformPosition(M.Bolas[i].Lugar); Agora.Costas[i] = M.Bolas[i].bLivre ? FVector::ZeroVector : T.TransformVectorNoScale(Tras); }
 	Agora.Pele.SetNumUninitialized(M.Pele.Num()); Agora.PeleFora.SetNumUninitialized(M.Pele.Num());
-	for (int32 i = 0; i < M.Pele.Num(); i++)
-	{
-		const FCorte::FPele& Q = M.Pele[i]; FVector A = FVector::ZeroVector, F = FVector::ZeroVector; for (const auto& W : Q.Pesos) { A += Leva[W.Key].TransformPosition(Q.Lugar) * W.Value; F += Leva[W.Key].TransformVectorNoScale(Q.Fora) * W.Value; }
-		Agora.Pele[i] = A; Agora.PeleFora[i] = F.GetSafeNormal();
-	}
+	for (int32 i = 0; i < M.Pele.Num(); i++) NaPele(M.Pele[i], M.Nos.Num() + i, Agora.Pele[i], Agora.PeleFora[i]);
 	Agora.Bacia = Corpo->GetSocketLocation("Hips"); Agora.Peito = Corpo->GetSocketLocation("Spine2"); Agora.CostasBacia = Osso("Hips").TransformVectorNoScale(Tras); Escala = Corpo->GetComponentScale().X;
 	bBainha = Bainha && Bainha->GetStaticMesh() && Bainha->IsVisible(); if (bBainha) { const FTransform T = Bainha->GetRelativeTransform() * Corpo->GetSocketTransform("Bainha"); Agora.Boca = T.TransformPosition(FVector(0, 11, 0.5)); Agora.Ponta = T.TransformPosition(FVector(0, 88, 0.5)); } // ela sai da boca para +Y
 	Chao = FMath::Min(1.5, FMath::Min(Corpo->GetSocketLocation("LeftToeBase").Z, Corpo->GetSocketLocation("RightToeBase").Z)); // num buraco, ou no palco dos menus, o chão é mais baixo

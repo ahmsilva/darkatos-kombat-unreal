@@ -27,22 +27,19 @@ public:
 	UPROPERTY() TObjectPtr<ADKEfeitos> Efeitos;
 	int32 Faltando = 0; // peças que não vieram, para o teste automático
 private:
-	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, Orbita, Massa, Marte, MartePartido, CascalhoMarte, FogoMarte, Orbitas, CeuMarte, Mundo, NPecas = Mundo + dk::Cena::MUNDOS };
-	/** a cratera que toma o lugar da ilha, e os estilhaços: pedra partida em faces, nunca um bloco */
-	void FazerCratera();
+	enum EPeca { Estrelas, Terra, Cascalho, Halo, FogoTerra, Anel, Lua, ClaraoLua, Sol, Coroa, JatoSol, LuaPartida, CascalhoLua, FogoLua, Saturno, AnelSaturno, Galaxia, SolRaff, CoroaRaff, JatoSolRaff, LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff, Orbita, Massa, Marte, MartePartido, CascalhoMarte, FogoMarte, Orbitas, CeuMarte, Cauda, Mundo, NPecas = Mundo + dk::Cena::MUNDOS };
+	/** os estilhaços da batida: pedra partida em faces, nunca um bloco */
 	void Destrocos(const dk::Cena* C, double Entre);
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cratera;
 	/** onde o Raff pousa em Marte: dunas e pedras num planeta pequeno, que se vê encurvar */
 	void FazerMarte();
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> ChaoMarte;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoMarte;
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Cacos;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCacos;
-	/** a rocha dos meteoros, de raio 1 m: o tamanho vem da escala. Embaixo é quase lisa, para dar para segurar */
+	/** 0: a pedra do Tengai Shinsei, de raio 1 m, com a forma de Content/Dados/meteoro.alto (Ferramentas/cenas/meteoro.py); o tamanho vem da escala. 1: a laje em que o Boris fica de pé no fim, plana em cima */
 	void FazerMeteoros();
 	void Meteoros(const dk::Cena* C, double Entre);
 	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rochas;
-	double HoraVista = 0;
 	void Dragao(const dk::Fera& F, const FLinearColor& Cor);
 	void Numero(int32 Qual, FName Nome, double V);
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pecas;

@@ -49,6 +49,8 @@ public:
 	void Molhar(bool bSim, float Dt);
 	/** o planeta destruído: outro chão, mar de lava, montanhas queimadas, outro céu e pedaços do mundo no ar. Falso: tudo de volta */
 	void Fim(bool bSim);
+	/** a cidade, ou o chão da ilha, depois do meteoro do Boris: segue Partida::arraso */
+	void Arrasar(const dk::Partida& P, bool bPreparo = false);
 	/** as cenas mandam no céu, na luz, na névoa e na brasa do chão aberto; C nula: volta ao dia */
 	void Luz(const dk::Cena* C, float Breu = 0.f, const dk::V* Lava = nullptr, const FDKOrbita* O = nullptr); // O: em órbita, só existe a luz do sol da cena, que vem de lá e faz as sombras. Breu: quanto a transformação escurece o céu; Lava: o centro do mapa destruído, que fica escuro e em brasa
 	/** o banco de nuvens com volume em cima da arena (Ferramentas/materiais/nuvens.hlsl), que o Dedos fura quando salta para o espaço. Quanto: de 0 (nenhuma) a 1; Furo: o raio do buraco, em km; Onde: o lugar dele, em km a partir do meio do céu (zero: bem no alto); bTemporal: são as da tempestade do Boris, que ficam a luta toda e por isso custam menos nas qualidades baixas. Pode pedir a cada quadro */
@@ -135,7 +137,8 @@ private:
 	void Vestir(UMaterialInstanceDynamic* M, const dk::Carro& Q) const; void Soltar(const dk::Carro& Q, int32 Peca); void VoarPecas(const dk::Partida& P, bool bAqui);
 	void MostrarCarros(const dk::Partida& P, const FVector& Foco, TArrayView<const FVista> Vistas);
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatChaoPraca;
-	bool bPraca = false, bPalco = false, bAberta = true; // bPalco: os menus estão com a luz; bAberta: falso quando a cratera de uma cena toma o lugar de tudo
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatArraso; bool bArraso = false, bArrasoPraca = false, bAssentou = false; FVector OndeArraso = FVector::ZeroVector;
+	bool bPraca = false, bPalco = false; // bPalco: os menus estão com a luz
 	void Aparecer();
 	TArray<int32> SomePedra, SomePedaco; // a tomada em que cada um saiu da frente da câmera (FDKVisao::Some)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatBruma; // a que está à mostra: uma das duas de baixo

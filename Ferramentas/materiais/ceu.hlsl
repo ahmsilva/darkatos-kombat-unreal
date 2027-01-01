@@ -15,7 +15,8 @@ if (View.RenderingReflectionCaptureMask < 0.5) c += corSol * 34.0 * (1 - 0.7 * s
 if (Noite > 0) // o céu de Belo Horizonte de noite: as nuvens pegam o amarelo da cidade por baixo. Quem mede a luz recebe um céu mais claro do que se vê, para os lutadores não sumirem
 {
 	// o clarão da cidade no horizonte, mais forte para o lado do centro; a lua cheia onde a luz dela nasce; e, no alto, as estrelas e um resto de Via Láctea
-	float limpo = 1 - saturate(nuvem.g * 1.6), alto = K.sv(0.12, 0.5, y), lado = K.rn(float2(u * 11, 3)) * 0.6 + K.rn(float2(u * 29, 7)) * 0.4; float3 e = lerp(float3(0.115, 0.066, 0.050) * (0.72 + 0.6 * lado), float3(0.0045, 0.0065, 0.020), pow(saturate(y), 0.40)), estrela = 0;
+	float2 volta = v.xz / max(length(v.xz), 1e-4); // o rumo num círculo, e não em ângulo: o fim da volta cai em cima do começo. Com o ângulo, o ruído pulava onde ela fecha e riscava o céu de alto a baixo
+	float limpo = 1 - saturate(nuvem.g * 1.6), alto = K.sv(0.12, 0.5, y), lado = K.rn(volta * 1.751 + 31) * 0.6 + K.rn(volta * 4.615 + 73) * 0.4; float3 e = lerp(float3(0.115, 0.066, 0.050) * (0.72 + 0.6 * lado), float3(0.0045, 0.0065, 0.020), pow(saturate(y), 0.40)), estrela = 0;
 	for (int i = 0; i < 2; i++)
 	{
 		float N = i ? 310 : 150; float3 g = floor(v * N), f = frac(v * N) - 0.5; float s = K.hh(g.xy + g.z * 7.3), s2 = frac(s * 9973), s3 = frac(s * 331.7); if (s < (i ? 0.986 : 0.9935)) continue; f -= (float3(s2, s3, frac(s * 77.1)) - 0.5) * 0.6; // cada uma num canto da casa, para não formar grade

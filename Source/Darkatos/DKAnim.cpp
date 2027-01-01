@@ -45,7 +45,7 @@ void FDKAnimProxy::PreUpdate(UAnimInstance* Dono, float Dt)
 	FAnimInstanceProxy::PreUpdate(Dono, Dt);
 	const UDKAnim* A = CastChecked<UDKAnim>(Dono); Camadas = A->Camadas; Mao = A->Mao; Alvos[0] = A->Alvos[0]; Alvos[1] = A->Alvos[1]; Molde = A->Molde; bMao = A->bMao; bSeco = A->bSeco; bLamina = A->bLamina; Piso = A->Piso; this->Dt = Dt; if (A->Esqueleto.Valido()) Esqueleto = A->Esqueleto;
 	bMaos = A->bMaos; if (bMaos) { Dedos = A->Dedos; Maos[0] = A->Maos[0]; Maos[1] = A->Maos[1]; }
-	Armadura = A->Armadura; if (Colisao.Versao != A->Colisao.Versao) Colisao = A->Colisao;
+	Armadura = A->Armadura; if (MusculoVisto != A->MusculoVersao) { MusculoVisto = A->MusculoVersao; Musculo = A->Musculo; } if (Colisao.Versao != A->Colisao.Versao) Colisao = A->Colisao;
 }
 
 bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
@@ -82,5 +82,6 @@ bool FDKAnimProxy::Evaluate(FPoseContext& Saida)
 	if (bMaos) Dedos.Aplicar(Maos, Saida.Pose); // as molas dos dedos já fazem a passagem deles
 	if (Colisao.Tem()) { const float Livre[2] = { bMao ? 1.f - FMath::Clamp(Alvos[0].Peso, 0.f, 1.f) : 1.f, bMao ? 1.f - FMath::Clamp(Alvos[1].Peso, 0.f, 1.f) : 1.f }; Colisao.Aplicar(Saida.Pose, GetComponentTransform(), Livre, Dt, bSeco); } // braço nenhum entra no corpo, e as pontas da faixa caem
 	Armadura.Aplicar(Saida.Pose); // por último: as peças soltas seguem os braços e as coxas que vão para a tela
+	Musculo.Aplicar(Saida.Pose, Saida.Curve); // e a carne segue os ossos
 	return true;
 }

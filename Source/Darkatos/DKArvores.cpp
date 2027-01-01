@@ -854,8 +854,8 @@ void ADKArvores::Mostrar(dk::Partida& P, float Dt, const FDKVisao& Visao)
 		if (M) M->SetVectorParameterValue("Vento", ParamVento);
 	}
 
-	const bool bLonge = P.cena && ((P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite) || P.cena->cratera.ativa); // a cratera toma o lugar da ilha
-	if (P.lava.ativo && (Folhas.Num() || Caidas.Num() || Arvores.ContainsByPredicate([](const FArvore& A) { return A.bEmPe || A.TocoZ > 0.f; }))) // o fogo levou tudo: nem toco sobra
+	const bool bLonge = P.cena && ((P.cena->espaco != dk::Espaco::nenhum && P.cena->espaco != dk::Espaco::noite) || (P.cena->qual == dk::Cena::tengai && !P.cena->final && P.cena->i >= dk::Cena::tSegura)); // debaixo da pedra do Tengai Shinsei não cabe nenhuma
+	if (P.semArvores() && (Folhas.Num() || Caidas.Num() || Arvores.ContainsByPredicate([](const FArvore& A) { return A.bEmPe || A.TocoZ > 0.f; }))) // o fogo levou tudo: nem toco sobra
 	{
 		while (Caidas.Num()) LiberarCaida(Caidas.Num() - 1); Folhas.Reset();
 		for (FArvore& A : Arvores) { A.bEmPe = false; A.TocoZ = 0.f; if (CompsArvores.IsValidIndex(A.CompIdx) && CompsArvores[A.CompIdx]) CompsArvores[A.CompIdx]->ClearAllMeshSections(); }

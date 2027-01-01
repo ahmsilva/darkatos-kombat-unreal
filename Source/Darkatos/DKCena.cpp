@@ -1,6 +1,7 @@
 #include "DKCena.h"
 #include "DKEfeitos.h"
 #include "DKPonte.h"
+#include "DKQualidade.h"
 #include "DKVisao.h"
 #include "Async/ParallelFor.h"
 #include "Components/PointLightComponent.h"
@@ -10,9 +11,6 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
-THIRD_PARTY_INCLUDES_START
-#include "Terceiros/FastNoiseLite.h"
-THIRD_PARTY_INCLUDES_END
 
 namespace
 {
@@ -38,19 +36,19 @@ ADKCena::ADKCena()
 	for (int32 i = Sol; i <= FogoLua; i++) { const int32 R = i + SolRaff - Sol; Pecas[R]->SetRelativeTransform(Pecas[i]->GetRelativeTransform()); Pecas[R]->SetTranslucentSortPriority(Pecas[i]->TranslucencySortPriority); Pecas[R]->SetBoundsScale(Pecas[i]->BoundsScale); } // cópias que ardem em verde, na mesma ordem
 	for (int32 i : { LuaPartidaRaff, CascalhoLuaRaff, FogoLuaRaff }) Pecas[i]->SetRelativeScale3D(FVector(Cena::RLUA * (i == FogoLuaRaff ? 4 : 1))); // a dele é do tamanho de uma lua
 	Poe(Massa, 5, 0, 5); Poe(Marte, Cena::RMARTE); Poe(MartePartido, Cena::RMARTE); Poe(CascalhoMarte, Cena::RMARTE); Poe(FogoMarte, Cena::RMARTE * 4, 0, 3); Pecas[MartePartido]->SetBoundsScale(8.f); Pecas[CascalhoMarte]->SetBoundsScale(8.f);
-	Poe(Orbitas, 400, 0, -1); Pecas[Orbitas]->SetRelativeRotation(FQuat(FVector(1, 0, 0), UE_HALF_PI)); Poe(CeuMarte, RCeu - 20); for (int32 i = Mundo; i < NPecas; i++) Poe(i, 1);
+	Poe(Orbitas, 400, 0, -1); Pecas[Orbitas]->SetRelativeRotation(FQuat(FVector(1, 0, 0), UE_HALF_PI)); Poe(CeuMarte, RCeu - 20); for (int32 i = Mundo; i < NPecas; i++) Poe(i, 1); Poe(Cauda, 1, 0, 6);
 	Poe(Saturno, 12); Poe(AnelSaturno, 12 * 2.35, 0, 1); Poe(Galaxia, Cena::GALAXIA, 0, -2); Poe(Orbita, RCeu);
-	for (int32 i = 0; i < 2; i++) { UProceduralMeshComponent* C = CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Meteoro%d"), i)); Preparar(C); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true); Rochas.Add(C); }
+	for (int32 i = 0; i < 3; i++) { UProceduralMeshComponent* C = CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Meteoro%d"), i)); Preparar(C); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true); Rochas.Add(C); }
 	auto Solta = [&](const FString& Nome) { UProceduralMeshComponent* C = CreateDefaultSubobject<UProceduralMeshComponent>(*Nome); Preparar(C); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true); return C; };
-	Cratera = Solta(TEXT("Cratera")); ChaoMarte = Solta(TEXT("ChaoMarte")); for (int32 i = 0; i < NCacos; i++) { Cacos.Add(Solta(FString::Printf(TEXT("Caco%d"), i))); Cacos[i]->SetCastShadow(true); }
+	ChaoMarte = Solta(TEXT("ChaoMarte")); for (int32 i = 0; i < NCacos; i++) { Cacos.Add(Solta(FString::Printf(TEXT("Caco%d"), i))); Cacos[i]->SetCastShadow(true); }
 	Corpo = CreateDefaultSubobject<UProceduralMeshComponent>("Dragao"); Preparar(Corpo); Corpo->SetUsingAbsoluteLocation(true); Corpo->SetUsingAbsoluteRotation(true); Corpo->SetUsingAbsoluteScale(true);
 }
 
 void ADKCena::BeginPlay()
 {
 	Super::BeginPlay();
-	const TCHAR* Formas[NPecas] = { TEXT("SM_Bola"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Bola") };
-	const TCHAR* Nomes[NPecas] = { TEXT("M_Estrelas"), TEXT("M_Terra"), TEXT("M_Cascalho"), TEXT("M_Halo"), TEXT("M_Fogo_Terra"), TEXT("M_Anel"), TEXT("M_Lua"), TEXT("M_Clarao_Lua"), TEXT("M_Sol"), TEXT("M_Coroa"), TEXT("M_Jato_Sol"), TEXT("M_Lua_Partida"), TEXT("M_Cascalho_Lua"), TEXT("M_Fogo_Lua"), TEXT("M_Saturno"), TEXT("M_Saturno_Anel"), TEXT("M_Galaxia"), TEXT("M_Sol_Raff"), TEXT("M_Coroa_Raff"), TEXT("M_Jato_Sol_Raff"), TEXT("M_Lua_Partida_Raff"), TEXT("M_Cascalho_Lua_Raff"), TEXT("M_Fogo_Lua_Raff"), TEXT("M_Orbita"), TEXT("M_Massa"), TEXT("M_Marte"), TEXT("M_Marte_Partido"), TEXT("M_Cascalho_Marte"), TEXT("M_Fogo_Marte"), TEXT("M_Orbitas"), TEXT("M_Marte_Ceu") };
+	const TCHAR* Formas[NPecas] = { TEXT("SM_Bola"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Terra"), TEXT("SM_Cascalho"), TEXT("SM_Placa"), TEXT("SM_Placa"), TEXT("SM_Bola"), TEXT("SM_Placa") };
+	const TCHAR* Nomes[NPecas] = { TEXT("M_Estrelas"), TEXT("M_Terra"), TEXT("M_Cascalho"), TEXT("M_Halo"), TEXT("M_Fogo_Terra"), TEXT("M_Anel"), TEXT("M_Lua"), TEXT("M_Clarao_Lua"), TEXT("M_Sol"), TEXT("M_Coroa"), TEXT("M_Jato_Sol"), TEXT("M_Lua_Partida"), TEXT("M_Cascalho_Lua"), TEXT("M_Fogo_Lua"), TEXT("M_Saturno"), TEXT("M_Saturno_Anel"), TEXT("M_Galaxia"), TEXT("M_Sol_Raff"), TEXT("M_Coroa_Raff"), TEXT("M_Jato_Sol_Raff"), TEXT("M_Lua_Partida_Raff"), TEXT("M_Cascalho_Lua_Raff"), TEXT("M_Fogo_Lua_Raff"), TEXT("M_Orbita"), TEXT("M_Massa"), TEXT("M_Marte"), TEXT("M_Marte_Partido"), TEXT("M_Cascalho_Marte"), TEXT("M_Fogo_Marte"), TEXT("M_Orbitas"), TEXT("M_Marte_Ceu"), TEXT("M_Cauda_Meteoro") };
 	for (int32 i = 0; i < NPecas; i++)
 	{
 		UStaticMesh* M = DK::Forma(i < Mundo ? Formas[i] : TEXT("SM_Bola")); UMaterialInterface* X = DK::Material(i < Mundo ? Nomes[i] : TEXT("M_Planeta")); Faltando += !M + !X; Pecas[i]->SetStaticMesh(M);
@@ -60,7 +58,7 @@ void ADKCena::BeginPlay()
 	// os planetas do sistema solar, na ordem de Cena::fSistema: duas cores, e quanto de faixas (gás) em vez de manchas (rocha)
 	const struct { FLinearColor A, B; float Faixas; } Tintas[dk::Cena::MUNDOS] = { { { 0.30f, 0.25f, 0.21f }, { 0.13f, 0.11f, 0.10f }, 0.f }, { { 0.85f, 0.62f, 0.30f }, { 0.55f, 0.32f, 0.13f }, 0.35f }, { { 0.03f, 0.13f, 0.42f }, { 0.75f, 0.80f, 0.85f }, 0.1f }, { { 0.72f, 0.50f, 0.32f }, { 0.36f, 0.17f, 0.09f }, 1.f }, { { 0.38f, 0.74f, 0.80f }, { 0.28f, 0.60f, 0.70f }, 0.7f }, { { 0.07f, 0.20f, 0.72f }, { 0.12f, 0.38f, 0.85f }, 0.8f } };
 	for (int32 i = 0; i < dk::Cena::MUNDOS; i++) if (UMaterialInstanceDynamic* M = Mats[Mundo + i]) { M->SetVectorParameterValue("corA", Tintas[i].A); M->SetVectorParameterValue("corB", Tintas[i].B); M->SetScalarParameterValue("faixas", Tintas[i].Faixas); M->SetScalarParameterValue("sorte", i * 7.3f); }
-	FazerMeteoros(); FazerCratera(); FazerMarte();
+	FazerMeteoros(); FazerMarte();
 	// o dragão: o arquivo traz as peças; o tubo do corpo, com escamas em cima e placas na barriga, vem depois delas
 	TArray<uint8> B; const FString Arquivo = FPaths::ProjectContentDir() / TEXT("Dados/fera.bin");
 	if (!FFileHelper::LoadFileToArray(B, *Arquivo) || B.Num() < 12) { Faltando++; UE_LOG(LogTemp, Error, TEXT("Não consegui ler %s"), *Arquivo); return; }
@@ -123,7 +121,7 @@ void ADKCena::Mostrar(const dk::Cena* C, double Entre, const FDKOrbita* O)
 	const Espaco E = C ? C->espaco : Espaco::nenhum; const bool bTerra = E == Espaco::terra, bLua = C && E != Espaco::nenhum && C->astro.lua, bSol = C && E != Espaco::nenhum && C->astro.sol, bParte = bLua && C->astro.racha > 0, bFoi = bParte && C->astro.ex > 0, bFora = C && E != Espaco::nenhum, bPlaneta = bFora && C->planeta.ativo, bSaturno = bPlaneta && C->planeta.anel, bRacha = bPlaneta && !bSaturno && C->planeta.racha > 0, bMarte = bFora && C->marte.ativo;
 	bool bVe[NPecas] = { E != Espaco::nenhum && !bMarte, bTerra, bTerra && (C->terra.ex > 0 || C->terra.racha > 0.05), bTerra && C->terra.ex <= 0.001, bTerra && (C->terra.ex > 0 || C->terra.entra + C->terra.sai + C->terra.vaza > 0.001), bTerra && C->terra.onda > 0 && C->terra.onda < 0.999, bLua && !bParte, bLua && C->astro.clarao, bSol, bSol, bSol && C->astro.desde > 0 && C->astro.apaga < 0.999, bParte, bParte && (bFoi || C->astro.racha > 0.05), bFoi, bSaturno, bSaturno && C->planeta.quebra < 1.24, bFora && C->galaxia.ativo };
 	bVe[Massa] = C && C->massa.ativo && C->massa.r > 0.01; bVe[Marte] = bPlaneta && !bSaturno && !bRacha; bVe[MartePartido] = bRacha; bVe[CascalhoMarte] = bRacha && (C->planeta.ex > 0 || C->planeta.racha > 0.05); bVe[FogoMarte] = bRacha && C->planeta.ex > 0;
-	bVe[Orbitas] = bFora && C->orbitas.ativo; bVe[CeuMarte] = bMarte; for (int32 i = 0; i < dk::Cena::MUNDOS; i++) bVe[Mundo + i] = bFora && C->mundos[i].ativo; if (ChaoMarte->IsVisible() != bMarte) ChaoMarte->SetVisibility(bMarte);
+	bVe[Orbitas] = bFora && C->orbitas.ativo; bVe[CeuMarte] = bMarte; bVe[Cauda] = C && C->meteoros[0].ativo && C->meteoros[0].cauda > 0.001; for (int32 i = 0; i < dk::Cena::MUNDOS; i++) bVe[Mundo + i] = bFora && C->mundos[i].ativo; if (ChaoMarte->IsVisible() != bMarte) ChaoMarte->SetVisibility(bMarte);
 	const int32 V = C && C->qual == dk::Cena::meteoro ? SolRaff - Sol : 0; if (V) for (int32 i = Sol; i <= FogoLua; i++) { bVe[i + V] = bVe[i]; bVe[i] = false; } // o Raff usa as cópias dele
 	if (O && !C && O->bVolta) // a Volta ao Mundo do Soberano: a Terra inteira, como nas cenas, sem nada quebrado
 	{
@@ -238,7 +236,7 @@ namespace
 				for (int32 j = 0; j <= N; j++) for (int32 i = 0; i <= N; i++)
 				{
 					const FVector D = (Z + X * FMath::Tan((i * 2.0 / N - 1) * UE_PI / 4) + Y * FMath::Tan((j * 2.0 / N - 1) * UE_PI / 4)).GetSafeNormal(); FVector A, B; D.FindBestAxisVectors(A, B); constexpr double E = 0.012;
-					const FVector DA = (D + A * E).GetSafeNormal(), DB = (D + B * E).GetSafeNormal(), O = D * Alto(D), OA = DA * Alto(DA) - O, OB = DB * Alto(DB) - O; FVector Vira = FVector::CrossProduct(OA, OB).GetSafeNormal(); if (FVector::DotProduct(Vira, D) < 0) Vira = -Vira;
+					const FVector DA = (D + A * E).GetSafeNormal(), DB = (D + B * E).GetSafeNormal(), O = D * Alto(D), OA = DA * Alto(DA) - O, OB = DB * Alto(DB) - O; FVector Vira = (FVector::CrossProduct(OA, OB) * 1e6).GetSafeNormal(1e-8, D); if (FVector::DotProduct(Vira, D) < 0) Vira = -Vira; // vezes 1e6: bem no meio da laje os passos são tão curtos que a conta dava zero, e a pedra sem normal virava um espelho azul debaixo dele
 					Ponto(O * 100, Vira, O * Foto, Ardor(D), 0.42 + 0.3 * FMath::Clamp(FMath::PerlinNoise3D(D * 2.0 + FVector(5.0)) * 1.4, -1.0, 1.0));
 				}
 				for (int32 j = 0; j < N; j++) for (int32 i = 0; i < N; i++) { const int32 A = Base + j * (N + 1) + i, B = A + 1, C = A + N + 1, D = C + 1; Face(A, B, C, P[A]); Face(B, D, C, P[B]); }
@@ -246,44 +244,38 @@ namespace
 		}
 		void Por(UProceduralMeshComponent* C, UMaterialInterface* M) const { C->CreateMeshSection_LinearColor(0, P, T, F, U0, U1, U2, TArray<FVector2D>(), K, TArray<FProcMeshTangent>(), false); if (M) C->SetMaterial(0, M); }
 	};
-	/** a casca do meteoro partida em placas: células do FastNoise Lite (Terceiros), com as beiras entortadas para não saírem retas. Tudo por direção, na bola de raio 1 */
-	struct FPlacas
-	{
-		FastNoiseLite Grande{ 41 }, Miuda{ 97 }, Torce{ 7 }, Onde{ 3 };
-		FPlacas()
-		{
-			for (FastNoiseLite* N : { &Grande, &Miuda }) { N->SetNoiseType(FastNoiseLite::NoiseType_Cellular); N->SetCellularDistanceFunction(FastNoiseLite::CellularDistanceFunction_Euclidean); N->SetCellularReturnType(FastNoiseLite::CellularReturnType_Distance2Sub); }
-			Grande.SetFrequency(2.6f); Miuda.SetFrequency(6.f); Torce.SetFrequency(4.f); Torce.SetDomainWarpAmp(0.07f); Onde.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2); Onde.SetFrequency(1.3f);
-		}
-		/** distância até a beira da placa mais perto, em raios. O ruído dá a diferença até os dois miolos vizinhos; dividida pelo quanto ela cresce ali, vira distância e a racha fica da mesma largura em toda parte */
-		double Beira(const FastNoiseLite& N, const FVector& D) const
-		{
-			auto Em = [&](FVector X) -> double { Torce.DomainWarp(X.X, X.Y, X.Z); return N.GetNoise(X.X, X.Y, X.Z) + 1.0; };
-			constexpr double E = 0.002; FVector A, B; D.FindBestAxisVectors(A, B); const double F = Em(D); return F * E / FMath::Max(FMath::Sqrt(FMath::Square(Em(D + A * E) - F) + FMath::Square(Em(D + B * E) - F)), E * 0.6);
-		}
-		double Racha(const FVector& D) const { return 1 - FMath::SmoothStep(0.007, 0.036, Beira(Grande, D)); } // mais fina que isto, some entre um ponto e outro da malha
-		/** as trincas finas dentro das placas, só em alguns lugares */
-		double Trinca(const FVector& D) const { const double K = FMath::SmoothStep(-0.1, 0.35, static_cast<double>(Onde.GetNoise(D.X, D.Y, D.Z))); return K > 0 ? K * (1 - FMath::SmoothStep(0.004, 0.026, Beira(Miuda, D))) : 0; }
-	};
 	UMaterialInstanceDynamic* Pintura(UMaterialInterface* M, UObject* Dono) { if (!M) return nullptr; UMaterialInstanceDynamic* X = UMaterialInstanceDynamic::Create(M, Dono); X->SetVectorParameterValue("Origem", FLinearColor(0, 0, 0, 0)); X->SetVectorParameterValue("Cor", DK::Cor("#ff2a08")); return X; }
 }
 
 void ADKCena::FazerMeteoros()
 {
-	constexpr int32 N = 96; FRandomStream Sorte(41); struct FCova { FVector D; double R, F; }; TArray<FCova> Covas;
-	for (int32 i = 0; i < 34; i++) { const double R = 0.09 + 0.3 * FMath::Pow(Sorte.FRand(), 2.2f); Covas.Add({ FVector(Sorte.GetUnitVector()), R, R * 0.17 }); }
+	FRandomStream Sorte(41);
 	auto Ruido = [](const FVector& X, int32 Oitavas) { double S = 0, A = 1, F = 1; for (int32 i = 0; i < Oitavas; i++, A *= 0.5, F *= 2.07) S += A * FMath::PerlinNoise3D(X * F + FVector(7.3 * i + 3.1, 1.7 * i, 4.9 * i)); return S; };
-	const FPlacas Placas;
-	auto Liso = [](const FVector& D) { return FMath::SmoothStep(-0.95, -0.6, D.Z); }; // 0 embaixo, onde o rival põe as mãos
-	auto Alto = [&](const FVector& D)
+	// a pedra: a mesma altura de que saiu o relevo de M_Meteoro, para cada cratera da malha cair em cima da cratera da imagem
+	constexpr int32 LM = 1024, AM = 512; TArray<uint8> B; const FString Arquivo = FPaths::ProjectContentDir() / TEXT("Dados/meteoro.alto"); const bool bLeu = FFileHelper::LoadFileToArray(B, *Arquivo) && B.Num() == LM * AM * 4; if (!bLeu) { Faltando++; UE_LOG(LogTemp, Error, TEXT("Não consegui ler %s"), *Arquivo); }
+	const float* const Mapa = bLeu ? reinterpret_cast<const float*>(B.GetData()) : nullptr;
+	auto Alto = [Mapa](const FVector& D) -> double // o mapa dá a volta em torno do eixo Y, como em meteoro.hlsl
 	{
-		double H = 0.085 * Ruido(D * 1.5, 4) + 0.05 * (0.5 - FMath::Abs(Ruido(D * 3.4 + FVector(19.0), 3))) + 0.02 * Ruido(D * 13.0, 3);
-		for (const FCova& Q : Covas) { const double X = FVector::Dist(D, Q.D) / Q.R; if (X < 1.35) H += X < 1 ? Q.F * (X * X * 1.25 - 1) : Q.F * 0.25 * FMath::Square((1.35 - X) / 0.35); } // cratera com a beira erguida
-		H -= 0.018 * Placas.Racha(D); // a racha afunda entre as placas
-		return 1.0 + H * FMath::Lerp(0.015, 1.0, Liso(D));
+		if (!Mapa) return 1.0; const double X = (FMath::Atan2(D.Z, D.X) / UE_DOUBLE_TWO_PI + 0.5) * LM - 0.5, Y = FMath::Clamp((0.5 - FMath::Asin(FMath::Clamp(D.Y, -1.0, 1.0)) / UE_DOUBLE_PI) * AM - 0.5, 0.0, AM - 1.001); const int32 I = FMath::FloorToInt32(X), J = FMath::FloorToInt32(Y);
+		auto Em = [Mapa](int32 U, int32 V) -> double { return Mapa[V * LM + (U + LM) % LM]; }; return 1.0 + FMath::BiLerp(Em(I, J), Em(I + 1, J), Em(I, J + 1), Em(I + 1, J + 1), X - I, Y - J);
 	};
-	FRocha Q; Q.Fazer(96, 55.0, Alto, [&](const FVector& D) { const double Racha = FMath::Max(Placas.Racha(D), 0.5 * Placas.Trinca(D)); return FMath::Clamp(Racha * (0.55 + 0.45 * (1 - Liso(D))) + 0.2 * (1 - Liso(D)), 0.0, 1.0); });
-	UMaterialInterface* M = DK::Material(TEXT("M_Pedra_Quebrada")); Faltando += !M; for (UProceduralMeshComponent* C : Rochas) Q.Por(C, Pintura(M, this));
+	FRocha Q; Q.Fazer(150, 1.0, Alto, [](const FVector&) { return 0.0; }); UMaterialInterface* const Pele = DK::Material(TEXT("M_Meteoro")); Faltando += !Pele; Q.Por(Rochas[0], Pele ? UMaterialInstanceDynamic::Create(Pele, this) : nullptr);
+
+	// a laje: um pedaço lascado dela, cortado reto em cima, na altura LAJE
+	UMaterialInterface* M = DK::Material(TEXT("M_Pedra_Quebrada")); Faltando += !M; TArray<FVector4> Lados; for (int32 i = 0; i < 17; i++) { FVector N(Sorte.GetUnitVector()); N.Z = -FMath::Abs(N.Z) * 0.9 + 0.12; Lados.Add(FVector4(N.GetSafeNormal(), Sorte.FRandRange(0.62f, 1.f))); }
+	FRocha Laje; Laje.Fazer(44, 3.0, [&](const FVector& D)
+	{
+		double R = 1.2; for (const FVector4& X : Lados) if (const double C = FVector::DotProduct(D, FVector(X)); C > 0.05) R = FMath::Min(R, X.W / C); R += 0.06 * Ruido(D * 3.2, 4); R /= FMath::Sqrt(D.X * D.X + D.Y * D.Y + FMath::Square(D.Z * 1.25)); // mais larga que alta
+		return D.Z > 0.03 ? FMath::Min(R, (dk::Cena::LAJE + 0.006 * Ruido(D * 9.0, 2)) / D.Z) : R;
+	}, [&](const FVector& D) { return FMath::Clamp(0.85 - 5.0 * FMath::Abs(Ruido(D * 1.9 + FVector(2.0), 2)), 0.0, 1.0) * (1 - FMath::SmoothStep(-0.25, 0.10, D.Z)); }); Laje.Por(Rochas[1], Pintura(M, this)); // só por baixo ela ainda arde
+
+	// o rochedo: o pedaço dela cravado no chão da ilha, largo embaixo e cortado reto em cima, na altura ROCHEDO. O meio fica no nível do chão, e daí para baixo não se vê
+	TArray<FVector4> Encostas; for (int32 i = 0; i < 13; i++) { const double A = (i + Sorte.FRandRange(-0.35f, 0.35f)) * UE_DOUBLE_TWO_PI / 13; Encostas.Add(FVector4(FVector(FMath::Cos(A), FMath::Sin(A), Sorte.FRandRange(0.22f, 0.5f)).GetSafeNormal(), Sorte.FRandRange(0.76f, 0.98f))); }
+	FRocha Alto_; Alto_.Fazer(72, 13.0, [&](const FVector& D)
+	{
+		double R = 1.35; for (const FVector4& X : Encostas) if (const double C = FVector::DotProduct(D, FVector(X)); C > 0.05) R = FMath::Min(R, X.W / C); R += 0.07 * Ruido(D * 4.1 + FVector(6.0), 5);
+		return D.Z > 0.03 ? FMath::Min(R, (dk::Cena::ROCHEDO + 0.002 * Ruido(D * 14.0, 2)) / D.Z) : R;
+	}, [&](const FVector& D) { return FMath::Clamp(0.85 - 5.0 * FMath::Abs(Ruido(D * 2.6 + FVector(4.0), 3)), 0.0, 1.0) * (1 - FMath::SmoothStep(0.15, 0.55, D.Z)); }); Alto_.Por(Rochas[2], Pintura(M, this)); // a brasa fica nas encostas
 
 	// os estilhaços: uma bola cortada por planos tortos, que dá pedra lascada, com faces e quinas de tamanhos diferentes
 	MatCacos = Pintura(M, this); FRocha Formas[4]; for (int32 f = 0; f < 4; f++)
@@ -293,29 +285,6 @@ void ADKCena::FazerMeteoros()
 		Formas[f].Fazer(18, 6.0, Lasca, [&](const FVector& D) { return FMath::Clamp(0.75 - 5.0 * FMath::Abs(Ruido(D * 1.7 + Onde, 2)), 0.0, 1.0); });
 	}
 	for (int32 i = 0; i < Cacos.Num(); i++) Formas[i % 4].Por(Cacos[i], MatCacos);
-}
-
-namespace
-{
-	/** altura do chão da cratera, em metros, com o relevo; no meio fica plano, porque é onde os lutadores ficam */
-	double Relevo(double X, double Y)
-	{
-		const double R = FMath::Sqrt(X * X + Y * Y), A = FMath::Atan2(Y, X), K = FMath::SmoothStep(17.0, 70.0, R); auto N = [](double U, double V, double W) -> double { return FMath::PerlinNoise3D(FVector(U, V, W)); };
-		const double Grosso = N(X * 0.013 + 3.1, Y * 0.013, 0.5) * 16 + N(X * 0.041, Y * 0.041 + 7.7, 1.5) * 7 + N(X * 0.13, Y * 0.13, 2.5) * 2.6, Raiz = (0.5 - FMath::Abs(N(FMath::Cos(A) * 7, FMath::Sin(A) * 7, R * 0.004))) * 14 * FMath::SmoothStep(60.0, 200.0, R); // sulcos que saem do meio, do que foi cuspido para fora
-		return dk::Cena::alturaCratera(R) + (Grosso + Raiz) * K + N(X * 0.4, Y * 0.4, 3.5) * 0.12 * (1 - K);
-	}
-}
-void ADKCena::FazerCratera()
-{
-	constexpr int32 Aros = 170, Gomo = 240; FRocha Q; Q.P.Reserve((Aros + 1) * (Gomo + 1));
-	for (int32 i = 0; i <= Aros; i++) for (int32 k = 0; k <= Gomo; k++)
-	{
-		const double R = 870 * FMath::Square(double(i) / Aros), G = (k % Gomo) * UE_DOUBLE_TWO_PI / Gomo, X = R * FMath::Cos(G), Y = R * FMath::Sin(G), E = 0.3 + R * 0.006, H = Relevo(X, Y); const FVector N = FVector(H - Relevo(X + E, Y), H - Relevo(X, Y + E), E).GetSafeNormal();
-		const double Racha = 1 - FMath::SmoothStep(0.0, 0.06, FMath::Abs(FMath::PerlinNoise3D(FVector(X * 0.045, Y * 0.045, 9.5)) + 0.35 * FMath::PerlinNoise3D(FVector(X * 0.13, Y * 0.13, 4.5)))), Quente = Racha * FMath::SmoothStep(3.0, 14.0, R) * (1 - FMath::SmoothStep(90.0, 250.0, R));
-		Q.Ponto(FVector(X, Y, H) * 100, N, FVector(X, Y, H) * 0.35, Quente, 0.55 - 0.3 * FMath::SmoothStep(120.0, 400.0, R));
-	}
-	for (int32 i = 0; i < Aros; i++) for (int32 k = 0; k < Gomo; k++) { const int32 A = i * (Gomo + 1) + k, B = A + 1, C = A + Gomo + 1, D = C + 1; Q.Face(A, B, C, FVector::UpVector); Q.Face(B, D, C, FVector::UpVector); }
-	Q.Por(Cratera, Pintura(DK::Material(TEXT("M_Pedra_Quebrada")), this));
 }
 
 /** dunas, pedras e mesas de Marte. No meio é plano, porque é onde o Raff crava as mãos, e longe o chão cai: o planeta é pequeno */
@@ -341,7 +310,7 @@ void ADKCena::FazerMarte()
 
 void ADKCena::Destrocos(const dk::Cena* C, double Entre)
 {
-	const bool bBuraco = C && C->cratera.ativa, bVe = C && C->cacos.ativo; if (Cratera->IsVisible() != bBuraco) Cratera->SetVisibility(bBuraco); if (bBuraco) Cratera->SetWorldLocation(DK::Lugar(C->cratera.p));
+	const bool bVe = C && C->cacos.ativo;
 	for (UProceduralMeshComponent* X : Cacos) if (X->IsVisible() != bVe) X->SetVisibility(bVe); if (!bVe) return;
 	const auto& Y = C->cacos; const double T = FMath::Max(0.0, Y.t - (1 - Entre) / 60); const FVector Meio = DK::Lugar(Y.p), Lado = DK::Dir(Y.n); if (MatCacos) MatCacos->SetScalarParameterValue("Esfria", FMath::Exp(-T * (Y.noEspaco ? 0.12 : 0.06)));
 	for (int32 i = 0; i < Cacos.Num(); i++) // cada um tem o caminho sorteado pelo número dele: basta o tempo para saber onde está
@@ -350,8 +319,9 @@ void ADKCena::Destrocos(const dk::Cena* C, double Entre)
 		if (Y.noEspaco) { R = 0.25 + 2 * Q; const FVector D = (Lado + FVector(S.GetUnitVector()) * 0.95).GetSafeNormal(); P = Meio + D * (R + T * S.FRandRange(6.f, 28.f) / (1 + Q)) * 100; }
 		else
 		{
-			R = 1 + 12 * Q; const double G = S.FRandRange(0.f, UE_TWO_PI), Longe = 27 + R * 1.7 + 190 * FMath::Pow(S.FRand(), 1.3f), Voo = S.FRandRange(1.9f, 4.2f), Alto = S.FRandRange(35.f, 120.f), U = FMath::Min(T / Voo, 1.0), X = FMath::Cos(G) * Longe, Z = FMath::Sin(G) * Longe; Hora = FMath::Min(T, Voo);
-			P = Meio + FVector(X * U, Z * U, (Relevo(X, Z) + R * 0.2) * U + 4 * Alto * U * (1 - U)) * 100;
+			// no chão: saltam de toda a volta da pedra, de onde ela entra na terra (n.x = o raio dali)
+			const double Esc = Y.n.y; R = (2 + 15 * Q) * Esc; const double G = S.FRandRange(0.f, UE_TWO_PI), De = Y.n.x * 0.96, Longe = De + (40 + 330 * FMath::Pow(S.FRand(), 1.2f)) * Esc, Voo = S.FRandRange(2.6f, 5.f) * FMath::Sqrt(FMath::Max(Esc, 0.3)), Alto = S.FRandRange(60.f, 190.f) * Esc, U = FMath::Min(T / Voo, 1.0), L = FMath::Lerp(De, Longe, U); Hora = FMath::Min(T, Voo);
+			P = Meio + FVector(FMath::Cos(G) * L, FMath::Sin(G) * L, R * 0.2 * U + 4 * Alto * U * (1 - U)) * 100;
 		}
 		Cacos[i]->SetWorldLocationAndRotation(P, FQuat(Eixo, Roda * Hora) * Giro.Quaternion()); Cacos[i]->SetWorldScale3D(FVector(R));
 		if (Visao && !Y.noEspaco) { SomeCaco.SetNumZeroed(Cacos.Num()); if (const bool b = !Visao->Some(SomeCaco[i], Visao->TampaSolto(P / 100, R, P.Z / 100 + R)); Cacos[i]->IsVisible() != b) Cacos[i]->SetVisibility(b); }
@@ -360,19 +330,18 @@ void ADKCena::Destrocos(const dk::Cena* C, double Entre)
 
 void ADKCena::Meteoros(const dk::Cena* C, double Entre)
 {
-	const double Hora = C ? C->mostrador(Entre) : 0, Passou = FMath::Clamp(Hora - HoraVista, 0.0, 0.05); HoraVista = Hora; // parado na pausa: não solta chama
-	for (int32 i = 0; i < 2; i++)
+	const double Hora = C ? C->mostrador(Entre) : 0;
+	for (int32 i = 0; i < Rochas.Num(); i++)
 	{
 		UProceduralMeshComponent* Q = Rochas[i]; const bool bVe = C && C->meteoros[i].ativo; if (Q->IsVisible() != bVe) Q->SetVisibility(bVe); if (!bVe) continue;
-		const auto &X = C->meteorosAntes[i].ativo ? C->meteorosAntes[i] : C->meteoros[i], &Y = C->meteoros[i]; dk::V L = X.p; L.rumo(Y.p, Entre); const double R = FMath::Lerp(X.r, Y.r, Entre);
-		Q->SetWorldLocationAndRotation(DK::Lugar(L), FRotator(0, FMath::RadiansToDegrees(FMath::Lerp(X.giro, Y.giro, Entre)), 0)); Q->SetWorldScale3D(FVector(R)); if (UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(Q->GetMaterial(0))) M->SetScalarParameterValue("Esfria", Y.calor);
-		const bool bLonge = C->espaco != dk::Espaco::nenhum; if (!Efeitos || (R < 30 && !bLonge)) continue;
-		// fogo negro em toda a beirada que a câmera vê, puxado para trás da queda
-		const FVector3f P(DK::Dir(L)), D = (FVector3f(DK::Dir(C->cam.pos)) - P).GetSafeNormal(1e-6f, FVector3f(1, 0, 0)), Vai = FVector3f(DK::Dir(Y.p - X.p)) * 60.f; FVector3f A, B; D.FindBestAxisVectors(A, B);
-		const double Quantas = (bLonge ? 60.0 : 45.0) * Passou; for (int32 n = FMath::FloorToInt32(Quantas) + (FMath::FRand() < FMath::Frac(Quantas)); n > 0; n--)
+		const auto &X = C->meteorosAntes[i].ativo ? C->meteorosAntes[i] : C->meteoros[i], &Y = C->meteoros[i]; dk::V L = X.p; L.rumo(Y.p, Entre); const double R = FMath::Lerp(X.r, Y.r, Entre), Giro = FMath::Lerp(X.giro, Y.giro, Entre); const FVector Onde = DK::Lugar(L);
+		Q->SetWorldLocationAndRotation(Onde, FRotator(0, FMath::RadiansToDegrees(Giro), 0)); Q->SetWorldScale3D(FVector(R)); UMaterialInstanceDynamic* const M = Cast<UMaterialInstanceDynamic>(Q->GetMaterial(0)); if (i) { if (M) M->SetScalarParameterValue("Esfria", Y.calor); continue; }
+		const FVector Rumo = DK::Dir(Y.rumo).GetSafeNormal(1e-6, FVector(0, 0, -1)); for (UMaterialInstanceDynamic* K : { M, Mats[Cauda].Get() }) if (K) { K->SetVectorParameterValue("Onde", FLinearColor(Onde)); K->SetScalarParameterValue("Raio", R * 100); K->SetVectorParameterValue("rumo", FLinearColor(Rumo)); }
+		if (M) { M->SetScalarParameterValue("giro", Giro); M->SetScalarParameterValue("calor", Y.calor); M->SetScalarParameterValue("entrada", FMath::Lerp(X.entrada, Y.entrada, Entre)); }
+		if (Y.cauda > 0.001) // o fogo é calculado no raio de visão (cauda_meteoro.hlsl): a placa só tem de cobrir a tela
 		{
-			const float G = FMath::FRandRange(0.f, UE_TWO_PI); const FVector3f F = A * FMath::Cos(G) + B * FMath::Sin(G), Vel = F * FMath::FRandRange(3.f, 9.f) + FVector3f(0, 0, FMath::FRandRange(5.f, 12.f)) - Vai.GetClampedToMaxSize(60.f) * 0.25f;
-			Efeitos->Negra(P + F * R * 0.93f + D * R * 0.12f + Vai * 0.02f, Vel, R * FMath::FRandRange(0.16f, 0.36f), FMath::FRandRange(0.7f, 1.3f), 1.2f);
+			dk::V De = C->cam.posAntes, Ve = C->cam.olhaAntes; De.rumo(C->cam.pos, Entre); Ve.rumo(C->cam.olha, Entre); const FVector Olho = DK::Lugar(De), Frente = (DK::Lugar(Ve) - Olho).GetSafeNormal(1e-6, FVector(1, 0, 0));
+			Pecas[Cauda]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromYZ(-Frente, FVector::UpVector).ToQuat(), Olho + Frente * 60.0, FVector(2.2))); Numero(Cauda, "t", Hora); Numero(Cauda, "forca", FMath::Lerp(X.cauda, Y.cauda, Entre)); Numero(Cauda, "longo", Y.longo); Numero(Cauda, "passos", DKQualidade::Leve() || DKQualidade::Atual() < 1 ? 16.f : 30.f);
 		}
 	}
 }

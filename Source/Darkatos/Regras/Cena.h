@@ -56,7 +56,7 @@ public:
 	double ritmo() const { return acabou ? 1 : ritmoDe(qual, final, i, t); }
 	static double ritmoDe(Qual q, bool f, int trecho, double hora);
 	double real = 0, batidaEm = 0; // segundos de verdade desde que a cena abriu, com câmera lenta e paradas (Partida::quadro soma); e quando vem a explosão do especial, para a música
-	double ritmoDaQueda() const { return final && qual == aco ? 1.6 : 1; } // no Fim do Mundo os prédios da praça caem mais depressa, para a cidade toda caber na cena
+	double ritmoDaQueda() const { return final && qual == aco ? 1.6 : qual == tengai ? 1.35 : 1; } // no Fim do Mundo os prédios da praça caem mais depressa, para a cidade toda caber na cena
 	bool vitimaFala = false; // só durante Cena::sofre
 	/** a cena acabou e a luta volta */
 	bool acabou = false;
@@ -71,14 +71,12 @@ public:
 	struct Feixe { bool ativo = false; V orig, dir; double comp = 0, larg = 0, t = 0; } rv, rv2, olhos; // olhos: a visão de calor, que vira dois feixes finos
 	struct { bool fora = false, risca = false; double carga = 0; } espada[2];                          // pela posição (lado) do lutador
 	struct Globo { bool ativo = false; V p; double r = 0; } esfera, esferaAntes;                       // a esfera do Raff: do tamanho da palma até maior que uma casa
-	/** o meteoro do Tengai Shinsei e, depois da batida, os dois pedaços dele fincados no chão. calor: brasa das rachaduras, de 0 a 1 */
-	struct Astro { bool ativo = false; V p; double r = 1, giro = 0, calor = 1; } meteoros[2], meteorosAntes[2];
-	/** o que o Tengai Shinsei deixa: a cratera que toma o lugar da ilha e os estilhaços da pedra, t segundos depois da batida. No espaço eles saem voando para o lado n; no chão, caem dentro da cratera */
-	struct { bool ativa = false; V p; } cratera; struct { bool ativo = false, noEspaco = false; V p, n; double t = 0; } cacos;
+	/** 0: a pedra do Tengai Shinsei; 1: o pedaço dela em que o Boris fica de pé no fim, plano em cima, a LAJE raios do meio; 2: na ilha, no lugar dele, o rochedo cravado no chão, com o alto a ROCHEDO raios do meio. calor: brasa das rachaduras, de 0 a 1; entrada: o ar queimando o lado que vai na frente, no rumo dela; cauda e longo: a força do rastro de fogo e o comprimento dele, em raios */
+	static constexpr double LAJE = 0.22, ROCHEDO = 0.7; struct Astro { bool ativo = false; V p; double r = 1, giro = 0, calor = 1, entrada = 0, cauda = 0, longo = 7; V rumo{ 0, -1, 0 }; } meteoros[3], meteorosAntes[3];
+	/** os estilhaços da batida, t segundos depois dela. No espaço saem voando para o lado n; no chão, saltam de um círculo de raio n.x em volta de p, do tamanho de n.y (1 = os da pedra de 300 m) */
+	struct { bool ativo = false, noEspaco = false; V p, n; double t = 0; } cacos;
 	/** a massa de energia do Raff: a esfera depois que começa a engolir planetas. forca: brilho e disco de coisas caindo nela, de 0 a 1 */
 	struct Massa { bool ativo = false; V p; double r = 1, forca = 0; } massa, massaAntes;
-	/** altura da cratera a r metros do meio dela: fundo raso, parede até a beira e a terra jogada do lado de fora */
-	static double alturaCratera(double r);
 	bool visivel[2] = { true, true };
 	double nublado = 0, tNublado = 0;
 	double luto = 0; V luzDe; // luto, de 0 a 1: o dia se fecha em nuvem cinza, a cor esfria e a luz vem de um lado só, de luzDe (rumo de onde ela chega; y para cima)
@@ -106,6 +104,7 @@ public:
 	static constexpr double ESTALA = 0.45; /** quando, em pQuebra, o pescoço quebra e a onda sonora nasce; e há quanto tempo foi, negativo se ainda não */ double doEstalo() const { return qual != pescoco || final || i < pQuebra || i > pEstrondo ? -1 : i == pQuebra ? t - ESTALA : duraQuebra() - ESTALA + t; } static double duraQuebra();
 	enum Mata { pEmpurra, pCarga, pAvanca, pPrende, pQuebra, pEstrondo, pGrito };                       // os trechos do mata-leão; o final troca o último, pGrito, pelo mesmo grito e por ele de joelhos até a tela fechar
 	enum Aviso { aSobe, aDecola, aFura, aBorda, aSolta, aDesce, aImpacto, aPaira };                      // os trechos do Último Aviso; PULA: quando ele sai do chão, em aDecola; PEGA: quando alcança o rival, em aDesce; CHEGA: quando os dois batem no chão, em aImpacto
+	enum Ceus { tInvoca, tEspaco, tEntra, tCai, tSegura, tOlhos, tFogo, tBate, tContempla };            // os do Tengai Shinsei; quando ele decide a luta, o último é a cena final
 	static constexpr double GUARDA_PURGATORIO = 0.45, GUARDA_ALVORADA = 0.6, GUARDA_CLIQUE = 2.1; // no último trecho do Mario: quando ele começa a guardar a katana, e quanto depois a guarda bate na boca da bainha (FDKGuarda::Solene)
 	static constexpr double SACA = 0.47; /** o saque do Purgatório: segundos desde que a katana começa a sair da bainha; negativo: ele espera agachado, ou já corre, com a mão no cabo. 9 fora disso (FDKGuarda::Pronta e SaqueArmado) */ double doSaque() const { return qual != purgatorio || final || i < 4 || i > 5 ? 9 : i == 4 ? t - dura(4) - SACA : t - SACA; }
 	static constexpr double PULA = 0.38, PEGA = 0.45, CHEGA = 0.42;
@@ -150,7 +149,7 @@ private:
 	struct Varada { int entra = -1, sai = -1; V p, dir; double s = 0, l = 1; }; std::vector<Varada> varadas; int varou = 0;
 	void escolherPredios(); void vararPredios();
 	/** o raio do Fim do Mundo na praça: a frente da destruição, em metros a partir dele, e a cidade que ela alcança */
-	double frente() const; void levarCidade(double alcance); V rua, doAlto;
+	double frente() const; void levarCidade(double alcance); V rua, doAlto; int torre = -1; V daTorre; /** o prédio que o meteoro derruba bem em cima da câmera, e de onde se vê; só cai quando o roteiro manda */ void escolherTorre();
 	double dura(int trecho) const;
 	void quebrarPerto(double raio);
 	void limparPerto(const V& p, double raio);
@@ -224,7 +223,7 @@ private:
 	void deLonge(bool sim);
 	/** para que lado da Terra, vista do espaço, as pedras caem: o mesmo ponto de onde ela racha (Ferramentas/materiais/espaco.hlsl) */
 	V ondeCai() const { const double c = std::cos(terra.giro), s = std::sin(terra.giro); return { -0.735913 * c + 0.662619 * s, -0.139173, 0.662619 * c + 0.735913 * s }; }
-	void afunda(); void bateTudo(); void abreCratera();
+	void pedraEm(const V& p); void carrega(double cede, double treme); void naLaje(); V mirante() const; void chegaFim(); void contempla(double dt); /** a beira da onda de destruição, em metros a partir da queda */ void frenteDoMeteoro(double alcance, double dt); double tCidade = 0; int abreMuro = 0;
 	/** a esfera depois que cresce: uma bola de plasma de raio r, em metros, maior do que a ilha. forca: o brilho e o disco de coisas caindo nela */
 	void bolona(const V& p, double r, double forca) { massa = { true, p, r * (1 + 0.012 * std::sin(t * 11)), forca }; }
 	/** a bolona em cima da mão dele, sem encostar no chão. Os raios vão da palma até ela, e o dia escurece debaixo dela */

@@ -17,7 +17,7 @@ Partida::Partida(const Dados& D_, const Opcoes& op_, Corpo* c1, Corpo* c2, Saida
 }
 void Partida::comecar()
 {
-	const Nivel& n = *D.nivel(op.nivel); treino = !op.dois && n.parado; vit[0] = vit[1] = 0; round = 1; lava = {}; crateras.clear(); nCratera = 0; vitAlvo = treino ? 1 : op.dupla() ? 1 : (op.rounds + 1) / 2; semLimite = treino || op.tempo <= 0; empate = false;
+	const Nivel& n = *D.nivel(op.nivel); treino = !op.dois && n.parado; vit[0] = vit[1] = 0; round = 1; lava = {}; arraso = {}; crateras.clear(); nCratera = 0; vitAlvo = treino ? 1 : op.dupla() ? 1 : (op.rounds + 1) / 2; semLimite = treino || op.tempo <= 0; empate = false;
 	for (Entrada& e : entradas) { e.limpar(); e.prender(); }
 	saida.tocar("gongo"); iniciarRound();
 }
@@ -140,7 +140,7 @@ void Partida::encenar(double dt)
 			const double k = std::fmin(1.0, std::fmax(0.0, (T - MARCAO_SALTA) / (MARCAO_POUSA - MARCAO_SALTA))), longe = vemDeTras(5.5); onde.soma(frente, -longe * (1 - k)); onde.y = pisoEm(onde) + 4 * 2.6 * k * (1 - k);
 			if (k > 0 && k < 1) { vel = frente * (longe / (MARCAO_POUSA - MARCAO_SALTA)); vel.y = 4 * 2.6 * (1 - 2 * k) / (MARCAO_POUSA - MARCAO_SALTA); } if (passou(MARCAO_SALTA)) saida.tocar("vento");
 		}
-		else if (q.cfg.chamas) { if (passou(MARIO_SACA)) { saida.tocar("esp_saca"); saida.tocar("esp_vento"); saida.tocar("fogo"); } }
+		else if (q.cfg.chamas) { if (passou(MARIO_SACA)) { saida.tocar("brasa_saca"); saida.tocar("brasa_vento"); } }
 		else if (q.cfg.espada) // no passo, sem pressa nenhuma e sem frear aos pouquinhos: ele para de uma vez
 		{
 			const double u = std::fmin(1.0, T / BORIS_PARA), longe = vemDeTras(3.0); onde.soma(frente, -longe * std::pow(1 - u, 1.15)); onde.y = pisoEm(onde);
@@ -321,7 +321,7 @@ void Partida::dentro(V& p, double r) const
 }
 void Partida::paraRua(V& p, double r) const
 {
-	if (r <= 0) r = R.raioArena; if (praca && cena) r = std::fmin(r, 46); // as cenas de ultimate ficam no meio da praça, longe dos prédios
+	if (r <= 0) r = R.raioArena; if (praca && lava.ativo) r = std::fmin(r, 80); /* o chão do planeta destruído é o mesmo da ilha */ if (praca && cena) r = std::fmin(r, 46); // as cenas de ultimate ficam no meio da praça, longe dos prédios
 	const double h = hipo(p.x, p.z); if (h > r) { p.x *= r / h; p.z *= r / h; }
 	if (praca) for (int i = 0; i < 4; i++) { const double f = 0.6 - muroNo(p); if (f <= 0) break; p.soma(muroSai(p), f + 0.01); } // para fora do prédio, pelo caminho mais curto
 	if (praca && (hipo(p.x, p.z) > r + 0.01 || muroNo(p) < 0.4)) // esse caminho saiu da arena ou não chegou à rua: o ponto livre mais perto, do lado de dentro
@@ -578,7 +578,7 @@ void Partida::passoRemateProprio(double antes, const Remate& r)
 	const V p = q.pos + V(0, 1.2, 0), c = V(q.pos.x, q.piso, q.pos.z); const std::string& cr = g.cfg.corRaio; const char* terra = "#a98663";
 	auto fx = [&](Fx f, const V& onde, double tam, double outro = 0, const std::string& cor = "#ffffff", const V& ate = {}) { saida.efeito(f, onde, ate, cor, tam, outro); };
 	auto bate = [&](double tam, double onda, double para, const char* som = "punho_forte") { fx(Fx::Impacto, p, tam, 0, cr); fx(Fx::Onda, p, onda, 0.35); saida.tocar(som); tremor = std::fmax(tremor, 0.8); congelar(para); };
-	auto corta = [&](double tam, double risco, double para, bool forte = false) { fx(Fx::Corte, p, tam, risco, cr); saida.tocar(forte ? "esp_forte" : "esp_corte"); tremor = std::fmax(tremor, forte ? 0.8 : 0.45); congelar(para); };
+	auto corta = [&](double tam, double risco, double para, bool forte = false) { fx(Fx::Corte, p, tam, risco, cr); saida.tocar(g.cfg.chamas ? (forte ? "brasa_forte" : "brasa_corte") : forte ? "esp_forte" : "esp_corte"); tremor = std::fmax(tremor, forte ? 0.8 : 0.45); congelar(para); };
 	auto some = [&] { fx(Fx::Sumico, g.pos + V(0, 1, 0), 1, 0, g.cfg.cor); saida.tocar("sumir"); };
 	auto cratera = [&](double f, bool limpa = false) { if (!limpa) fx(Fx::Explosao, c + V(0, 0.4, 0), 1.6 * f, 0, cr); fx(Fx::Po, c, (limpa ? 1.6 : 4) * f); fx(Fx::Onda, c + V(0, 0.3, 0), 12 * f, 0.5); fx(Fx::PoRasteiro, c, 7 * f, 1, terra); fx(Fx::Pedra, c, limpa ? 0.45 : 1.2, 12 * f); fx(Fx::Marca, c, 2.6 * f); saida.tocar("estrondo"); saida.tocar("explosao"); tremor = std::fmax(tremor, 1.2); };
 	if (g.cfg.heroi)
@@ -637,13 +637,13 @@ void Partida::passoRemateProprio(double antes, const Remate& r)
 	else
 	{
 		const char* fogo = "#ff9a3c";
-		if (passou(0.36)) { corta(2.6, 1.2, 0.1, true); fx(Fx::FogoGolpe, p, 0.5, 5, fogo); saida.tocar("fogo"); saida.fala(q.lado, "dano"); }
-		if (passou(0.92)) { corta(3, 0.1, 0.1, true); fx(Fx::FogoGolpe, p, 0.6, 6, fogo); saida.tocar("fogao"); }
+		if (passou(0.36)) { corta(2.6, 1.2, 0.1, true); fx(Fx::FogoGolpe, p, 0.5, 5, fogo); saida.fala(q.lado, "dano"); }
+		if (passou(0.92)) { corta(3, 0.1, 0.1, true); fx(Fx::FogoGolpe, p, 0.6, 6, fogo); }
 		if (t > 0.6 && t < 0.92 && std::floor(t / 0.06) != std::floor(antes / 0.06)) fx(Fx::FogoGolpe, g.pos + V(0, 1.1, 0) + d * 0.7, 0.35, 3, fogo);
 		if (passou(1.2)) saida.fala(g.lado, "forte");
 		if (t > 1.26 && t < 1.56 && std::floor(t / 0.08) != std::floor(antes / 0.08)) fx(Fx::FogoGolpe, g.pos + V(0, 2.4, 0), 0.5, 5, fogo);
-		if (passou(1.62)) { corta(4, 1.5, 0.16, true); fx(Fx::Quadro, p, 1); fx(Fx::FogoGolpe, p, 0.7, 7, fogo); saida.tocar("katana"); saida.tocar("fogao"); }
-		if (passou(1.84)) { cratera(1.2); fx(Fx::FogoGolpe, c + V(0, 0.8, 0), 3, 0, fogo); fx(Fx::Brasas, c, 3, 40, "#ff7a2a"); saida.tocar("fogao"); congelar(0.1); }
+		if (passou(1.62)) { corta(4, 1.5, 0.16, true); fx(Fx::Quadro, p, 1); fx(Fx::FogoGolpe, p, 0.7, 7, fogo); }
+		if (passou(1.84)) { cratera(1.2); fx(Fx::FogoGolpe, c + V(0, 0.8, 0), 3, 0, fogo); fx(Fx::Brasas, c, 3, 40, "#ff7a2a"); saida.tocar("brasa_explosao"); congelar(0.1); }
 	}
 	if (t >= r.fim) fimDaTroca(T.vence);
 }
@@ -659,11 +659,30 @@ void Partida::fimDaTroca(int vence)
 void Partida::devastar(const V& c)
 {
 	if (lava.ativo) return; lava = {}; lava.ativo = true; lava.centro = V(c.x, 0, c.z); carros.clear(); crateras.clear(); lava.semente = ale() * 30;
+	if (praca) { for (size_t i = 0; i < predios.size(); i++) { predios[i].caiu = true; predios[i].tCai = D.predios[i].dura() + 1; } std::fill(muro.d.begin(), muro.d.end(), 12.f); soltas.clear(); semParedes(); } // da cidade não sobra nada: nem parede, nem entulho, nem tronco que não se veja
+}
+/** o instante em que o meteoro toca o chão. Na praça quem destrói é a frente (Cena::levarCidade e ADKArena); na ilha, é o chão dali que se abre */
+void Partida::cair(const V& c)
+{
+	if (arraso.ativo || lava.ativo) return; arraso = {}; arraso.ativo = true; arraso.centro = V(c.x, 0, c.z); carros.clear(); soltas.clear();
+	if (!praca) { lava = {}; lava.ativo = lava.soChao = true; lava.centro = arraso.centro; lava.semente = ale() * 30; crateras.clear(); }
+}
+/** a poeira baixou: dos 55 prédios que desabam só restam os montes */
+void Partida::assentarCidade()
+{
+	if (!arraso.ativo) return; arraso.alcance = std::fmax(arraso.alcance, 300); for (size_t i = 0; i < predios.size(); i++) { PredioVivo& e = predios[i]; if (!e.caiu || e.tCai < D.predios[i].dura() * 1.1) { e.caiu = true; e.tCai = D.predios[i].dura() + 1; e.dano = D.predios[i].aguenta(); } }
+}
+/** a cidade em ruínas: a frente termina de correr, e os escombros soltam brasa longe de quem luta. Fumaça não: de longe cada uma vira uma bola preta */
+void Partida::passoArraso(double dt)
+{
+	if (arraso.alcance < 800) arraso.alcance += 130 * dt; if (!praca || (arraso.prox -= dt) > 0) return; arraso.prox = 0.5 + 0.6 * ale(); const double g = ale() * 6.2831853, d = 48 + 150 * ale(); V p(arraso.centro.x + std::cos(g) * d, 0, arraso.centro.z + std::sin(g) * d);
+	for (const Lutador* q : l) if (hipo(q->pos.x - p.x, q->pos.z - p.z) < 38) return; p.y = std::fmax(0.5, monteEm(p.x, p.z));
+	saida.efeito(Fx::Brasas, p, {}, "#ff5a1a", 7, 26);
 }
 void Partida::passoLava(double dt)
 {
 	static const char* const COR = "#ff3a0a"; auto volta = [&](const V& c, double d) { const double g = ale() * 6.2831853; return V(c.x + std::cos(g) * d, 0, c.z + std::sin(g) * d); };
-	if ((lava.fundo -= dt) <= 0) // no fundo, fora de onde se luta: colunas, pedaços em brasa voando e fumaça, sem parar
+	if (!lava.soChao && (lava.fundo -= dt) <= 0) // no fundo, fora de onde se luta: colunas, pedaços em brasa voando e fumaça, sem parar
 	{
 		lava.fundo = 0.6 + 0.8 * ale(); V p = volta(V(), 114 + ale() * 60); p.y = -4;
 		if (lava.vez % 4 < 3) { saida.efeito(Fx::Lava, p, {}, COR, 22 + ale() * 38, 1.8 + ale() * 2.4); if (lava.vez % 4 == 1) saida.efeito(Fx::Detritos, p, volta(p, 12 + ale() * 16), COR, 2.4, 5); }
@@ -719,7 +738,7 @@ void Partida::simular(double dt)
 	// a cena da transformação: o tempo para para todo mundo até os olhos se revelarem
 	for (Lutador* q : l) if (q->estado == Est::transformando && q->t < q->transHora()) { projeteis.clear(); if (q->cfg.lendario) { passoCarros(dt); passoPredios(dt); } q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // o Raff arrebenta o cenário durante a cena dele: os carros voam e os prédios caem
 	for (Lutador* q : l) if (q->noPlaneta()) { q->atualizar(dt, cmd[q == &a ? 0 : 1]); return; } // na Volta ao Mundo, enquanto se vê a Terra, o rival espera
-	if (lava.ativo) passoLava(dt);
+	if (lava.ativo) passoLava(dt); if (arraso.ativo) passoArraso(dt);
 	descansoTroca -= dt; if (podeTrocar()) { jaTrocou = true; iniciarTroca(); }
 	if (troca.ativo) { passoTroca(dt, cmd); return; }
 	passoCarros(dt); passoPredios(dt); disputa(dt, cmd[0], cmd[1]); a.atualizar(dt, cmd[0]); if (!cena) b.atualizar(dt, cmd[1]); encenar(dt);
@@ -734,7 +753,7 @@ void Partida::simular(double dt)
 			auto estoura = [&]
 			{
 				if (p.negro) { saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 1.2 + p.bola * 0.8, 0); saida.tocar("blast_forte"); saida.tocar("fogao"); tremor = std::fmax(tremor, 0.6); if (p.pos.y < 2.5) saida.efeito(Fx::Marca, V(p.pos.x, 0, p.pos.z), {}, "#2a1a12", 2.4, 0); return; }
-				saida.efeito(Fx::Explosao, p.pos, {}, cor, (p.fogo || p.esfera ? 2.2 : 1.4) + p.bola * (p.esfera ? 1.5 : 1), 0); saida.tocar("blast_forte");
+				saida.efeito(Fx::Explosao, p.pos, {}, cor, (p.fogo || p.esfera ? 2.2 : 1.4) + p.bola * (p.esfera ? 1.5 : 1), 0); saida.tocar(!p.de->cfg.chamas ? "blast_forte" : p.bola > 0 ? "brasa_explosao" : "brasa_sopro");
 				if (p.esfera) // a esfera leva o chão junto
 				{
 					const bool baixo = p.pos.y < 3; const V c(p.pos.x, 0, p.pos.z); saida.tocar("explosao"); saida.efeito(Fx::Onda, p.pos, {}, cor, 4 + p.bola * 3, 0.45); tremor = std::fmax(tremor, 0.4 + p.bola * 0.3);

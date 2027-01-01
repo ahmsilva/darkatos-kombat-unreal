@@ -14282,6 +14282,170 @@
     0
    ]
   },
+  "selo_chao": {
+   "de": "repouso_boris",
+   "q": [
+    0,
+    0,
+    -4,
+    2,
+    0,
+    0
+   ],
+   "t": [
+    4,
+    -4,
+    0
+   ],
+   "c": [
+    4,
+    2,
+    0
+   ],
+   "od": [
+    4,
+    8
+   ],
+   "bd": [
+    48,
+    2,
+    46,
+    116
+   ],
+   "md": [
+    10,
+    0
+   ]
+  },
+  "selo_alto": {
+   "de": "selo_chao",
+   "t": [
+    -4,
+    -4,
+    0
+   ],
+   "c": [
+    -16,
+    0,
+    0
+   ],
+   "bd": [
+    74,
+    4,
+    48,
+    96
+   ]
+  },
+  "olhos_baixa": {
+   "de": "selo_chao",
+   "t": [
+    9,
+    -4,
+    0
+   ],
+   "c": [
+    20,
+    2,
+    0
+   ],
+   "bd": [
+    60,
+    2,
+    50,
+    124
+   ]
+  },
+  "olhos_abrem": {
+   "de": "selo_chao",
+   "t": [
+    2,
+    0,
+    0
+   ],
+   "c": [
+    -4,
+    0,
+    0
+   ],
+   "od": [
+    0,
+    -6
+   ],
+   "bd": [
+    10,
+    14,
+    40,
+    86
+   ]
+  },
+  "olhos_amaterasu": {
+   "de": "selo_chao",
+   "q": [
+    0,
+    4,
+    -12,
+    8,
+    0,
+    0
+   ],
+   "t": [
+    10,
+    0,
+    0
+   ],
+   "c": [
+    -8,
+    0,
+    0
+   ],
+   "od": [
+    -2,
+    -10
+   ],
+   "oe": [
+    -2,
+    -10
+   ],
+   "bd": [
+    -18,
+    26,
+    16,
+    46
+   ],
+   "be": [
+    -18,
+    26,
+    16,
+    46
+   ],
+   "id": [
+    16,
+    -12,
+    0,
+    22,
+    8
+   ],
+   "ie": [
+    14,
+    14,
+    0,
+    10,
+    0
+   ]
+  },
+  "contempla_boris": {
+   "de": "repouso_boris",
+   "t": [
+    -3,
+    0,
+    0
+   ],
+   "c": [
+    9,
+    0,
+    0
+   ]
+  },
   "olha_cima": {
    "de": "g",
    "q": [
@@ -20141,11 +20305,11 @@
     74
    ],
    "md": [
-    -150,
+    -90,
     12
    ],
    "me": [
-    -150,
+    -90,
     12
    ],
    "id": [
@@ -28665,47 +28829,79 @@
     4
    ],
    [
-    0.75,
+    0.8,
     "repouso_boris"
    ],
    [
-    2,
+    1.1,
+    "selo_chao"
+   ],
+   [
+    1.45,
+    "selo_alto"
+   ],
+   [
+    13.9,
+    "selo_alto"
+   ],
+   [
+    14,
+    "selo_chao"
+   ],
+   [
+    14.45,
+    "olhos_baixa"
+   ],
+   [
+    14.7,
+    "olhos_baixa"
+   ],
+   [
+    14.9,
+    "olhos_abrem"
+   ],
+   [
+    16.65,
+    "olhos_abrem"
+   ],
+   [
+    17.05,
+    "olhos_amaterasu"
+   ],
+   [
+    17.5,
+    "olhos_amaterasu",
+    -3,
+    0
+   ],
+   [
+    17.65,
+    "olhos_amaterasu",
+    4,
+    0
+   ],
+   [
+    20.89,
+    "olhos_amaterasu"
+   ],
+   [
+    20.9,
     "repouso_boris"
    ],
    [
-    2.4,
-    "paira_boris"
-   ],
-   [
-    2.8,
-    "paira_boris"
-   ],
-   [
-    3.2,
-    "selo"
-   ],
-   [
-    15.19,
-    "selo"
-   ],
-   [
-    15.2,
+    27.09,
     "repouso_boris"
-   ],
-   [
-    21.19,
-    "repouso_boris"
-   ],
-   [
-    21.2,
-    "paira_boris"
-   ],
-   [
-    26.6,
-    "paira_boris"
    ],
    [
     27.1,
+    "contempla_boris"
+   ],
+   [
+    30.4,
+    "contempla_boris"
+   ],
+   [
+    31.1,
     "repouso_boris"
    ]
   ],
@@ -28723,119 +28919,113 @@
     "arremesso_voa"
    ],
    [
-    0.78,
+    0.95,
     "arremesso_voa"
    ],
    [
-    0.86,
+    1.05,
     "caido_bate"
    ],
    [
-    1.02,
+    1.2,
     "caido"
    ],
    [
-    3.9,
+    5.9,
     "caido"
    ],
    [
-    4.4,
+    6.4,
     "levanta_agacha"
    ],
    [
-    4.6,
+    8.5,
     "levanta_agacha"
    ],
    [
-    4.95,
+    8.95,
     "g"
    ],
    [
-    5.2,
+    9.1,
     "g"
    ],
    [
-    5.6,
+    9.5,
     "olha_cima"
    ],
    [
-    12.2,
+    11.3,
     "olha_cima"
    ],
    [
-    12.55,
+    11.7,
     "segura_ceu"
    ],
    [
-    17.14,
+    17.53,
     "segura_ceu"
    ],
    [
-    17.26,
+    17.65,
     "segura_ceu",
-    10,
-    16
+    -10,
+    -14
    ],
    [
-    17.6,
-    "segura_ceu",
-    -4,
-    -12
-   ],
-   [
-    18.2,
+    17.95,
     "segura_ceu",
     8,
-    14
+    12
    ],
    [
-    18.7,
+    18.35,
     "segura_ceu",
-    -2,
+    -6,
     -10
+   ],
+   [
+    18.8,
+    "segura_ceu",
+    9,
+    10
    ],
    [
     19.3,
     "segura_ceu",
-    10,
-    12
+    -4,
+    8
    ],
    [
-    19.8,
-    "segura_ceu"
+    19.9,
+    "segura_ceu",
+    3,
+    0
    ],
    [
     20.7,
     "esmagado"
    ],
    [
-    21.19,
+    21.39,
     "esmagado",
     10,
     10
    ],
    [
-    21.2,
+    21.4,
     "caido"
    ]
   ],
   "cena_tengai_final": [
    [
     0,
-    "paira_boris"
-   ],
-   [
-    1,
-    "paira_boris"
+    "contempla_boris"
    ]
   ],
   "cena_vitima_tengai_final": [
    [
     0,
-    "caido"
-   ],
-   [
-    1,
     "caido"
    ]
   ],

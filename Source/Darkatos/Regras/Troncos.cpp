@@ -8,17 +8,17 @@ namespace dk
 /** o tronco em que p encosta, a menos de folga metros da casca; nulo: nenhum */
 const Tronco* Partida::troncoEm(const V& p, double folga) const
 {
-	if (praca) for (const Tronco& q : D.troncos) { const double dx = p.x - q.x, dz = p.z - q.z, r = q.r + folga; if (p.y < q.h && dx * dx + dz * dz < r * r) return &q; }
+	if (praca && !semArvores()) for (const Tronco& q : D.troncos) { const double dx = p.x - q.x, dz = p.z - q.z, r = q.r + folga; if (p.y < q.h && dx * dx + dz * dz < r * r) return &q; }
 	return nullptr;
 }
 const Tronco* Partida::troncoPerto(const V& p, double longe, double* falta) const
 {
-	const Tronco* acha = nullptr; if (praca) for (const Tronco& q : D.troncos) if (const double d = hipo(p.x - q.x, p.z - q.z) - q.r; d < longe) { longe = d; acha = &q; }
+	const Tronco* acha = nullptr; if (praca && !semArvores()) for (const Tronco& q : D.troncos) if (const double d = hipo(p.x - q.x, p.z - q.z) - q.r; d < longe) { longe = d; acha = &q; }
 	if (falta) *falta = acha ? std::fmax(0.0, longe) : 1e9; return acha;
 }
 double Partida::ateTronco(const V& de, const V& dir, double max, double folga, const Tronco** qual) const
 {
-	if (qual) *qual = nullptr; const double h2 = dir.x * dir.x + dir.z * dir.z; if (!praca || h2 < 1e-9) return max;
+	if (qual) *qual = nullptr; const double h2 = dir.x * dir.x + dir.z * dir.z; if (!praca || semArvores() || h2 < 1e-9) return max;
 	for (const Tronco& q : D.troncos)
 	{
 		const double dx = q.x - de.x, dz = q.z - de.z, r = q.r + folga, b = dx * dir.x + dz * dir.z, c = dx * dx + dz * dz - r * r, delta = b * b - h2 * c; if (b <= 0 || delta <= 0) continue; // atrás de quem atira, ou passa ao lado

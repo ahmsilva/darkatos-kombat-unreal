@@ -72,6 +72,12 @@ TArray<USoundBase*> UDKSom::Gravacoes(const FString& Quem, const FString& Evento
 	return L.Num() || !R.De.IsEmpty() ? L : Dele;
 }
 
+int32 UDKSom::FSaco::Tirar(int32 Quantos)
+{
+	if (!Restam.Num()) { for (int32 k = 0; k < Quantos; k++) Restam.Add(k); for (int32 k = Quantos - 1; k > 0; k--) Restam.Swap(k, FMath::RandRange(0, k)); if (Quantos > 1 && Restam.Last() == Ultima) Restam.Swap(0, Quantos - 1); }
+	return Ultima = Restam.Pop();
+}
+
 void UDKSom::Tocar(const FString& Nome)
 {
 	if (bMudo) return; const double T = Agora();
@@ -90,16 +96,13 @@ void UDKSom::Tocar(const FString& Nome)
 	}
 	if (Nome == TEXT("astro_terra") || Nome == TEXT("astro_planeta")) FimAbafado = -9.0; // o silêncio de antes acaba de uma vez: voltando aos poucos, ele comia o golpe da explosão
 	const int32* Quantos = Sons.Find(Nome);
-	const double Vao = Nome == TEXT("explosao") || Nome == TEXT("pouso") || Nome == TEXT("pouso_forte") ? 0.1 : Nome == TEXT("estrondo") || Nome == TEXT("tremor") ? 0.22 : 0.04; // os compridos e de poucas gravações, um em cima do outro, viravam metralhadora
+	const double Vao = Nome == TEXT("explosao") || Nome == TEXT("brasa_explosao") || Nome == TEXT("brasa_forte") || Nome == TEXT("brasa_coluna") || Nome == TEXT("pouso") || Nome == TEXT("pouso_forte") ? 0.1 : Nome == TEXT("estrondo") || Nome == TEXT("tremor") ? 0.22 : 0.04; // os compridos e de poucas gravações, um em cima do outro, viravam metralhadora
 	if (!Quantos || T - Quando.FindOrAdd(Nome, -9.0) < Vao) return; // dois iguais no mesmo instante só somam volume
 	if (Nome == TEXT("menu") && T - FMath::Max(Quando.FindRef(TEXT("volta")), Quando.FindRef(TEXT("escolhe"))) < 0.1 && (Quando.Contains(TEXT("volta")) || Quando.Contains(TEXT("escolhe")))) return; // o foco que muda sozinho depois de confirmar ou voltar
 	Quando[Nome] = T;
-	int32 i = FMath::RandRange(0, *Quantos - 1);
-	int32& U = Ultimo.FindOrAdd(Nome, -1);
-	if (*Quantos > 1 && i == U) i = (i + 1) % *Quantos;
-	U = i;
-	const bool bFixo = Nome == TEXT("menu") || Nome == TEXT("escolhe") || Nome == TEXT("volta") || Nome == TEXT("gongo") || Nome.StartsWith(TEXT("flash_")) || Nome.StartsWith(TEXT("tempestade_")) || Nome.StartsWith(TEXT("astro_")) || Nome.StartsWith(TEXT("lenda_"));
-	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, 1.f, bFixo ? 1.f : FMath::FRandRange(0.95f, 1.05f));
+	FSaco& Saco = Sacos.FindOrAdd(Nome); const int32 i = Saco.Tirar(*Quantos);
+	const bool bSoco = Nome.StartsWith(TEXT("punho")), bFixo = Nome == TEXT("brasa_sobe") || Nome == TEXT("menu") || Nome == TEXT("escolhe") || Nome == TEXT("volta") || Nome == TEXT("gongo") || Nome.StartsWith(TEXT("flash_")) || Nome.StartsWith(TEXT("tempestade_")) || Nome.StartsWith(TEXT("astro_")) || Nome.StartsWith(TEXT("lenda_"));
+	if (USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Nome, i + 1))) UGameplayStatics::PlaySound2D(Onde, S, bSoco ? FMath::FRandRange(0.86f, 1.f) : 1.f, bFixo ? 1.f : bSoco ? FMath::FRandRange(0.93f, 1.07f) : FMath::FRandRange(0.95f, 1.05f)); // no soco varia mais: mão nenhuma bate igual duas vezes
 }
 
 void UDKSom::Quebra(const FString& Que, float Forca, const FVector& P)
@@ -115,8 +118,7 @@ void UDKSom::Quebra(const FString& Que, float Forca, const FVector& P)
 		const float Resta = Q.Alto * static_cast<float>((Q.Fim - T) / FMath::Max(0.05, Q.Fim - Q.Inicio)); if (Resta < Menos) { Menos = Resta; Fraco = i; } if (Q.Que == Que) { Iguais++; if (Resta < MenosIgual) { MenosIgual = Resta; FracoIgual = i; } } // o que está acabando já se ouve pouco
 	}
 	int32 i = Vaga; if (Iguais >= E->Juntos) { if (MenosIgual > Alto * 0.8f) return; i = FracoIgual; } else if (i < 0) { if (Menos > Alto * 0.8f) return; i = Fraco; }
-	if (!V.Saco.Num()) { for (int32 k = 0; k < Quantos; k++) V.Saco.Add(k); for (int32 k = Quantos - 1; k > 0; k--) V.Saco.Swap(k, FMath::RandRange(0, k)); if (Quantos > 1 && V.Saco.Last() == V.Ultima) V.Saco.Swap(0, Quantos - 1); } // cada volta passa por todas, em outra ordem, e a primeira nunca é a que acabou de sair
-	V.Ultima = V.Saco.Pop(); USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Que, V.Ultima + 1)); if (!S) return;
+	USoundBase* S = Abrir(FString::Printf(TEXT("%s_%d"), *Que, V.Saco.Tirar(Quantos) + 1)); if (!S) return;
 	const float Tom = FMath::Lerp(1.12f, 0.90f, Forca) * FMath::FRandRange(0.93f, 1.07f), Volume = Alto * FMath::FRandRange(0.85f, 1.f); // o grande é mais grave
 	TObjectPtr<UAudioComponent>& C = Estragos[i]; if (IsValid(C)) { C->Stop(); C->SetSound(S); C->SetVolumeMultiplier(Volume); C->SetPitchMultiplier(Tom); } else C = UGameplayStatics::CreateSound2D(Onde, S, Volume, Tom, 0.f, nullptr, false, false); if (!C) return;
 	C->SetLowPassFilterEnabled(Chega < 0.9f); C->SetLowPassFilterFrequency(FMath::Lerp(1100.f, 18000.f, FMath::Pow(Chega, 0.8f))); C->Play(); // o ar come o agudo de quem está longe

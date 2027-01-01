@@ -1,8 +1,9 @@
 """Leva a arena, os lutadores, os sons e os materiais para dentro do Unreal. Pode rodar de novo: substitui o que já existe.
 Uso, com o editor fechado:
   UnrealEditor-Cmd.exe Darkatos.uproject -run=pythonscript -script="<projeto>/Ferramentas/importar.py" -AllowCommandletRendering
-Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), horizonte (o chão e as luzes da cidade ao longe), cidade (os prédios dela), horizonte_materiais (só os materiais dos dois), transito (os carros dela; transito_materiais, só os materiais), tigre (o Tigre de Brasa do Mario; tigre_materiais, só os materiais), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
+Para refazer só uma parte, ponha novos (só o que ainda falta em Content/Arena), arena, formas (só os modelos dela), materiais, efeitos (só os da arena e dos poderes), gelo (só o do Sopro Congelante), feixe (só o dos raios de energia), solar (só o da aura do Soberano), fim (só os do planeta destruído, com a fumaça e as gotas de lava), cenas (o que só aparece nos especiais e nos finais), telas (menus e placar), dedos, soberano (a forma transformada do Dedos), pele (só a pele dos dois e o calor nos olhos), capa (só o pano do Dedos e do Soberano), olho (só a pele do Boris com o Olho da Tempestade), raios (só o que a tempestade do Boris usa), galaxia (só o que o Raff usa no espaço), terra (só a Terra vista do espaço e a explosão dela), meteoro (só a pedra do Tengai Shinsei e o fogo da queda dela; antes, Ferramentas/cenas/meteoro.py), colossal (só o que o Ultimate do Dedos usa), acabamento (a pele e a roupa de todos os lutadores, as capas e o aço), imagem (só a lente e a correção de cor), cenario (os materiais da ilha e a fumaça, sem os outros poderes), asfalto (só o chão da Praça Sete), horizonte (o chão e as luzes da cidade ao longe), cidade (os prédios dela), horizonte_materiais (só os materiais dos dois), transito (os carros dela; transito_materiais, só os materiais), tigre (o Tigre de Brasa do Mario; tigre_materiais, só os materiais), marcao, boris, raff, mario ou sons depois do nome do script, dentro das aspas.
 Para trazer do modelo só as chaves de um clipe que já existe, sem mexer nos outros: clipe=Marcao/Repouso.
+Para pôr só a musculatura dos ombros e dos braços (antes, Ferramentas/animar/musculos/gerar.py <quem>): musculos, ou musculos=Raff para um lutador.
 """
 import glob
 import json
@@ -265,7 +266,7 @@ def rosto_do_lee(quem, fotos):
         if str(s.material_slot_name) in ('M_Boca', 'M_Pelo_Boris'):
             sub.set_section_cast_shadow(modelo, 0, s.index, False)
             sub.set_section_visible_in_ray_tracing(modelo, 0, s.index, False)
-    formas = [str(x) for x in modelo.get_all_morph_target_names()] if hasattr(modelo, 'get_all_morph_target_names') else [x.get_name() for x in modelo.get_editor_property('morph_targets')]
+    formas = expressoes_de(modelo)
     if len(formas) != 38 or 'jawOpen' not in formas:
         erros.append(f'{quem}: vieram {len(formas)} expressões, e são 38')
     guarda = E.load_asset(f'/Game/{quem}/Anim/Guarda')
@@ -344,7 +345,7 @@ def pele_do_boris():
         erros.append('M_Boris: o vento da roupa não ligou')
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Boris')
-    formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
+    formas = expressoes_de(corpo)
     unreal.log(f'IMPORTAR: Boris com as expressões {formas} e as peças {[str(p.get_editor_property("material_slot_name")) for p in corpo.get_editor_property("materials")]}')
     if len(formas) < 8:
         erros.append('Boris: faltam expressões no modelo')
@@ -374,6 +375,15 @@ def olho_real(quem):
     return E.load_asset('/Game/Materiais/M_Olho_' + quem)
 
 
+def formas_de(corpo):
+    return [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
+
+
+def expressoes_de(corpo):
+    """as formas do rosto; as da musculatura (Musculo_*) ficam de fora da conta"""
+    return [x for x in formas_de(corpo) if not x.startswith('Musculo_')]
+
+
 def vestir_rosto(corpo, quem, m, quantas=4, expressoes=8, veste={}):
     """Raff e Mario: cada peça do rosto com o material dela (o olho é o de cada um; veste: a peça que usa um material só dele), confere as expressões e faz os LODs"""
     olho = olho_real(quem)
@@ -383,7 +393,7 @@ def vestir_rosto(corpo, quem, m, quantas=4, expressoes=8, veste={}):
         p.set_editor_property('material_interface', olho if slot == 'M_Olho' else E.load_asset('/Game/Materiais/' + veste.get(slot, slot)) if slot in ('M_Boca', 'M_Pelo', 'M_Cabelo_Boris') else m)
         pecas.append(p)
     corpo.set_editor_property('materials', pecas)
-    formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
+    formas = expressoes_de(corpo)
     unreal.log(f'IMPORTAR: {quem} com as expressões {formas} e as peças {[str(p.get_editor_property("material_slot_name")) for p in pecas]}')
     if len(formas) < expressoes or len(pecas) < quantas:
         erros.append(f'{quem}: faltam expressões ou peças no modelo ({len(formas)} de {expressoes}, {len(pecas)} de {quantas})')
@@ -500,7 +510,7 @@ def pele_do_lendario():
         erros.append('M_Lendario: o vento da roupa não ligou')
     MEL.recompile_material(m)
     E.save_asset('/Game/Materiais/M_Lendario')
-    formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
+    formas = expressoes_de(corpo)
     pecas = []
     for p in corpo.get_editor_property('materials'):
         slot = str(p.get_editor_property('material_slot_name'))
@@ -720,6 +730,48 @@ def lutador(quem):
                 erros.append(f'{quem}: falta o osso {osso}')
         espada(quem)
     unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
+
+
+COM_MUSCULO = ('Raff', 'Lendario', 'Dedos', 'Soberano', 'Mario', 'Boris', 'Lee', 'Lee6', 'Lee8')
+
+
+def musculos(quem):
+    """a musculatura que se mexe (Source/Darkatos/DKMusculo.h): o osso do deltoide, os pesos em volta dele e as formas Musculo_*, de Fonte/Musculos/<quem>.bin, feito por Ferramentas/animar/musculos/gerar.py. Não reimporta o modelo nem as animações"""
+    corpo = E.load_asset(f'/Game/{quem}/SK_{quem}')
+    if not corpo:
+        erros.append(f'{quem}: falta o modelo')
+        return
+    sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+
+    def de_longe():
+        return [[(str(s.material_slot_name), s.settings.cast_shadow) for s in sub.list_sections(corpo, i)] for i in range(sub.get_lod_count(corpo))]
+    antes, longe = expressoes_de(corpo), de_longe()
+    arquivo = os.path.join(FONTE, 'Musculos', ('Lee' if quem in ('Lee6', 'Lee8') else quem) + '.bin')  # os portões têm a malha do Lee
+    fez = str(unreal.DKMusculos.vestir(corpo, arquivo))
+    if fez.startswith('ERRO'):
+        erros.append(f'{quem}: a musculatura não entrou: {fez}')
+        return
+    for p in corpo.get_editor_property('materials'):  # sem esta marca o material não acompanha a forma no jogo empacotado
+        m = p.get_editor_property('material_interface')
+        m = m.get_base_material() if m else None
+        if m and not m.get_editor_property('used_with_morph_targets'):
+            m.set_editor_property('used_with_morph_targets', True)
+            MEL.recompile_material(m)
+            E.save_loaded_asset(m)
+    # vestir já refez as versões de longe, com os ajustes que o modelo guarda; refazer de novo são mais uns quatro minutos
+    if len(longe) < 4 or de_longe() != longe:
+        otimizar_rosto_lods(corpo, quem)
+    unreal.log(f'IMPORTAR: {quem}, triângulos de perto para longe: ' + ', '.join(str(sum(s.num_triangles for s in sub.list_sections(corpo, i))) for i in range(sub.get_lod_count(corpo))))
+    with open(arquivo, 'rb') as f:
+        pedidas = {x['nome'] for x in json.loads(f.read(struct.unpack('<I', f.read(8)[4:])[0]))['formas']}
+    faltam = pedidas - set(formas_de(corpo))
+    if faltam:
+        erros.append(f'{quem}: formas de músculo que não entraram: ' + ', '.join(sorted(faltam)))
+    if sorted(antes) != sorted(expressoes_de(corpo)):
+        erros.append(f'{quem}: as expressões do rosto mudaram ao pôr a musculatura')
+    E.save_loaded_asset(corpo, only_if_is_dirty=False)
+    E.save_loaded_asset(corpo.get_editor_property('skeleton'), only_if_is_dirty=False)
+    unreal.log(f'IMPORTAR: {quem} com musculatura: {fez}')
 
 
 def chaves(quem, nome):
@@ -977,7 +1029,7 @@ def pele_do_dedos(quem='Dedos'):
         rosto = pele_com_calor('M_Rosto_Soberano', 'T_Olhos', {**do_dedos, 'Cor': cor})
     roupas_ao_sol((quem,))
     pecas = []
-    formas = [str(x) for x in corpo.get_all_morph_target_names()] if hasattr(corpo, 'get_all_morph_target_names') else [x.get_name() for x in corpo.get_editor_property('morph_targets')]
+    formas = expressoes_de(corpo)
     unreal.log(f'IMPORTAR: {quem} com as expressões {formas} e as peças {[str(p.get_editor_property("material_slot_name")) for p in corpo.get_editor_property("materials")]}')
     if len(formas) < 8:
         erros.append(f'{quem}: faltam expressões no modelo')
@@ -1141,7 +1193,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Chao_Praca', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim', 'M_Praca', 'M_Carro', 'M_Lasca_Praca'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Chao_Praca', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim', 'M_Praca', 'M_Ruina_Cidade', 'M_Carro', 'M_Lasca_Praca'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -2216,6 +2268,37 @@ def materiais_das_cenas(so_lua=False):
     materiais_da_galaxia()
     materiais_do_raio()
     material_da_orbita()
+    meteoro()
+
+
+def compilou(*nomes):
+    """espera compilar: conta escrita errada aparece aqui, e não no jogo"""
+    for nome in nomes:
+        try:
+            q = MEL.get_statistics(E.load_asset('/Game/Materiais/' + nome))
+            n = q.get_editor_property('num_pixel_shader_instructions')
+            unreal.log(f'IMPORTAR: {nome}: {n} instruções por ponto, {q.get_editor_property("num_samplers")} amostradores')
+            if n <= 0:
+                erros.append(f'{nome} não compilou')
+        except RuntimeError as e:
+            erros.append(f'{nome} não compilou: {e}')
+
+
+def meteoro():
+    """a pedra do Tengai Shinsei e o ar em chamas em volta dela; o relevo é de Ferramentas/cenas/meteoro.py, e a forma, de Content/Dados/meteoro.alto"""
+    if mais_nova('T_Meteoro_N'):
+        textura(os.path.join(FONTE, 'Arena', 'T_Meteoro_N.png'))
+    m, _ = hlsl('M_Meteoro', ['espaco', 'meteoro'], ['Lugar', 'T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)],
+                [('tM', 'T_Meteoro_N'), ('tA', 'T_Rocha'), ('tN', 'T_Rocha_N'), ('tR', 'T_Rocha_ARM')], dict(Raio=100.0, giro=0.0, calor=1.0, entrada=0.0), dict(Onde=(0, 0, 0, 0), rumo=(0, 0, -1, 0)), liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, has_pixel_animation=True)
+    MEL.connect_material_property(constante(m, 0.22), '', PROP.MP_SPECULAR)
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Meteoro')
+    hlsl('M_Cauda_Meteoro', ['espaco', 'cauda_meteoro'], ['Lugar', 'Olho', 'Fundo', 'FundoCena', 'Pixel'], [('Alfa', 1, PROP.MP_OPACITY)], [], dict(Raio=100.0, forca=0.0, longo=7.0, t=0.0, passos=30.0), dict(Onde=(0, 0, 0, 0), rumo=(0, 0, -1, 0)), disable_depth_test=True, blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, two_sided=True, use_translucency_vertex_fog=False, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+
+    foto = lambda t, nome: [(t, 'T_Praca_' + nome), (t + 'n', f'T_Praca_{nome}_N')]  # os quarteirões que ela derruba
+    hlsl('M_Ruina_Cidade', ['concreto', 'ruina_cidade'], ['Solto', 'Lugar', 'Face', 'Fundo', 'Olhar', 'T'], [('Vai', 3, PROP.MP_WORLD_POSITION_OFFSET), ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Normal', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)],
+         foto('tC', 'Concreto') + foto('tT', 'Tijolo') + foto('tQ', 'Quebra'), {}, dict(Onda=(0, 0, 0, 0)), uvs=2, liga=PROP.MP_BASE_COLOR, tangent_space_normal=False, so_pixel=('Fundo', 'Olhar'), has_pixel_animation=True,
+         max_world_position_offset_displacement=12000.0)  # o quanto um prédio desce: sem isso o Nanite recorta o entulho pelo lugar onde o prédio estava
 
 
 def materiais_da_terra():
@@ -2334,6 +2417,112 @@ def material_da_capa(nome='M_Capa'):
          dict(Dano=0.0, Queimado=0.0, Corte=0.0, **(dict(Sol=0.0) if sol else {})), antes='#define QUEIMA_SOL' if sol else '', uvs=1, liga=PROP.MP_BASE_COLOR, blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True, shading_model=FINO)
 
 
+# como cada lutador queima no Amaterasu (materiais/carvao.hlsl). Foco: onde o fogo pega primeiro, no modelo em repouso (x para o lado, y para a frente, z para cima, em cm), e o atraso; Alcance: cm que ele anda até o fim; Rede e RedePano: o tamanho das placas do carvão; Fenda: quanto elas se abrem;
+# AtrasoPele: quanto a pele resiste mais que a roupa; Buraco: quanto do pano some; Casca: a cor do carvão; Brasa_: a das rachaduras
+QUEIMA = {
+    'Boris': dict(Foco1=(16, 2, 143, 0), Foco2=(-12, 6, 60, 0.06), Alcance=125, Rede=5.0, RedePano=7.5, Fenda=0.11, AtrasoPele=0.06, Buraco=0.42, Casca=(0.011, 0.010, 0.014), Brasa_=(1.0, 0.22, 0.05)),  # dos ombros e da barra do uniforme
+    'Dedos': dict(Foco1=(0, 12, 126, 0), Foco2=(0, -12, 148, 0), Alcance=130, Rede=4.6, RedePano=2.6, Fenda=0.10, AtrasoPele=0.10, Buraco=0.30, Casca=(0.007, 0.007, 0.008), Brasa_=(1.0, 0.27, 0.06)),  # do peito para fora; a malha do traje racha miúda, como vidro
+    'Soberano': dict(Foco1=(0, -14, 148, 0), Foco2=(0, 10, 62, 0.10), Alcance=135, Rede=5.2, RedePano=4.2, Fenda=0.12, AtrasoPele=0.14, Buraco=0.26, Casca=(0.010, 0.010, 0.013), Brasa_=(1.0, 0.24, 0.04), Emblema=1),  # a capa primeiro; o A do peito fica em brasa por cima do carvão
+    'Lee': dict(Foco1=(-13, 2, 22, 0), Foco2=(13, 2, 40, 0.03), Alcance=185, Rede=4.4, RedePano=6.2, Fenda=0.12, AtrasoPele=0.0, Buraco=0.46, Casca=(0.012, 0.011, 0.009), Brasa_=(1.0, 0.26, 0.05)),  # sobe das pernas; o macacão abre em buracos
+    'Lee6': dict(Foco1=(-44, 2, 92, 0), Foco2=(44, 2, 92, 0), Alcance=120, Rede=5.4, RedePano=6.2, Fenda=0.15, AtrasoPele=-0.06, Buraco=0.46, Casca=(0.016, 0.009, 0.007), Brasa_=(1.0, 0.20, 0.03)),  # o sangue já fervia: começa pelas mãos, e a pele vai antes do pano
+    'Lee8': dict(Foco1=(0, 10, 118, 0), Foco2=(0, 4, 160, 0.02), Alcance=120, Rede=7.0, RedePano=6.2, Fenda=0.20, AtrasoPele=-0.10, Buraco=0.52, Casca=(0.020, 0.009, 0.006), Brasa_=(1.0, 0.40, 0.09)),  # a pele já era brasa: racha fundo, do peito para fora, e arde mais claro
+    'Raff': dict(Foco1=(-42, 0, 106, 0), Foco2=(40, 0, 112, 0.05), Alcance=120, Rede=5.8, RedePano=5.5, Fenda=0.13, AtrasoPele=-0.05, Buraco=0.32, Casca=(0.012, 0.011, 0.010), Brasa_=(1.0, 0.30, 0.06)),  # os braços nus primeiro; a armadura só pega fuligem e fica em brasa
+    'Lendario': dict(Foco1=(0, 16, 124, 0), Foco2=(0, -14, 120, 0.05), Alcance=130, Rede=9.5, RedePano=6.0, Fenda=0.21, AtrasoPele=-0.03, Buraco=0.40, Casca=(0.014, 0.012, 0.010), Brasa_=(1.0, 0.46, 0.10)),  # o peito nu racha em placas grandes, com a energia dele vazando
+    'Mario': dict(Foco1=(0, -12, 64, 0), Foco2=(18, 4, 118, 0.05), Alcance=125, Rede=3.8, RedePano=6.8, Fenda=0.08, AtrasoPele=0.24, Buraco=0.48, Casca=(0.013, 0.010, 0.009), Brasa_=(1.0, 0.32, 0.05)),  # vive no meio do fogo: a roupa se vai bem antes da pele, que racha fino
+}
+CARBONIZA = {  # material: (de quem, jeito, o que muda)
+    'M_Boris': ('Boris', 'corpo'), 'M_Dedos': ('Dedos', 'corpo'), 'M_Dedos_Sol': ('Dedos', 'corpo'), 'M_Soberano': ('Soberano', 'corpo'), 'M_Soberano_Sol': ('Soberano', 'corpo'), 'M_Rosto_Soberano': ('Soberano', 'corpo'),
+    'M_Raff': ('Raff', 'corpo'), 'M_Lendario': ('Lendario', 'corpo'), 'M_Mario': ('Mario', 'corpo'),
+    **{f'M_{q}': (q, 'corpo') for q in ('Lee', 'Lee6', 'Lee8')}, **{f'M_Rosto_{q}': (q, 'pele') for q in ('Lee', 'Lee6', 'Lee8')}, **{f'M_Mao_{q}': (q, 'pele') for q in ('Lee', 'Lee6', 'Lee8')}, **{f'M_Cabelo_{q}': (q, 'cabelo') for q in ('Lee', 'Lee6', 'Lee8')},
+    'M_Capa': ('Dedos', 'capa'), 'M_Capa_Sol': ('Dedos', 'capa'), 'M_Capa_Soberano': ('Soberano', 'capa'), 'M_Capa_Mario': ('Mario', 'capa'),
+    **{m: ('Boris', 'cabelo') for m in ('M_Pelo', 'M_Pelo_Boris', 'M_Pelo_Raff', 'M_Pelo_Soberano', 'M_Cabelo', 'M_Cabelo_Leve', 'M_Cabelo_Boris', 'M_Cabelo_Boris_Leve', 'M_Cabelo_Soberano', 'M_Cabelo_Soberano_Leve')},
+    **{m: ('Boris', 'olho') for m in ('M_Olho', 'M_Olho_Boris', 'M_Olho_Raff', 'M_Olho_Lendario', 'M_Olho_Mario', 'M_Olho_Lee', 'M_Boca')},
+}
+
+
+def carbonizar(refaz=False):
+    """põe materiais/carvao.hlsl no fim de cada material de lutador, entre a conta dele e as saídas. Roda no fim de toda importação e só mexe em quem ainda não a tem; refaz: troca a conta de todos, que é o que a parte 'carvao' faz"""
+    F, S = unreal.CustomMaterialOutputType, unreal.MaterialShadingModel
+    conta, novos = le_material('comum') + '\n' + le_material('carvao'), []
+    for nome, (quem, jeito) in CARBONIZA.items():
+        m = E.load_asset('/Game/Materiais/' + nome)
+        if not m:
+            continue
+        ja = MEL.get_material_property_input_node(m, PROP.MP_BASE_COLOR)
+        tem = isinstance(ja, unreal.MaterialExpressionCustom) and ja.get_editor_property('description') == 'Carvao'
+        if tem and not refaz:
+            continue
+        modo = m.get_editor_property('shading_model')
+        q = {'Emblema': 0, 'Atraso': {'capa': -0.06, 'cabelo': 0.02, 'olho': 0.25}.get(jeito, 0), **QUEIMA[quem]}
+        texto = ''.join(f'const float{len(v) if isinstance(v, tuple) else ""} {n} = ' + (f'float{len(v)}({", ".join(f"{float(x):.4f}" for x in v)})' if isinstance(v, tuple) else f'{float(v):.4f}') + ';\n' for n, v in q.items())
+        texto = {'pele': '#define SO_PELE\n', 'capa': '#define SO_PANO\n#define FINO_\n', 'cabelo': '#define CABELO_\n', 'olho': '#define OLHO_\n'}.get(jeito, '') + texto + conta
+        texto += '\n#undef SO_PELE\n#undef SO_PANO\n#undef FINO_\n#undef CABELO_\n#undef OLHO_\n'
+        if tem:
+            ja.set_editor_property('code', texto)
+        else:
+            x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 700, 0)
+            x.set_editor_property('description', 'Carvao')
+            x.set_editor_property('output_type', F.CMOT_FLOAT3)
+            campos = [('Cor', 3, PROP.MP_BASE_COLOR, (0.5,) * 3, 'return'), ('Asp', 1, PROP.MP_ROUGHNESS, 0.5, 'Aspereza'), ('Rel', 3, PROP.MP_NORMAL, (0, 0, 1), 'Relevo'), ('Met', 1, PROP.MP_METALLIC, 0, 'Metal'), ('Bri', 3, PROP.MP_EMISSIVE_COLOR, (0,) * 3, 'Brilho'),
+                      ('Pas', 1, PROP.MP_OPACITY, 0, 'Passa'), ('Mas', 1, PROP.MP_OPACITY_MASK, 1, 'Mascara')] + ([('Sub', 3, PROP.MP_SUBSURFACE_COLOR, (0,) * 3, 'SubCor')] if jeito == 'capa' else [])
+            ini, fora, ligas, saidas = [], [], [], []
+            for i, (n, largura, prop, falta, sai) in enumerate(campos):
+                de = MEL.get_material_property_input_node(m, prop)
+                porta = MEL.get_material_property_input_node_output_name(m, prop) if de else ''
+                if not de:
+                    de = constante(m, float(falta)) if largura == 1 else MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, 500, 300 + 80 * i)
+                    if largura == 3:
+                        de.set_editor_property('constant', unreal.LinearColor(*falta, 0))
+                ligas.append((n, de, porta))
+                # só volta para o material o que muda nele: o que não tinha conta e continua igual fica como estava
+                if sai in ('return', 'Aspereza', 'Brilho') or (porta or MEL.get_material_property_input_node(m, prop)) and not (sai == 'Relevo' and jeito in ('cabelo', 'olho')) or sai == 'Mascara' and m.get_editor_property('blend_mode') == unreal.BlendMode.BLEND_MASKED:
+                    saidas.append((sai, prop))
+                if sai != 'return':
+                    o = unreal.CustomOutput()
+                    o.set_editor_property('output_name', sai)
+                    o.set_editor_property('output_type', F.CMOT_FLOAT1 if largura == 1 else F.CMOT_FLOAT3)
+                    fora.append(o)
+            if jeito == 'capa':  # a capa balança solta do corpo: o lugar no pano faz as vezes do lugar no modelo, com a gola em cima
+                uv = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, 300, 1500)
+                antes = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 500, 1500)
+                antes.set_editor_property('output_type', F.CMOT_FLOAT3)
+                antes.set_editor_property('description', 'Lugar no pano')
+                e = unreal.CustomInput()
+                e.set_editor_property('input_name', 'UV')
+                antes.set_editor_property('inputs', [e])
+                antes.set_editor_property('code', 'return float3((UV.x - 0.5) * 110, -14, 148 - UV.y * 140);')
+                MEL.connect_material_expressions(uv, '', antes, 'UV')
+            else:
+                antes = None  # o mesmo ponto em repouso que a conta do lutador já usa: com mais um, não cabe no que o vértice manda ao pixel
+                fila, vistos = [l[1] for l in ligas], set()
+                while fila and not antes:
+                    y = fila.pop()
+                    if y and y.get_name() not in vistos:
+                        vistos.add(y.get_name())
+                        antes = y if isinstance(y, unreal.MaterialExpressionVertexInterpolator) and any(isinstance(z, unreal.MaterialExpressionPreSkinnedPosition) for z in MEL.get_inputs_for_material_expression(m, y)) else None
+                        fila += MEL.get_inputs_for_material_expression(m, y)
+                antes = antes or em_repouso(m)
+            ligas += [('Antes', antes, ''), ('Carvao', parametro(m, 'Carvao', 0.0, 4600), ''), ('Brasa', parametro(m, 'Brasa', 1.0, 4700), '')]
+            for n, _, _ in ligas:
+                e = unreal.CustomInput()
+                e.set_editor_property('input_name', n)
+                ini.append(e)
+            x.set_editor_property('inputs', ini)
+            x.set_editor_property('additional_outputs', fora)
+            x.set_editor_property('code', texto)
+            for n, y, s in ligas:
+                if not MEL.connect_material_expressions(y, s, x, n):
+                    erros.append(f'{nome}: o carvão não recebeu {n}')
+            for s, p in saidas:
+                if not MEL.connect_material_property(x, s, p):
+                    erros.append(f'{nome}: o carvão não ligou {s}')
+        MEL.recompile_material(m)
+        E.save_asset('/Game/Materiais/' + nome)
+        novos.append(nome)
+    if novos:
+        compilou(*novos)
+
+
 partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'soberano', 'marcao', 'boris', 'raff', 'lendario', 'mario', 'sons']
 INTEIRAS = ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb', 'SM_Bloco_Gelo.glb')
 if 'arena' in partes:
@@ -2447,6 +2636,9 @@ if 'terra' in partes:  # só a Terra vista do espaço, com os mapas de perto, e 
         if not os.path.exists(para) or os.path.getmtime(de) > os.path.getmtime(para):  # são enormes: só quando mudam
             textura(de)
     materiais_da_terra()
+if 'meteoro' in partes:  # só a pedra do Tengai Shinsei e o fogo da queda dela
+    meteoro()
+    compilou('M_Meteoro', 'M_Cauda_Meteoro', 'M_Ruina_Cidade')
 if 'orbita' in partes:  # só o espaço da transformação do Soberano
     material_da_orbita()
 if 'colossal' in partes:  # só o que o Ultimate do Dedos usa: o corpo do rival se desfazendo
@@ -2624,6 +2816,9 @@ if 'longe_lee' in partes:
     longe_do_lee()
 if {'lee', 'pele_lee', 'pele', 'rostos', 'materiais', 'efeitos'} & set(partes):  # pele_lee: só as peles dele, sem reimportar o modelo
     pele_do_lee()
+for quem in COM_MUSCULO:  # depois da pele, que refaz as peças e as versões de longe; reimportar o modelo apaga a musculatura, então ela volta aqui
+    if {'musculos', 'musculos=' + quem, quem.lower()} & set(partes) or (quem in ('Lee6', 'Lee8') and 'lee' in partes):
+        musculos(quem)
 if 'pedras' in partes:  # só o material da pedra quebrada
     pedra_quebrada()
 if 'sons' in partes:
@@ -2677,6 +2872,8 @@ if 'musicas' in partes:
         som = E.load_asset('/Game/Musicas/' + os.path.splitext(os.path.basename(s))[0])
         som.set_editor_property('looping', 'especial_' not in s)
         som.set_editor_property('virtualization_mode', unreal.VirtualizationMode.PLAY_WHEN_SILENT)
+if set(partes) - {'sons', 'musicas', 'meteoro', 'terra'}:  # carvao: só o corpo que o Amaterasu carboniza
+    carbonizar('carvao' in partes)
 E.save_directory('/Game', only_if_is_dirty=True, recursive=True)
 for e in erros:
     unreal.log_error('IMPORTAR: ' + e)

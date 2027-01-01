@@ -5,6 +5,7 @@
 #include "DKArmadura.h"
 #include "DKColisao.h"
 #include "DKMaos.h"
+#include "DKMusculo.h"
 #include "DKPose.h"
 #include "DKAnim.generated.h"
 
@@ -33,7 +34,7 @@ struct FDKAnimProxy : public FAnimInstanceProxy
 	virtual bool Evaluate(FPoseContext& Saida) override;
 	TArray<FDKCamada> Camadas;
 private:
-	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false; FDKArmadura Armadura; FDKColisao Colisao; // esta guarda o que se passou nos quadros de antes: só é copiada quando o modelo muda
+	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false; FDKArmadura Armadura; FDKMusculo Musculo; int32 MusculoVisto = 0; FDKColisao Colisao; // esta guarda o que se passou nos quadros de antes: só é copiada quando o modelo muda
 	FDKPose Mao; FDKAlvo Alvos[2]; FDKMolde Molde; FDKEsqueleto Esqueleto; bool bMao = false, bMaoAntes = false, bSeco = false, bLamina = false; float Piso = 0.f, Passou = 9.f, Dt = 0.f; FQuat Alivio = FQuat::Identity;
 	TArray<FTransform> Ultima, Antes; // a pose da tela e a de quando trocou, para passar de clipe para pose à mão sem pulo
 };
@@ -57,11 +58,13 @@ public:
 	/** os dedos deste quadro, por cima da pose ou do clipe. Quem não chama isto (as telas do menu) mostra os dedos gravados no clipe */
 	void MostrarMaos(const FDKMao& Direita, const FDKMao& Esquerda) { Maos[0] = Direita; Maos[1] = Esquerda; bMaos = Dedos.Tem(); }
 	/** depois de trocar o modelo */
-	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); Dedos.Ler(Modelo); Armadura.Ler(Modelo); Colisao.Ler(Modelo); bMaos = false; }
+	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); Dedos.Ler(Modelo); Armadura.Ler(Modelo); Colisao.Ler(Modelo); LerMusculo(Modelo); bMaos = false; }
+	/** só a musculatura: as telas do menu, que tocam clipes prontos, não precisam do resto */
+	void LerMusculo(const USkeletalMesh* Modelo) { Musculo.Ler(Modelo); MusculoVersao++; }
 	virtual void NativeUpdateAnimation(float Dt) override;
 	FDKPose Mao; FDKAlvo Alvos[2]; FDKEsqueleto Esqueleto; bool bMao = false, bLamina = false; float Piso = 0.f; // bLamina: a espada está na mão direita, e a lâmina desvia das pernas
 	FDKMolde Molde; // depois de Mostrar: o corpo solto na física, neste quadro (DKTombo)
-	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false; FDKArmadura Armadura; FDKColisao Colisao;
+	FDKMao Maos[2]; FDKDedos Dedos; bool bMaos = false; FDKArmadura Armadura; FDKMusculo Musculo; int32 MusculoVersao = 0; FDKColisao Colisao;
 	UPROPERTY() TArray<FDKCamada> Camadas;
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FDKAnimProxy(this); }

@@ -135,6 +135,7 @@ private:
 	void Gelar(float DtLuta);
 	/** no Ultimate do Dedos: o corpo vira carvão e se desfaz de fora para dentro. Quanto: de 0 (inteiro, com a roupa dele) a 1 */
 	void Desfazer(float Quanto);
+	void Carbonizar(float DtLuta); float CarvaoVisto = 0.f, Brasa = 1.f;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCinza;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Vestia; // o que cada parte vestia antes de virar carvão
 	void UsarEspada(float DtLuta);

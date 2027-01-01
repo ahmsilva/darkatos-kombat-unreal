@@ -42,14 +42,14 @@ const std::vector<int>& Dados::Entorno::perto(double x, double z) const
 	static const std::vector<int> nada; const int a = static_cast<int>(std::floor((x - origem) / CAIXA)), b = static_cast<int>(std::floor((z - origem) / CAIXA)); return a < 0 || b < 0 || a >= lado || b >= lado ? nada : caixas[static_cast<size_t>(b) * lado + a];
 }
 
-bool Partida::temEntorno() const { return praca && !D.entorno.solidos.empty(); }
+bool Partida::temEntorno() const { return praca && !lava.ativo && !D.entorno.solidos.empty(); }
 /** os prédios altos em volta de p: metros até a parede mais perto, negativo dentro, no máximo LONGE. sobra: quanto o prédio tem de passar de p para contar; desde: o primeiro dono que conta; dono: de quem é a parede */
 double Partida::solidoEm(const V& p, double sobra, int desde, int* dono) const
 {
 	double m = Dados::Entorno::LONGE; if (dono) *dono = -1;
 	for (const int i : D.entorno.perto(p.x, p.z))
 	{
-		const Dados::Entorno::Solido& s = D.entorno.solidos[i]; if (s.dono < desde || s.alto <= p.y + sobra) continue; const double b = std::fmax(m, 0.0); if (p.x < s.x0 - b || p.x > s.x1 + b || p.z < s.z0 - b || p.z > s.z1 + b) continue;
+		const Dados::Entorno::Solido& s = D.entorno.solidos[i]; if (s.dono < desde || altoDe(s) <= p.y + sobra) continue; const double b = std::fmax(m, 0.0); if (p.x < s.x0 - b || p.x > s.x1 + b || p.z < s.z0 - b || p.z > s.z1 + b) continue;
 		if (s.dono < static_cast<int>(predios.size()) && predios[s.dono].caiu) continue; if (const double d = s.fora(p.x, p.z); d < m) { m = d; if (dono) *dono = s.dono; }
 	}
 	return m;
@@ -74,8 +74,8 @@ double Partida::telhadoEm(const V& p) const
 	double y = -99; if (cena || !temEntorno() || p.y < 3) return y;
 	for (const int i : D.entorno.perto(p.x, p.z))
 	{
-		const Dados::Entorno::Solido& s = D.entorno.solidos[i]; if (s.alto <= y || s.alto > p.y + DEGRAU || p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1) continue;
-		if (s.dono < static_cast<int>(predios.size())) if (const PredioVivo& e = predios[s.dono]; e.caiu || e.tCai > 0.5 || !e.foi.empty()) continue; if (s.fora(p.x, p.z) < 0) y = s.alto;
+		const Dados::Entorno::Solido& s = D.entorno.solidos[i]; const double alto = altoDe(s); if (alto <= y || alto > p.y + DEGRAU || p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1) continue;
+		if (s.dono < static_cast<int>(predios.size())) if (const PredioVivo& e = predios[s.dono]; e.caiu || e.tCai > 0.5 || !e.foi.empty()) continue; if (s.fora(p.x, p.z) < 0) y = alto;
 	}
 	return y;
 }
@@ -83,7 +83,7 @@ double Partida::telhadoEm(const V& p) const
 bool Partida::noTelhado(const V& p) const
 {
 	if (cena || !temEntorno() || p.y < 3) return false;
-	for (const int i : D.entorno.perto(p.x, p.z)) { const Dados::Entorno::Solido& s = D.entorno.solidos[i]; const double fundo = s.alto - p.y; if (fundo < -0.3 || fundo > 1.6 || p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1 || (s.dono < static_cast<int>(predios.size()) && predios[s.dono].caiu)) continue; if (-s.fora(p.x, p.z) > std::fmax(0.0, fundo)) return true; }
+	for (const int i : D.entorno.perto(p.x, p.z)) { const Dados::Entorno::Solido& s = D.entorno.solidos[i]; const double fundo = altoDe(s) - p.y; if (fundo < -0.3 || fundo > 1.6 || p.x < s.x0 || p.x > s.x1 || p.z < s.z0 || p.z > s.z1 || (s.dono < static_cast<int>(predios.size()) && predios[s.dono].caiu)) continue; if (-s.fora(p.x, p.z) > std::fmax(0.0, fundo)) return true; }
 	return false;
 }
 /** o fim do mapa: em vez de uma parede, um ar cada vez mais pesado, que freia quem sai e depois o traz de volta. Vale para os lados e para cima */

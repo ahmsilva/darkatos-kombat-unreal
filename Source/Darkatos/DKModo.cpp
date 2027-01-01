@@ -393,8 +393,8 @@ void ADKModo::Lutar(float Dt, float Real)
 		const FVector O = Rival->Olho(l), D = P - O; if (FVector::DotProduct(D, Rival->GetActorForwardVector()) > 0) Efeitos->Ponto(FVector3f((O + D * FMath::Min(0.3, 9.0 / FMath::Max(D.Size(), 1.0))) / 100), DK::Cor(Luta->b.cfg.corRaio), 0.16f);
 	}
 	{ const bool bOutra = bPronto ? Luta->praca : GFrameCounter / 40 % 2 == 0; Arena->Escolher(bOutra); Ruina->Asfalto(bOutra, bPronto && Luta->lava.ativo); } // no preparo, as duas arenas
-	if (bPronto) Ruina->Mostrar(*Luta, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Fim(bPronto ? Luta->lava.ativo : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
-	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::tengai && Q->visivel[Q->a.lado]) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->a.pos) / 100.0) + FVector3f(0, 0, 0.95f)); // a fumaça da cratera nunca tampa o Boris
+	if (bPronto) Ruina->Mostrar(*Luta, DtFx); else Ruina->Aquecer(C0.Lugar, C0.Giro.Vector()); Arena->Arrasar(*Luta, !bPronto && GFrameCounter / 40 % 4 == 0); Arena->Fim(bPronto ? Luta->lava.ativo && !Luta->lava.soChao : GFrameCounter / 20 % 2 == 0); // no preparo mostra os dois cenários, para nada engasgar na hora da destruição
+	if (const dk::Cena* Q = Luta->cena.get(); Q && Q->qual == dk::Cena::tengai && Q->visivel[Q->a.lado]) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->a.pos) / 100.0) + FVector3f(0, 0, 0.95f)); // a fumaça da batida nunca tampa o Boris
 	if (const dk::Cena* Q = Luta->cena.get(); Q && Visao->bForte) for (const FDKVisao::FGente& G : Visao->Gente) // nem a poeira e a fumaça tampam quem aparece num Ultimate. Param um metro antes dele: o pó dos pés e a cinza que sai do corpo ficam
 	{
 		const FVector3f De(C0.Lugar / 100.0), D = FVector3f(G.Meio) - De; if (const float S = D.Size(); S > 1.5f && S < 25.f) Efeitos->Livrar(De, De + D * ((S - 1.f) / S), Q->qual == dk::Cena::aco ? 0.f : 0.1f);
@@ -409,11 +409,11 @@ void ADKModo::Lutar(float Dt, float Real)
 	Estruturas->Andar(*Luta, DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora, Luta->cena ? Luta->cena->ritmoDaQueda() : 1.f, Visao.Get()); if (!bPronto) Estruturas->Aquecer(C0.Lugar, C0.Giro.Vector());
 	if (Arvores) Arvores->Mostrar(*Luta, DtFx, *Visao);
 	Arena->Retratar(!Ascende || Ascende->naOrbita() ? 0.f : Ascende->t < Luta->R.soberRaio ? 1.f : FMath::Clamp(static_cast<float>(Luta->R.soberPrep - Ascende->t) / 0.8f, 0.f, 1.f), FMath::Min(Dt, 0.1f)); // no close da transformação quem ilumina o rosto é a luz da cena
-	Arena->Molhar(bChuva, FMath::Min(Dt, 0.1f)); Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N), *Visao);
+	Arena->Molhar(bChuva, FMath::Min(Dt, 0.1f)); Arena->Luz(Luta->cena.get(), Breu, Luta->lava.ativo && !Luta->lava.soChao ? &Luta->lava.centro : nullptr, Fora); Arena->Atualizar(*Luta, MakeArrayView(Vistas, N), *Visao);
 	if (!bPronto) Chuva->Aquecer(); else if (Luta->fase == dk::Fase::intro && !bChuva) Chuva->Parar(); else
 	{
 		const dk::Cena* const C = Luta->cena.get(); const bool bLonge = Fora || (C && C->espaco != dk::Espaco::nenhum && C->espaco != dk::Espaco::noite); bool bEsconde = bLonge;
-		if (C && C->meteoros[0].ativo && !C->cratera.ativa) { const auto& M = C->meteoros[0]; const dk::V O = DK::DeLugar(C0.Lugar); const double L2 = FMath::Square(O.x - M.p.x) + FMath::Square(O.z - M.p.z), R2 = M.r * M.r; if (L2 < R2 && M.p.y - FMath::Sqrt(R2 - L2) < 60) bEsconde = true; } // debaixo da pedra do Tengai Shinsei não chove
+		if (C && C->meteoros[0].ativo) { const auto& M = C->meteoros[0]; const dk::V O = DK::DeLugar(C0.Lugar); const double L2 = FMath::Square(O.x - M.p.x) + FMath::Square(O.z - M.p.z), R2 = M.r * M.r; if (L2 < R2 && M.p.y - FMath::Sqrt(R2 - L2) < 60) bEsconde = true; } // debaixo da pedra do Tengai Shinsei não chove
 		Chuva->Mostrar(bChuva, Dt, DtFx, bEsconde, Arena->CorDaChuva()); Som->Chover(bLonge ? 0.f : Chuva->Nivel() * (bEsconde ? 0.5f : 1.f) * (bPausado ? 0.3f : 1.f)); // no espaço não se ouve; debaixo da pedra ela cai em volta
 	}
 	{

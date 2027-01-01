@@ -87,7 +87,9 @@ private:
 	UPROPERTY() TMap<FString, TObjectPtr<UAudioComponent>> Musicos;
 	double FrenteDe = -9.0, FrenteAte = -9.0; float Frente = 1.f; // quanto os efeitos recuam para a fala importante de um lutador aparecer
 	double FimAbafado = -9.0; float Recuo = 1.f, QuerRecuo = 1.f; // quanto os efeitos recuam para a música da transformação aparecer
-	TMap<FString, int32> Sons, Ultimo;
+	/** sorteio sem repetir: cada volta passa por todas as gravações, em outra ordem, e a primeira nunca é a que acabou de sair */
+	struct FSaco { int32 Ultima = -1; TArray<int32> Restam; int32 Tirar(int32 Quantos); };
+	TMap<FString, int32> Sons; TMap<FString, FSaco> Sacos;
 	TMap<FString, float> Lacos;
 	TMap<FString, double> Quando, FimLaco;
 	TMap<FString, TMap<FString, FRegra>> Falas;
@@ -100,7 +102,7 @@ private:
 	/* o estrago: poucas vozes, sempre as mesmas, que se revezam */
 	static constexpr int32 MaxEstragos = 9;
 	struct FEstragoNoAr { FString Que; float Alto = 0.f; double Inicio = -9.0, Fim = -9.0; };
-	struct FEstragoVez { float Alto = 0.f; double Quando = -9.0, Livre = -9.0; int32 Ultima = -1; TArray<int32> Saco; }; // Saco: as gravações que ainda não saíram nesta volta
+	struct FEstragoVez { float Alto = 0.f; double Quando = -9.0, Livre = -9.0; FSaco Saco; };
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Estragos; TArray<FEstragoNoAr> NoArEstragos; TMap<FString, FEstragoVez> VezEstragos;
 	FVector Ouvido[2] = { FVector::ZeroVector, FVector::ZeroVector }; float Caindo = 0.f, NivelEscombros = 0.f, Chovendo = 0.f, NivelChuva = 0.f;
 	/** um laço que toca enquanto Nivel não é quase zero, com o volume dele; começa num ponto sorteado */

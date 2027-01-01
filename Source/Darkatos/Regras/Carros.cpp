@@ -37,7 +37,7 @@ void Partida::daFila(unsigned fila, int porta, unsigned vez, int& tipo, int& cor
 }
 void Partida::porCarros()
 {
-	carros.clear(); if (!praca || lava.ativo) return; carros.resize(CARROS); tSinal = ale() * 20; fila = 1 + static_cast<unsigned>(ale() * 1e6); for (unsigned& q : entrou) q = 0;
+	carros.clear(); if (!praca || semArvores()) return; carros.resize(CARROS); tSinal = ale() * 20; fila = 1 + static_cast<unsigned>(ale() * 1e6); for (unsigned& q : entrou) q = 0;
 	for (int i = 0; i < CARROS; i++) { Carro& c = carros[i]; c.via = i % 4; c.pista = i / 4 % 2; porCarro(c, i / 8 == 1 ? -LINHA - 34 + 22 * ale() : -235 + (i / 8) * 150 + 25 * ale() + (i / 4 % 2) * 60); } // ninguém começa dentro da praça
 }
 Carro* Partida::carroEm(const V& p, double folga) { if (!cena) for (Carro& c : carros) if ((p - c.pos).tam2() < 100 && daCaixa(c, p) < folga) return &c; return nullptr; }

@@ -67,7 +67,7 @@ void UDKSom::Reger(const ADKModo& M)
 		if (Som) Som->Stop(); USoundBase* S = Abrir(Cena); Som = S ? UGameplayStatics::CreateSound2D(Onde, S, 1.f, 1.f, 0.f, nullptr, false, false) : nullptr; if (Som) Som->FadeIn(0.02f, 1.f, static_cast<float>(Q->t)); break;
 	}
 	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
-	if (C && C->qual == dk::Cena::tengai && C->i == 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio no olhar, e a música entra quando ele sobe
+	if (C && C->qual == dk::Cena::tengai && C->i <= 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio só no selo. A música entra com a pedra no espaço e vai até o fim, com ele contemplando a cidade
 	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
 	/* cada especial pode ter a sua: especial_quem_cena vale antes de especial_quem. Essa entra com a cena e segue até o fim dela, sem procurar a virada */
 	const FString DaCena = C ? Dele(TEXT("especial"), C->a) + TEXT("_") + UTF8_TO_TCHAR(C->nomeCena()) : FString(); const bool bDaCena = TemMusica(DaCena); const FString NomeEsp = bDaCena ? DaCena : C ? Dele(TEXT("especial"), C->a) : FString();

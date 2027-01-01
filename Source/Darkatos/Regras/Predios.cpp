@@ -104,7 +104,7 @@ void Partida::passoPredios(double dt)
 			}
 			for (Carro& c : carros) if (c.descanso <= 0 && q.fora(c.pos.x, c.pos.z) < 5) { const V n = muro.sai(c.pos.x, c.pos.z); jogarCarro(c, n * 12 + V(0, 5, 0), c.pos - n * c.meia().z, nullptr, 1.1); }
 		}
-		if (k0 < 0.8 && k >= 0.8) { e.caiu = true; if (!cena || !cena->final) abrirMuro(static_cast<int>(i)); /* no final cai a cidade inteira e não há mais luta: refazer as paredes a cada prédio só travaria a imagem */ if (!cena) saida.quebra("laje", 1, V(q.x, 2, q.z)); tremor = std::fmax(tremor, 1 / (1 + longe * 0.03)); }
+		if (k0 < 0.8 && k >= 0.8) { e.caiu = true; if (!cena || (!cena->final && cena->qual != Cena::tengai)) abrirMuro(static_cast<int>(i)); /* no final cai a cidade inteira e não há mais luta: refazer as paredes a cada prédio só travaria a imagem. No Tengai Shinsei quem as abre, uma por passo, é Cena::contempla */ if (!cena) saida.quebra("laje", 1, V(q.x, 2, q.z)); tremor = std::fmax(tremor, 1 / (1 + longe * 0.03)); }
 	}
 }
 /** o prédio i virou entulho: onde ele estava se passa. Só as células que dependiam dele são refeitas */
@@ -128,8 +128,10 @@ void Partida::abrirMuro(int i)
 	}
 	muroVersao = novaVersao();
 }
+void Partida::semParedes() { muroVersao = novaVersao(); }
 double Partida::monteEm(double x, double z) const
 {
+	if (lava.ativo) return 0;
 	double h = 0; for (size_t i = 0; i < predios.size(); i++) if (predios[i].caiu) h = std::fmax(h, D.predios[i].monte(x, z, predios[i].sorte) * subiuMonte(static_cast<int>(i))); return h;
 }
 double Partida::subiuMonte(int i) const { const double T = D.predios[i].dura(); return predios[i].tCai < 0 ? 0 : altura2(0.62, 1.05, predios[i].tCai / T); }

@@ -36,6 +36,12 @@ const FDKMao& FDKMao::Pegar(const TCHAR* Nome)
 	FPoses& P = Poses(); if (const FDKMao* M = P.Mapa.Find(Nome)) return *M;
 	P.Faltando++; UE_LOG(LogTemp, Error, TEXT("Falta a mao %s em maos.json"), Nome); static const FDKMao Nada; return Nada;
 }
+void FDKMao::LimitaPulso(float& Torce, float& Dobra, float Peso) const
+{
+	/** nos últimos 10% a junta vai cedendo, para a mão não parar de estalo */
+	auto Cede = [](float X, float Baixo, float Cima) { const float L = X < 0.f ? Baixo : Cima, A = L * 0.9f, R = L - A, S = FMath::Abs(X); return S <= A ? X : FMath::Sign(X) * (A + R * (1.f - FMath::Exp((A - S) / R))); };
+	const float F = Fechada(); Torce = FMath::Lerp(Torce, Cede(Torce, 88.f, 80.f), Peso); Dobra = FMath::Lerp(Dobra, Cede(Dobra, FMath::Lerp(76.f, 32.f, F), FMath::Lerp(82.f, 22.f, F)), Peso);
+}
 int32 FDKMao::Faltando() { return Poses().Faltando; }
 
 void FDKDedos::Ler(const USkeletalMesh* Modelo)

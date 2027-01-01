@@ -5,6 +5,7 @@
 #include "DKPonte.h"
 #include "DKVisual.h"
 #include "Animation/AnimSequence.h"
+#include "DKAnim.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -150,7 +151,12 @@ void ADKBoneco::Pose(const FString& Nome, float Parada)
 		A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/Anim/%s.%s"), *Pasta, *Nome, *Nome));
 	}
 	if (!A) { UE_LOG(LogTemp, Error, TEXT("Falta a animação %s/%s"), *Pasta, *Nome); return; }
-	Malha->PlayAnimation(A, true); if (Parada >= 0.f) { Malha->SetPosition(Parada, false); Malha->Stop(); }
+	if (FDKMusculo M; M.Ler(Malha->GetSkeletalMeshAsset()), M.Tem()) // com musculatura, quem toca o clipe é o mesmo UDKAnim da luta: ele gira o deltoide e põe as formas
+	{
+		Malha->SetAnimationMode(EAnimationMode::AnimationBlueprint); Malha->SetAnimInstanceClass(UDKAnim::StaticClass());
+		if (UDKAnim* T = Cast<UDKAnim>(Malha->GetAnimInstance())) { T->LerMusculo(Malha->GetSkeletalMeshAsset()); T->Camadas.Reset(); if (Parada >= 0.f) T->Marcar(A, Parada, 0.f, true); else T->Tocar(A, true, 0.f); }
+	}
+	else { Malha->PlayAnimation(A, true); if (Parada >= 0.f) { Malha->SetPosition(Parada, false); Malha->Stop(); } }
 	Malha->TickAnimation(0.f, false); Malha->RefreshBoneTransforms();
 }
 void ADKBoneco::Mostrar(float Dt)

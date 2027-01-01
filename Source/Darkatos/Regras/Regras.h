@@ -374,7 +374,7 @@ public:
 	bool derrotado() const { return vida <= 0; }
 	bool temEspecial() const; bool semEscolha(double falta = 0) const;
 	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
-	const char* somEnergia() const { return cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
+	const char* somEnergia() const { return cfg.chamas ? "brasa_aura" : cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;
 	bool transformado() const { return tTrans > 0; }
 	bool soberano() const { return transformado() && cfg.soberano; }
@@ -440,7 +440,7 @@ public:
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
 	double ergueu = 0, tGelo = 0; V decolou, rumoSol{ 0, 0, 1 }; // de que altura e de onde ele saiu na transformação do Soberano, e para onde olhava; e quanto dura o gelo em que está preso
 	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0, portao = 0; // transformação: quantos segundos a forma ainda dura, e acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica) e golpes seguidos que acertaram; portao: 0=base, 1=6º Portão, 2=8º Portão
-	double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
+	double carvao = 0; /* quanto do corpo o Amaterasu já carbonizou, de 0 a 1: fica até o round acabar (Cena::tFogo; carvao.hlsl mostra) */ double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
 	double cdCasca = 0, arrasto = 0; int casca = 0; bool furioso = false; // couraça: golpes que ainda aguenta e quando ela volta; arrasto: há quanto tempo esfrega o rival no chão
 	double castigo = 0; // quanto este combo já bateu nele: cada golpe pesa 1, e rajada e raio, que acertam muitas vezes, bem menos. Ver abate
 	double cravo = 0; bool cravou = false, naPedra = false, oitavo = false; // cravo: preso na pedra em que bateu, acima de zero; cravou: já foi uma vez neste combo, a próxima ele vara; naPedra: morreu nela e escorregou até sentar; oitavo: já ganhou neste round o especial do 8º Portão
@@ -707,8 +707,13 @@ public:
 	/** o mapa destruído pelo especial de quem está transformado: chão rachado em lava até o fim da luta, com jatos que machucam pouco. Atravessa os rounds; só comecar() devolve o mapa inteiro */
 	struct Jorro { V p; double t = 0, alt = 6, raio = 0.8; bool saiu = false, pegou[2] = { false, false }; }; // borbulha, jorra e só então queima
 	static constexpr double JORRO_AVISO = 0.9, JORRO_DURA = 0.7;
-	struct { bool ativo = false; V centro; double semente = 0, prox = 2.5, fundo = 0.3; int vez = 0; std::vector<Jorro> jorros; } lava;
+	struct { bool ativo = false; V centro; double semente = 0, prox = 2.5, fundo = 0.3; int vez = 0; std::vector<Jorro> jorros; bool soChao = false; } lava; // soChao: a queda do meteoro na ilha. O chão racha e jorra, mas o mar, o céu e as montanhas continuam os de sempre
 	void devastar(const V& centro);
+	/** a pedra do Tengai Shinsei caiu na cidade: a frente da destruição sai do centro e anda até alcance metros. O que ela alcança vira entulho até o fim da luta; o planeta não sente nada */
+	struct { bool ativo = false; V centro; double alcance = 0, prox = 0.4; } arraso;
+	void cair(const V& centro); void assentarCidade(); void passoArraso(double dt); bool semArvores() const { return lava.ativo || arraso.ativo; }
+	/** a altura do que sobra de um prédio do entorno; a mesma conta de ruina_cidade.hlsl */
+	static double escombro(double alto) { return 0.07 * alto + 2.2 * (1 - std::exp(-alto / 4)); } double altoDe(const Dados::Entorno::Solido& s) const { return arraso.ativo && s.dono >= static_cast<int>(predios.size()) ? escombro(s.alto) : s.alto; }
 	/** o que os especiais abriram fica até o fim da luta, de round em round; só comecar() devolve o chão. Quem guarda é Cena::guarda. No máximo ABERTAS buracos: o mais antigo se enche de entulho */
 	static constexpr int ABERTAS = 6; std::vector<Ruina> crateras; int nCratera = 0; bool nova = true; // nova: este round é o começo de uma luta, com o cenário inteiro
 	void cicatrizar(const Ruina& r); double terraEm(double x, double z) const;
@@ -759,7 +764,7 @@ public:
 	Dados::Muro muro; int muroVersao = 0; // as paredes de agora: as de fábrica sem as dos prédios que caíram
 	/** as paredes com altura (Entorno.cpp): como muro.em, muro.sai e muro.ate, mas por cima do telhado se passa. sobra: quanto o prédio tem de subir além de p para barrar */
 	bool temEntorno() const; double solidoEm(const V& p, double sobra, int desde = 0, int* dono = nullptr) const; double muroNo(const V& p, double sobra = 0.7) const; V muroSai(const V& p, double sobra = 0.7) const; double muroAte(const V& de, const V& dir, double max, double folga) const; double telhadoEm(const V& p) const; bool noTelhado(const V& p) const;
-	void restaurarPredios(); void passoPredios(double dt); void derrubarPredio(int i); void abrirMuro(int i);
+	void restaurarPredios(); void passoPredios(double dt); void derrubarPredio(int i); void abrirMuro(int i); void semParedes();
 	int predioEm(const V& p, double folga) const; bool acimaDosPredios(const V& p) const;
 	/** pancada na parede: abre o rombo e conta para a queda */
 	void baterPredio(const V& onde, const V& paraFora, double raio, double calor);

@@ -623,6 +623,11 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		const bool bDescanso = E(L->estado, { dk::Est::vitoria, dk::Est::espera, dk::Est::caido });
 		float RaivaAlvo = bNoSol ? 0.f : bMata ? (bPesar ? 0.25f : 1.f) : bRaivaForte ? 1.f : (bDescanso ? 0.f : (L->jogo.fase == dk::Fase::luta || L->estado == dk::Est::defesa ? 0.35f : 0.f));
 		float DorAlvo = bAngustia || bSufoca ? 1.f : bPesar ? 0.7f : E(L->estado, { dk::Est::atingido, dk::Est::arremessado, dk::Est::caido }) ? 1.f : 0.f;
+		if (const dk::Cena* Tg = L->jogo.cena.get(); Tg && Tg->qual == dk::Cena::tengai && !Tg->final && L->estado == dk::Est::cine) // o rival faz força e depois agoniza; o Boris, sério, e com raiva só ao acender o fogo
+		{
+			const int32 i = Tg->i; if (&Tg->a == L) { RaivaAlvo = i == dk::Cena::tFogo ? 1.f : i == dk::Cena::tOlhos && Tg->t > 1.8 ? 0.8f : i == dk::Cena::tContempla ? 0.f : 0.3f; DorAlvo = 0.f; }
+			else if (i >= dk::Cena::tSegura && i <= dk::Cena::tOlhos) { RaivaAlvo = 1.f; DorAlvo = 0.5f; BocaAlvo = FMath::Max(BocaAlvo, 0.35f); } else if (i == dk::Cena::tFogo || i == dk::Cena::tBate) { const bool bArde = L->carvao > 0; RaivaAlvo = bArde ? 0.f : 1.f; DorAlvo = bArde ? 1.f : 0.5f; BocaAlvo = bArde ? 1.f : 0.35f; }
+		}
 		if (L->cfg.explode && Entrada() >= 0.f) RaivaAlvo = 0.85f; // o Raff já chega com raiva
 		if (const dk::Cena* Av = L->jogo.cena.get(); Av && Av->qual == dk::Cena::aviso && L->estado == dk::Est::cine) // no Último Aviso: força na subida, calma na beira do espaço, raiva no mergulho; e o rival sem ar
 		{
@@ -656,6 +661,7 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		}
 		for (UMaterialInstanceDynamic* M : MatsLee) if (M) { M->SetScalarParameterValue("Dor", DorAgora); M->SetScalarParameterValue("Dano", DanoVisual); M->SetScalarParameterValue("Queimado", QueimadoVisual); M->SetScalarParameterValue("Corte", CorteVisual); }
 	}
+	Carbonizar(DtLuta);
 	if (L->cfg.capa)
 	{
 		const bool bCongeladoCapa = L->estado == dk::Est::congelado;
@@ -724,6 +730,18 @@ void ADKLutador::Desfazer(float Quanto)
 	if (bQuer) { MatCinza->SetScalarParameterValue("some", Quanto); for (UMeshComponent* X : Partes) X->SetOverlayMaterial(nullptr); Cobrir(nullptr); return; }
 	int32 k = 0; for (UMeshComponent* X : Partes) for (int32 i = 0; i < X->GetNumMaterials(); i++, k++) if (Vestia.IsValidIndex(k)) X->SetMaterial(i, Vestia[k]);
 	Vestia.Reset(); Capa->SetVisibility(L && L->cfg.capa); UMaterialInterface* M = bGeada ? static_cast<UMaterialInterface*>(MatGeada) : L && !L->cfg.sombra.empty() ? DK::Material(TEXT("M_Sombra")) : nullptr; for (UMeshComponent* X : Partes) X->SetOverlayMaterial(M); Cobrir(M);
+}
+
+/** o Amaterasu do Tengai Shinsei: manda a hora do incêndio a tudo o que ele veste, da pele ao cabelo (materiais/carvao.hlsl). O carvão fica até o round acabar, e as rachaduras esfriam aos poucos */
+void ADKLutador::Carbonizar(float DtLuta)
+{
+	const float Quer = L ? static_cast<float>(L->carvao) : 0.f; if ((Quer <= 0.f && CarvaoVisto <= 0.f) || Vestia.Num() > 0) return;
+	const dk::Cena* C = L->jogo.cena.get(); Brasa = Quer <= 0.f || Quer < CarvaoVisto || (C && C->qual == dk::Cena::tengai && C->i < dk::Cena::tContempla && !C->final) ? 1.f : FMath::Max(0.10f, Brasa - DtLuta * (Brasa > 0.4f ? 0.16f : 0.02f)); CarvaoVisto = Quer;
+	for (UMeshComponent* X : { static_cast<UMeshComponent*>(Malha), static_cast<UMeshComponent*>(Capa) }) for (int32 i = 0; i < X->GetNumMaterials(); i++)
+	{
+		UMaterialInterface* const De = X->GetMaterial(i); if (!De) continue; UMaterialInstanceDynamic* M = Cast<UMaterialInstanceDynamic>(De); if (!M) M = X->CreateDynamicMaterialInstance(i, De);
+		if (M) { M->SetScalarParameterValue("Carvao", Quer); M->SetScalarParameterValue("Brasa", Brasa); }
+	}
 }
 
 void ADKLutador::Gelar(float DtLuta)
@@ -1028,8 +1046,9 @@ void ADKLutador::Pose(float DtLuta)
 				else { K = !C->final && C->i == dk::Cena::pPrende ? 1.7f * (1.f - 0.75f * FMath::SmoothStep(1.8f, 2.5f, tC)) : 0.f; if (C->final || C->i >= dk::Cena::pEstrondo || (C->i == dk::Cena::pQuebra && tC > dk::Cena::ESTALA)) P = Q->Em(Hora); if (C->final || C->i >= dk::Cena::pEstrondo) { Morte = TEXT("pescoco_morto"); bMorteE = false; } } // o corpo sem vida não respira, e fica como caiu depois da cena
 			}
 			else if (bAlvorada) K = C->final && C->i ? 0.f : bAtaca ? (!C->final && C->i == 1 && tC < 0.55f ? 0.9f : !C->final && C->i >= 3 && C->i <= 5 ? 0.7f : 0.f) : !C->final && C->i == 5 && tC > 0.4f ? 1.6f : 0.f;
-			else if (bPurga) K = bAtaca ? !C->final && C->i == 3 ? 0.8f * FMath::SmoothStep(0.1f, 1.1f, tC) : !C->final && C->i == 4 ? 0.35f : 0.f : C->final ? (C->i == 0 ? 1.4f : 0.f) : C->i == 3 || C->i == 4 ? 0.7f : C->i == 6 && tC < 0.6f ? 1.6f : 0.f; else if (bTengai) K = !bAtaca && !C->final && ((C->i == 5 && C->t > 0.6) || C->i == 6) ? 2.2f : 0.f; else if (!C->final) K = bAtaca ? C->i == 3 ? 0.4f + 0.5f * FMath::SmoothStep(1.f, 4.f, tC) : C->i == 4 ? 0.8f : 0.f : C->i == 1 ? 0.8f : C->i == 4 ? 0.7f : C->i == 5 ? 2.2f : 0.f; else K = C->i == dk::Cena::fSai ? (tC > 1.9f ? 1.1f : 0.f) : C->i == dk::Cena::fLua ? (tC < 3.3f ? 1.3f : 0.f) : C->i == dk::Cena::fChao ? (tC > 1.5f ? 0.6f + 1.8f * FMath::SmoothStep(2.f, 4.f, tC) : 0.f) : C->i >= dk::Cena::fConsome && C->i <= dk::Cena::fSol ? 0.6f : C->i == dk::Cena::fVazio && tC > 3.3f ? (tC < 5.f ? 1.6f : 0.5f) : 0.f; // força: treme inteiro
+			else if (bPurga) K = bAtaca ? !C->final && C->i == 3 ? 0.8f * FMath::SmoothStep(0.1f, 1.1f, tC) : !C->final && C->i == 4 ? 0.35f : 0.f : C->final ? (C->i == 0 ? 1.4f : 0.f) : C->i == 3 || C->i == 4 ? 0.7f : C->i == 6 && tC < 0.6f ? 1.6f : 0.f; else if (bTengai) K = C->final ? 0.f : bAtaca ? (C->i == dk::Cena::tOlhos && tC > 0.5f && tC < 2.4f ? 0.5f : C->i == dk::Cena::tFogo ? 0.4f : 0.f) : (C->i == dk::Cena::tSegura && tC > 0.6f) || C->i == dk::Cena::tOlhos ? 2.2f : C->i == dk::Cena::tFogo ? 3.f : 0.f; else if (!C->final) K = bAtaca ? C->i == 3 ? 0.4f + 0.5f * FMath::SmoothStep(1.f, 4.f, tC) : C->i == 4 ? 0.8f : 0.f : C->i == 1 ? 0.8f : C->i == 4 ? 0.7f : C->i == 5 ? 2.2f : 0.f; else K = C->i == dk::Cena::fSai ? (tC > 1.9f ? 1.1f : 0.f) : C->i == dk::Cena::fLua ? (tC < 3.3f ? 1.3f : 0.f) : C->i == dk::Cena::fChao ? (tC > 1.5f ? 0.6f + 1.8f * FMath::SmoothStep(2.f, 4.f, tC) : 0.f) : C->i >= dk::Cena::fConsome && C->i <= dk::Cena::fSol ? 0.6f : C->i == dk::Cena::fVazio && tC > 3.3f ? (tC < 5.f ? 1.6f : 0.5f) : 0.f; // força: treme inteiro
 			if (!bTengai && C->final && C->i == dk::Cena::fVazio) { const float F = FMath::Sin(t * 6.4f) * (tC < 3.3f ? 1.f : tC < 5.f ? 0.f : 0.55f); P[TroncoFrente] += F * 3.4f; P[CabecaFrente] -= F * 2.f; for (int32 l = 0; l < 2; l++) { P[OmbroSobe + l * PorLado] += F * 4.f; P[BracoAbre + l * PorLado] += F * 2.f; } } // ofegante
+			if (C->qual == dk::Cena::tengai && !bAtaca && (C->final || C->i == dk::Cena::tContempla)) P = Q->Em(Hora); // em carvão no chão, nem respira
 			if (K > 0.f) { P[QuadrilX] += FMath::Sin(t * 71.f) * 0.5f * K; P[TroncoFrente] += FMath::Sin(t * 59.f) * 0.7f * K; for (int32 l = 0; l < 2; l++) { P[BracoFrente + l * PorLado] += FMath::Sin(t * 67.f + l * 2) * 1.2f * K; P[Cotovelo + l * PorLado] += FMath::Sin(t * 79.f + l) * 1.4f * K; } }
 			if (bAtaca && !bTengai) Risada(P, static_cast<float>(C->final ? -1.0 : Hora - 20.5), 1e9f);
 			// longe do chão os pés se soltam; dentro do buraco o chão é onde ele está, e não o de cima
@@ -1961,9 +1980,10 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 		}
 		else if (C && C->qual == dk::Cena::tengai)
 		{
-			if (&C->a != L) { if (!C->final && (C->i == 5 || C->i == 6)) Duas(M(TEXT("aberta")), 26.f, 1.4f); else { Duas(Mistura(TEXT("garra"), TEXT("relaxa"), 0.35f), 16.f, 0.4f); Respira(2.f, 7.f); } }
-			else if (C->i == 0 && C->t < 0.4) Duas(M(TEXT("palma")), 40.f, 0.6f);
-			else { Duas(M(TEXT("relaxa")), 10.f); Respira(0.6f, 1.4f); if (!C->final && C->i >= 1 && C->i <= 5) { FDKMao F = M(TEXT("faca")); for (int32 k = 2; k < 4; k++) F.Dobra(k, 72.f, 88.f, 50.f); Uma(0, F, 16.f); } } // o selo: dois dedos para cima, os outros dois fechados
+			if (&C->a != L) { if (!C->final && C->i >= dk::Cena::tSegura && C->i <= dk::Cena::tFogo) Duas(M(TEXT("aberta")), 26.f, 1.4f); else { Duas(Mistura(TEXT("garra"), TEXT("relaxa"), 0.35f), 16.f, 0.4f); Respira(2.f, 7.f); } }
+			else if (C->i == 0 && C->t < 0.4 && !C->final) Duas(M(TEXT("palma")), 40.f, 0.6f);
+			else if (!C->final && ((C->i == dk::Cena::tOlhos && C->t > 2.9) || C->i == dk::Cena::tFogo)) Duas(Mistura(TEXT("garra"), TEXT("punho"), 0.55f), 24.f, 1.2f); // o esforço de acender o fogo
+			else { Duas(M(TEXT("relaxa")), 10.f); Respira(0.6f, 1.4f); if (!C->final && C->i <= dk::Cena::tOlhos) { FDKMao F = M(TEXT("faca")); for (int32 k = 2; k < 4; k++) F.Dobra(k, 72.f, 88.f, 50.f); Uma(0, F, 16.f); } } // o selo: dois dedos para cima, os outros dois fechados
 		}
 		else if (C && C->qual == dk::Cena::dragao)
 		{
@@ -1986,7 +2006,9 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 	for (int32 l = 0; l < 2; l++)
 	{
 		if (DtLuta > 0.f || !Dedos[l].bTemPose) Dedos[l].Passo(DtLuta, Q[l].Forma, Q[l].Pressa, Q[l].Dobra, Q[l].Torce);
-		if (P) { (*P)[MaoDobra + l * PorLado] += Dedos[l].Dobra; (*P)[MaoTorce + l * PorLado] += Dedos[l].Torce; }
+		if (!P) continue;
+		float &Dobra = (*P)[MaoDobra + l * PorLado], &Torce = (*P)[MaoTorce + l * PorLado]; Dobra += Dedos[l].Dobra; Torce += Dedos[l].Torce;
+		Dedos[l].Agora.LimitaPulso(Torce, Dobra, l ? 1.f - FMath::Clamp((*P)[dkp::Duas], 0.f, 1.f) : bFora ? 0.f : 1.f); // a mão que leva a espada tem o pulso acertado pela lâmina
 	}
 	// a força aparece por cima da mola: aperta mais um pouco e treme leve, cada dedo no seu ritmo
 	FDKMao Fim[2] = { Dedos[0].Agora, Dedos[1].Agora };
@@ -2031,7 +2053,7 @@ void ADKLutador::UsarEspada(float DtLuta)
 	else if (bFora && !E(L->estado, { Est::livre, Est::vitoria, Est::cine }) && (ModoGuarda != G_::Rapida || (L->estado == Est::ataque && TModo < 0.24f))) bQuer = true; // batendo, apanhando ou se defendendo com a espada na mão, fica com ela: só guarda quando tem as mãos livres
 	if (Hora >= 0.f) { bQuer = Hora < G_::Clique; TFora = 0.f; }
 	if (bQuer) TFora = 0.22f; else if ((TFora -= DtLuta) > 0.f && E(L->estado, { Est::livre, Est::ataque })) bQuer = true; // demora um instante para guardar
-	UDKAnim* const Tela = Cast<UDKAnim>(Malha->GetAnimInstance()); const bool bPose = Tela && Tela->bMao && Tela->Esqueleto.Valido() && Guarda.Valida(); auto Fecha = [&] { if (bFora && Som && !bCine) Som->Tocar(TEXT("clique")); bFora = false; }; // nas cenas, quem toca o clique é o roteiro
+	UDKAnim* const Tela = Cast<UDKAnim>(Malha->GetAnimInstance()); const bool bPose = Tela && Tela->bMao && Tela->Esqueleto.Valido() && Guarda.Valida(); auto Fecha = [&] { if (bFora && Som && !bCine) Som->Tocar(L->cfg.chamas ? TEXT("brasa_guarda") : TEXT("clique")); bFora = false; }; // nas cenas, quem toca o clique é o roteiro
 	const dk::Cena* const Iai = bCine ? L->jogo.cena.get() : nullptr; const float Saca = Iai && &Iai->a == L ? static_cast<float>(Iai->doSaque()) : 9.f; // o saque do Purgatório: quem conta o tempo é a cena
 	if (Saca < G_::FimSaque && bPose) { ModoGuarda = Saca < 0.f ? G_::Pronta : G_::SaqueArmado; TModo = Saca; bFora = Saca >= 0.f; }
 	else if (Hora >= 0.15f && Hora < G_::FimSolene && bPose) { ModoGuarda = G_::Solene; TModo = Hora; if (bQuer) bFora = true; else Fecha(); }
@@ -2332,10 +2354,12 @@ void ADKLutador::Tempestade(const V3& Pes, float DtLuta)
 		}
 		return;
 	}
-	if (C && C->qual == dk::Cena::tengai && &C->a == L && !C->final && C->i == 6) // fecha os olhos, abre os dois juntos e o fogo negro sai deles
+	if (C && C->qual == dk::Cena::tengai && &C->a == L && !C->final && (C->i == dk::Cena::tOlhos || C->i == dk::Cena::tFogo)) // fecha os olhos e abre um de cada vez, com um clarão: o esquerdo, roxo, e depois o direito, vermelho. Do vermelho escorre o sangue e sai o fogo negro
 	{
-		const float h = static_cast<float>(C->t), Abriu = 0.7f, Fecha = FMath::SmoothStep(0.1f, 0.42f, h) * (1.f - FMath::SmoothStep(Abriu, Abriu + 0.2f, h)); PoderOlho = h < Abriu ? 1.f : 1.6f + 0.9f * FMath::Exp(-(h - Abriu) * 2.5f); Sangue = 1.f;
-		EnviarOlho(Fecha, Fecha); return;
+		constexpr float Roxo = 1.05f, Rubro_ = 1.85f; const bool bFogo = C->i == dk::Cena::tFogo; const float h = static_cast<float>(C->t) + (bFogo ? 10.f : 0.f); // as mesmas horas de ABRE_RIN e ABRE_SHA, em Cena.cpp
+		auto Abre = [&](float Quando) { const float K = FMath::Clamp((h - Quando) / 0.34f, 0.f, 1.f); return 1.f - (K < 0.45f ? 0.35f * FMath::SmoothStep(0.f, 0.45f, K) : FMath::Lerp(0.35f, 1.f, FMath::SmoothStep(0.45f, 1.f, K))); }; auto Brilha = [&](float Quando) { return h < Quando ? 0.f : FMath::Exp(-(h - Quando) * 2.6f); };
+		const float Fecha = FMath::SmoothStep(0.22f, 0.6f, h); PoderOlho = 1.f + 1.3f * FMath::Max(Brilha(Roxo), Brilha(Rubro_)) + (bFogo ? 0.7f + 1.1f * FMath::Exp(-FMath::Square((static_cast<float>(C->t) - 0.35f) * 5.f)) : 0.5f * FMath::SmoothStep(2.5f, 3.1f, h)); Sangue = 1.f;
+		EnviarOlho(FMath::Min(Fecha, Abre(Rubro_)), FMath::Min(Fecha, Abre(Roxo))); return;
 	}
 	if (bCena) // de olhos fechados eles já mudaram; cada um abre na sua vez, com um clarão
 	{
