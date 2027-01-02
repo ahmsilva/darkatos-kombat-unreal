@@ -1,9 +1,9 @@
 # As capas acompanham a musculatura: a gola, o lugar em que o pano descansa nos ombros e a pele que ele nao atravessa tem de subir com o deltoide, senao o ombro cheio fura o pano.
-#   uv run --no-project --with numpy --with scipy --with numba --with pillow python Ferramentas/animar/musculos/capas.py [Dedos Soberano Mario]
+#   uv run --no-project --with numpy --with scipy --with numba --with pillow python Ferramentas/animar/musculos/capas.py [Dedos Soberano Mario Roveda]
 # Rode depois de gerar.py desses lutadores ou de refazer a capa (Ferramentas/animar/capa.mjs). Sai Content/Dados/musculos/capa_<quem>.json: por ponto da capa, na ordem do arquivo dela, os pesos novos e quanto cada forma o leva; quem le e FDKMusculoCapa (DKMusculo.cpp)
 import os; os.environ.setdefault('NUMBA_NUM_THREADS','2'); os.environ.setdefault('OPENBLAS_NUM_THREADS','2')
 import sys,json,struct,numpy as np; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from gerar import *; from scipy.spatial import cKDTree
-CAPAS={'Dedos':'capa','Soberano':'capa_soberano','Mario':'capa_mario'}
+CAPAS={'Dedos':'capa','Soberano':'capa_soberano','Mario':'capa_mario','Roveda':'capa_roveda'}
 def ler_musculos(q,n):
     b=open(f'Fonte/Musculos/{q}.bin','rb').read(); k=struct.unpack('<I',b[4:8])[0]; cab=json.loads(b[8:8+k]); o=8+k; N=cab['pontos']
     def pega(t,m):

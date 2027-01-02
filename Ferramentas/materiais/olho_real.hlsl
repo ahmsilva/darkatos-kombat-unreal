@@ -31,5 +31,10 @@ float2 j2 = d0 - float2(0.34, -0.36) - Vt.xy * 0.30; float rebate = exp(-dot(j2,
 float molha = K.sv(0.02, 0.16, U1.x) * (1 - K.sv(1.0, 1.35, raso)); float3 cena = View.DirectionalLightColor.rgb;
 Brilho = ((janela * 0.95 + rebate) * molha + agua * 0.10 * K.sv(2.3, 1.4, abs(U0.x))) * (cena * float3(0.86, 0.94, 1.0) + Luz * 1.5);
 Brilho += Luz * cor * 1.1; // no menu metade do rosto fica na sombra
-if (Olhos > 0.001) Brilho += float3(1.0, 0.27, 0.035) * (0.18 + 0.95 * fibra) * iris * K.sv(pup, pup + 0.10, r) * (1 - 0.75 * K.sv(0.70, 1.0, r)) * Olhos * (1 + 0.14 * sin(T * 11) + 0.08 * sin(T * 27)) * 0.75 * lerp(0.4, 1, sombra);
+#ifdef OLHO_FRIO
+const float3 acende = float3(0.16, 1.0, 0.34); // o Roveda: verde, e não fogo
+#else
+const float3 acende = float3(1.0, 0.27, 0.035);
+#endif
+if (Olhos > 0.001) Brilho += acende * (0.18 + 0.95 * fibra) * iris * K.sv(pup, pup + 0.10, r) * (1 - 0.75 * K.sv(0.70, 1.0, r)) * Olhos * (1 + 0.14 * sin(T * 11) + 0.08 * sin(T * 27)) * 0.75 * lerp(0.4, 1, sombra);
 return cor;

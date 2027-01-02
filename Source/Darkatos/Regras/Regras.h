@@ -64,7 +64,8 @@ struct V
 	R(soberLaserKi) R(soberLaserDano) R(soberLaserLarg) R(soberPalmaPrep) R(soberPalmaAlcance) R(soberPalmaAngulo) R(soberPalmaVel) R(soberVoltaKi) R(soberVoltaPlaneta) R(soberVoltaDano) R(soberVoltaLanca) R(soberVoltaDescanso) R(soberCouraca) \
 	R(lendaCai) R(lendaVaza) R(lendaGrito) R(lendaPilar) R(lendaRosto) R(lendaInunda) R(lendaLado) R(lendaColuna) R(lendaTroca) R(lendaEstouro) R(lendaPrep) R(lendaCouraca) R(lendaFeixeDur) R(lendaFeixeLarg) R(lendaFeixeGiro) R(lendaFeixeAcerto) R(lendaMarteloSoco) \
 	R(gravidade) R(salto) R(saltoAr) R(saltoForte) R(chaoDash) R(quedaVel) R(quedaMin) R(quedaKi) R(quedaDano) R(quedaRaio) R(abateDur) R(abateFolga) R(escapaKi) R(escapaFolga) R(escapaAperta) \
-	R(rodaKi) R(rodaGasta) R(rodaDur) R(rodaDano) R(rodaRaio) R(rodaPuxa) R(mareKi) R(mareVel) R(mareAlcance) R(mareDano) R(mareAltura) R(tigreVel) R(tigreDur) R(tigreDano) R(solPulsa) R(solOlhos) R(solErgue) R(solAcende) R(solPrep)
+	R(rodaKi) R(rodaGasta) R(rodaDur) R(rodaDano) R(rodaRaio) R(rodaPuxa) R(mareKi) R(mareVel) R(mareAlcance) R(mareDano) R(mareAltura) R(tigreVel) R(tigreDur) R(tigreDano) R(solPulsa) R(solOlhos) R(solErgue) R(solAcende) R(solPrep) \
+	R(enxameCada) R(laminaVel) R(lancaKi) R(lancaVel) R(lancaDano) R(blocoVel) R(algemaVel) R(algemaDano) R(ferroErgue) R(ferroJunta) R(ferroFecha) R(ferroOlhos) R(ferroAbre) R(ferroPrep)
 struct Regras
 {
 #define R(n) double n = 0;
@@ -143,6 +144,7 @@ struct Ficha // um personagem
 	bool esfera = false;              // ki segurado: uma esfera de energia que cresce na palma da mão, enquanto ele continua andando
 	bool peito = false;               // o raio sai do peito, com os braços abertos
 	bool chamas = false;              // luta com a espada em brasa, sempre na mão: o ki sai da lâmina como arcos de fogo, a habilidade é uma arrancada em chamas e, com pouca vida, o coração dele incendeia
+	bool metal = false;               // manda no ferro: os tiros são lascas, o resto sai do chão aos pedaços e se monta no ar, e a transformação é o capacete se fechando na cabeça dele (Roveda.cpp, DKMetal.cpp)
 	bool explode = false;             // carrega o ki de uma vez: encolhe, abre o corpo e a força estoura em volta
 	bool arrasta = false;             // o agarrão mergulha e esfrega o rival no chão
 	bool pesado = false;              // cai com estrondo de qualquer altura
@@ -332,7 +334,7 @@ struct Corpo
 };
 
 /* ---------- luta ---------- */
-enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori, palma, volta, roda, mare, tigre }; // roda, mare e tigre: os poderes do Mario (Mario.cpp)
+enum class Est { livre, ataque, segurando, especial, cine, percepcao, bola, trovao, metralha, agarrar, agarrando, preso, onda, defesa, ki, raio, laser, atingido, arremessado, caido, sopro, congelado, vitoria, espera, transformando, puxar, negras, chidori, palma, volta, roda, mare, tigre, enxame, lanca, algema }; // roda, mare e tigre: os poderes do Mario (Mario.cpp); enxame, lanca e algema: os do Roveda (Roveda.cpp)
 const char* nome(Est);
 enum class Tipo { leve, forte, raio, rajada, corte };
 enum class Deu { nada, acertou, defendeu, desviou, refletiu }; // refletiu: a percepção jogou o poder para o lado
@@ -348,6 +350,13 @@ struct BrasaE
 {
 	static constexpr double AVISA = 0.42, SOME = 0.3; // a coluna: quanto o chão avisa antes de ela subir; e quanto qualquer um leva para se apagar
 	enum Que { onda, tigre, coluna } que = onda; uint64_t obj = 0; V pos, antes, dir{ 0, 0, 1 }; double t = 0, dura = 1, larg = 1, forca = 0, alto = 0, curva = 0, tFx = 0, morre = -1; bool pegou = false, grande = false, ultima = true, solta = false, subiu = false;
+};
+
+/** o ferro do Roveda: as lâminas do enxame, a lança, o bloco, os espinhos e as algemas (Roveda.cpp). solta: já saiu do domínio da mão dele; de: o ponto do chão de onde os pedaços sobem; vaga: o lugar da lâmina no anel; alto: até onde o espinho sobe; cravada: bateu e ficou presa; morre: se desmanchando, negativo enquanto vive; ultima: é este que arremessa */
+struct FerroE
+{
+	static constexpr double JUNTA = 0.34, AVISA = 0.4, SOME = 0.6; // quanto leva para se montar; quanto o chão avisa antes do espinho; e quanto os pedaços levam para cair e sumir
+	enum Que { lamina, lanca, bloco, espinho, algema } que = lamina; uint64_t obj = 0; V pos, antes, dir{ 0, 0, 1 }, de; double t = 0, dura = 1, larg = 1, forca = 0, alto = 0, vaga = 0, giro = 0, giroAntes = 0, tFx = 0, morre = -1; bool pegou = false, grande = false, ultima = false, solta = false, subiu = false, cravada = false;
 };
 
 class Partida;
@@ -374,7 +383,7 @@ public:
 	bool derrotado() const { return vida <= 0; }
 	bool temEspecial() const; bool semEscolha(double falta = 0) const;
 	/** o som contínuo de juntar energia: ki, o campo no chão ou o ar suprimido */
-	const char* somEnergia() const { return cfg.chamas ? "brasa_aura" : cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
+	const char* somEnergia() const { return cfg.metal ? "metal_campo" : cfg.chamas ? "brasa_aura" : cfg.usaKi ? "ki" : noAr() ? "ar" : "campo"; }
 	const Estilo& estilo() const;
 	bool transformado() const { return tTrans > 0; }
 	bool soberano() const { return transformado() && cfg.soberano; }
@@ -438,6 +447,7 @@ public:
 	Est estado = Est::livre, estadoAntes = Est::livre;
 	double janelaS = 0, cdS = 0, passo = 0, cdPasso = 0, dragao = 0, tSeg = 0, zPreso = 0, segura = 0, cdKi = 0, janela = 0, cdJanela = 0, invul = 0, tRajada = 9, brilhoHit = 0, tCombo = 0, tKi = 0, cargaL = 1, negou = 0, cdGelo = 0, aprox = 0, atordoado = 0, tVoo = 0, cdDecola = 0, aura = 0, multDano = 1;
 	double tSolta = 9, concentrou = 0; bool concentra = false; // sem ki: há quanto tempo largou a concentração no chão, quanto ela durou e se ainda dura
+	V ondeBate; // onde o rival estava quando o último golpe chegou: é ali que o ferro do Roveda atravessa
 	double ergueu = 0, tGelo = 0; V decolou, rumoSol{ 0, 0, 1 }; // de que altura e de onde ele saiu na transformação do Soberano, e para onde olhava; e quanto dura o gelo em que está preso
 	double tTrans = 0, cdPuxa = 0, cdNegras = 0; int nCorrente = 0, portao = 0; // transformação: quantos segundos a forma ainda dura, e acima de zero está transformado; quando o Puxão e as Chamas Negras voltam (no Soberano, a Palma Sônica) e golpes seguidos que acertaram; portao: 0=base, 1=6º Portão, 2=8º Portão
 	double carvao = 0; /* quanto do corpo o Amaterasu já carbonizou, de 0 a 1: fica até o round acabar (Cena::tFogo; carvao.hlsl mostra) */ double fogoNegro = 0, tFogo = 0; bool puxando = false; // chamas negras no corpo: quanto ainda queimam; puxando: o rival está vindo
@@ -465,6 +475,11 @@ public:
 	static constexpr double PREPARA_MARE = 0.36, PREPARA_TIGRE = 0.38; // a hora em que a espada crava no chão e a hora em que o corte solta o tigre
 	/** o Mario está com o Sol Carmesim aceso */
 	bool solar() const { return transformado() && cfg.chamas; }
+	std::vector<FerroE> ferros; double giroEnxame = 0, tEnxame = 0, tAlgema = 0; int nEnxame = 0, fica = 0; bool puxaFerro = false; int maxEnxame() const; V vagaNoEnxame(double k) const; V lugarDaLanca(double u) const; // giroEnxame: quanto o anel de lâminas já girou; fica: quantas havia ao soltar; tAlgema: há quanto tempo o rival está preso; puxaFerro: ele vem até a mão em vez de ir para o chão
+	static constexpr double PREPARA_LANCA = 0.62, PREPARA_BLOCO = 0.95, PREPARA_ALGEMA = 0.3, ERGUE_ALGEMA = 0.5; // a hora em que a lança e o bloco saem, a hora em que as algemas partem e quanto o rival fica erguido
+	void levarFerros(double dt); // o ferro que já está no ar; no choque de socos quem chama é a Partida
+	/** o Roveda está de capacete, com o ferro da terra nas mãos */
+	bool magnetico() const { return transformado() && cfg.metal; }
 	Lutador* agressor = nullptr;
 	struct { int golpes = 0; double dano = 0; int maiorCombo = 0; } stats;
 	// só para a imagem: onde e de que lado o último golpe pegou
@@ -540,6 +555,7 @@ private:
 	void atualizarPalma(double dt);
 	void levarPalma(double dt);
 	void girarRoda(); void atualizarRoda(double dt, const Comandos& it); bool chamarMare(); void atualizarMare(double dt); void soltarTigre(); void atualizarTigre(double dt); void levarBrasas(double dt); void acenderSol(double dt, const Comandos& it); // Mario.cpp
+	void abrirEnxame(); void atualizarEnxame(double dt, const Comandos& it); bool erguerLanca(); void atualizarLanca(double dt); void lancarAlgemas(); void atualizarAlgema(double dt, const Comandos& it); void vestirCapacete(double dt, const Comandos& it); // Roveda.cpp
 	void atualizarVolta(double dt);
 	void congelar(Lutador* de, const V& dir, double dura);
 	void quebrarGelo();
@@ -699,7 +715,7 @@ public:
 	std::unique_ptr<Cena> cena; Lutador* vencedor = nullptr;
 	V camera{ 0, 3, 20 };
 	int quemFala = -1; std::string legenda; // a conversa antes da luta: de quem é a vez (0 ou 1) e o que diz
-	static constexpr double DEDOS_POUSA = 1.5, RAFF_CAI = 0.3, RAFF_BATE = 0.85, MARCAO_SALTA = 0.15, MARCAO_POUSA = 1.0, BORIS_PARA = 1.9, MARIO_SACA = 1.55; // as horas de cada entrada; as chaves de entra_... em movimentos.json contam com elas
+	static constexpr double DEDOS_POUSA = 1.5, RAFF_CAI = 0.3, RAFF_BATE = 0.85, MARCAO_SALTA = 0.15, MARCAO_POUSA = 1.0, BORIS_PARA = 1.9, MARIO_SACA = 1.55, ROVEDA_DESCE = 0.6, ROVEDA_POUSA = 3.1, ROVEDA_LARGA = 3.65; // as horas de cada entrada; as chaves de entra_... em movimentos.json contam com elas
 	/** há quantos segundos a entrada dele começou; -1: não está em cena nenhuma; -2: ainda não entrou, e ninguém o vê. imagem: a conta do meio do caminho entre dois passos, para quem desenha */
 	double naEntrada(int lado, bool imagem = false) const;
 	V marca[2]; // o lugar de cada um no começo do round, onde a entrada termina

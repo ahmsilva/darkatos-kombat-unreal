@@ -39,3 +39,5 @@ Os arquivos `_n` são os mapas de relevo. Tudo foi reduzido e convertido para we
   - Carro 4: "Fiat Uno 2001", de B.M.A. https://sketchfab.com/3d-models/cf685e42e7b54f348f6d5c145f1175dc
   - Carro 5: "Volkswagen Kombi Micro Bus", de winterborn. https://sketchfab.com/3d-models/d34fd744db1c4f84ad40c854ddbff9e9
 - `T_Queimado_Lata` e `T_Queimado_Lata_N` (a lataria queimada dos carros, com relevo, aspereza e altura): Poly Haven, item rusty_metal_04, licença CC0 (https://polyhaven.com/a/rusty_metal_04), juntado por `Ferramentas/arena/queimado.mjs`.
+- `SM_Capacete_Roveda_*` e `T_Capacete_Roveda*` (o capacete do Roveda): This work is based on "Magneto Helmet" (https://sketchfab.com/3d-models/magneto-helmet-9035ae0e56714e8b87c8e82979a08e5e) by XXVW (https://sketchfab.com/XXVW) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). O que mudou: alisado, cortado em vinte placas, encaixado na cabeça dele e repintado nas cores do traje, por `Ferramentas/animar/corpo/roveda/17_capacete.py` e `17_cores.py`.
+- `SM_Ferro_*` e `T_Ferro*` (o ferro do Roveda) são nossos, feitos por `Ferramentas/cenas/ferro.py` e `ferro_foto.py`.

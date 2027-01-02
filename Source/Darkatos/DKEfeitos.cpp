@@ -691,6 +691,7 @@ void ADKEfeitos::Tiros(const dk::Partida& P, float Dt)
 	}
 	for (const dk::Projetil& T : P.projeteis)
 	{
+		if (T.de->cfg.metal) continue; // quem desenha o ferro é o DKMetal
 		dk::V Lugar = T.antes; Lugar.rumo(T.pos, P.entre); const V3 Onde = Metros(DK::Lugar(Lugar)), Vel(DK::Dir(T.vel)); const FLinearColor Cor = T.fogo ? CorFogo() : DK::Cor(T.de->cfg.corRaio); const float Bo = T.bola, Sorteio = FMath::Frac(T.obj * 0.618034);
 		if (T.negro) { const float R = Bo ? 0.3f + Bo * 0.5f : 0.24f, N = (Bo ? 4 : 2) * Passos; BolaNegra(Onde, R, Vel, Passos > 0 ? FMath::FloorToInt32(N) + Sorte(FMath::Frac(N)) : 0); continue; }
 		if (T.fogo && T.de->cfg.chamas) { if (FogoMario) FogoMario->Crescente(Onde, Vel, Bo ? 0.85f + Bo * 0.95f : 0.62f, static_cast<float>(T.t), Bo ? 0.f : Sorteio < 0.5f ? 0.55f : -0.55f, T.de->solar()); Luz(Onde, V3(1.f, 0.42f, 0.11f), 6.f + 8.f * Bo, 7.f); } // o corte que saiu da lâmina: uma meia-lua de fogo; maior quando é um tiro devolvido pela Roda de Fogo

@@ -6,7 +6,16 @@ float rg = Cor.r / (Cor.g + 0.001), gb = Cor.g / (Cor.b + 0.001);
 float pele = K.sv(0.05, 0.14, Cor.r) * K.sv(1.18, 1.38, rg) * (1 - K.sv(2.5, 3.6, rg)) * K.sv(1.08, 1.30, gb) * (1 - K.sv(2.6, 3.8, gb)); // pela cor: nem cabelo, nem pano, nem metal passam
 pele = lerp(pele, K.sv(0.06, 0.20, Cor.r) * K.sv(1.6, 2.4, rg) * K.sv(171, 167, Antes.z), Rubra); // a pele em brasa do oitavo portão
 pele *= 1 - molhado;
-float cabeca = K.sv(144, 147, Antes.z), pano = (1 - pele) * (1 - cabeca) * lerp(0.45, 1, K.sv(8, 16, Antes.z)), perto = 1 - K.sv(350, 1100, Fundo); // cabelo e barba não têm fio de pano; bota tem menos
+float chapa = Orm.b;
+#ifdef VIVO_ROVEDA
+chapa *= 1 - 0.85 * max(K.sv(1.0, -3.0, Antes.y) * K.sv(40, 46, Antes.z) * K.sv(92, 86, Antes.z), K.sv(-3.5, -5.5, Antes.x) * K.sv(-15.5, -13.0, Antes.x) * K.sv(48, 52, Antes.z) * K.sv(78, 72, Antes.z)); // na calça o mapa traz manchas de metal que são só dobras do pano
+pele *= 1 - K.sv(0.30, 0.55, chapa); // a prata quente da armadura tem quase o tom da pele
+float prata = K.sv(0.45, 0.70, chapa) * K.sv(0.16, 0.28, Cor.r) * (1 - K.sv(1.7, 2.1, rg)); Cor = lerp(Cor, dot(Cor, float3(0.3, 0.59, 0.11)) * float3(1.10, 1.10, 1.17), prata * 0.8); chapa = lerp(chapa, max(chapa, 0.92), prata);
+float cabeca = K.sv(151, 154, Antes.z) * K.sv(11.0, 9.5, abs(Antes.x)), semMetal = 0; // as ombreiras dele passam da altura do queixo, e a cabeça já vem sem metal no mapa
+#else
+float cabeca = K.sv(144, 147, Antes.z), semMetal = cabeca;
+#endif
+float pano = (1 - pele) * (1 - cabeca) * lerp(0.45, 1, K.sv(8, 16, Antes.z)), perto = 1 - K.sv(350, 1100, Fundo); // cabelo e barba não têm fio de pano; bota tem menos
 float3 p = tP.Sample(tPSampler, UV * Mede / 3.0).rgb, f = tF.Sample(tFSampler, UV * Mede / 2.4).rgb;
 float largo = K.rn(Antes.xz * 0.23 + Antes.y * 0.17) * 0.6 + K.rn(Antes.xz * 0.71 - Antes.y * 0.43 + 7.7) * 0.4, fino = K.rn(Antes.xz * 2.3 + Antes.y * 1.7) - 0.5; // manchas de um palmo e de um dedo
 //DESGASTE
@@ -17,7 +26,7 @@ Relevo = normalize(lerp(Relevo, float3(nOlho, 1), molhado));
 //ROSTO_RELEVO
 float fresta = lerp(1, lerp(1, p.b, pele * 0.34) * lerp(1, f.b, pano * 0.42), perto);
 Oclusao = saturate(Orm.r * lerp(1, fresta, 0.8)) * lerp(1, sombraOlho, molhado);
-Metal = saturate(Orm.b * Metalico) * (1 - pele) * (1 - cabeca) * (1 - furo) * (1 - sg);
+Metal = saturate(chapa * Metalico) * (1 - pele) * (1 - semMetal) * (1 - furo) * (1 - sg);
 Aspereza = saturate(Asp + pele * ((0.5 - p.b) * 0.16 * perto + (largo - 0.5) * 0.14) + pano * ((0.5 - f.b) * 0.16 * perto + (largo - 0.5) * 0.12 + fino * 0.05));
 Aspereza = lerp(Aspereza, min(Aspereza, 0.42), Metal);
 Aspereza = lerp(Aspereza, 0.90, terra); Aspereza = lerp(Aspereza, 0.62, furo * (1 - pele));

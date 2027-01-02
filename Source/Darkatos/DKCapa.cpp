@@ -57,7 +57,7 @@ namespace
 			Fios.Reserve(NV); for (const float* X = F.GetData(); Fios.Num() < NV; X += 12) Fios.Add({ X[0], X[1], X[2], FVector3f(X[3], X[4], X[5]), FVector3f(X[6], X[7], X[8]), X[9], FVector2f(X[10], X[11]) });
 		}
 	};
-	const FMolde& Molde(int32 Qual) { static const FMolde Dedos(TEXT("capa.json"), TEXT("Dedos")); if (!Qual) return Dedos; static const FMolde Soberano(TEXT("capa_soberano.json"), TEXT("Soberano")); return Soberano; }
+	const FMolde& Molde(int32 Qual) { static const FMolde Dedos(TEXT("capa.json"), TEXT("Dedos")); if (!Qual) return Dedos; if (Qual == 3) { static const FMolde Roveda(TEXT("capa_roveda.json"), TEXT("Roveda")); return Roveda; } static const FMolde Soberano(TEXT("capa_soberano.json"), TEXT("Soberano")); return Soberano; }
 
 	/** aproxima ou afasta dois pontos até a distância R. Encurtar custa menos que esticar: é daí que nascem as dobras */
 	void Mola(FVector& A, FVector& B, double R, bool bFixo, double Estica, double Encolhe)

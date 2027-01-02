@@ -5,6 +5,7 @@
 #include "DKCena.h"
 #include "DKChuva.h"
 #include "DKFogo.h"
+#include "DKMetal.h"
 #include "Camera/PlayerCameraManager.h"
 #include "DKEfeitos.h"
 #include "DKEntrada.h"
@@ -195,6 +196,7 @@ void ADKModo::ListarObras()
 		Arvores = GetWorld()->SpawnActor<ADKArvores>(); Arvores->Arena = Arena; Arvores->Efeitos = Efeitos; Arvores->Som = Som;
 		Chuva = GetWorld()->SpawnActor<ADKChuva>(); Cena->Faltando += Chuva->Faltando;
 		Fogo = GetWorld()->SpawnActor<ADKFogo>(); Efeitos->FogoMario = Fogo; Cena->Faltando += Fogo->Faltando;
+		Metal = GetWorld()->SpawnActor<ADKMetal>(); Metal->Efeitos = Efeitos; Cena->Faltando += Metal->Faltando;
 	} });
 	Obras.Add({ TEXT("Chamando os lutadores"), [this] { MontarElenco(); } });
 }
@@ -245,7 +247,7 @@ void ADKModo::Comecar()
 
 void ADKModo::Montar(const dk::Opcoes& Op)
 {
-	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); if (Fogo) Fogo->Limpar(); Pedras->Limpar(); Destrocos->Limpar(); Estruturas->Limpar(); if (Arvores) Arvores->Limpar(); if (Chuva) Chuva->Parar(); Nuvem = 0.f; Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
+	Dividir(false); Som->CalarVozes(); Efeitos->Limpar(); if (Fogo) Fogo->Limpar(); if (Metal) Metal->Limpar(); Pedras->Limpar(); Destrocos->Limpar(); Estruturas->Limpar(); if (Arvores) Arvores->Limpar(); if (Chuva) Chuva->Parar(); Nuvem = 0.f; Arena->Reiniciar(); Ruina->Limpar(); Jogador->L = Rival->L = nullptr; Luta.Reset(); bPausado = false; RoundVisto = -1;
 	Luta = MakeShared<dk::Partida>(*DK::Dados(), Op, Jogador->Corpo(), Rival->Corpo(), *Liga, false);
 	Arena->Escolher(Luta->praca); Ruina->Asfalto(Luta->praca, false); if (Arvores) Arvores->Montar(*Luta);
 	Jogador->L = Luta->l[0]; Rival->L = Luta->l[1]; Jogador->Vestir(Luta->a.cfg); Rival->Vestir(Luta->b.cfg);
@@ -430,7 +432,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	const double Antes = Luta->gelo, Ritmo = Luta->cena ? Luta->cena->ritmo() : 1.0; // a câmera lenta das cenas
 	const int32 Era = Luta->round * 10 + Luta->vit[0] + Luta->vit[1];
 	if (Dt > 0.f) { Luta->quadro(Dt); VestirQuemEntrou(); }
-	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Fogo->Limpar(); Arena->Reiniciar(); if (Luta->nova) { Pedras->Limpar(); Destrocos->Limpar(); Estruturas->Limpar(); if (Arvores) Arvores->Montar(*Luta); Ruina->Limpar(); } } } // de um round para o outro o cenário continua quebrado: só a luta nova o devolve inteiro
+	if (Dt > 0.f && (RoundVisto != Era || Luta->round * 10 + Luta->vit[0] + Luta->vit[1] < Era)) { RoundVisto = Era; if (Luta->fase == dk::Fase::intro) { Cams[0]->Zerar(0); Cams[1]->Zerar(1); Telas->Placar.Aviso.Idade = 99.f; Jogador->Reiniciar(); Rival->Reiniciar(); Efeitos->Limpar(); Fogo->Limpar(); Metal->Limpar(); Arena->Reiniciar(); if (Luta->nova) { Pedras->Limpar(); Destrocos->Limpar(); Estruturas->Limpar(); if (Arvores) Arvores->Montar(*Luta); Ruina->Limpar(); } } } // de um round para o outro o cenário continua quebrado: só a luta nova o devolve inteiro
 	if (Dt > 0.f && Luta->gelo > FMath::Max(Antes, 0.0) + 0.02) for (int32 i = 0; i < 2; i++) // o impacto vibra no controle de quem bateu e, mais forte, no de quem apanhou
 	{
 		if (Luta->op.demo || (i == 1 && !Luta->op.dois)) continue;
@@ -460,7 +462,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	FDKOrbita Orbita; const FDKOrbita* const Fora = bPlaneta || Sobe || (Ascende && Ascende->naOrbita()) ? &Orbita : nullptr; if (bPlaneta) { Orbita.bVolta = true; Orbita.Centro = DK::Lugar(dk::Cena::longe()); Orbita.Olho = C0.Lugar; Orbita.Sol = FVector(-0.62, 0.62, 0.48).GetSafeNormal(); Orbita.T = GetWorld()->GetTimeSeconds(); } else if (Sobe) { const auto& X = Sobe->subida; Orbita.Centro = C0.Lugar; Orbita.Sol = DK::Dir(X.sol).GetSafeNormal(); Orbita.T = static_cast<float>(X.t); Orbita.Altura = static_cast<float>(FMath::Lerp(X.antes, X.altura, Luta->entre)); Orbita.Carga = static_cast<float>(X.carga); }
 	else if (Fora) { Orbita.Centro = C0.Lugar; Orbita.Sol = DK::Dir(Ascende->solDaCena()).GetSafeNormal(); Orbita.T = static_cast<float>(Ascende->t - Luta->R.soberEspaco); Orbita.Altura = static_cast<float>(Ascende->altura()); Orbita.Carga = static_cast<float>(Ascende->cargaSolar()); }
 	Orbita.Dia = ADKArena::SolDoDia(); Orbita.bNoite = Luta->praca; Orbita.Furo = FMath::Lerp(0.07f, 0.55f, FMath::SmoothStep(0.03f, 0.2f, Orbita.Altura));
-	bool bChuva = Luta->cena && Luta->cena->qual == dk::Cena::tempestade; for (const dk::Lutador* Q : Luta->l) bChuva |= !Q->cfg.transforma.empty() && !Q->cfg.chamas && !Q->cfg.soberano && !Q->cfg.lendario && !Q->cfg.portoes && (Q->estado == dk::Est::transformando || Q->transformado()); // a tempestade do Boris: fecha o céu, chove e molha o chão enquanto ele estiver transformado
+	bool bChuva = Luta->cena && Luta->cena->qual == dk::Cena::tempestade; for (const dk::Lutador* Q : Luta->l) bChuva |= !Q->cfg.transforma.empty() && !Q->cfg.chamas && !Q->cfg.soberano && !Q->cfg.lendario && !Q->cfg.portoes && !Q->cfg.metal && (Q->estado == dk::Est::transformando || Q->transformado()); // a tempestade do Boris: fecha o céu, chove e molha o chão enquanto ele estiver transformado
 	{
 		/* o banco de nuvens que o Dedos fura quando sai do planeta: junta quando a cena abre, o estrondo do salto abre o buraco, e depois elas se desfazem devagar. As do temporal do Boris juntam na transformação, ficam até ela acabar e se abrem para a pedra do Ultimate passar */
 		float QuerFuro = -1.f; if (Luta->cena) QuerFuro = static_cast<float>(Luta->cena->nuvens); else if (Ascende) { const float T0 = static_cast<float>(Ascende->t - Luta->R.soberPunho) - 0.52f; QuerFuro = T0 <= 0.f ? 0.f : 0.6f * (1.f - FMath::Exp(-T0 * 1.6f)); }
@@ -483,7 +485,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	if (!Luta->cena && Luta->fase == dk::Fase::luta) for (const dk::Lutador* Q : Luta->l) Efeitos->Livrar(FVector3f(C0.Lugar / 100.0), FVector3f(DK::Lugar(Q->pos) / 100.0) + FVector3f(0, 0, 1.2f), Q->estado == dk::Est::transformando ? 0.f : 0.2f); // pó e fumaça nunca escondem quem está lutando
 	Efeitos->Visao = (Visao->bForte || Visao->Berra) && Visao->bPerto ? Visao.Get() : nullptr;
 	Efeitos->Tiros(*Luta, DtLuta); if (!bPronto) { Efeitos->Aquecer(C0.Lugar, C0.Giro.Vector()); Cena->Aquecer(C0.Lugar, C0.Giro.Vector()); } Efeitos->Olho = C0.Lugar; Efeitos->Atualizar(DtFx);
-	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->cfg.soberano ? 0.f /* o Dedos não puxa tempestade: o céu dele fica na cor de sempre */ : Q->cfg.chamas ? (Q->estado == dk::Est::transformando ? (Q->t < Luta->R.solAcende ? 0.7f : 0.25f) : Q->solar() ? 0.1f : 0.f) /* escurece só para o sol dele nascer */ : Q->estado == dk::Est::transformando ? (Q->cfg.lendario ? (Q->t < Luta->R.lendaTroca ? 0.9f : 0.6f) : 1.f) : Q->lendario() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
+	float QuerBreu = 0.f; for (const dk::Lutador* Q : Luta->l) QuerBreu = FMath::Max(QuerBreu, Q->cfg.soberano ? 0.f /* o Dedos não puxa tempestade: o céu dele fica na cor de sempre */ : Q->cfg.metal ? (Q->estado == dk::Est::transformando ? 0.45f : 0.f) /* uma sombra curta, enquanto o ferro sobe */ : Q->cfg.chamas ? (Q->estado == dk::Est::transformando ? (Q->t < Luta->R.solAcende ? 0.7f : 0.25f) : Q->solar() ? 0.1f : 0.f) /* escurece só para o sol dele nascer */ : Q->estado == dk::Est::transformando ? (Q->cfg.lendario ? (Q->t < Luta->R.lendaTroca ? 0.9f : 0.6f) : 1.f) : Q->lendario() ? 0.15f : Q->transformado() ? 0.5f : 0.f);
 	Breu += (QuerBreu - Breu) * DK::Amort(3.f, FMath::Min(Dt, 0.1f)); if (FMath::Abs(QuerBreu - Breu) < 0.01f) Breu = QuerBreu;
 	Pedras->Mostrar(*Luta, DtFx, *Visao); if (!bPronto) Pedras->Aquecer(C0.Lugar, C0.Giro.Vector());
 	Destrocos->Andar(DtFx, Arena->NaPraca() && !(Luta->cena && Luta->cena->espaco != dk::Espaco::nenhum && Luta->cena->espaco != dk::Espaco::noite) && !Fora, Luta->cena ? Luta->cena->ritmoDaQueda() : 1.0, Visao.Get()); if (!bPronto) Destrocos->Aquecer(C0.Lugar, C0.Giro.Vector());
@@ -499,7 +501,7 @@ void ADKModo::Lutar(float Dt, float Real)
 	}
 	{
 		FVector Onde[2] = { C0.Lugar, Cams[N - 1]->Lugar }; if (!bPronto) Fogo->Mancha(FVector3f((C0.Lugar + C0.Giro.Vector() * 400.0) / 100.0), 0.3f, 0.f); // no preparo, uma chama atrás do aviso
-		Fogo->bDoMario = !Luta->cena || Luta->cena->a.cfg.chamas; Fogo->Mostrar(*Luta, DtFx, MakeArrayView(Onde, N)); // por último: já com as câmeras deste quadro
+		Fogo->bDoMario = !Luta->cena || Luta->cena->a.cfg.chamas; Metal->Mostrar(*Luta, MakeArrayView(Onde, N)); if (!bPronto) Metal->Aquecer(C0.Lugar, C0.Giro.Vector()); Fogo->Mostrar(*Luta, DtFx, MakeArrayView(Onde, N)); // por último: já com as câmeras deste quadro
 	}
 	Som->Reger(*this); Som->Tick(Real);
 	if (Telas) Telas->Placar.Passo(*this, bPausado ? 0.f : Dt);

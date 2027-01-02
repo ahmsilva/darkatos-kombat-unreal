@@ -161,6 +161,7 @@ void FDKPlacar::Dica(FDKPincel& P, const ADKModo& M) const
 	}
 	if (!F.transforma.empty()) T.Insert(FPar(bPad ? TEXT("R3") : TEXT("F"), TEXT("transformação (3 losangos)")), T.Num() - 2);
 	if (F.chamas) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = L.a.solar() ? TEXT("corte (segurar: roda do sol)") : TEXT("corte (segurar: roda de fogo)"); else if (X.Value == TEXT("raio")) X.Value = L.a.solar() ? TEXT("erupção carmesim") : DK::Texto(F.raio).ToLower(); else if (X.Value == Hab && L.a.solar()) X.Value = TEXT("tigres gêmeos"); }
+	else if (F.metal) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = TEXT("lâmina (segurar: enxame)"); else if (X.Value == TEXT("raio")) X.Value = L.a.transformado() ? TEXT("colosso de ferro") : DK::Texto(F.raio).ToLower(); else if (X.Value == Hab) X.Value = L.a.transformado() ? TEXT("espinhos de ferro") : TEXT("algemas (para trás: puxa)"); }
 	else if (L.a.transformado()) for (FPar& X : T) { if (X.Value == TEXT("raio")) X.Value = F.soberano ? TEXT("raio ilimitado") : F.lendario ? TEXT("canhão lendário") : TEXT("chamas negras"); else if (X.Value == Hab) X.Value = F.soberano ? TEXT("palma sônica") : F.lendario ? TEXT("martelo lendário") : TEXT("puxão"); }
 	if (F.chakra) for (FPar& X : T) if (X.Value == TEXT("ki")) X.Value = TEXT("chakra");
 	if (!F.usaKi) for (FPar& X : T) { if (X.Value == TEXT("ki")) X.Value = TEXT("laser"); else if (X.Value == TEXT("carregar")) X.Value = TEXT("concentrar"); }

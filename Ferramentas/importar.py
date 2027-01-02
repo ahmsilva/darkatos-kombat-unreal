@@ -89,7 +89,7 @@ def perfil_da_pele(nome='SSP_Pele', **muda):
     return p
 
 
-MEDE = {'M_Boris': 279, 'M_Dedos': 263, 'M_Soberano': 263, 'M_Rosto_Soberano': 270, 'M_Raff': 330, 'M_Lendario': 347, 'M_Marcao': 293, 'M_Mario': 278, 'M_Lee': 202, 'M_Lee6': 202, 'M_Lee8': 202}  # quantos cm de corpo a imagem inteira cobre, medido em cada SK_*.glb
+MEDE = {'M_Boris': 279, 'M_Dedos': 263, 'M_Soberano': 263, 'M_Rosto_Soberano': 270, 'M_Raff': 330, 'M_Lendario': 347, 'M_Marcao': 293, 'M_Mario': 278, 'M_Roveda': 290, 'M_Lee': 202, 'M_Lee6': 202, 'M_Lee8': 202}  # quantos cm de corpo a imagem inteira cobre, medido em cada SK_*.glb
 FORTE = {'M_Lee': 1.1, 'M_Lee6': 1.1, 'M_Lee8': 1.1}  # quanto o relevo do modelo é aumentado; o comum é 1,35
 
 
@@ -104,7 +104,7 @@ OLHOS['Rosto_Soberano'] = OLHOS['Dedos']  # a cabeça é a mesma
 OLHOS['Lee6'] = OLHOS['Lee8'] = OLHOS['Lee']  # os portões têm a mesma malha, só mudam as cores
 BAIXO = {  # o que aparece quando a roupa rasga: o tom da pele, medido na imagem de cada um, e a outra roupa que há por baixo
     'Boris': ('bb8973', '181a2c'), 'Dedos': ('a86f63', '141416'), 'Soberano': ('a16c63', '141e5a'), 'Rosto_Soberano': ('a16c63', '141e5a'), 'Raff': ('996946', '747276'), 'Lendario': ('aa7158', '747276'), 'Marcao': ('926242', '161a3e'),
-    'Mario': ('be826b', '121012'), 'Lee': ('b27048', '164a32'), 'Lee6': ('cd633c', '134631'), 'Lee8': ('e62e16', '0f2417')}
+    'Mario': ('be826b', '121012'), 'Roveda': ('c48b7b', '17121a'), 'Lee': ('b27048', '164a32'), 'Lee6': ('cd633c', '134631'), 'Lee8': ('e62e16', '0f2417')}
 
 
 def acabamento(m, no, fotos, nome, rosto=False):
@@ -114,8 +114,8 @@ def acabamento(m, no, fotos, nome, rosto=False):
     for a in ('T_Detalhe_Pele_N', 'T_Detalhe_Pano_N', dano):
         if mais_nova(a):
             textura(os.path.join(FONTE, 'Arena', a + '.png'))
-    vivo = rosto in ('Raff', 'Mario')  # a pele com rugas, sangue e luz que atravessa (materiais/vivo_*.hlsl)
-    perfil = E.load_asset('/Game/Materiais/SSP_Raff') if rosto == 'Mario' and E.does_asset_exist('/Game/Materiais/SSP_Raff') else perfil_da_pele('SSP_Raff', surface_albedo=unreal.LinearColor(0.90, 0.48, 0.35, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.28, 0.14, 1), mean_free_path_distance=1.55, roughness0=0.75, roughness1=1.22, lobe_mix=0.78) if vivo else perfil_da_pele()
+    vivo = rosto in ('Raff', 'Mario', 'Roveda')  # a pele com rugas, sangue e luz que atravessa (materiais/vivo_*.hlsl)
+    perfil = E.load_asset('/Game/Materiais/SSP_Raff') if rosto in ('Mario', 'Roveda') and E.does_asset_exist('/Game/Materiais/SSP_Raff') else perfil_da_pele('SSP_Raff', surface_albedo=unreal.LinearColor(0.90, 0.48, 0.35, 1), mean_free_path_color=unreal.LinearColor(1.0, 0.28, 0.14, 1), mean_free_path_distance=1.55, roughness0=0.75, roughness1=1.22, lobe_mix=0.78) if vivo else perfil_da_pele()
     F = unreal.CustomMaterialOutputType
     x = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, 200, 0)
     x.set_editor_property('description', nome + ' Acabamento')
@@ -132,7 +132,7 @@ def acabamento(m, no, fotos, nome, rosto=False):
         fixos += vetor('float3', n, [((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)])
     texto = le['comum'] + fixos + le['olhos'] + le['acabamento'].replace('//DESGASTE', le['desgaste'])
     if vivo:
-        texto = '#define ROSTO_VIVO\n' + ('#define VIVO_MARIO\n' if rosto == 'Mario' else '') + texto.replace(le['comum'], le['comum'] + le_material('rugas') + '\n', 1)
+        texto = '#define ROSTO_VIVO\n' + {'Mario': '#define VIVO_MARIO\n', 'Roveda': '#define VIVO_ROVEDA\n'}.get(rosto, '') + texto.replace(le['comum'], le['comum'] + le_material('rugas') + '\n', 1)
     if rosto:
         for marca in ('rosto_cor', 'rosto_relevo', 'rosto_fim'):
             assert '//' + marca.upper() + '\n' in texto, marca
@@ -150,7 +150,7 @@ def acabamento(m, no, fotos, nome, rosto=False):
              ('UV', MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -200, 1200), ''), ('Fundo', MEL.create_material_expression(m, unreal.MaterialExpressionPixelDepth, -200, 1300), ''),
              ('tP', imagem('T_Detalhe_Pele_N'), ''), ('tF', imagem('T_Detalhe_Pano_N'), ''), ('tD', imagem(dano), ''), ('tC', da_cor, ''), ('Crua', crua, 'RGB'),
              ('Dano', parametro(m, 'Dano', 0.0, 2700), ''), ('Queimado', parametro(m, 'Queimado', 0.0, 2800), ''), ('Corte', parametro(m, 'Corte', 0.0, 2900), '')]
-    for n, v in (('Mede', MEDE[nome]), ('Forte', FORTE.get(nome, 1.35)), ('Rubra', nome == 'M_Lee8'), ('Metalico', 0.85 if nome in ('M_Raff', 'M_Lendario') else 0)):  # só os modelos do Raff trazem o mapa do que é metal
+    for n, v in (('Mede', MEDE[nome]), ('Forte', FORTE.get(nome, 1.35)), ('Rubra', nome == 'M_Lee8'), ('Metalico', 0.85 if nome in ('M_Raff', 'M_Lendario') else 1 if nome == 'M_Roveda' else 0)):  # só os modelos do Raff e do Roveda trazem o mapa do que é metal
         ligas.append((n, constante(m, float(v)), ''))
     if rosto:
         def canal(k, y, so=''):
@@ -363,16 +363,16 @@ def pele_do_boris():
     E.save_asset('/Game/Boris/SK_Boris', only_if_is_dirty=False)
 
 
-IRIS = {'Raff': ((0.098, 0.043, 0.0165), (0.036, 0.0155, 0.0075)), 'Mario': ((0.235, 0.080, 0.018), (0.080, 0.018, 0.006))}  # a cor da íris junto da pupila e na beira: castanho; âmbar escuro, que acende na luta
+IRIS = {'Raff': ((0.098, 0.043, 0.0165), (0.036, 0.0155, 0.0075)), 'Mario': ((0.235, 0.080, 0.018), (0.080, 0.018, 0.006)), 'Roveda': ((0.150, 0.270, 0.085), (0.026, 0.120, 0.048))}  # a cor da íris junto da pupila e na beira: castanho; âmbar escuro, que acende na luta; verde
 
 
 def olho_real(quem):
-    """M_Olho_Raff (materiais/iris.hlsl, a íris calculada, como a do Marcão do Mal) e M_Olho_Mario (materiais/olho_real.hlsl): íris funda, reflexo do céu e linha d'água"""
+    """M_Olho_Raff (materiais/iris.hlsl, a íris calculada, como a do Marcão do Mal) e M_Olho_Mario e M_Olho_Roveda (materiais/olho_real.hlsl): íris funda, reflexo do céu e linha d'água"""
     perto, beira = IRIS[quem]
     if quem == 'Raff':
         hlsl('M_Olho_Raff', ['iris'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, FechaD=0.0, FechaE=0.0, Arregala=0.0, Luz=0.0, Brasa=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
         return E.load_asset('/Game/Materiais/M_Olho_Raff')
-    hlsl('M_Olho_' + quem, ['olho_real'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, Olhos=0.0, Luz=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), has_pixel_animation=True, liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True)
+    hlsl('M_Olho_' + quem, ['olho_real'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, Olhos=0.0, Luz=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), antes='#define OLHO_FRIO' if quem == 'Roveda' else '', has_pixel_animation=True, liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True)
     return E.load_asset('/Game/Materiais/M_Olho_' + quem)
 
 
@@ -597,6 +597,74 @@ def panos_do_mario():
         E.save_asset('/Game/Mario/' + peca, only_if_is_dirty=False)
 
 
+def pele_do_roveda():
+    """M_Roveda: o rosto novo (animar/corpo/roveda/13_rosto.py), com a pele viva do Raff, a armadura de metal e as abas do casaco ao vento (WPO). Quem mexe nos números é DKLutador"""
+    fotos = fotos_de('Roveda')
+    corpo = E.load_asset('/Game/Roveda/SK_Roveda')
+    if not corpo or not {'Cor', 'Normal', 'ORM'} <= set(fotos):
+        erros.append('M_Roveda: faltam o modelo ou as texturas do Roveda')
+        return
+    for a in ('T_Rosto_Roveda', 'T_Rosto_Roveda_D', 'T_Rosto_Roveda_R'):
+        if mais_nova(a):
+            textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    m, no = hlsl('M_Roveda', [], [], [('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Aspereza', 1, PROP.MP_ROUGHNESS)], extra={'Pele': lambda m: foto(m, fotos['Cor'], 1200), 'Orm': lambda m: foto(m, fotos['ORM'], 1500)}, depois='Brilho = 0; Aspereza = clamp(Orm.g, 0.26, 0.95); return Pele;', liga=PROP.MP_BASE_COLOR, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
+    acabamento(m, no, fotos, 'M_Roveda', 'Roveda')
+    wpo = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 1200)
+    wpo.set_editor_property('description', 'M_Roveda Roupa Vento')
+    wpo.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    wpo.set_editor_property('code', le_material('roupa_roveda'))
+    lugar = MEL.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -900, 1320)
+    lugar.set_editor_property('world_position_shader_offset', unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    vento = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -900, 1560)
+    vento.set_editor_property('parameter_name', 'Vento')
+    vento.set_editor_property('default_value', unreal.LinearColor(1.8, 0.7, 0.0, 1.0))
+    ligas = [('T', MEL.create_material_expression(m, unreal.MaterialExpressionTime, -900, 1080), ''), ('Antes', MEL.create_material_expression(m, unreal.MaterialExpressionPreSkinnedPosition, -900, 1200), ''),
+             ('Lugar', lugar, ''), ('Face', MEL.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -900, 1440), ''), ('Vento', vento, 'RGBA')]
+    ligas += [(n, parametro(m, n, 0.0, 1740 + i * 120), '') for i, n in enumerate(('VentoF', 'Boca', 'Raiva'))]
+    ini = []
+    for n, _, _ in ligas:
+        i = unreal.CustomInput()
+        i.set_editor_property('input_name', n)
+        ini.append(i)
+    wpo.set_editor_property('inputs', ini)
+    for n, x, s in ligas:
+        if not MEL.connect_material_expressions(x, s, wpo, n):
+            erros.append(f'M_Roveda WPO: não liguei {n}')
+    if not MEL.connect_material_property(wpo, '', PROP.MP_WORLD_POSITION_OFFSET):
+        erros.append('M_Roveda: o vento da roupa não ligou')
+    MEL.recompile_material(m)
+    E.save_asset('/Game/Materiais/M_Roveda')
+    if not all(E.does_asset_exist('/Game/Materiais/' + n) for n in ('M_Boca', 'M_Pelo')):
+        pecas_do_rosto()
+    vestir_rosto(corpo, 'Roveda', m, 5, 38)
+    E.save_asset('/Game/Roveda/SK_Roveda', only_if_is_dirty=False)
+
+
+def panos_do_roveda():
+    """a capa, as vinte placas do capacete e o ferro dele: M_Capa_Roveda (quem a sacode é DKCapa), M_Capacete_Roveda (DKLutador, Capacete) e M_Ferro (DKMetal)"""
+    for a in [f'T_{x}{y}' for x in ('Capa_Roveda', 'Capacete_Roveda', 'Ferro') for y in ('', '_N', '_ARM')] + ['T_Detalhe_Pano_N']:
+        if mais_nova(a):
+            textura(os.path.join(FONTE, 'Arena', a + '.png'))
+    for f in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'SM_Capacete_Roveda_*.glb')) + glob.glob(os.path.join(FONTE, 'Arena', 'SM_Ferro_*.glb'))):
+        if 'roveda_formas' in partes or not E.does_asset_exist('/Game/Arena/' + os.path.basename(f)[:-4]):
+            forma(f, 'Capacete' in f)  # o capacete sem Nanite: a geada e a sombra o cobrem com outro material
+    def jogo(a):
+        return [('tCor', a), ('tNor', a + '_N'), ('tArm', a + '_ARM')]
+    asp, ocl, bri, rel, met = ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR), ('Relevo', 3, PROP.MP_NORMAL), ('Metal', 1, PROP.MP_METALLIC)
+    hlsl('M_Capa_Roveda', ['capa_roveda'], ['Face', 'Olhar', 'Fundo'], [asp, ocl, bri, rel, ('Passa', 3, PROP.MP_SUBSURFACE_COLOR)], jogo('T_Capa_Roveda') + [('tF', 'T_Detalhe_Pano_N')], dict(Cobre=0.0), uvs=1, liga=PROP.MP_BASE_COLOR, two_sided=True, shading_model=FINO)
+    capacete, _ = hlsl('M_Capacete_Roveda', ['capacete_roveda'], [], [asp, ocl, bri, rel, met], jogo('T_Capacete_Roveda'), dict(Dano=0.0, Carvao=0.0), uvs=1, liga=PROP.MP_BASE_COLOR)
+    ferro, _ = hlsl('M_Ferro', ['ferro'], [], [asp, ocl, bri, rel, met], jogo('T_Ferro'), uvs=1, extra={'Quem': por_peca(3)}, liga=PROP.MP_BASE_COLOR, used_with_instanced_static_meshes=True)
+    for nome, m in [(f'SM_Capacete_Roveda_{i:02d}', capacete) for i in range(20)] + [('SM_Ferro_' + x, ferro) for x in ('Lamina', 'Placa', 'Viga', 'Ponta', 'Torrao', 'Elo', 'Verga')]:
+        o = E.load_asset('/Game/Arena/' + nome)
+        if not o:
+            erros.append(f'Roveda: {nome} não entrou')
+            continue
+        for i in range(len(o.get_editor_property('static_materials'))):
+            o.set_material(i, m)
+        E.save_asset('/Game/Arena/' + nome, only_if_is_dirty=False)
+    compilou('M_Capa_Roveda', 'M_Capacete_Roveda', 'M_Ferro')
+
+
 def pele_do_marcao():
     """M_Marcao: pele/cabelo realista, lip-sync e expressões faciais para o Marcão"""
     fotos = fotos_de('Marcao')
@@ -695,6 +763,8 @@ def lutador(quem):
         E.delete_asset('/Game/Materiais/M_Marcao')
     if quem == 'Mario' and E.does_asset_exist('/Game/Materiais/M_Mario'):  # idem, com pele_do_mario
         E.delete_asset('/Game/Materiais/M_Mario')
+    if quem == 'Roveda' and E.does_asset_exist('/Game/Materiais/M_Roveda'):  # idem, com pele_do_roveda
+        E.delete_asset('/Game/Materiais/M_Roveda')
     if quem == 'Raff' and E.does_asset_exist('/Game/Materiais/M_Raff'):  # idem, com pele_do_raff
         E.delete_asset('/Game/Materiais/M_Raff')
     if quem in ('Lee', 'Lee6', 'Lee8', 'Lendario') and E.does_asset_exist('/Game/Materiais/M_' + quem):  # idem, com pele_do_lee e pele_do_lendario
@@ -733,7 +803,7 @@ def lutador(quem):
     unreal.log(f'Lutador {quem}: {len(achadas)} de {len(nomes)} animações')
 
 
-COM_MUSCULO = ('Raff', 'Lendario', 'Dedos', 'Soberano', 'Mario', 'Boris', 'Lee', 'Lee6', 'Lee8')
+COM_MUSCULO = ('Raff', 'Lendario', 'Dedos', 'Soberano', 'Mario', 'Roveda', 'Boris', 'Lee', 'Lee6', 'Lee8')
 
 
 def musculos(quem):
@@ -926,7 +996,7 @@ def olho_castanho():
 
 
 def cabelos():
-    """M_Cabelo* e as versões leves. Louro: só o Raff usa, e Castanho, só o Mario; quem liga é DKLutador e DKPalco"""
+    """M_Cabelo* e as versões leves. Louro: só o Raff usa, e Castanho, o Mario e o Roveda; quem liga é DKLutador e DKPalco"""
     asp, ocl, esp = ('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR)
     corpo = dict(liga=PROP.MP_BASE_COLOR, uvs=2, used_with_skeletal_mesh=True, used_with_morph_targets=True)
     fio = unreal.MaterialShadingModel.MSM_HAIR
@@ -1194,7 +1264,7 @@ def hlsl(nome, arquivos, entradas, saidas=(), texturas=(), numeros=None, cores=N
         m = FERR.create_asset(nome, '/Game/Materiais', unreal.Material, unreal.MaterialFactoryNew())
     for k, v in opcoes.items():
         m.set_editor_property(k, v)
-    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Chao_Praca', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim', 'M_Praca', 'M_Ruina_Cidade', 'M_Carro', 'M_Lasca_Praca'):  # vestem modelos em Nanite
+    if nome in ('M_Caco', 'M_Capim', 'M_Chao', 'M_Chao_Praca', 'M_Ferro', 'M_Lasca', 'M_Montanhas', 'M_Pedra', 'M_Chao_Fim', 'M_Montanhas_Fim', 'M_Pedaco_Fim', 'M_Praca', 'M_Ruina_Cidade', 'M_Carro', 'M_Lasca_Praca'):  # vestem modelos em Nanite
         m.set_editor_property('used_with_nanite', True)
     # o Unreal zera, sem avisar, o que empurra os pontos quando isso vem de uma saída extra: essa conta ganha um nó só dela
     empurra, saidas = [s for s in saidas if s[2] == PROP.MP_WORLD_POSITION_OFFSET], [s for s in saidas if s[2] != PROP.MP_WORLD_POSITION_OFFSET]
@@ -2437,14 +2507,15 @@ QUEIMA = {
     'Raff': dict(Foco1=(-42, 0, 106, 0), Foco2=(40, 0, 112, 0.05), Alcance=120, Rede=5.8, RedePano=5.5, Fenda=0.13, AtrasoPele=-0.05, Buraco=0.32, Casca=(0.012, 0.011, 0.010), Brasa_=(1.0, 0.30, 0.06)),  # os braços nus primeiro; a armadura só pega fuligem e fica em brasa
     'Lendario': dict(Foco1=(0, 16, 124, 0), Foco2=(0, -14, 120, 0.05), Alcance=130, Rede=9.5, RedePano=6.0, Fenda=0.21, AtrasoPele=-0.03, Buraco=0.40, Casca=(0.014, 0.012, 0.010), Brasa_=(1.0, 0.46, 0.10)),  # o peito nu racha em placas grandes, com a energia dele vazando
     'Mario': dict(Foco1=(0, -12, 64, 0), Foco2=(18, 4, 118, 0.05), Alcance=125, Rede=3.8, RedePano=6.8, Fenda=0.08, AtrasoPele=0.24, Buraco=0.48, Casca=(0.013, 0.010, 0.009), Brasa_=(1.0, 0.32, 0.05)),  # vive no meio do fogo: a roupa se vai bem antes da pele, que racha fino
+    'Roveda': dict(Foco1=(0, -12, 62, 0), Foco2=(-24, 2, 126, 0.05), Alcance=125, Rede=4.8, RedePano=6.4, Fenda=0.11, AtrasoPele=0.10, Buraco=0.42, Casca=(0.012, 0.010, 0.012), Brasa_=(1.0, 0.26, 0.05)),  # das abas e das mangas; a armadura só pega fuligem e fica em brasa
 }
 CARBONIZA = {  # material: (de quem, jeito, o que muda)
     'M_Boris': ('Boris', 'corpo'), 'M_Dedos': ('Dedos', 'corpo'), 'M_Dedos_Sol': ('Dedos', 'corpo'), 'M_Soberano': ('Soberano', 'corpo'), 'M_Soberano_Sol': ('Soberano', 'corpo'), 'M_Rosto_Soberano': ('Soberano', 'corpo'),
-    'M_Raff': ('Raff', 'corpo'), 'M_Lendario': ('Lendario', 'corpo'), 'M_Mario': ('Mario', 'corpo'),
+    'M_Raff': ('Raff', 'corpo'), 'M_Lendario': ('Lendario', 'corpo'), 'M_Mario': ('Mario', 'corpo'), 'M_Roveda': ('Roveda', 'corpo'),
     **{f'M_{q}': (q, 'corpo') for q in ('Lee', 'Lee6', 'Lee8')}, **{f'M_Rosto_{q}': (q, 'pele') for q in ('Lee', 'Lee6', 'Lee8')}, **{f'M_Mao_{q}': (q, 'pele') for q in ('Lee', 'Lee6', 'Lee8')}, **{f'M_Cabelo_{q}': (q, 'cabelo') for q in ('Lee', 'Lee6', 'Lee8')},
-    'M_Capa': ('Dedos', 'capa'), 'M_Capa_Sol': ('Dedos', 'capa'), 'M_Capa_Soberano': ('Soberano', 'capa'), 'M_Capa_Mario': ('Mario', 'capa'),
+    'M_Capa': ('Dedos', 'capa'), 'M_Capa_Sol': ('Dedos', 'capa'), 'M_Capa_Soberano': ('Soberano', 'capa'), 'M_Capa_Mario': ('Mario', 'capa'), 'M_Capa_Roveda': ('Roveda', 'capa'),
     **{m: ('Boris', 'cabelo') for m in ('M_Pelo', 'M_Pelo_Boris', 'M_Pelo_Raff', 'M_Pelo_Soberano', 'M_Cabelo', 'M_Cabelo_Leve', 'M_Cabelo_Boris', 'M_Cabelo_Boris_Leve', 'M_Cabelo_Soberano', 'M_Cabelo_Soberano_Leve')},
-    **{m: ('Boris', 'olho') for m in ('M_Olho', 'M_Olho_Boris', 'M_Olho_Raff', 'M_Olho_Lendario', 'M_Olho_Mario', 'M_Olho_Lee', 'M_Boca')},
+    **{m: ('Boris', 'olho') for m in ('M_Olho', 'M_Olho_Boris', 'M_Olho_Raff', 'M_Olho_Lendario', 'M_Olho_Mario', 'M_Olho_Roveda', 'M_Olho_Lee', 'M_Boca')},
 }
 
 
@@ -2531,8 +2602,8 @@ def carbonizar(refaz=False):
         compilou(*novos)
 
 
-partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'soberano', 'marcao', 'boris', 'raff', 'lendario', 'mario', 'sons']
-INTEIRAS = ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb', 'SM_Bloco_Gelo.glb')
+partes = sys.argv[1:] or ['arena', 'materiais', 'dedos', 'soberano', 'marcao', 'boris', 'raff', 'lendario', 'mario', 'roveda', 'sons']
+INTEIRAS = ('SM_Terra.glb', 'SM_Cascalho.glb', 'SM_Bola.glb', 'SM_Placa.glb', 'SM_Bloco_Gelo.glb', *(f'SM_Capacete_Roveda_{i:02d}.glb' for i in range(20)))
 if 'arena' in partes:
     for a in sorted(glob.glob(os.path.join(FONTE, 'Arena', 'T_*'))):
         textura(a)
@@ -2777,7 +2848,7 @@ if 'materiais' in partes or 'telas' in partes or 'menu' in partes:
     if 'menu' in partes:
         textura(os.path.join(FONTE, 'Arena', 'T_Menu_Fundo.png'))
     materiais_das_telas()
-for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Lendario', 'Mario', 'Lee', 'Lee6', 'Lee8'):
+for quem in ('Dedos', 'Soberano', 'Marcao', 'Boris', 'Raff', 'Lendario', 'Mario', 'Roveda', 'Lee', 'Lee6', 'Lee8'):
     if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes):
         lutador(quem)
     if quem.lower() in partes or (quem in ('Lee6', 'Lee8') and 'lee' in partes) or 'relevo' in partes:
@@ -2800,9 +2871,10 @@ if {'boris', 'pele_boris', 'olho', 'roupas', 'materiais', 'efeitos'} & set(parte
     pele_do_boris()
 if 'cabelos' in partes:  # só o material das mechas de todos
     cabelos()
-if 'olho_real' in partes:  # só os olhos do Raff e do Mario
+if 'olho_real' in partes:  # só os olhos do Raff, do Mario e do Roveda
     olho_real('Raff')
     olho_real('Mario')
+    olho_real('Roveda')
 if {'raff', 'pele_raff', 'roupas', 'materiais', 'efeitos'} & set(partes):  # pele_raff: só a pele, sem reimportar o modelo
     pele_do_raff()
 if {'lendario', 'pele_lendario', 'roupas', 'materiais', 'efeitos', 'acabamento'} & set(partes):  # o Raff transformado; pele_lendario: só a pele, sem reimportar o modelo
@@ -2814,6 +2886,10 @@ if {'mario', 'mario_panos', 'roupas', 'materiais', 'efeitos'} & set(partes):  # 
 if {'mario', 'mario_panos', 'materiais', 'cenas', 'mario_fogo'} & set(partes):  # mario_fogo: só o fogo dele e o dragão
     material_da_fera('M_Fera_Fogo')
     material_do_fogo_do_mario()
+if {'roveda', 'pele_roveda', 'roupas', 'rostos', 'materiais', 'efeitos', 'acabamento'} & set(partes):  # pele_roveda: só o material do corpo, sem reimportar o modelo
+    pele_do_roveda()
+if {'roveda', 'roveda_panos', 'roveda_formas', 'roupas', 'materiais', 'efeitos', 'acabamento'} & set(partes):  # roveda_panos: só a capa, o capacete e o ferro; roveda_formas: traz de novo também os modelos do capacete e do ferro
+    panos_do_roveda()
 if 'tigre' in partes:  # o modelo, os clipes e o material do Tigre de Brasa; tigre_materiais: só os materiais
     tigre()
 elif {'tigre_materiais', 'materiais', 'efeitos'} & set(partes):

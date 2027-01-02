@@ -3,7 +3,7 @@
 # As contas de sombra e ruga são as do Boris: o rosto do Raff é esticado (REGUA) até os olhos, o nariz e a boca caírem no mesmo lugar dos dele. A barba é a da foto do modelo.
 import json,struct,sys,os,zlib,numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import medidas as MD
-ARG=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]; ENTRA,PASTA=ARG[:2]; N=2048; M=1024; LADO=MD.LADO_JAN; X0=MD.X0; ZT=MD.ZT; rng=np.random.default_rng(41); f4=np.float32; QUEM=os.environ.get('DK_QUEM_ROSTO','Lendario'); RAFF=QUEM=='Raff'; MARIO=QUEM=='Mario' # o Raff: barba loira e pele mais viva; o Mario: a mesma pele viva, com a boca, a sobrancelha e a barba rala da foto dele
+ARG=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]; ENTRA,PASTA=ARG[:2]; N=2048; M=1024; LADO=MD.LADO_JAN; X0=MD.X0; ZT=MD.ZT; rng=np.random.default_rng(41); f4=np.float32; QUEM=os.environ.get('DK_QUEM_ROSTO','Lendario'); RAFF=QUEM=='Raff'; MARIO=QUEM=='Mario'; ROVEDA=QUEM=='Roveda' # o Raff: barba loira e pele mais viva; o Mario: a mesma pele viva, com a boca, a sobrancelha e a barba rala da foto dele
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 b=open(ENTRA,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; G=json.loads(b[20:20+n]); B=b[28+n:]
 def ler(i): a=G['accessors'][i]; v=G['bufferViews'][a['bufferView']]; c={'SCALAR':1,'VEC2':2,'VEC3':3}[a['type']]; return np.frombuffer(B,{5126:'<f4',5125:'<u4'}[a['componentType']],a['count']*c,v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(-1,c)
@@ -29,6 +29,7 @@ z=np.interp(zr,(1.440,1.488,1.5345,1.554,1.5615,1.5898,1.602,1.645,1.70),(1.49,1
 vinco=lambda x_:1.5898-.8*np.minimum(abs(x_-X0),.036)**2-900*np.minimum(abs(x_-X0),.036)**4
 lum=cor@np.array([.3,.59,.11],f4); quente=cor[...,0]-cor[...,2]; ha=fun>-5; esp=lambda a:a[:,::-1]
 barbado=ha&(zr<1.556)&(lum<.47)|ha&(zr<1.512); FB=np.clip(borra(barbado.astype(f4),.0016*pm)*1.25,0,1)*(1-ss(1.548,1.558,zr)) # onde vale a barba da foto
+if ROVEDA: FB*=.30*(1-ss(1.498,1.512,zr))+.0 # cara lisa: da foto fica só a sombra leve debaixo do queixo
 pele=ha&(lum>.43)&(lum<.80)&(quente>.13)&(quente<.45)&(cor[...,1]<cor[...,0]*.86); oculos=(zr>1.566)&(zr<1.6135)&(axr<.064); nariz_=(abs(zr-1.557)<.009)&(axr<.019); labio=(abs(z-vinco(x))<.0105)&(ax<.034)
 boa=(pele&~oculos&~nariz_&~labio&~(FB>.15)).astype(f4)
 boa*=1-ss(.002,.0,borra(boa,3)*.004) # beiras de mancha não valem
@@ -46,8 +47,8 @@ if RAFF: # a da foto é preta: o claro e o escuro dela ficam, a cor vira loira
     v=np.clip(.6*g2(.022,1.6055,.013,.010)+.5*g2(0,1.571,.026,.010),0,1)[...,None]; base=base*(1-v*np.array([.045,.030,.012],f4)) # e um tom mais frio em volta da boca
 base=base*(1-FB[...,None])+foto_b*FB[...,None]
 # lábios: cor medida no modelo do Boris
-hc=.0046*np.sqrt(np.clip(1-(dx/.0290)**2,0,1))*(1-.14*np.exp(-(dx/.0030)**2)+.08*np.exp(-((ax-.007)/.004)**2)); hb=.0066*np.clip(1-(dx/.0275)**2,0,1)**.62; hc,hb=(hc*1.24,hb*1.38) if MARIO else (hc,hb); dz=z-vinco(x); lab=np.where(dz>0,1-ss(.72,1.12,dz/np.maximum(hc,1e-4)),1-ss(.72,1.15,-dz/np.maximum(hb,1e-4)))*(ax<.0295); lab=borra(lab.astype(f4),.00045*pm)
-clb=np.array([.620,.372,.338] if MARIO else [.630,.405,.360],f4); clb=np.where((dz>0)[...,None],clb*.90,clb*1.03); base=base*(1-.85*lab[...,None])+clb*.85*lab[...,None]; base*=1-.32*np.exp(-(dz/.0009)**2)[...,None]*(ax<.031)[...,None]; base*=1-.12*np.exp(-((dz+.0095)/.0028)**2-(dx/.013)**2)[...,None]
+hc=.0046*np.sqrt(np.clip(1-(dx/.0290)**2,0,1))*(1-.14*np.exp(-(dx/.0030)**2)+.08*np.exp(-((ax-.007)/.004)**2)); hb=.0066*np.clip(1-(dx/.0275)**2,0,1)**.62; hc,hb=(hc*1.24,hb*1.38) if MARIO or ROVEDA else (hc,hb); dz=z-vinco(x); lab=np.where(dz>0,1-ss(.72,1.12,dz/np.maximum(hc,1e-4)),1-ss(.72,1.15,-dz/np.maximum(hb,1e-4)))*(ax<.0295); lab=borra(lab.astype(f4),.00045*pm)
+clb=np.array([.620,.372,.338] if MARIO else [.640,.392,.372] if ROVEDA else [.630,.405,.360],f4); clb=np.where((dz>0)[...,None],clb*.90,clb*1.03); base=base*(1-.85*lab[...,None])+clb*.85*lab[...,None]; base*=1-.32*np.exp(-(dz/.0009)**2)[...,None]*(ax<.031)[...,None]; base*=1-.12*np.exp(-((dz+.0095)/.0028)**2-(dx/.013)**2)[...,None]
 # a sobrancelha é dos fios (13_rosto.py): embaixo deles, só a sombra
 sb=MD.sobrancelha(xr,zr); pelo=np.clip(borra(np.clip(sb,0,1).astype(f4),.0009*pm),0,1); base=base*(1-.62*pelo[...,None])+np.array([.330,.225,.135] if RAFF else [.150,.092,.066],f4)*(.62*pelo)[...,None]
 # a raiz dos cílios, o vinco da pálpebra e as narinas
@@ -78,7 +79,7 @@ for o in MD.OLHO: fixas+=(-.20*np.exp(-((zr-MD.alto(xr,o)-.0030)/.0006)**2)*ss(0
 h+=grande(borra(fixas,.00022*pm)); INC=.9 # inclinação máxima que cabe na imagem
 incl=lambda h,esc=mm:(np.clip((np.roll(h,-1,1)-np.roll(h,1,1))/2*esc/INC*.5+.5,0,1),np.clip((np.roll(h,1,0)-np.roll(h,-1,0))/2*esc/INC*.5+.5,0,1)) # x cresce para a direita da imagem e z para cima
 C=grande(base); C*=(1-.13*poro-.05*poro2+.008*malha*(1-LB)+.009*onda+.05*sulco)[...,None]; C*=1+(mancha*.012)[...,None]*np.array([.25,-1,-1],f4); C*=1-sarda[...,None]*np.array([.10,.17,.20],f4); C=C*(1-.58*np.clip(toco,0,1)[...,None])+np.array([.50,.37,.23] if RAFF else [.13,.10,.09],f4)*.58*np.clip(toco,0,1)[...,None]
-if RAFF or MARIO: # manchas de vários tamanhos, vasos bem finos no nariz e nas maçãs e sardas claras: pele de verdade nunca tem uma cor só
+if RAFF or MARIO or ROVEDA: # manchas de vários tamanhos, vasos bem finos no nariz e nas maçãs e sardas claras: pele de verdade nunca tem uma cor só
     larga=norma(borra(branco[::-1,::-1],5*mm)-borra(branco[::-1,::-1],16*mm)); C*=1+((mancha*.010+larga*.014)*grande(t_))[...,None]*np.array([.30,-1,-1.1],f4); vaso=norma(borra(branco.T,.22*mm,.55*mm)-borra(branco.T,.7*mm,1.6*mm)); vaso=np.clip(1-abs(vaso)*4.5,0,1)*grande(t_*np.clip(.9*g2(.013,1.613,.008,.009)+.55*g2(.044,1.620,.017,.012),0,1)); C*=1-vaso[...,None]*np.array([.005,.060,.050],f4)
     s2=pinga(1.7*t_*np.clip(mac+.55*g2(0,1.622,.014,.012)+.25*testa,0,1),.24*mm,.23*mm); C*=1-s2[...,None]*np.array([.050,.100,.125],f4)
 

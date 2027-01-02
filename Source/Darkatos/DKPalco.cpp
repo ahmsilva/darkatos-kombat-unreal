@@ -67,7 +67,7 @@ void ADKBoneco::Ensombrar(bool bLiga, USkeletalMeshComponent* Malha, UDKCapa* Ca
 	}
 	for (const FName SlotMask : { FName("M_Marcao_Sobrancelha_Studio"), FName("M_Marcao_Cilios_Studio"), FName("M_Marcao_Cornea_Studio") })
 		if (const int32 i = Malha->GetMaterialIndex(SlotMask); i != INDEX_NONE) Malha->SetOverlayMaterial(bLiga ? DK::Material(TEXT("M_Nada")) : nullptr, true, i);
-	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : Capa->Mario() ? TEXT("M_Capa_Mario") : TEXT("M_Capa")));
+	Malha->SetOverlayMaterial(M); Espada->SetOverlayMaterial(M); Bainha->SetOverlayMaterial(M); Capa->SetMaterial(0, DK::Material(bLiga ? TEXT("M_Capa_Sombra") : Capa->Mario() ? TEXT("M_Capa_Mario") : Capa->Roveda() ? TEXT("M_Capa_Roveda") : TEXT("M_Capa")));
 }
 
 void ADKBoneco::LuzDosOlhos(float Quanto) { if (MatGlobo) MatGlobo->SetScalarParameterValue("Luz", bSombra ? 0.f : Quanto); }
@@ -84,7 +84,7 @@ void ADKBoneco::AtualizarQualidade()
 			? (iS != INDEX_NONE ? TEXT("M_Cabelo_Soberano_Leve") : iB != INDEX_NONE ? TEXT("M_Cabelo_Boris_Leve") : TEXT("M_Cabelo_Leve"))
 			: BaseNome;
 		UMaterialInterface* Base = DK::Material(Nome); if (!Base) Base = DK::Material(BaseNome);
-		if (Base) if (UMaterialInstanceDynamic* Mc = Malha->CreateDynamicMaterialInstance(i, Base)) { Mc->SetScalarParameterValue("Sombra", bSombra ? 1.f : 0.f); if (Pasta == TEXT("/Game/Raff")) Mc->SetScalarParameterValue("Louro", 1.f); if (Pasta == TEXT("/Game/Mario")) Mc->SetScalarParameterValue("Castanho", 1.f); }
+		if (Base) if (UMaterialInstanceDynamic* Mc = Malha->CreateDynamicMaterialInstance(i, Base)) { Mc->SetScalarParameterValue("Sombra", bSombra ? 1.f : 0.f); if (Pasta == TEXT("/Game/Raff")) Mc->SetScalarParameterValue("Louro", 1.f); if (Pasta == TEXT("/Game/Mario") || Pasta == TEXT("/Game/Roveda")) Mc->SetScalarParameterValue("Castanho", 1.f); }
 	}
 	Malha->SetForcedLOD(1); // nos retratos/menu (1 ou 2 bonecos sem arena), garante LOD0 para manter cílios, bigode e olhos lisos mesmo com LODBias=1; PCs fracos ainda usam M_Cabelo*_Leve
 }
@@ -113,7 +113,7 @@ void ADKBoneco::Vestir(const dk::Ficha& F)
 	const int32 iBoca = (bRosto || bRostoARKit) ? Malha->GetMaterialIndex("M_Boca") : INDEX_NONE; MatBoca = iBoca == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iBoca);
 	const int32 iRosto = bRostoARKit ? Malha->GetMaterialIndex("M_Rosto_Marco") : INDEX_NONE; MatRosto = iRosto == INDEX_NONE ? nullptr : Malha->CreateDynamicMaterialInstance(iRosto);
 	if (Nome == TEXT("Boris")) for (UMaterialInstanceDynamic* Mx : { MatPele.Get(), MatGlobo.Get() }) if (Mx) { Mx->SetScalarParameterValue("Poder", 1.f); Mx->SetScalarParameterValue("FechaD", 0.f); Mx->SetScalarParameterValue("FechaE", 0.f); Mx->SetScalarParameterValue("Sangue", 0.f); }
-	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : Nome == TEXT("Soberano") ? 1 : 0); Capa->Bainha = F.espada ? Bainha.Get() : nullptr; Capa->Reiniciar();
+	Malha->SetRelativeScale3D(FVector(Altura / 1.8f)); Capa->SetVisibility(F.capa); Capa->Vestir(Nome == TEXT("Mario") ? 2 : Nome == TEXT("Roveda") ? 3 : Nome == TEXT("Soberano") ? 1 : 0); Capa->Bainha = F.espada ? Bainha.Get() : nullptr; Capa->Reiniciar();
 	auto Forma = [&](const TCHAR* N) { return F.espada ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *Pasta, N, N)) : nullptr; };
 	Bainha->EmptyOverrideMaterials(); Espada->EmptyOverrideMaterials(); Bainha->SetStaticMesh(Forma(TEXT("SM_Bainha"))); Espada->SetStaticMesh(Forma(TEXT("SM_Espada")));
 	MatAco = nullptr;

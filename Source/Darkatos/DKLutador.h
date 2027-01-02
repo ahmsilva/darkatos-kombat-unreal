@@ -94,6 +94,13 @@ private:
 	/** as chamas do Mario: a espada em brasa, os olhos acesos, a barra da capa ardendo e o fogo que sobe em volta quando ele junta ki ou luta no limite */
 	void Chamas(const FVector3f& Pes, float DtLuta);
 	float Chama = 0.f, TFuria = 9.f; bool bFuriaVista = false; // Chama: de 0 (aço frio) a 2 (o Ultimate); TFuria: há quanto tempo o coração incendiou
+	/** o Roveda: os olhos acendem de capacete e o campo entorta o ar quando o ferro responde */
+	void Magnetismo(const FVector3f& Pes, float DtLuta);
+	/** as vinte placas do capacete dele (Fonte/Arena/SM_Capacete_Roveda_*.glb), cada uma já no lugar certo do corpo em repouso: sobem do chão, rodeiam a cabeça e se encaixam duas a duas; sem a transformação, se soltam e caem */
+	void Capacete(float DtLuta);
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Placas;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapacete;
+	FTransform DaCabeca = FTransform::Identity; float TSemCapacete = 9.f; bool bPlacas = false, bSemCabelo = false; // DaCabeca: do corpo em repouso para o osso da cabeça; bSemCabelo: o casco fechou, e o cabelo sai de dentro dele
 	/** a transformação do Dedos: o calor junta nos olhos, as pedras sobem, e depois o ar pesa em volta dele o tempo todo */
 	void Majestade(const FVector3f& Pes, float DtLuta);
 	/** a transformação do Soberano enquanto o tempo está parado: o ar da raiva, a força do sol entrando nele e o fogo da volta */
@@ -159,8 +166,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatOlho; // só em quem se transforma
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatRaff; // roupa do Raff (M_Raff)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatLenda; // o corpo dele transformado (M_Lendario); nulo fora da forma
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMario; // pele e uniforme do Mario (M_Mario)
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaMario; // a capa dele (M_Capa_Mario)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMario; // pele e uniforme do Mario (M_Mario) ou do Roveda (M_Roveda), que têm o rosto e a roupa num material só
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatCapaMario; // a capa dele (M_Capa_Mario ou M_Capa_Roveda)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatEspada; // a espada dele, com o fogo pintado na lâmina (M_Espada_Mario)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatMarcao; // pele/rosto do Marcão (M_Marcao)
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MatsLee; // rosto (sempre o primeiro), mãos e cabelo do Marcão do Mal

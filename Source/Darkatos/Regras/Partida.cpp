@@ -107,7 +107,7 @@ void Partida::pularConversa() { saida.calar(); tFase = introFim - anuncio; vez =
 
 CenaDeEntrada cenaDeEntrada(const Ficha& q)
 {
-	if (q.heroi) return { 1.55, 3.7 }; if (q.portoes) return { 1.45, 3.5 }; if (q.explode) return { 1.5, 3.6 }; if (q.chamas) return { 2.1, 4.0 }; if (q.espada) return { 2.0, 4.2 }; return { 0.15, 2.0 };
+	if (q.heroi) return { 1.55, 3.7 }; if (q.portoes) return { 1.45, 3.5 }; if (q.explode) return { 1.5, 3.6 }; if (q.chamas) return { 2.1, 4.0 }; if (q.metal) return { 4.0, 5.9 }; if (q.espada) return { 2.0, 4.2 }; return { 0.15, 2.0 };
 }
 double Partida::naEntrada(int lado, bool imagem) const
 {
@@ -117,7 +117,7 @@ double Partida::naEntrada(int lado, bool imagem) const
 }
 /** quem ainda estava a caminho aparece no lugar; depois do anúncio todos já chegaram, e ninguém mais é movido */
 void Partida::fecharEntradas() { if (fase != Fase::intro || anunciou) return; for (const Fala& f : roteiro) { l[f.quem]->pos = marca[f.quem]; l[f.quem]->vel = V(); } }
-/** o caminho de cada um até o seu lugar: o Dedos desce do céu, o Raff cai, o Marcão chega num mortal, o Boris vem andando e o Mario já está lá, de braços cruzados */
+/** o caminho de cada um até o seu lugar: o Dedos desce do céu, o Raff cai, o Marcão chega num mortal, o Boris vem andando, o Mario já está lá, de braços cruzados, e o Roveda desce flutuando */
 void Partida::encenar(double dt)
 {
 	if (fase != Fase::intro || anunciou) return;
@@ -140,6 +140,11 @@ void Partida::encenar(double dt)
 			const double k = std::fmin(1.0, std::fmax(0.0, (T - MARCAO_SALTA) / (MARCAO_POUSA - MARCAO_SALTA))), longe = vemDeTras(5.5); onde.soma(frente, -longe * (1 - k)); onde.y = pisoEm(onde) + 4 * 2.6 * k * (1 - k);
 			if (k > 0 && k < 1) { vel = frente * (longe / (MARCAO_POUSA - MARCAO_SALTA)); vel.y = 4 * 2.6 * (1 - 2 * k) / (MARCAO_POUSA - MARCAO_SALTA); } if (passou(MARCAO_SALTA)) saida.tocar("vento");
 		}
+		else if (q.cfg.metal) // chega parado no ar, de braços abertos, com o ferro em volta, e desce sem olhar para o chão
+		{
+			const double k = 1 - std::fmin(1.0, std::fmax(0.0, (T - ROVEDA_DESCE) / (ROVEDA_POUSA - ROVEDA_DESCE))), s = k * k * k * (4 - 3 * k); onde.y += 3.3 * s; if (k > 0 && k < 1) vel.y = -3.3 * 12 * k * k * (1 - k) / (ROVEDA_POUSA - ROVEDA_DESCE); // sai sem pressa e os últimos palmos são quase parados
+			if (passou(0.03)) { saida.tocar("metal_campo_sobe"); saida.tocar("metal_chama"); } if (passou(0.9)) saida.tocar("metal_range"); if (passou(ROVEDA_DESCE)) saida.tocar("vento"); if (passou(ROVEDA_POUSA)) { saida.tocar("metal_monta"); saida.efeito(Fx::PoRasteiro, m, {}, "#a98d6c", 3.2, 0.9); } if (passou(ROVEDA_LARGA)) { saida.tocar("metal_solta"); saida.tocar("metal_desaba"); } if (passou(ROVEDA_LARGA + 0.3)) { saida.tocar("metal_crava"); tremor = std::fmax(tremor, 0.25); }
+		}
 		else if (q.cfg.chamas) { if (passou(MARIO_SACA)) { saida.tocar("brasa_saca"); saida.tocar("brasa_vento"); } }
 		else if (q.cfg.espada) // no passo, sem pressa nenhuma e sem frear aos pouquinhos: ele para de uma vez
 		{
@@ -152,7 +157,7 @@ void Partida::encenar(double dt)
 
 std::string quemComeca(const std::string& a, const std::string& b)
 {
-	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" }, { "boris raff", "boris" }, { "dedos raff", "dedos" }, { "marcao raff", "marcao" }, { "dedos mario", "dedos" }, { "marcao mario", "marcao" }, { "boris mario", "mario" }, { "mario raff", "mario" } }; // o Raff nunca puxa conversa
+	static const std::map<std::string, std::string> PUXA = { { "dedos marcao", "dedos" }, { "boris dedos", "boris" }, { "boris marcao", "marcao" }, { "boris raff", "boris" }, { "dedos raff", "dedos" }, { "marcao raff", "marcao" }, { "dedos mario", "dedos" }, { "marcao mario", "marcao" }, { "boris mario", "mario" }, { "mario raff", "mario" }, { "dedos roveda", "roveda" }, { "marcao roveda", "marcao" }, { "boris roveda", "roveda" }, { "raff roveda", "roveda" }, { "mario roveda", "mario" } }; // o Raff nunca puxa conversa
 	const auto p = PUXA.find(a < b ? a + " " + b : b + " " + a); return p == PUXA.end() ? a : p->second;
 }
 std::string maiusculas(std::string s)
@@ -202,6 +207,24 @@ Conversa entradaDe(const Ficha& quem, const Ficha& rival, double sorte)
 		{ "mario", "darkatos", "entrada", "Toda sombra some quando a chama acende!" },
 		{ "boris", "mario", "entrada_mario", "Esse sorriso, Mario. Eu vou apagar." },
 		{ "boris", "mario", "entrada_mario_1", "O seu fogo ilumina. O meu consome." },
+		{ "dedos", "roveda", "entrada_roveda", "Você podia proteger essa gente, Roveda. Ainda pode." },
+		{ "dedos", "roveda", "entrada_roveda_1", "Dobre o aço que quiser. A mim você não dobra." },
+		{ "marcao", "roveda", "entrada_roveda", "Olha o homem-ímã! Vem grudar na minha canela!" },
+		{ "marcao", "roveda", "entrada_roveda_1", "Ferro? Eu quebro ferro no café da manhã!" },
+		{ "raff", "roveda", "entrada_roveda", "JOGA O QUE QUISER! EU MASTIGO FERRO!" },
+		{ "mario", "roveda", "entrada_roveda", "O ferro também se rende ao fogo, Roveda!" },
+		{ "boris", "roveda", "entrada_roveda", "Cuidado com o que puxa. Esta lâmina corta o dono da mão." },
+		{ "roveda", "dedos", "entrada_dedos", "Eles te chamam de herói, Dedos. Até o dia em que tiverem medo." },
+		{ "roveda", "dedos", "entrada_dedos_1", "Homem de aço? Então você já me pertence." },
+		{ "roveda", "marcao", "entrada_marcao", "Há ferro no seu sangue, Marcão. Pense nisso antes de gritar." },
+		{ "roveda", "marcao", "entrada_marcao_1", "Fale menos. O chão debaixo de você também me obedece." },
+		{ "roveda", "boris", "entrada_boris", "Você trouxe uma espada. Para mim. Que gentileza." },
+		{ "roveda", "boris", "entrada_boris_1", "Eu conheço essa dor, Boris. Ela me fez maior." },
+		{ "roveda", "raff", "entrada_raff", "Tanta força, e nenhuma ideia do que fazer com ela." },
+		{ "roveda", "mario", "entrada_mario", "O seu fogo forja, Mario. E o que ele forja é meu." },
+		{ "roveda", "roveda", "entrada_roveda", "Dois polos iguais. Um de nós vai ser repelido." },
+		{ "roveda", "", "entrada", "Ajoelhe-se. O planeta inteiro já se ajoelhou." },
+		{ "roveda", "", "entrada_1", "A terra debaixo dos seus pés é minha. Você só está pisando nela." },
 		{ "boris", "", "entrada", "Não me olha assim. Eu já vi monstros piores no espelho." },
 		{ "boris", "", "entrada_1", "Sai do meu caminho. Eu não aviso duas vezes." } }; // rival vazio: serve para qualquer um
 	std::vector<Conversa> serve; for (const char* r : { rival.id.c_str(), "" }) // as próprias para este rival; sem nenhuma, as que servem para qualquer um
@@ -455,7 +478,7 @@ bool Partida::podeTrocar() const
 }
 void Partida::iniciarTroca()
 {
-	troca = {}; troca.ativo = true; projeteis.clear(); troca.centro = (a.pos + b.pos) * 0.5; troca.eixo = b.pos - a.pos; troca.eixo.y = 0;
+	troca = {}; troca.ativo = true; projeteis.clear(); a.ferros.clear(); b.ferros.clear(); troca.centro = (a.pos + b.pos) * 0.5; troca.eixo = b.pos - a.pos; troca.eixo.y = 0;
 	if (troca.eixo.tam() < 0.1) troca.eixo = V(a.dir.x, 0, a.dir.z); if (troca.eixo.tam() < 0.1) troca.eixo = V(0, 0, -1); troca.eixo.normaliza(); dentro(troca.centro, R.raioArena - 2);
 	for (Lutador* q : l) { q->pararRaio(); q->palma.reset(); q->comboTomado = 0; q->tCombo = q->brilhoHit = q->passo = q->dragao = 0; }
 	troca.base = std::fmax(troca.centro.y, pisoEm(troca.centro)); for (Lutador* q : l) { q->golpe = nullptr; q->muda(Est::livre); } porNaTroca(3.2); saida.tocar("contra"); saida.tocar("dash"); saida.efeito(Fx::Clarao, {}, {}, "#ffffff", 0.35, 0);
@@ -477,7 +500,7 @@ void Partida::porNaTroca(double longe)
 void Partida::passoTroca(double dt, const Comandos* cmd)
 {
 	auto& T = troca; const double antes = T.t; T.t += dt; const V meio = T.centro + V(0, 1.2, 0);
-	for (Lutador* q : l) { q->t += dt; q->aura = 1; q->vidaFantasma += (q->vida - q->vidaFantasma) * (1 - expo(-4 * dt)); }
+	for (Lutador* q : l) { if (!q->ferros.empty()) q->levarFerros(dt); q->t += dt; q->aura = 1; q->vidaFantasma += (q->vida - q->vidaFantasma) * (1 - expo(-4 * dt)); }
 	if (T.etapa == 0)
 	{
 		if (T.t < TROCA_ARRANCA) { const double u = T.t / TROCA_ARRANCA; porNaTroca(3.2 + (0.66 - 3.2) * u * u); for (Lutador* q : l) { q->dashing = true; q->vel = q->dir * 24.0; } return; }
@@ -625,6 +648,16 @@ void Partida::passoRemateProprio(double antes, const Remate& r)
 		}
 		if (passou(2.52)) cratera(0.8);
 	}
+	else if (g.cfg.metal) // ele quase não encosta: empurra, ergue, atravessa com três lanças e manda o rival para o chão
+	{
+		const auto lanca = [&](double deLado, double alto) { FerroE x; x.que = FerroE::lanca; x.obj = novoObj(); x.solta = x.pegou = true; x.t = FerroE::JUNTA; x.dura = x.t + 0.5; x.pos = x.antes = x.de = g.pos + V(0, alto, 0) - d * 1.5 + V(-d.z, 0, d.x) * deLado; x.dir = (p - x.pos).normaliza(); g.ferros.push_back(x); saida.tocar("metal_lanca"); };
+		if (passou(0.34)) { fx(Fx::Onda, p, 5, 0.3); fx(Fx::Barreira, p, 2, 0, "#ffffff", p + d); saida.tocar("metal_solta"); saida.tocar("punho_forte"); tremor = std::fmax(tremor, 0.8); congelar(0.1); saida.fala(q.lado, "dano"); }
+		if (passou(0.66)) { saida.tocar("metal_prende"); saida.tocar("metal_campo_sobe"); fx(Fx::Onda, p, 2.6, 0.25, cr); }
+		if (passou(1.08)) lanca(1.3, 2.3); if (passou(1.2)) lanca(-1.4, 1.9); if (passou(1.34)) { lanca(0.4, 3.0); saida.fala(g.lado, "forte"); }
+		if (passou(1.17) || passou(1.29)) { fx(Fx::Onda, p, 2.6, 0.2); saida.tocar("metal_fura"); tremor = std::fmax(tremor, 0.5); congelar(0.04); } if (passou(1.43)) { fx(Fx::Onda, p, 4.5, 0.3); saida.tocar("metal_crava"); tremor = std::fmax(tremor, 0.9); congelar(0.1); fx(Fx::Quadro, p, 1); }
+		if (passou(1.68)) saida.tocar("dash");
+		if (passou(1.9)) { cratera(1.25, true); saida.tocar("metal_desaba"); congelar(0.12); }
+	}
 	else if (g.cfg.lendario)
 	{
 		if (passou(0.34)) { bate(0.2, 5, 0.12); saida.fala(q.lado, "dano"); }
@@ -753,6 +786,7 @@ void Partida::simular(double dt)
 			auto estoura = [&]
 			{
 				if (p.negro) { saida.efeito(Fx::FogoGolpe, p.pos, {}, cor, 1.2 + p.bola * 0.8, 0); saida.tocar("blast_forte"); saida.tocar("fogao"); tremor = std::fmax(tremor, 0.6); if (p.pos.y < 2.5) saida.efeito(Fx::Marca, V(p.pos.x, 0, p.pos.z), {}, "#2a1a12", 2.4, 0); return; }
+				if (p.de->cfg.metal) { saida.efeito(Fx::Onda, p.pos, {}, cor, 1.6 + p.bola, 0.2); saida.efeito(Fx::Pedra, p.pos, {}, cor, 0.3, 3); saida.tocar("metal_fura"); return; } // uma lasca de ferro não explode
 				saida.efeito(Fx::Explosao, p.pos, {}, cor, (p.fogo || p.esfera ? 2.2 : 1.4) + p.bola * (p.esfera ? 1.5 : 1), 0); saida.tocar(!p.de->cfg.chamas ? "blast_forte" : p.bola > 0 ? "brasa_explosao" : "brasa_sopro");
 				if (p.esfera) // a esfera leva o chão junto
 				{

@@ -25,7 +25,7 @@ TIMBRES = {  # quanto cada faixa deve ter, em dB
 
 def abre(nome, vel=1.0):
     """uma tomada em estéreo, com pico 1; vel menor que 1 = mais grave e mais lenta"""
-    for pasta in ('brasa', 'socos', 'tengai'):
+    for pasta in ('brasa', 'socos', 'tengai', 'metal'):
         p = os.path.join(SONS, pasta, nome + '.mp3')
         if os.path.exists(p):
             break

@@ -70,6 +70,7 @@ public:
 	UPROPERTY() TObjectPtr<ADKArvores> Arvores; // árvores AAA com corte na espada, quebra em poderes e folhas ao vento
 	UPROPERTY() TObjectPtr<ADKChuva> Chuva; // a da tempestade do Boris
 	UPROPERTY() TObjectPtr<class ADKFogo> Fogo; // o fogo desenhado do Mario
+	UPROPERTY() TObjectPtr<class ADKMetal> Metal; // o ferro do Roveda
 	UPROPERTY() TObjectPtr<ADKRuina> Ruina; // o chão que os especiais abrem
 	UPROPERTY() TObjectPtr<ADKPalco> Palco;
 	UPROPERTY() TObjectPtr<UDKSom> Som;

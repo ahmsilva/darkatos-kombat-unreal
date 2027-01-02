@@ -5,7 +5,7 @@ def le(glb,E=1.8):
     def ac(i,t,c): a=G['accessors'][i]; v=G['bufferViews'][a['bufferView']]; f.seek(base+v['byteOffset']); return np.fromfile(f,t,a['count']*c)
     p=ac(0,'<f4',3).reshape(-1,3); co=np.empty_like(p); co[:,0]=p[:,0]*E; co[:,1]=-p[:,2]*E; co[:,2]=p[:,1]*E
     _,pri,inv=np.unique(co.view([('',co.dtype)]*3).ravel(),return_index=True,return_inverse=True); inv=inv.ravel().astype(np.int32)
-    ix=ac(4,'<u4',1).astype(np.int32).reshape(-1,3); t=inv[ix]; ok=(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2]); uv=ac(3,'<f4',2).reshape(-1,2)[ix[ok]]
+    pr=G['meshes'][0]['primitives'][0]; ix=ac(pr['indices'],'<u4',1).astype(np.int32).reshape(-1,3); t=inv[ix]; ok=(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2]); uv=ac(pr['attributes']['TEXCOORD_0'],'<f4',2).reshape(-1,2)[ix[ok]]
     return co[pri].astype(float),t[ok],uv
 def cores(tri,uv,nv,img):
     im=np.asarray(Image.open(img).convert('RGB')).astype(np.float32)/255; A,L=im.shape[:2]; c=np.zeros((nv,3)); u=uv.reshape(-1,2); q=im[np.clip((u[:,1]%1*A).astype(int),0,A-1),np.clip((u[:,0]%1*L).astype(int),0,L-1)]

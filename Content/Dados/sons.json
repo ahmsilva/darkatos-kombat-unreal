@@ -1,5 +1,30 @@
 {
  "sons": {
+  "metal_chama": 3,
+  "metal_monta": 3,
+  "metal_solta": 2,
+  "metal_tiro": 4,
+  "metal_lanca": 2,
+  "metal_lanca_forte": 2,
+  "metal_bloco": 2,
+  "metal_feixe": 2,
+  "metal_acerto": 5,
+  "metal_crava": 3,
+  "metal_fura": 3,
+  "metal_apara": 3,
+  "metal_prende": 2,
+  "metal_desaba": 3,
+  "metal_espinho": 3,
+  "metal_arranca": 2,
+  "metal_encaixa": 5,
+  "metal_tranca": 1,
+  "metal_olhos": 1,
+  "metal_campo_sobe": 2,
+  "metal_abre": 1,
+  "metal_range": 2,
+  "metal_esmaga": 1,
+  "metal_funde": 1,
+  "metal_agulha": 1,
   "punho": 24,
   "punho_forte": 12,
   "chute": 4,
@@ -116,6 +141,8 @@
   "brasa_final": 2
  },
  "lacos": {
+  "metal_gira": 0.24,
+  "metal_campo": 0.42,
   "voo": 0.16,
   "voo_som": 0.16,
   "campo": 0.42,
@@ -1315,6 +1342,26 @@
    }
   },
   "narrador": {
+   "roveda": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
+   "ult_roveda": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "ult_agulha": {
+    "chance": 1,
+    "prio": 7,
+    "espera": 0
+   },
+   "vence_roveda": {
+    "chance": 1,
+    "prio": 5,
+    "espera": 0
+   },
    "perfeito": {
     "chance": 1,
     "prio": 6,

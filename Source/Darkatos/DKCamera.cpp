@@ -32,6 +32,13 @@ bool FDKCamera::DeEntrada(const dk::Partida& P, dk::V& qPos, dk::V& qOlha, doubl
 		if (!Qual) { qPos = M.Em(5.0, 1.7, 0.42); qOlha = M.Em(0, 0, 1.15); fov = 50; }
 		else { const double s = Passou(1.65, 4.4, T); qPos = M.Em(2.35 - 0.5 * s, 0.55, h * 0.5); qOlha.set(M.O.x, Olho.y - 0.12, M.O.z); fov = 37; k = 9; }
 	}
+	else if (q.cfg.metal) // de baixo, ele descendo no meio do ferro que gira; rente ao chão, o pouso; depois perto, as lâminas se cravando em volta e os olhos se abrindo
+	{
+		Qual = T < 2.15 ? 0 : T < Partida::ROVEDA_LARGA - 0.2 ? 1 : 2; // a segunda tomada, rente ao chão: as botas chegando, a ponta do pé primeiro
+		if (!Qual) { qPos = M.Em(5.4 - 0.45 * T, -1.7, 0.35); qOlha = C.Em(0, 0, 1.1); fov = 54; }
+		else if (Qual == 1) { const double s = Passou(2.15, 3.45, T); qPos = M.Em(2.7 - 0.25 * s, 1.15 - 0.3 * s, 0.3); qOlha = C.Em(0, 0, 0.62 + 0.2 * s); fov = 46; }
+		else { const double s = Passou(3.45, 6.2, T); qPos = M.Em(2.6 - 0.95 * s, 0.55, h * (0.52 + 0.24 * s)); qOlha = M.Em(0, 0, h * (0.74 + 0.08 * s)); fov = 38; }
+	}
 	else if (q.cfg.chamas) // de costas, com a capa no vento; de frente para o corte em brasa; e o sorriso
 	{
 		Qual = T < 1.2 ? 0 : T < 2.45 ? 1 : 2;
@@ -84,6 +91,12 @@ bool FDKCamera::DeVitoria(const dk::Partida& P, const dk::Lutador& v, const dk::
 		Qual = T < 2.5 ? 0 : 1;
 		if (!Qual) { qPos = C.Em(2.7, 0.8, 0.55); qOlha = C.Em(0, 0, h * 0.68); fov = 45; }
 		else { const double s = Passou(2.5, 5.4, T); qPos = C.Em(2.1 - 0.4 * s, -0.4, h * 0.76); qOlha = C.Em(0, 0, h * 0.83); fov = 35; }
+	}
+	else if (v.cfg.metal) // a mão que brinca com uma lasca de ferro; depois o rosto, de baixo
+	{
+		Qual = T < 2.0 ? 0 : 1;
+		if (!Qual) { qPos = C.Em(3.3, 1.2, 0.5); qOlha = C.Em(0, 0, h * 0.64); fov = 46; }
+		else { const double s = Passou(2.0, 5.5, T); qPos = C.Em(2.4 - 0.6 * s, -0.5, h * 0.66); qOlha = C.Em(0, 0, h * 0.82); fov = 36; k = 8; }
 	}
 	else if (v.cfg.chamas) // a espada entrando na bainha; depois de frente, braços cruzados e sorriso
 	{
@@ -185,6 +198,17 @@ void FDKCamera::Atualizar(dk::Partida& P, int32 Quem, float Dt, float Proporcao,
 		else if (Qual == 2) { const double q = (T - R.solOlhos) / (R.solErgue - R.solOlhos); const dk::V O = Tr->corpo->rosto(0); qPos = O; qPos.soma(F, 0.84 - 0.14 * q); qPos.soma(S, 0.10); qPos.y = FMath::Max(O.y - 0.05, Tr->piso + 0.3); qOlha = O; qOlha.y -= 0.01; fov = 24; k = 400; }
 		else if (Qual == 3) { const double q = (T - R.solErgue) / (R.solAcende - R.solErgue), g = 2.75 - 2.45 * FMath::SmoothStep(0.0, 1.0, q), d = 3.5 + 1.1 * q; qPos = Livre(cos(g) * d, sin(g) * d, -0.7 + 0.5 * q); qOlha = Q; qOlha.y += 1.2 + 0.55 * q; fov = 56; k = 60; } // das costas para a frente, com a lâmina subindo
 		else { const double q = 1 - exp(-(T - R.solAcende) * 2.4); qPos = Livre(2.6 + 4.2 * q, 0.5 + 0.7 * q, -0.72 + 0.1 * q); qOlha = Q; qOlha.y += 1.45; fov = 64 - 8 * q; k = 40; }
+	}
+	else if (Tr && Tr->cfg.metal) // o Mestre do Magnetismo: o rosto de olhos fechados, o ferro subindo do chão, a volta em torno da cabeça enquanto o capacete se monta, os olhos lá dentro, e ele inteiro quando tudo responde
+	{
+		const dk::Regras& R = P.R; const double T = Tr->t; const int32 Qual = T < R.ferroErgue ? 1 : T < R.ferroJunta ? 2 : T < R.ferroOlhos ? 3 : T < R.ferroAbre ? 4 : 5; corte = corte || Qual != Plano; Plano = Qual;
+		const dk::V Q = Onde(*Tr), F = Tr->rumoSol, S(F.z, 0, -F.x), O = Tr->corpo->rosto(0); dk::V Meio = Q; Meio.y += 1.1;
+		auto Livre = [&](double Frente, double Lado, double Alto_) { dk::V V = Meio; V.soma(F, Frente); V.soma(S, Lado); V.y += Alto_; const double q = P.livreAte(Meio, V, 0.3); V = Meio + (V - Meio) * FMath::Max(0.4, q); V.y = FMath::Max(V.y, Tr->piso + 0.3); return V; };
+		if (Qual == 1) { const double q = FMath::SmoothStep(0.0, R.ferroErgue, T); qPos = Livre(2.0 - 0.7 * q, 0.55 - 0.25 * q, 0.35 + 0.1 * q); qOlha = O; qOlha.y -= 0.16 - 0.06 * q; fov = 36; k = 40; }
+		else if (Qual == 2) { const double q = (T - R.ferroErgue) / (R.ferroJunta - R.ferroErgue); qPos = Livre(4.3 - 0.4 * q, -1.9, -0.78); qOlha = Q; qOlha.y += 1.15 + 0.15 * q; fov = 58; k = 40; } // rente ao chão
+		else if (Qual == 3) { const double q = FMath::SmoothStep(0.0, 1.0, (T - R.ferroJunta) / (R.ferroOlhos - R.ferroJunta)), g = 2.3 - 2.0 * q, d = 1.55 - 0.3 * q; qPos = O; qPos.soma(F, cos(g) * d); qPos.soma(S, sin(g) * d); qPos.y += 0.10 - 0.14 * q; qOlha = O; qOlha.y += 0.02; qOlha.soma(F, -0.06); fov = 34; k = 60; } // das costas para a frente, com as placas chegando
+		else if (Qual == 4) { const double q = (T - R.ferroOlhos) / (R.ferroAbre - R.ferroOlhos); qPos = O; qPos.soma(F, 0.98 - 0.16 * q); qPos.soma(S, 0.05); qPos.y = FMath::Max(O.y - 0.07, Tr->piso + 0.3); qOlha = O; fov = 27; k = 400; }
+		else { const double q = 1 - exp(-(T - R.ferroAbre) * 2.4); qPos = Livre(2.6 + 4.4 * q, -0.6 - 0.9 * q, -0.74 + 0.1 * q); qOlha = Q; qOlha.y += 1.35; fov = 64 - 8 * q; k = 40; }
 	}
 	else if (Tr) // a transformação: os dois olhos fechados, um de cada vez abrindo, os dois juntos e, quando explode, o corpo inteiro
 	{

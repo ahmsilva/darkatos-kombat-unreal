@@ -41,5 +41,12 @@ static const Remate MARIO = { 2.45,
 	{ { 0, 18, 3.2, 0.8, 1.15, 46, 5, 0.5, 0 }, { 0.42, -12, 4.8, 0, 1.6, 54, -6, 0, 2 }, { 1.1, 22, 4.6, -0.2, 1.8, 54, 6, 0.6, 2 }, { 1.72, -20, 7.4, 1, 1, 56, 0, 0.6, 3 } },
 	99, { { 0.28, 0.48 }, { 0.76, 1.02 }, { 1.54, 1.9 } } };
 
-const Remate* Remate::de(const Ficha& f) { return f.heroi ? &DEDOS : f.portoes ? &MARCAO : f.chidori ? &BORIS : f.lendario ? &RAFF : f.chamas ? &MARIO : nullptr; }
+/** Roveda: empurra sem encostar, ergue o rival com a mão aberta, três lanças o atravessam e a mão desce, levando-o junto */
+static const Remate ROVEDA = { 2.5,
+	{ { 0, -0.95, 0, 0.95, 0 }, { 0.26, -0.95, 0, 0.95, 0 }, { 0.34, -0.55, 0, 0.6, 0 }, { 0.62, -0.7, 0, 2.7, 0 }, { 1.02, -0.7, 0.15, 2.7, 2.5 }, { 1.44, -0.7, 0.25, 2.8, 2.7 }, { 1.68, -0.7, 0.3, 2.8, 3.1 }, { 1.9, -0.7, 0.3, 2.9, C, 1, true }, { 2.5, -0.7, 0, 2.9, C } },
+	{ { 0, "rov_empurra_arma" }, { 0.26, "rov_empurra_arma" }, { 0.34, "rov_empurra" }, { 0.56, "rov_empurra" }, { 0.72, "rov_ergue_arma" }, { 1.02, "rov_ergue" }, { 1.3, "rov_ergue" }, { 1.44, "rov_fecha" }, { 1.64, "rov_alto" }, { 1.72, "rov_alto" }, { 1.88, "rov_desce" }, { 2.2, "rov_desce" }, { 2.5, "repouso_roveda" } },
+	{ { 0, "tr_grogue" }, { 0.34, "tr_grogue" }, { 0.39, "tr_dor_corpo" }, { 0.64, "tr_dor_corpo" }, { 0.78, "preso_choque" }, { 1.02, "preso_pega" }, { 1.17, "preso_pega" }, { 1.21, "tr_dor_lado" }, { 1.29, "tr_dor_lado" }, { 1.33, "tr_dor_corpo" }, { 1.43, "tr_dor_corpo" }, { 1.47, "tr_dor_cima" }, { 1.68, "tr_voa_alto" }, { 1.74, "arremesso" }, { 1.9, "arremesso" }, { 1.95, "caido_bate" }, { 2.5, "caido_bate" } },
+	{ { 0, 18, 3.2, 0.8, 1.15, 46, 5, 0.5, 0 }, { 0.58, -24, 5.0, 0.6, 1.5, 54, -5, 0.3, 1 }, { 1.06, 30, 5.8, 1.9, 1.5, 54, 5, 0.6, 1 }, { 1.62, -18, 8, 1.1, 0.9, 58, 0, 0.6, 3 } } };
+
+const Remate* Remate::de(const Ficha& f) { return f.heroi ? &DEDOS : f.portoes ? &MARCAO : f.chidori ? &BORIS : f.lendario ? &RAFF : f.chamas ? &MARIO : f.metal ? &ROVEDA : nullptr; }
 }

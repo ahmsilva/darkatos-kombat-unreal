@@ -24,10 +24,11 @@ public:
 	void Agendar(USkeletalMeshComponent* Corpo, float Dt, float CargaKi = 0.f, float QuantoCampo = 0.f);
 	/** ajusta a intensidade de carga de ki/especial [0, 2] sem precisar reagendar */
 	void DefinirEnergia(float CargaKi) { EnergiaAlvo = FMath::Clamp(CargaKi, 0.f, 2.f); }
-	/** troca de capa: 0, a do Dedos; 1, a do Soberano; 2, a do Mario, que tem mangas e outro pano (DKManto) */
+	/** troca de capa: 0, a do Dedos; 1, a do Soberano; 2, a do Mario, que tem mangas e outro pano (DKManto); 3, a do Roveda, modelada como a do Soberano */
 	void Vestir(int32 Qual);
 	bool Soberano() const { return Molda == 1; }
 	bool Mario() const { return Molda == 2; }
+	bool Roveda() const { return Molda == 3; }
 	TWeakObjectPtr<UStaticMeshComponent> Bainha; // a da katana de quem a veste: a capa do Mario cai por cima dela
 	/** a capa cresce e enche de vento. Quanto: 0 = do tamanho do modelo, 1 = a da pose imponente. Vento: para onde o vento dela puxa, no mundo; o tamanho é a força (1 = segura o pano na horizontal). QuantoEnvolve: 1 = ela se abre como um sino em volta do corpo */
 	void Engrandecer(float Quanto, const FVector& Vento, float QuantoEnvolve = 0.f) { GrandezaAlvo = FMath::Clamp(Quanto, 0.f, 1.f); SopraAlvo = Vento; EnvolveAlvo = FMath::Clamp(QuantoEnvolve, 0.f, 1.f); }

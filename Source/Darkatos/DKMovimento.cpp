@@ -140,7 +140,7 @@ void FDKAcervo::Ler()
 	struct FCampo { const TCHAR* Nome; int32 Onde[6]; int32 N; int32 Pisa; };
 	static const FCampo Campos[] = {
 		{ TEXT("t"), { TroncoFrente, TroncoGira, TroncoLado }, 3, -1 }, { TEXT("c"), { CabecaFrente, CabecaGira, CabecaLado }, 3, -1 },
-		{ TEXT("o"), { OmbroSobe, OmbroFrente }, 2, -1 }, { TEXT("b"), { BracoFrente, BracoAbre, BracoTorce, Cotovelo }, 4, -1 }, { TEXT("m"), { MaoTorce, MaoDobra }, 2, -1 },
+		{ TEXT("o"), { OmbroSobe, OmbroFrente }, 2, -1 }, { TEXT("b"), { BracoFrente, BracoAbre, BracoTorce, Cotovelo }, 4, -1 }, { TEXT("m"), { MaoTorce, MaoDobra, MaoVira }, 3, -1 },
 		{ TEXT("p"), { CoxaFrente, CoxaAbre, CoxaTorce, Joelho, Pe }, 5, 0 }, { TEXT("i"), { PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta }, 5, 1 } };
 	TFunction<const FDKPose&(const FString&)> Montar = [&](const FString& Nome) -> const FDKPose&
 	{
@@ -383,33 +383,33 @@ void FDKMovimento::Voar(float Dt)
 	else if (bLonge && Chato > 6.f) QuerAz = Azimute + Volta(Rumo - Azimute); else if (!bLonge) QuerAz += FMath::Clamp(V.X * 1.5f, -20.f, 20.f) * M;
 	const float AzAntes = Azimute; Azimute += (QuerAz - Azimute) * DK::Amort(bLonge ? 9.f : 7.5f, Dt); const float GiraAz = (Azimute - AzAntes) / Dt;
 
-	const FDKPose Paira = Minha(TEXT("paira")); FDKPose P = Paira, Veloz;
+	const FDKPose Paira = Minha(TEXT("paira")); FDKPose P = Paira, Veloz; const bool bMagnata = Quem == TEXT("roveda"); // ele não nada no ar: quem o carrega é o campo, e o corpo vai em pé
+	auto DoPulo = [this](const TCHAR* Nome) -> const FDKPose& { const FDKAcervo& A = FDKAcervo::Pegar(); const FString Meu = FString(Nome) + TEXT("_") + Quem; return A.Pose(A.Tem(Meu) ? Meu : FString(Nome)); }; // a pose dele, se tiver; senão, a de todos
 	{ // devagar: mistura as poses de cada direção pela parte que cada uma tem na velocidade
 		const float Fr = FMath::Max(0.f, V.Y), Tr = FMath::Max(0.f, -V.Y), D = FMath::Max(0.f, V.X), E = FMath::Max(0.f, -V.X), Sb = FMath::Max(0.f, V.Z), Dc = FMath::Max(0.f, -V.Z), Soma = FMath::Max(0.01f, Fr + Tr + D + E + Sb + Dc);
-		const FDKPose& Lado = Pose(TEXT("voo_lado")); static const FDKPose LadoE = Lado.Espelho(); FDKPose Vai;
-		Vai.Soma(Pose(TEXT("voo_frente")), Fr / Soma); Vai.Soma(Pose(TEXT("voo_tras")), Tr / Soma); Vai.Soma(Lado, D / Soma); Vai.Soma(LadoE, E / Soma); Vai.Soma(Pose(TEXT("voo_sobe")), Sb / Soma); Vai.Soma(Pose(TEXT("voo_desce")), Dc / Soma);
+		const FDKPose& Lado = DoPulo(TEXT("voo_lado")); const FDKPose LadoE = Lado.Espelho(); FDKPose Vai;
+		Vai.Soma(DoPulo(TEXT("voo_frente")), Fr / Soma); Vai.Soma(DoPulo(TEXT("voo_tras")), Tr / Soma); Vai.Soma(Lado, D / Soma); Vai.Soma(LadoE, E / Soma); Vai.Soma(DoPulo(TEXT("voo_sobe")), Sb / Soma); Vai.Soma(DoPulo(TEXT("voo_desce")), Dc / Soma);
 		P.Rumo(Vai, M * 0.85f);
 		if (Cl > 0.f)
 		{
 			const FDKPose& L = Minha(TEXT("veloz_lado")); Veloz.Soma(L, D / Soma); Veloz.Soma(L.Espelho(), E / Soma); Veloz.Soma(Minha(TEXT("veloz_tras")), Tr / Soma);
-			Veloz.Soma(Pose(TEXT("voo_frente")), Fr / Soma); Veloz.Soma(Pose(TEXT("voo_sobe")), Sb / Soma); Veloz.Soma(Pose(TEXT("voo_desce")), Dc / Soma);
+			Veloz.Soma(DoPulo(TEXT("voo_frente")), Fr / Soma); Veloz.Soma(DoPulo(TEXT("voo_sobe")), Sb / Soma); Veloz.Soma(DoPulo(TEXT("voo_desce")), Dc / Soma);
 		}
 	}
-	auto DoPulo = [this](const TCHAR* Nome) -> const FDKPose& { const FDKAcervo& A = FDKAcervo::Pegar(); const FString Meu = FString(Nome) + TEXT("_") + Quem; return A.Pose(A.Tem(Meu) ? Meu : FString(Nome)); };
 	Cai += ((S.bQueda ? 1.f : 0.f) - Cai) * DK::Amort(S.bQueda ? 26.f : 12.f, Dt);
 	if (S.bSalta) // quem não voa: joelho para cima subindo, encolhido no alto, braços abertos caindo
 	{
 		P = DoPulo(TEXT("pulo_topo")); P.Rumo(DoPulo(TEXT("pulo_sobe")), Suave(3.f, 13.f, V.Z)); P.Rumo(DoPulo(TEXT("pulo_cai")), Suave(3.f, 14.f, -V.Z));
 	}
 	// perto do chão e descendo, as pernas procuram o chão
-	if (V.Z < -1.f && S.Altura < 3.2f) P.Rumo(Pose(TEXT("chega_no_chao")), Suave(3.2f, 0.6f, S.Altura) * (1.f - C) * (1.f - Cai));
+	if (V.Z < -1.f && S.Altura < 3.2f) P.Rumo(DoPulo(TEXT("chega_no_chao")), Suave(3.2f, 0.6f, S.Altura) * (1.f - C) * (1.f - Cai));
 	const float Pitch0 = P[QuadrilFrente], Gira0 = P[QuadrilGira] * (1.f - M * 0.6f);
 	FDKPose Cruz = Minha(TEXT("cruzeiro")); Cruz.Rumo(Minha(TEXT("turbo")), Turbo);
-	const bool bRasante = !S.bAr && !S.bHeroi; if (bRasante) Cruz = Pose(TEXT("rasante")); else if (S.bSalta) Cruz = DoPulo(TEXT("pulo_bote"));
+	const bool bRasante = !S.bAr && !S.bHeroi; if (bRasante && !bMagnata) Cruz = Pose(TEXT("rasante")); else if (S.bSalta) Cruz = DoPulo(TEXT("pulo_bote"));
 	if (Cl > 0.f) { Veloz.Rumo(Cruz, Frontal); P.Rumo(Veloz, C * FMath::Lerp(M, 1.f, Frontal)); } else P.Rumo(Cruz, C);
-	P.Rumo(Pose(TEXT("freia")), (S.bSalta ? 0.4f : 1.f) * FMath::Min(1.f, F * 1.15f) * FMath::Lerp(0.35f, 1.f, FreioReto)); // os braços abertos à frente freiam quem ia para a frente
+	P.Rumo(DoPulo(TEXT("freia")), (S.bSalta ? 0.4f : 1.f) * FMath::Min(1.f, F * 1.15f) * FMath::Lerp(0.35f, 1.f, FreioReto)); // os braços abertos à frente freiam quem ia para a frente
 	if (Cai > 0.01f) P.Rumo(DoPulo(TEXT("queda")), Cai);
-	const float Encolhe = Arranca < 0.15f ? FMath::Sin(FMath::Min(1.f, Arranca / 0.15f) * PI) : 0.f; P.Rumo(Pose(TEXT("recolhe")), Encolhe * 0.85f * FMath::Lerp(0.5f, 1.f, Frontal));
+	const float Encolhe = Arranca < 0.15f ? FMath::Sin(FMath::Min(1.f, Arranca / 0.15f) * PI) : 0.f; P.Rumo(Pose(TEXT("recolhe")), Encolhe * (bMagnata ? 0.22f : 0.85f) * FMath::Lerp(0.5f, 1.f, Frontal));
 	if (Esquiva > 0.01f)
 	{
 		static const FDKPose Le = Pose(TEXT("esquiva_lado")).Espelho(); FDKPose Q; const FVector D = DirEsquiva; const float X = FMath::Abs(D.X), Y = FMath::Abs(D.Y), Z = FMath::Abs(D.Z) * 0.6f, N = FMath::Max(0.01f, X + Y + Z);
@@ -418,7 +418,7 @@ void FDKMovimento::Voar(float Dt)
 
 	// inclinação do corpo inteiro
 	const float Sobe = FMath::RadiansToDegrees(FMath::Atan2(V.Z, FMath::Max(Chato, 0.5f))), A1 = 1.f / 140.f; const FVector A(Acel * A1); // aceleração em partes de 140 m/s²
-	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M * (S.bSalta ? 0.55f : 1.f) + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante ? 50.f : S.bSalta ? 40.f - FMath::Clamp(Sobe * 0.35f, -22.f, 22.f) : FMath::Clamp((Quem == TEXT("raff") || Quem == TEXT("lendario") ? 58.f + 14.f * Turbo : 84.f) - Sobe, 4.f, 168.f); // o Raff voa de peito erguido, quase em pé, e só no turbo se joga de ombro
+	const float Leve = Pitch0 + FMath::Clamp(V.Y * 2.1f, -24.f, 34.f) * M * (S.bSalta ? 0.55f : bMagnata ? 0.5f : 1.f) + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), Deitado = bRasante && !bMagnata ? 50.f : S.bSalta ? 40.f - FMath::Clamp(Sobe * 0.35f, -22.f, 22.f) : FMath::Clamp((bMagnata ? 34.f + 14.f * Turbo : Quem == TEXT("raff") || Quem == TEXT("lendario") ? 58.f + 14.f * Turbo : 84.f) - (bMagnata ? 0.4f : 1.f) * Sobe, 4.f, bMagnata ? 70.f : 168.f); // o Raff voa de peito erguido, quase em pé, e só no turbo se joga de ombro
 	// rápido de lado ou de ré: o corpo se deita para onde vai. A conta é no rumo do rival e o quadril pode estar um pouco virado
 	const float Giro = bVeloz ? Azimute * C : 0.f, Sn = FMath::Sin(FMath::DegreesToRadians(Giro)), Cs = FMath::Cos(FMath::DegreesToRadians(Giro));
 	const float CaiF = FMath::Clamp(V.Y * 1.2f, -40.f, 40.f) * M + FMath::Clamp(A.Y * 16.f, -20.f, 16.f), CaiL = FMath::Clamp(V.X * 1.2f, -42.f, 42.f) * M + FMath::Clamp(A.X * 13.f, -14.f, 14.f), VelozF = Pitch0 + CaiF * Cs + CaiL * Sn, VelozL = CaiL * Cs - CaiF * Sn;

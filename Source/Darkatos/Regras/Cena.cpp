@@ -16,7 +16,7 @@ constexpr double SEMPRE = 1e300; // o último trecho das cenas finais fica no ar
 constexpr double EXPLODE = 5.4, SOLTA = 0.95; // o Fim do Mundo: quanto dura a explosão da Terra, e quando a crosta se solta. SOLTA é a hora do segundo tranco de astro_terra (Ferramentas/sons/planeta.py): mudou um, mude o outro
 const std::vector<double>& duracoes(Cena::Qual q, bool final)
 {
-	static const std::vector<double> D[2][11] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2.8, 3.6, 2.8, 2.8, 3.2, 3.7, 6.2, 4.8 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.7, 2.4, 0.75, 2.6, 0.9, 4.6, 5.2 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 }, { 0.75, 1.25, 2.4, 4, 1.5, 1.7, 1.7, 3.6 }, { 1.15, 1.3, 3.1, 1.6, 1.3, 1, 4.3 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, EXPLODE, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { SEMPRE }, { 6.4, SEMPRE }, { 5.2, SEMPRE }, { 3.4, SEMPRE }, { 1 }, { 4.6, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do pescoço, os do dragão e os do aviso são os mesmos das sequências cena_... de movimentos.json
+	static const std::vector<double> D[2][13] = { { { 0.75, 2.05, 2.5, 2.3, 1.75, 1.5, 2.9 }, { 0.75, 2.5, 1.35, 1.15, 1.15, 2.7, 2.9 }, { 0.7, 1.35, 2.5, 0.45, 2.7, 2.8 }, { 0.75, 1.4, 2.3, 7.4, 3.6, 3, 3.6 }, { 1 }, { 2, 2.8, 3.6, 2.8, 2.8, 3.2, 3.7, 6.2, 4.8 }, { 0.9, 2.1, 1.3, 2.7, 2.2, 1.5, 3.6 }, { 0.7, 2.4, 0.75, 2.6, 0.9, 4.6, 5.2 }, { 1.9, 2.1, 1.65, 1.45, 2.05, 1.25, 3.4 }, { 0.75, 1.25, 2.4, 4, 1.5, 1.7, 1.7, 3.6 }, { 1.15, 1.3, 3.1, 1.6, 1.3, 1, 4.3 }, { 2, 2.6, 2.4, 1.2, 1.5, 3.2 }, { 1.5, 2.8, 1.5, 1.5, 1, 3.9 } }, { { 2, 4.3, SEMPRE }, { 5.2, 2.8, 3.6, 3.2, EXPLODE, SEMPRE }, { 1.7, 6.4, SEMPRE }, { 5.4, 6.8, 3.9, 2.4, 5.4, 4.6, 7.6, 6.4, 4.8, 6.2, SEMPRE }, { 1, 1.5, 1.6, SEMPRE }, { SEMPRE }, { 6.4, SEMPRE }, { 5.2, SEMPRE }, { 3.4, SEMPRE }, { 1 }, { 4.6, SEMPRE }, { 3.2, SEMPRE }, { 3.9, SEMPRE } } }; // os do meteoro, os do olhar, os do tengai, os do purgatório, os do pescoço, os do dragão e os do aviso são os mesmos das sequências cena_... de movimentos.json
 	return D[final][q];
 }
 /** quanto da animação gravada passa em cada trecho. Só muda nos trechos em que ela não aparece: eles podem durar mais do que no clipe. Os cinco do Dedos somam 8,1 s, que é a hora em que ele aparece pairando */
@@ -34,6 +34,8 @@ const Lenta LENTAS[] = {
 	{ Cena::tengai, false, Cena::tInvoca, -1, 0.5, 0.55 }, { Cena::tengai, false, Cena::tSegura, 0.6, 1, 0.45 }, { Cena::tengai, false, Cena::tFogo, 0.35, 0.8, 0.5 }, { Cena::tengai, false, Cena::tBate, 0.5, 0.95, 0.45 }, // o golpe; a pedra nas mãos do rival; o fogo pega; a pedra no chão
 	{ Cena::purgatorio, false, 0, -1, 0.55, 0.5 }, { Cena::purgatorio, false, 1, 1.0, 1.6, 0.6 }, { Cena::purgatorio, false, 3, 1.25, 1.75, 0.55 }, { Cena::purgatorio, false, 5, 0.56, 1.05, 0.28 }, { Cena::purgatorio, false, 6, 0.55, 1.3, 0.4 }, { Cena::purgatorio, true, 0, 1.0, 1.5, 0.45 }, { Cena::purgatorio, true, 0, 4.45, 5.3, 0.38 }, // o corte que abre, o brilho na lâmina, o fogo se soltando, o corte que atravessa e as explosões
 	{ Cena::alvorada, false, 0, -1, 0.5, 0.5 }, { Cena::alvorada, false, 2, 2.42, 2.8, 0.35 }, { Cena::alvorada, false, 5, 0.38, 0.62, 0.4 }, { Cena::alvorada, false, 6, 0.04, 0.8, 0.4 }, { Cena::alvorada, true, 0, 0.04, 0.8, 0.4 }, // o corte que sobe, o último da flor, a lâmina que pega o rival e o chão se abrindo
+	{ Cena::sepulcro, false, 0, -1, 0.4, 0.55 }, { Cena::sepulcro, false, 2, 1.78, 2.1, 0.45 }, { Cena::sepulcro, false, 4, 0.83, 1.2, 0.35 }, { Cena::sepulcro, false, 5, 0.5, 0.95, 0.42 }, { Cena::sepulcro, true, 0, 0.5, 0.95, 0.42 }, // o gesto, a última lança, o punho fechando e a esfera no chão
+	{ Cena::agulha, false, 0, -1, 0.4, 0.55 }, { Cena::agulha, false, 4, 0.72, FIM, 0.5 }, { Cena::agulha, false, 5, 0.04, 0.75, 0.38 }, { Cena::agulha, true, 0, 0.04, 0.75, 0.38 }, // o gesto, a ponta chegando e o chão florescendo
 	{ Cena::pescoco, false, Cena::pEmpurra, -1, 0.5, 0.55 }, // o soco que abre. A quebra do pescoço vai em velocidade normal: ela tem de ser um tranco seco
 	{ Cena::aviso, false, Cena::aSobe, -1, 0.5, 0.55 }, { Cena::aviso, false, Cena::aDesce, 0.46, 0.8, 0.42 }, { Cena::aviso, false, Cena::aImpacto, 0.44, 1.05, 0.45 }, // o gancho, o soco no alto e a batida no chão
 	{ Cena::meteoro, false, 0, -1, 0.55, 0.55 }, { Cena::meteoro, false, 1, 0.3, 0.72, 0.45 }, { Cena::meteoro, false, 2, 1.28, 1.55, 0.35 }, { Cena::meteoro, false, 4, 0.9, 1.12, 0.4 }, { Cena::meteoro, false, 4, 3.15, FIM, 0.5 }, { Cena::meteoro, false, 5, 1.5, 2, 0.5 }, { Cena::meteoro, false, 6, 0.98, 1.75, 0.4 }, // ergue, solta, arremessa, acerta, estoura e cai
@@ -77,7 +79,7 @@ bool Cena::sorte(double p) { return jogo.ale() < p; }
 Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 {
 	forcaUlt = a.multDano * (a.transformado() ? jogo.R.transEspecial : 1); // vale como ele entrou: o Marcão abre o 8º Portão no meio da cena
-	qual = a.cfg.cena == "tempestade" ? tempestade : a.cfg.cena == "flash" ? flash : a.cfg.cena == "meteoro" ? meteoro : a.cfg.cena == "purgatorio" ? purgatorio : a.cfg.cena == "dragao" ? dragao : a.cfg.cena == "pescoco" ? pescoco : aco;
+	qual = a.cfg.cena == "tempestade" ? tempestade : a.cfg.cena == "flash" ? flash : a.cfg.cena == "meteoro" ? meteoro : a.cfg.cena == "purgatorio" ? purgatorio : a.cfg.cena == "dragao" ? dragao : a.cfg.cena == "sepulcro" ? (a.transformado() ? agulha : sepulcro) : a.cfg.cena == "pescoco" ? pescoco : aco;
 	// sem transformação, se a tempestade fosse acabar com a luta, sai o Olhar Negro no lugar dela; transformado, o especial é sempre o Tengai Shinsei
 	if (qual == tempestade && a.transformado()) { qual = tengai; temVoz = false; }
 	if (qual == purgatorio && a.transformado()) qual = alvorada; // com o Sol Carmesim aceso, o do Mario é a Alvorada Escarlate
@@ -94,6 +96,7 @@ Cena::Cena(Partida& J, Lutador& A, Lutador& B) : jogo(J), a(A), v(B)
 	if (qual == aviso) batidaEm = durasDeVerdade(aviso, aImpacto) + CHEGA + 0.26; // e o que a imagem fica parada nos dois golpes
 	if (qual == purgatorio) { vozEm = durasDeVerdade(purgatorio, 5); batidaEm = durasDeVerdade(purgatorio, 6) + 0.55; }
 	if (qual == alvorada) { vozEm = durasDeVerdade(alvorada, 4) + 0.5; batidaEm = durasDeVerdade(alvorada, 6) + 0.55; }
+	if (qual == sepulcro) { vozEm = durasDeVerdade(sepulcro, 3) + 0.25; batidaEm = durasDeVerdade(sepulcro, 5) + 0.65; } if (qual == agulha) { vozEm = durasDeVerdade(agulha, 3) + 0.3; batidaEm = durasDeVerdade(agulha, 5) + 0.15; }
 	if (qual == tempestade) vozEm = jogo.saida.restaFala(a.lado) + 0.12;
 	if (qual == dragao)
 	{
@@ -114,13 +117,13 @@ void Cena::prox()
 }
 void Cena::passo(double dt)
 {
-	const double dur = dura(i); cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; feraAntes = fera; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; for (int x = 0; x < 3; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; massaAntes = massa; subida.antes = subida.altura; relogioAntes = relogio; const double nele = noClipe(qual, final, i); relogio += nele <= 0 ? dt : dur == RAIO_NA_PRACA ? dt * nele * (t < ALTO ? 1 / duracoes(qual, final)[i] : (1 - ALTO / duracoes(qual, final)[i]) / (dur - ALTO)) : dt * nele / dur; /* de perto, o clipe anda como na ilha */ brilhoOlhos.quem = -1; const double andou = dt / ritmo(); t += dt; const bool pendente = cam.corte; cam.corte = false; // a câmera pode ainda não ter visto o corte do passo anterior
+	const double dur = dura(i); cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; feraAntes = fera; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; for (int x = 0; x < 3; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; massaAntes = massa; ferroAntes = ferro; subida.antes = subida.altura; relogioAntes = relogio; const double nele = noClipe(qual, final, i); relogio += nele <= 0 ? dt : dur == RAIO_NA_PRACA ? dt * nele * (t < ALTO ? 1 / duracoes(qual, final)[i] : (1 - ALTO / duracoes(qual, final)[i]) / (dur - ALTO)) : dt * nele / dur; /* de perto, o clipe anda como na ilha */ brilhoOlhos.quem = -1; const double andou = dt / ritmo(); t += dt; const bool pendente = cam.corte; cam.corte = false; // a câmera pode ainda não ter visto o corte do passo anterior
 	if (temVoz && (vozEm -= andou) <= 0) { temVoz = false; fala(qual == pescoco ? "escolha" : "especial_acerto"); }
 	if ((qual == aco || qual == tengai) && jogo.praca && espaco == Espaco::nenhum && !subida.ativo && !jogo.lava.ativo) jogo.passoPredios(dt * ritmoDaQueda()); // os que ele derrubou continuam caindo
 	espada[a.lado].fora = espada[a.lado].risca = false; quadro(std::fmin(1.0, t / dur), dt);
 	for (Lutador* q : { &a, &v }) { q->t += dt; q->tRajada += dt; q->brilhoHit -= dt; q->pos.y = std::fmax(q == &v && ruina.viva ? -ruina.fundura() : 0.0, q->pos.y); } // só quem apanha entra no buraco
 	v.tCombo = 1; if (t >= dur) { prox(); if (!acabou && (qual == meteoro || qual == tengai || qual == aviso)) quadro(0, 0); } // esta cena vai e volta do espaço: a câmera muda junto com o cenário, no mesmo passo
-	if (cam.corte) { cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; massaAntes = massa; subida.antes = subida.altura; for (int x = 0; x < 3; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; } else cam.corte = pendente;
+	if (cam.corte) { cam.posAntes = cam.pos; cam.olhaAntes = cam.olha; cam.rolaAntes = cam.rola; ruinaAntes = ruina; esferaAntes = esfera; planetaAntes = planeta; massaAntes = massa; ferroAntes = ferro; subida.antes = subida.altura; for (int x = 0; x < 3; x++) meteorosAntes[x] = meteoros[x]; for (int x = 0; x < MUNDOS; x++) mundosAntes[x] = mundos[x]; } else cam.corte = pendente;
 }
 void Cena::fim()
 {
@@ -129,8 +132,8 @@ void Cena::fim()
 	for (Lutador* q : { &a, &v }) { const double chao = jogo.pisoEm(no(q->pos, 0)); q->piso = chao; q->pos.y = q->pos.y < 0.3 ? chao : std::fmax(chao, q->pos.y); q->vel = V(); }
 	if (matou && !jogo.treino) { v.vida = 0; jogo.nocaute(&v, &a); }
 }
-void Cena::ini() { if (qual == alvorada) iniAlvorada(); else if (qual == pescoco) iniPescoco(); else if (qual == aviso) iniAviso(); else if (qual == dragao) iniDragao(); else if (final) iniFinal(); else if (qual == tempestade) iniTempestade(); else if (qual == aco) iniAco(); else if (qual == meteoro) iniMeteoro(); else if (qual == tengai) iniTengai(); else if (qual == purgatorio) iniPurgatorio(); else iniFlash(); }
-void Cena::quadro(double k, double dt) { if (qual == alvorada) passoAlvorada(k, dt); else if (qual == pescoco) passoPescoco(k, dt); else if (qual == aviso) passoAviso(k, dt); else if (qual == dragao) passoDragao(k, dt); else if (final) passoFinal(k, dt); else if (qual == tempestade) passoTempestade(k, dt); else if (qual == aco) passoAco(k, dt); else if (qual == meteoro) passoMeteoro(k, dt); else if (qual == tengai) passoTengai(k, dt); else if (qual == purgatorio) passoPurgatorio(k, dt); else passoFlash(k, dt); }
+void Cena::ini() { if (qual == alvorada) iniAlvorada(); else if (qual == sepulcro) iniSepulcro(); else if (qual == agulha) iniAgulha(); else if (qual == pescoco) iniPescoco(); else if (qual == aviso) iniAviso(); else if (qual == dragao) iniDragao(); else if (final) iniFinal(); else if (qual == tempestade) iniTempestade(); else if (qual == aco) iniAco(); else if (qual == meteoro) iniMeteoro(); else if (qual == tengai) iniTengai(); else if (qual == purgatorio) iniPurgatorio(); else iniFlash(); }
+void Cena::quadro(double k, double dt) { if (qual == alvorada) passoAlvorada(k, dt); else if (qual == sepulcro) passoSepulcro(k, dt); else if (qual == agulha) passoAgulha(k, dt); else if (qual == pescoco) passoPescoco(k, dt); else if (qual == aviso) passoAviso(k, dt); else if (qual == dragao) passoDragao(k, dt); else if (final) passoFinal(k, dt); else if (qual == tempestade) passoTempestade(k, dt); else if (qual == aco) passoAco(k, dt); else if (qual == meteoro) passoMeteoro(k, dt); else if (qual == tengai) passoTengai(k, dt); else if (qual == purgatorio) passoPurgatorio(k, dt); else passoFlash(k, dt); }
 
 /* ---------- ferramentas ---------- */
 /** vira para o lado com mais chão pela frente */
@@ -1149,7 +1152,7 @@ void Cena::passoTerra(double dt, double racha, double ex)
 /** "ULTIMATE!", o nome do ultimate e, por fim, quem venceu; começa no segundo t1 do último trecho. Quem venceu não diz nada: até lá é só a pose dele, em silêncio */
 void Cena::encerramento(double t1)
 {
-	const std::string ult = qual == pescoco ? "ult_sem_escolha" : qual == olhar_ ? "ult_olhar_negro" : qual == tengai ? "ult_tengai" : qual == alvorada ? "ult_alvorada" : "ult_" + a.cfg.id; // quem tem mais de um Ultimate tem uma gravação para cada nome
+	const std::string ult = qual == pescoco ? "ult_sem_escolha" : qual == olhar_ ? "ult_olhar_negro" : qual == tengai ? "ult_tengai" : qual == alvorada ? "ult_alvorada" : qual == agulha ? "ult_agulha" : "ult_" + a.cfg.id; // quem tem mais de um Ultimate tem uma gravação para cada nome
 	const double t2 = t1 + std::fmax(1.1, jogo.saida.duracaoNarrador("ultimate") - 0.35), t3 = t2 + std::fmax(2.2, jogo.saida.duracaoNarrador(ult) + 0.3);
 	const int nn = (t >= t1) + (t >= t2) + (t >= t3); if (nn == passoF) return; passoF = nn;
 	if (nn == 1) { jogo.saida.calar(); cartao = 1; tocar("gongo"); tocar("explosao"); clarao(0.5); jogo.saida.abafar(t3 - t1); jogo.saida.narrador("ultimate"); }

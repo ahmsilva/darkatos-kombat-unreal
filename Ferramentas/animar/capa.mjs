@@ -7,10 +7,10 @@ const [QUEM = 'Dedos', pronta] = process.argv.slice(2), modelada = pronta ? JSON
 const f = fs.readFileSync(path.join(raiz, `Fonte/Modelos/SK_${QUEM}.glb`)), n = f.readUInt32LE(12), G = JSON.parse(f.subarray(20, 20 + n)), B = f.subarray(28 + n);
 const TIPO = { 5121: [1, 'readUInt8'], 5123: [2, 'readUInt16LE'], 5125: [4, 'readUInt32LE'], 5126: [4, 'readFloatLE'] }, QTD = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const ler = (i) => { const a = G.accessors[i], v = G.bufferViews[a.bufferView], [t, le] = TIPO[a.componentType], q = QTD[a.type], o = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), pulo = v.byteStride ?? t * q; return Array.from({ length: a.count }, (_, k) => Array.from({ length: q }, (_, c) => B[le](o + k * pulo + c * t))); };
-const prim = G.meshes[0].primitives[0], nomes = G.skins[0].joints.map((i) => G.nodes[i].name);
+const prims = G.meshes[0].primitives.filter((p) => p.material === G.meshes[0].primitives[0].material), junta = (k) => prims.flatMap((p) => ler(p.attributes[k])), nomes = G.skins[0].joints.map((i) => G.nodes[i].name);
 // no Unreal, em centímetros: X é a esquerda do lutador, Y a frente, Z para cima
-const P = ler(prim.attributes.POSITION).map(([x, y, z]) => [x * 100, z * 100, y * 100]), Nv = ler(prim.attributes.NORMAL).map(([x, y, z]) => [x, z, y]);
-const J = ler(prim.attributes.JOINTS_0), W = ler(prim.attributes.WEIGHTS_0), I = ler(prim.indices).map((v) => v[0]);
+const P = junta('POSITION').map(([x, y, z]) => [x * 100, z * 100, y * 100]), Nv = junta('NORMAL').map(([x, y, z]) => [x, z, y]);
+const J = junta('JOINTS_0'), W = junta('WEIGHTS_0'); let antes = 0; const I = prims.flatMap((p) => { const o = antes; antes += G.accessors[p.attributes.POSITION].count; return ler(p.indices).map((v) => v[0] + o); }); // 16_luz.py parte o corpo em dois: o que se mexe no rosto e o resto
 const mais = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), menos = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tam = (a) => Math.hypot(...a), uni = (a) => { const t = tam(a) || 1; return a.map((v) => v / t); }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const lim = (x, a, b) => Math.min(b, Math.max(a, x)), red = (v, c = 3) => +v.toFixed(c);
 const dono = P.map((_, i) => nomes[J[i][W[i].indexOf(Math.max(...W[i]))]]);

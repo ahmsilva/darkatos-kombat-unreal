@@ -1,5 +1,5 @@
 """Fonte/Arena/T_Dano_<Quem>.png: onde a roupa de cada lutador rasga, por onde o sangue corre e onde a sujeira pega.
-Uso: python Ferramentas/arena/desgaste.py [Boris Dedos Soberano Raff Lendario Marcao Mario Lee]   (precisa de numpy, scipy e pillow). A do Lee serve também ao Lee6 e ao Lee8, que têm a mesma malha: as feridas ficam no lugar quando ele abre um portão
+Uso: python Ferramentas/arena/desgaste.py [Boris Dedos Soberano Raff Lendario Marcao Mario Roveda Lee]   (precisa de numpy, scipy e pillow). A do Lee serve também ao Lee6 e ao Lee8, que têm a mesma malha: as feridas ficam no lugar quando ele abre um portão
 
 Nada aqui é mancha sorteada: cada rasgo e cada corte tem lugar, rumo e hora escolhidos em FERIDAS, no corpo daquele modelo, e a conta é feita em 3D sobre a malha. Por isso a emenda da imagem não aparece, o pano abre no sentido do puxão e o sangue desce.
 Quem desenha é Ferramentas/materiais/desgaste.hlsl:
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 RAIZ = Path(__file__).resolve().parents[2]
 TETO = 1.25
@@ -61,6 +61,11 @@ FERIDAS = {
         R(-8, 131, 'f', 52, 7, .8, .40, fundo=1), R(9, 126, 'f', -28, 6, .7, .66, fundo=1), R(6, 130, 't', 38, 9, .9, .50, fundo=1), R(-10, 122, 't', -52, 6, .7, .74, fundo=1)],
         cortes=[C(5.6, 165.4, 'f', 62, .9, .32, 3.2, .10), C(-5.0, 159.6, 'f', -24, 1.3, .24, 1.2, .07), C(1.9, 155.8, 'f', 80, .3, .44, 3.2, .10), C(-.8, 158.2, 'f', 90, .22, .60, 1.7, .10)],
         olhos=[(-4.2, 162.5), (2.8, 162.6)], baixo='pano'),
+    'Roveda': dict(rasgos=[
+        R(25, 124, 'f', -50, 6, 1.6, .34, True), R(-27, 122, 'f', 48, 6, 1.5, .52, True), R(-11, 63, 'f', 22, 7, 1.8, .42, True), R(7, 58, 'f', -28, 6, 1.7, .60), R(-3, 97, 'f', 30, 6, 1.5, .70, fundo=.45),
+        R(28, 121, 't', -46, 6, 1.5, .48, True), R(-25, 125, 't', 44, 6, 1.5, .66), R(-11, 60, 't', -18, 7, 1.7, .56), R(12, 56, 't', 20, 6, 1.6, .74), R(7, 124, 't', 40, 11, 2.0, .46, fundo=1), R(-8, 110, 't', -30, 7, 1.6, .72, fundo=1)],
+        cortes=[C(5.1, 167.6, 'f', 58, .9, .34, 3.0, .10), C(-4.9, 162.0, 'f', -24, 1.4, .26, 1.2, .07), C(1.9, 158.0, 'f', 80, .3, .44, 3.0, .10), C(-.8, 160.5, 'f', 90, .22, .60, 1.6, .10), C(-2.8, 169.0, 'f', 16, 1.1, .72, 1.6, .09)],
+        olhos=[(-2.95, 164.85), (3.42, 164.85)], baixo='pele'),
     'Mario': dict(rasgos=[
         R(-10, 125, 'f', 34, 8, 1.8, .32, True), R(12, 116, 'f', -36, 7, 1.6, .54), R(21, 134, 'f', -52, 6, 1.6, .44, True), R(-29, 120, 'f', 50, 6, 1.5, .64), R(14, 62, 'f', 66, 8, 2.0, .48, fundo=.45), R(-15, 52, 'f', -26, 7, 2.0, .38, True, .45),
         R(8, 126, 't', 40, 12, 2.2, .46, True), R(-9, 113, 't', -30, 7, 1.6, .70), R(13, 60, 't', 20, 8, 1.9, .60, fundo=.45)],
@@ -89,12 +94,24 @@ def ler_glb(arquivo):
         o, passo = v.get('byteOffset', 0) + a.get('byteOffset', 0), v.get('byteStride') or k * t.itemsize
         cru = np.lib.stride_tricks.as_strided(np.frombuffer(d, np.uint8, offset=o), (a['count'], k * t.itemsize), (passo, 1))
         return np.frombuffer(cru.tobytes(), t).reshape(a['count'], k)
-    p = j['meshes'][0]['primitives'][0]
+    pecas = [p for p in j['meshes'][0]['primitives'] if p['material'] == j['meshes'][0]['primitives'][0]['material']]  # a malha grande vem partida em mais de uma peça do mesmo material
+    p = pecas[0]
     cor = j['textures'][j['materials'][p['material']]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']  # a ordem das imagens muda de um modelo para outro
     v = j['bufferViews'][j['images'][cor]['bufferView']]
     foto = Image.open(io.BytesIO(d[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB')
-    P, N = le(p['attributes']['POSITION']), le(p['attributes']['NORMAL'])
-    return P[:, [0, 2, 1]] * 100, N[:, [0, 2, 1]], le(p['attributes']['TEXCOORD_0']), le(p['indices']).reshape(-1, 3).astype(np.int64), foto  # x esquerda, y frente, z cima, como Antes nos materiais
+    P, N, U = (np.concatenate([le(q['attributes'][a]) for q in pecas]) for a in ('POSITION', 'NORMAL', 'TEXCOORD_0'))
+    antes = np.cumsum([0] + [len(le(q['attributes']['POSITION'])) for q in pecas])
+    I = np.concatenate([le(q['indices']).reshape(-1, 3).astype(np.int64) + o for q, o in zip(pecas, antes)])
+    return P[:, [0, 2, 1]] * 100, N[:, [0, 2, 1]], U, I, foto  # x esquerda, y frente, z cima, como Antes nos materiais
+
+
+def metal_do_modelo(quem):
+    """o canal azul do ORM: o que é metal"""
+    b = (RAIZ / 'Fonte' / 'Modelos' / f'SK_{quem}.glb').read_bytes()
+    n = struct.unpack('<I', b[12:16])[0]
+    j, d = json.loads(b[20:20 + n]), b[28 + n:]
+    v = j['bufferViews'][j['images'][j['textures'][j['materials'][j['meshes'][0]['primitives'][0]['material']]['pbrMetallicRoughness']['metallicRoughnessTexture']['index']]['source']]['bufferView']]
+    return Image.open(io.BytesIO(d[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB').split()[2]
 
 
 def espalhar(P, N, U, I, lado):
@@ -195,6 +212,10 @@ def fazer(quem):
     rasga = ~pele & (z < 146) & (z > 27)
     if quem in ('Raff',):
         rasga &= ~ouro
+    if quem == 'Roveda':  # a armadura não rasga: onde o mapa do modelo diz que é metal
+        metal = metal_do_modelo(quem)
+        metal = np.asarray(metal.filter(ImageFilter.GaussianBlur(5)).resize((lado, lado), Image.BILINEAR)).reshape(-1)[qual]
+        rasga &= metal < 70
     for l, x0, x1, z0, z1 in ficha.get('fora', []):
         rasga &= ~((x > x0) & (x < x1) & (z > z0) & (z < z1) & ((nor[:, 1] > -0.1) if l == 'f' else True))
     rasgo, sangue, baixo = np.full(len(x), TETO, np.float32), np.full(len(x), TETO, np.float32), np.zeros(len(x), np.float32)

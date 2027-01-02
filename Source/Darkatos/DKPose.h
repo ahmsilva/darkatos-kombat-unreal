@@ -15,7 +15,7 @@ namespace dkp
 		QuadrilX, QuadrilY, QuadrilZ, QuadrilFrente, QuadrilGira, QuadrilLado, QuadrilTorce, // lugar (direita, frente, cima) e giro do corpo inteiro; Torce roda no próprio eixo: deitado no ar, é a inclinação da curva
 		TroncoFrente, TroncoGira, TroncoLado, CabecaFrente, CabecaGira, CabecaLado, Fio, Duas, // Fio: inclinação da espada na mão; Duas: quanto a esquerda segura o cabo junto com a direita, de 0 a 1
 		// de cada lado, primeiro a direita
-		OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, MaoTorce, MaoDobra, // Torce positivo é para dentro
+		OmbroSobe, OmbroFrente, BracoFrente, BracoAbre, BracoTorce, Cotovelo, MaoTorce, MaoVira, MaoDobra, // Torce positivo é para dentro; MaoVira deita a mão para as costas dela (a palma encara quem está na frente do braço), MaoDobra a deita para o lado do polegar
 		CoxaFrente, CoxaAbre, CoxaTorce, Joelho, Pe, // Torce positivo é para fora; Pe positivo estica a ponta
 		Planta, PlantaX, PlantaY, PlantaZ, PlantaGira, PlantaPonta, // Planta 1: o pé fica num lugar do chão e a perna se vira; 0: valem os ângulos da coxa
 		ChaoFora, ChaoFrente, // quanto o chão sobe debaixo do pé, em cm por cm: para fora do corpo e para a frente. Quem põe é FDKMovimento::Pes; nas poses fica 0

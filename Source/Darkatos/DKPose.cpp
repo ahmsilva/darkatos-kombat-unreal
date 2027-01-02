@@ -93,7 +93,7 @@ void FDKEsqueleto::Resolver(const FDKPose& P, float Piso, FCorpo& Corpo_, bool b
 		const FQuat Braco = G[Coluna2] * Gx(P[V + BracoFrente]) * Gy(-S * P[V + BracoAbre]) * Gz(S * P[V + BracoTorce]), Ante = Braco * Gx(P[V + Cotovelo]);
 		G[O + 1] = Braco * Alinha[O + 1]; Leva(O + 1);
 		G[O + 2] = Ante * Gz(S * P[V + MaoTorce] * 0.45f) * Alinha[O + 2]; Leva(O + 2);
-		G[O + 3] = Ante * Gz(S * P[V + MaoTorce]) * Gx(P[V + MaoDobra]) * Alinha[O + 3]; Leva(O + 3);
+		G[O + 3] = Ante * Gz(S * P[V + MaoTorce]) * Gx(P[V + MaoDobra]) * Gy(-S * P[V + MaoVira]) * Alinha[O + 3]; Leva(O + 3);
 		if (P[V + Planta] < 0.98f) Fundo = FMath::Min(Fundo, L[O + 3].Z - 7.f - Piso);
 	}
 	auto PernaSolta = [&](int32 l, FQuat* Q)

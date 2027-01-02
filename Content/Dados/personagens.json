@@ -191,6 +191,36 @@
     "nome": "Purgatório Carmesim",
     "cena": "purgatorio"
    }
+  },
+  {
+   "id": "roveda",
+   "usaKi": false,
+   "nome": "Roveda",
+   "estilo": "Senhor do metal",
+   "altura": 1.86,
+   "vida": 1500,
+   "forca": 1.06,
+   "forma": 1.14,
+   "ritmo": 0.94,
+   "emenda": 0.6,
+   "velocidade": 0.97,
+   "avanco": 11,
+   "energia": 1.0,
+   "jeito": {"ataca": 0.72, "atira": 1.7, "foge": 1.1, "habil": 1.5, "some": 0.8, "defende": 1.2, "longe": 1.6},
+   "golpes": "roveda",
+   "raio": "Lança de Ferro",
+   "cor": "#b04a7e",
+   "corRaio": "#c04bff",
+   "espada": false,
+   "capa": true,
+   "poderes": {
+    "metal": true,
+    "transformacao": "Mestre do Magnetismo"
+   },
+   "especial": {
+    "nome": "Sepulcro de Ferro",
+    "cena": "sepulcro"
+   }
   }
  ]
 }

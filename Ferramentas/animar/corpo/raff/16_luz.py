@@ -41,8 +41,10 @@ for p in prs:
     tri=A.ler(p['indices']).reshape(-1,3).astype(int); m=np.zeros(len(A.ler(p['attributes']['POSITION'])),bool)
     for t in p['targets']:
         for k in('POSITION','NORMAL'): m|=(A.ler(t[k])!=0).any(1)
+    if p is corpo and os.environ.get('DK_QUEM')=='Roveda': # o cabelo esculpido, que some quando o capacete fecha (DKLutador esconde a peça M_Couro): tudo o que fica dentro dele e não se vê pela abertura
+        c=P[tri].mean(1); some=(c[:,2]>1.56)&~((np.abs(c[:,0])<.088)&(c[:,1]<-.03)&(c[:,2]<1.700)); couro=dict(p,material=len(G['materials'])); G['materials'].append(dict(G['materials'][p['material']],name='M_Couro')); resto=tri[~some]; mexe=m[resto].any(1); nova+=[parte(p,resto[mexe],{'TEXCOORD_1':LUZ}),parte(p,resto[~mexe],{'TEXCOORD_1':LUZ}),parte(couro,tri[some],{'TEXCOORD_1':LUZ})]; continue
     if p is corpo: mexe=m[tri].any(1); nova+=[parte(p,tri[mexe],{'TEXCOORD_1':LUZ}),parte(p,tri[~mexe],{'TEXCOORD_1':LUZ})]
-    elif nome(p)=='M_Pelo': alto=vira(A.ler(p['attributes']['POSITION']))[tri][:,:,2].min(1)>1.61; nova+=[parte(p,tri[alto],curta=True),parte(p,tri[~alto],curta=True)] # os da testa e dos olhos, e os da barba
+    elif nome(p)=='M_Pelo': alto=vira(A.ler(p['attributes']['POSITION']))[tri][:,:,2].min(1)>1.61; nova+=[parte(p,t,curta=True) for t in(tri[alto],tri[~alto]) if len(t)] # os da testa e dos olhos, e os da barba
     else: nova.append(parte(p,tri))
 assert sum(W.ACC[p['indices']]['count'] for p in nova)==sum(G['accessors'][p['indices']]['count'] for p in prs)
 G['meshes'][0]['primitives']=nova
