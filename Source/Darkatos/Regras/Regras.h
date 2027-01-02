@@ -121,6 +121,7 @@ struct Passo
 	double trava = 0.07;             // quanto a imagem segura no impacto
 	bool quadro = false;
 	std::string jeito;               // como ele vai: sonico, vento, folha (some e aparece), raio, bruto, fogo; cortes: todos os cortes se abrem de uma vez
+	std::string gesto;               // só o Roveda: ele não vai atrás, fica onde está e o ferro traz e leva o rival (Lutador::darGesto). prende: o rival volta e duas barras se dobram nele; barra: mais uma; parede, chao: jogado contra; prensa: duas paredes se fecham; aperta: a mão fecha; repele, martela: soltam. onde é, então, o lugar do rival visto por ele, em metros
 };
 struct Cacada { std::string nome; std::vector<std::vector<Passo>> etapas; double soma = 1; }; // soma: o dano da sequência inteira, já com o desconto de combo longo (Lutador::abate)
 struct Cacadas { Cacada soco, chute, some; }; // some: a investida pelas costas, um passo só
@@ -331,6 +332,8 @@ struct Corpo
 	virtual V cabo() { return ponta(); } // o cabo da espada
 	virtual V frente() { return V(); } // para onde o rosto aponta
 	virtual bool espadaFora() { return false; } // já está na mão: o golpe só corta o ar, sem o som de sacar
+	enum Junta { QUADRIL, PESCOCO, BRACO_D, COTOVELO_D, MAO_D, BRACO_E, COTOVELO_E, MAO_E, COXA_D, JOELHO_D, PE_D, COXA_E, JOELHO_E, PE_E, JUNTAS };
+	virtual bool juntas(V* /*JUNTAS pontos*/) { return false; } // onde está cada junta na tela: o ferro do Roveda se dobra em volta do corpo de verdade
 };
 
 /* ---------- luta ---------- */
@@ -356,7 +359,7 @@ struct BrasaE
 struct FerroE
 {
 	static constexpr double JUNTA = 0.34, AVISA = 0.4, SOME = 0.6; // quanto leva para se montar; quanto o chão avisa antes do espinho; e quanto os pedaços levam para cair e sumir
-	enum Que { lamina, lanca, bloco, espinho, algema } que = lamina; uint64_t obj = 0; V pos, antes, dir{ 0, 0, 1 }, de; double t = 0, dura = 1, larg = 1, forca = 0, alto = 0, vaga = 0, giro = 0, giroAntes = 0, tFx = 0, morre = -1; bool pegou = false, grande = false, ultima = false, solta = false, subiu = false, cravada = false;
+	enum Que { lamina, lanca, bloco, espinho, algema, barra, parede } que = lamina; /* barra: dura = a hora em que encosta no rival e se dobra, vaga = em que altura do corpo; parede: dura = a hora da batida, forca = quanto ainda fica de pé, alto = de quantos metros ela vem */ uint64_t obj = 0; V pos, antes, dir{ 0, 0, 1 }, de; double t = 0, dura = 1, larg = 1, forca = 0, alto = 0, vaga = 0, giro = 0, giroAntes = 0, tFx = 0, morre = -1; bool pegou = false, grande = false, ultima = false, solta = false, subiu = false, cravada = false;
 };
 
 class Partida;
@@ -459,7 +462,7 @@ public:
 	static constexpr double JOGA_VIRA = 0.2, JOGA_ARMA = 0.48, JOGA_SOLTA = 0.86, JOGA_LONGE = 30; static constexpr int JOGA_FUGA = 8; // JOGA_FUGA: quantos apertos escapam; é menos que nos outros porque dura menos
 	struct { bool ativo = false; int que = 0; V de, para, alvo; double vel = 0; } joga; double tJogado = -9; // de, para: o rumo antes e depois de virar; tJogado: quando este corpo foi arremessado assim
 	/** a caçada de agora. fase: 0 indo, 1 já bateu; u: há quanto tempo está nela; total: desde o começo; olho: o lado em que a câmera fica, e camera: de onde ela filma, vista do meio dos dois; pediu: já apertou o botão da próxima etapa; corre: a velocidade dos dois enquanto ele segura o rival */
-	struct { bool ativo = false, some = false, pediu = false, pediuPe = false; const Cacada* que = nullptr; const Passo* p = nullptr; int etapa = 0, passo = 0, fase = 0; double u = 0, tempo = 0, total = 0, espera = 0, tFx = 0; double vira = 1; V de, para, manda, arco, frente, olho, corre, vai; } caca; // vira: 1 ou -1, para que lado esta sequência faz as curvas dela
+	struct { bool ativo = false, some = false, pediu = false, pediuPe = false; const Cacada* que = nullptr; const Passo* p = nullptr; int etapa = 0, passo = 0, fase = 0; double u = 0, tempo = 0, total = 0, espera = 0, tFx = 0; double vira = 1; V de, para, manda, arco, frente, olho, corre, vai; bool preso = false; V ancora, sai, lugar, tranco; } caca; /* nos gestos do Roveda — preso: o ferro está segurando o rival; ancora: onde ele fica; sai, lugar: de onde e para onde o rival é levado neste passo; tranco: para que lado a última pancada o empurrou */ // vira: 1 ou -1, para que lado esta sequência faz as curvas dela
 	double cdEscapa = 0; int nEscapa = 0; // a saída do combo: quanto falta para poder pagar por outra, e quantas vezes já apertou neste combo
 	/** quem não voa. pulos, passosAr e botes: quantos já gastou no ar, e voltam ao pisar ou ao acertar um golpe; nPulo: conta os pulos dados no ar (para a imagem); tPulo: apertou e ainda não saiu; tForca: acabou de juntar ki, e o próximo pulo é enorme; mergulha: está caindo com força, desde altoQueda; tQueda: há quanto tempo bateu no chão assim; trava: o instante em que fica plantado depois disso; correuAr: saiu do chão correndo; emBote: está no salto até o rival */
 	int pulos = 0, passosAr = 0, botes = 0, nPulo = 0; double tPulo = 0, tPulou = 9, tForca = 0, altoQueda = 0, tQueda = 9, cdQueda = 0, trava = 0; bool mergulha = false, correuAr = false, emBote = false;
@@ -477,6 +480,9 @@ public:
 	bool solar() const { return transformado() && cfg.chamas; }
 	std::vector<FerroE> ferros; double giroEnxame = 0, tEnxame = 0, tAlgema = 0; int nEnxame = 0, fica = 0; bool puxaFerro = false; int maxEnxame() const; V vagaNoEnxame(double k) const; V lugarDaLanca(double u) const; // giroEnxame: quanto o anel de lâminas já girou; fica: quantas havia ao soltar; tAlgema: há quanto tempo o rival está preso; puxaFerro: ele vem até a mão em vez de ir para o chão
 	static constexpr double PREPARA_LANCA = 0.62, PREPARA_BLOCO = 0.95, PREPARA_ALGEMA = 0.3, ERGUE_ALGEMA = 0.5; // a hora em que a lança e o bloco saem, a hora em que as algemas partem e quanto o rival fica erguido
+	void darGesto(); void reger(double dt, bool vale); void levarPreso(double dt, double s, double tranco = 0); void baterGesto();
+	bool regendo() const { return estado == Est::ataque && caca.ativo && caca.p && !caca.p->gesto.empty(); }
+	bool noFerro() const; // as barras do Roveda estão dobradas neste corpo
 	void levarFerros(double dt); // o ferro que já está no ar; no choque de socos quem chama é a Partida
 	/** o Roveda está de capacete, com o ferro da terra nas mãos */
 	bool magnetico() const { return transformado() && cfg.metal; }
@@ -747,7 +753,7 @@ public:
 	bool mudo(int q) const;
 	/** empurra para a rua, mesmo de dentro de um prédio aberto */
 	void paraRua(V& p, double r = 0) const;
-	void iniciarCena(Lutador* a, Lutador* v);
+	void iniciarCena(Lutador* a, Lutador* v); void decidirLogo(bool sim) { provaFinal = sim; } // decidirLogo: no treino, o Ultimate termina a luta (DKEnsaio)
 	void projetil(Lutador* de, const V& pos, const V& vel, double bola = 0, double dano = -1);
 	Pedra* pedraEm(const V& p, double folga = 0.4);
 	/** quantos metros p está para dentro da pedra; negativo: fora */

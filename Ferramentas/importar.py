@@ -226,10 +226,10 @@ TOM_DA_MAO = {'Lee': (1.44, 1.35, 1.26), 'Lee6': (1.85, 1.20, 1.33), 'Lee8': (1.
 
 
 def pecas_do_lee():
-    """o que os três portões dividem: a íris calculada (materiais/iris.hlsl), a boca e os fios"""
+    """o que os três portões dividem: o olho (materiais/olho_humano.hlsl), a boca e os fios"""
     if not all(E.does_asset_exist('/Game/Materiais/' + a) for a in ('M_Boca', 'M_Pelo_Boris')):
         pecas_do_rosto()
-    hlsl('M_Olho_Lee', ['iris'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, FechaD=0.0, FechaE=0.0, Arregala=0.0, Luz=0.0, Brasa=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(0.064, 0.028, 0.0115, 0), IrisB=(0.027, 0.0115, 0.0058, 0)), liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
+    olho_real('Lee')
 
 
 def rosto_do_lee(quem, fotos):
@@ -363,16 +363,22 @@ def pele_do_boris():
     E.save_asset('/Game/Boris/SK_Boris', only_if_is_dirty=False)
 
 
-IRIS = {'Raff': ((0.098, 0.043, 0.0165), (0.036, 0.0155, 0.0075)), 'Mario': ((0.235, 0.080, 0.018), (0.080, 0.018, 0.006)), 'Roveda': ((0.150, 0.270, 0.085), (0.026, 0.120, 0.048))}  # a cor da íris junto da pupila e na beira: castanho; âmbar escuro, que acende na luta; verde
+OLHO_DE = {  # a cor da íris junto da pupila e do meio para fora; o que só ele tem (materiais/olho_humano.hlsl); quanto a íris encolhe em relação à malha
+    'Mario': ((0.150, 0.052, 0.008), (0.064, 0.0145, 0.003), 'OLHO_FOGO', 1.0),  # fogo: laranja no meio, vermelho de brasa para a beira
+    'Roveda': ((0.065, 0.120, 0.045), (0.016, 0.046, 0.021), 'OLHO_FRIO', 1.0),  # verde
+    'Raff': ((0.078, 0.034, 0.0130), (0.030, 0.0130, 0.0062), '', 1.0),  # castanho, um pouco mais claro por causa dos óculos
+    'Lee': ((0.064, 0.028, 0.0115), (0.027, 0.0115, 0.0058), 'OLHO_PORTOES', 1.12),  # castanho; a íris da malha dele tem quase 15 mm
+}
 
 
 def olho_real(quem):
-    """M_Olho_Raff (materiais/iris.hlsl, a íris calculada, como a do Marcão do Mal) e M_Olho_Mario e M_Olho_Roveda (materiais/olho_real.hlsl): íris funda, reflexo do céu e linha d'água"""
-    perto, beira = IRIS[quem]
-    if quem == 'Raff':
-        hlsl('M_Olho_Raff', ['iris'], [], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, FechaD=0.0, FechaE=0.0, Arregala=0.0, Luz=0.0, Brasa=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
-        return E.load_asset('/Game/Materiais/M_Olho_Raff')
-    hlsl('M_Olho_' + quem, ['olho_real'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], dict(Pupila=1.0, Sangue=0.0, Olhos=0.0, Luz=0.0), dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)), antes='#define OLHO_FRIO' if quem == 'Roveda' else '', has_pixel_animation=True, liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True)
+    """M_Olho_Mario, M_Olho_Roveda, M_Olho_Raff e M_Olho_Lee (o Marcão do Mal): o mesmo olho, no padrão do Dedos, cada um com a sua cor e o seu poder"""
+    perto, beira, poder, encolhe = OLHO_DE[quem]
+    numeros = dict(Pupila=1.0, Sangue=0.0, FechaD=0.0, FechaE=0.0, Arregala=0.0, Luz=0.0)
+    if poder:
+        numeros['Brasa' if poder == 'OLHO_PORTOES' else 'Olhos'] = 0.0
+    hlsl('M_Olho_' + quem, ['olho_humano'], ['T'], [('Aspereza', 1, PROP.MP_ROUGHNESS), ('Oclusao', 1, PROP.MP_AMBIENT_OCCLUSION), ('Espelho', 1, PROP.MP_SPECULAR), ('Relevo', 3, PROP.MP_NORMAL), ('Brilho', 3, PROP.MP_EMISSIVE_COLOR)], [], numeros, dict(Mira=(0, 0, 0, 0), IrisA=(*perto, 0), IrisB=(*beira, 0)),
+         antes=f'#define TAM {encolhe:.3f}\n' + (f'#define {poder}\n' if poder else ''), liga=PROP.MP_BASE_COLOR, uvs=3, used_with_skeletal_mesh=True, used_with_morph_targets=True, has_pixel_animation=True)
     return E.load_asset('/Game/Materiais/M_Olho_' + quem)
 
 
@@ -2519,11 +2525,13 @@ CARBONIZA = {  # material: (de quem, jeito, o que muda)
 }
 
 
-def carbonizar(refaz=False):
+def carbonizar(refaz=False, so=None):
     """põe materiais/carvao.hlsl no fim de cada material de lutador, entre a conta dele e as saídas. Roda no fim de toda importação e só mexe em quem ainda não a tem; refaz: troca a conta de todos, que é o que a parte 'carvao' faz"""
     F, S = unreal.CustomMaterialOutputType, unreal.MaterialShadingModel
     conta, novos = le_material('comum') + '\n' + le_material('carvao'), []
     for nome, (quem, jeito) in CARBONIZA.items():
+        if so and nome not in so:
+            continue
         m = E.load_asset('/Game/Materiais/' + nome)
         if not m:
             continue
@@ -2871,10 +2879,9 @@ if {'boris', 'pele_boris', 'olho', 'roupas', 'materiais', 'efeitos'} & set(parte
     pele_do_boris()
 if 'cabelos' in partes:  # só o material das mechas de todos
     cabelos()
-if 'olho_real' in partes:  # só os olhos do Raff, do Mario e do Roveda
-    olho_real('Raff')
-    olho_real('Mario')
-    olho_real('Roveda')
+if 'olho_real' in partes:  # só os olhos do Mario, do Roveda, do Raff e do Marcão do Mal
+    for quem in OLHO_DE:
+        olho_real(quem)
 if {'raff', 'pele_raff', 'roupas', 'materiais', 'efeitos'} & set(partes):  # pele_raff: só a pele, sem reimportar o modelo
     pele_do_raff()
 if {'lendario', 'pele_lendario', 'roupas', 'materiais', 'efeitos', 'acabamento'} & set(partes):  # o Raff transformado; pele_lendario: só a pele, sem reimportar o modelo
@@ -2959,7 +2966,9 @@ if 'musicas' in partes:
         som.set_editor_property('looping', 'especial_' not in s)
         som.set_editor_property('virtualization_mode', unreal.VirtualizationMode.PLAY_WHEN_SILENT)
 if set(partes) - {'sons', 'musicas', 'cartazes', 'meteoro', 'terra'}:  # carvao: só o corpo que o Amaterasu carboniza
-    carbonizar('carvao' in partes)
+    do_mario = {'M_Mario', 'M_Olho_Mario', 'M_Capa_Mario'}
+    so = {('olho_real',): {'M_Olho_' + q for q in OLHO_DE}, ('mario',): do_mario, ('carvao_mario',): do_mario}  # quem só mexe nestes não precisa regravar os dos outros; carvao_mario: só isto, sem reimportar o modelo
+    carbonizar('carvao' in partes, so.get(tuple(partes)))
 E.save_directory('/Game', only_if_is_dirty=True, recursive=True)
 for e in erros:
     unreal.log_error('IMPORTAR: ' + e)

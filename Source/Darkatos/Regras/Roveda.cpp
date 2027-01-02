@@ -143,6 +143,86 @@ void Lutador::atualizarAlgema(double dt, const Comandos& it)
 	fx(Fx::Barreira, o.meio(), 2.2, 0, "#ffffff", o.meio() + h.dir); jogo.saida.tocar("metal_solta"); jogo.saida.tocar("dash"); tremor(0.6); muda(Est::livre); cdKi = 0.15;
 }
 
+/* ---------- Domínio de Ferro: a sequência atrás do rival arremessado. Ele não corre atrás nem encosta: fica parado, e a mão faz o resto. O rival para no ar e volta; barras de ferro saem do chão e se dobram no corpo dele; é jogado contra paredes de chapa e contra o chão, esmagado entre duas delas e largado. Os gestos são os de golpes.json (Passo::gesto) ---------- */
+bool Lutador::noFerro() const { if (!alvo) return false; for (const FerroE& x : alvo->ferros) if ((x.que == FerroE::algema || x.que == FerroE::barra) && x.pegou && x.morre < 0) return true; return false; }
+/** prepara o gesto de agora: para onde o rival vai e que ferro aparece */
+void Lutador::darGesto()
+{
+	Lutador& o = *alvo; auto k = caca; k.p = &k.que->etapas[k.etapa][k.passo]; const Passo& p = *k.p; const std::string& q = p.gesto; // atacar limpa a caçada: ela é montada aqui e volta no fim
+	if (k.passo == 0)
+	{
+		const double d = (o.pos - pos).tam(); k.frente = deitado(o.pos - pos, dir); k.ancora = pos; k.preso = false; k.tranco = V(); k.sai = k.lugar = o.pos;
+		if (d > 22) k.ancora += (o.pos - pos) * ((d - 22) / d); // longe demais para a mão alcançar: ele desliza até onde alcança
+		k.ancora.y = std::fmax(jogo.terraEm(k.ancora.x, k.ancora.z), k.ancora.y);
+	}
+	const V f = k.frente; V l = f.cruz(UP); if (l.ponto(jogo.camera - k.ancora) < 0) l = -l; k.olho = l; /* as paredes nascem do lado de lá: nunca entre a câmera e o rival */ const auto mundo = [&](const V& v) { return f * v.x + l * v.y + UP * v.z; };
+	k.sai = k.passo ? o.pos : k.sai; k.fase = 0; k.u = k.espera = 0; k.tFx = 0; k.pediu = k.passo > 0 && k.pediu; k.corre = V(); k.para = f * -5.0; k.de = pos; k.tempo = p.tempo; k.arco = mundo(p.arco);
+	if (p.onde.tam2() > 0.01)
+	{
+		V ate = k.ancora + mundo(p.onde); const V olhos_ = k.ancora + UP * 1.3; const double livre = jogo.livreAte(olhos_, ate + UP * 1.1, 0.7); if (livre < 1) ate = k.ancora + mundo(p.onde) * std::fmax(0.45, livre * 0.92); // um prédio ou uma pedra no meio: mais perto
+		if (const double r = hipo2(ate.x, ate.z), cabe = jogo.R.raioArena - 2; r > cabe) { ate.x *= cabe / r; ate.z *= cabe / r; }
+		const double chao_ = jogo.terraEm(ate.x, ate.z); ate.y = std::fmax(ate.y, chao_ + 0.3); if (q == "chao" && ate.y - chao_ < 9) ate.y = chao_; k.lugar = ate;
+	}
+	k.manda = p.segura ? f : mundo(p.manda);
+	if (!p.segura) // sairia do mapa, ou passaria do alto do céu
+	{
+		const V fim = o.pos + k.manda * (p.forca * 0.6); if (hipo2(fim.x, fim.z) > jogo.R.raioArena * 0.88 && k.manda.x * o.pos.x + k.manda.z * o.pos.z > 0) { k.manda = V(k.manda.x * 0.2, k.manda.y < 0 ? -1 : 1, k.manda.z * 0.2); k.manda.normaliza(); }
+		if (k.manda.y > 0.3 && o.pos.y > jogo.R.teto - 9) { k.manda.y *= -0.3; k.manda.normaliza(); }
+	}
+	const V anda = deitado(k.lugar - k.sai, l), direita(f.z, 0, -f.x); const bool noAlto = k.lugar.y - jogo.terraEm(k.lugar.x, k.lugar.z) > 0.5; int barras = 0; for (const FerroE& x : ferros) if (x.que == FerroE::barra && x.morre < 0) barras++; if (!k.passo) barras = 0;
+	const Golpe* base = p.golpe; if ((q == "barra" && barras % 2) || (q == "parede" && anda.ponto(direita) > 0)) if (const auto i = jogo.D.golpes.find(base->id + "_m"); i != jogo.D.golpes.end()) base = &i->second; // a mão do lado de onde o ferro vem
+	const int alt = p.segura ? 0 : k.manda.y > 0.55 ? 1 : k.manda.y < -0.5 ? -1 : 0;
+	atacar(1, prepara(*base, [&](Golpe& g) { g.bate = p.tempo; g.dur = p.tempo + std::fmax(0.38, p.fica + 0.26); g.altura = alt; g.sobe = false; g.carga = 0.4; g.dano = p.dano; g.lanca = p.segura ? 0 : p.forca; g.quadro = p.quadro; }));
+	pe = false; k.ativo = true; caca = k; perseg = std::max(perseg, k.etapa + 1);
+	const auto chaoEm = [&](V v) { const double y = jogo.terraEm(v.x, v.z); v.y = k.lugar.y - y > 9 ? k.lugar.y - 4 : y; return v; }; // alto demais: o ferro vem de baixo, do meio do ar
+	const auto barra = [&](double vaga, const V& de) { FerroE x; x.que = FerroE::barra; x.obj = novoObj(); x.vaga = vaga; x.dura = p.tempo; x.de = chaoEm(de); x.pos = x.antes = x.de; x.dir = deitado(k.lugar - x.de, f); ferros.push_back(x); fx(Fx::Pedra, x.de, 0.45, 4); };
+	const auto parede = [&](const V& onde, const V& vira_, double corre) { FerroE x; x.que = FerroE::parede; x.obj = novoObj(); x.dura = p.tempo; x.forca = p.fica; x.alto = corre; x.larg = transformado() ? 1.2 : 1; x.dir = vira_; x.pos = x.antes = onde + UP * 0.95; x.de = chaoEm(onde - vira_ * corre); ferros.push_back(x); fx(Fx::Pedra, x.de, 0.9, 9); fx(Fx::PoRasteiro, x.de, 3.5, 0.7, CHAO); };
+	static const double VAGAS[6] = { 0, 3, 1, 2, 4, 5 }; // peito, canelas, cintura, coxas, ombros, joelhos
+	if (q == "prende") { const V c = o.pos; barra(0, c + l * 2.6 - f * 1.4); barra(3, c - l * 2.6 - f * 1.2); jogo.saida.tocar("metal_chama"); fx(Fx::Onda, meio() + f * 0.9, 1.6, 0.2, ACO); }
+	else if (q == "barra") { const V s = direita * (barras % 2 ? -1.0 : 1.0); barra(VAGAS[barras % 6], k.lugar + s * 3.4 + f * (jogo.ale() * 1.6 - 1.2)); jogo.saida.tocar("metal_lanca"); }
+	else if (q == "parede" || (q == "chao" && noAlto)) { parede(k.lugar + anda * 0.62, -anda, 0); jogo.saida.tocar("metal_arranca"); tremor(0.25); }
+	else if (q == "prensa") { V e_ = deitado(jogo.camera - k.lugar, f).cruz(UP); if (std::fabs(e_.ponto(f)) > 0.75) e_ = l; /* fecham de um lado e do outro da imagem, e ele aparece no meio */ parede(k.lugar + e_ * 0.62, -e_, 5.5); parede(k.lugar - e_ * 0.62, e_, 5.5); jogo.saida.tocar("metal_arranca"); jogo.saida.tocar("metal_campo_sobe"); tremor(0.35); }
+	else if (q == "aperta") jogo.saida.tocar("metal_range");
+	else if (!p.segura) jogo.saida.tocar("metal_solta");
+}
+/** leva o corpo preso pelo caminho do gesto; s: quanto dele já andou, de 0 a 1 */
+void Lutador::levarPreso(double dt, double s, double tranco)
+{
+	Lutador& o = *alvo; V quer = caca.sai + (caca.lugar - caca.sai) * s + caca.arco * std::sin(lim(s) * 3.14159265) + caca.tranco * tranco; quer.y = std::fmax(quer.y, jogo.terraEm(quer.x, quer.z));
+	o.vel = (quer - o.pos) * (1 / dt); if (const double v = o.vel.tam(); v > 80) o.vel *= 80 / v; o.vel *= expo(6 * dt); // desconta o freio de quem apanha
+	o.atordoado = std::fmax(o.atordoado, o.t + 0.25); o.dir = -caca.frente;
+}
+void Lutador::reger(double dt, bool vale)
+{
+	Lutador& o = *alvo; const Passo& p = *caca.p; const bool prende = p.gesto == "prende"; dashing = false; aprox = 0;
+	{ V falta = caca.ancora - pos; vel = falta * 9.0; if (const double v = vel.tam(); v > 46) vel *= 46 / v; } mirar(dt, 11);
+	if (caca.fase == 0)
+	{
+		if (!vale) { muda(Est::livre); return; } // escapou, ou caiu antes de a mão fechar
+		if (caca.preso) { const double q = lim(caca.u / caca.tempo); levarPreso(dt, p.gesto == "martela" ? suave(q) : std::pow(q, 2.1)); } // ganha velocidade até bater
+		else if (o.estado == Est::arremessado)
+		{
+			o.t = std::fmin(o.t, 0.7); o.vel *= expo(-7 * dt); if (o.pos.y < o.piso + 1.2 && o.vel.y < 1.5) o.vel.y = 1.5; // o campo o freia no ar antes de o ferro chegar
+			if ((o.vara.ativo || o.invul > 0) && caca.u > caca.tempo - dt) { caca.u = caca.tempo - dt; if ((caca.espera += dt) > 1) { muda(Est::livre); return; } }
+		}
+		t = std::fmax(0.01, golpe->bate - (caca.tempo - caca.u)); if (caca.u >= caca.tempo - 1e-6) baterNaCaca(); return;
+	}
+	if (vale && caca.preso) { const double u = caca.u; if (prende) levarPreso(dt, suave(lim(u / std::fmax(0.05, p.fica)))); else levarPreso(dt, 1, std::exp(-u * 11) * std::sin(u * 26) * 0.5); }
+}
+/** a hora em que o ferro chega */
+void Lutador::baterGesto()
+{
+	Lutador& o = *alvo; const Passo& p = *caca.p; const std::string& q = p.gesto; const V m = o.meio(); caca.preso = p.segura; V anda = caca.lugar - caca.sai; if (anda.tam2() > 0.01) anda.normaliza(); caca.tranco = V();
+	if (q == "prende") { caca.sai = o.pos; jogo.saida.tocar("metal_prende"); fx(Fx::Onda, m, 2.6, 0.25, ACO); tremor(0.35); return; }
+	caca.sai = caca.lugar;
+	if (q == "barra") { for (const FerroE& x : ferros) if (x.que == FerroE::barra && x.morre < 0 && !x.pegou) caca.tranco = x.dir; jogo.saida.tocar("metal_acerto"); tremor(0.3); }
+	else if (q == "aperta") { jogo.saida.tocar("metal_tranca"); fx(Fx::Onda, m, 3, 0.3, ACO); tremor(0.55); }
+	else if (q == "prensa") { jogo.saida.tocar("metal_esmaga"); jogo.saida.tocar("metal_desaba"); fx(Fx::Onda, m, 5, 0.35, ACO); fx(Fx::Pedra, m, 0.9, 10); tremor(0.95); jogo.soprarVidros(m, 10); }
+	else if (q == "parede" || (q == "chao" && o.pos.y - o.piso > 1.2)) { caca.tranco = -anda; jogo.saida.tocar("metal_crava"); jogo.saida.tocar("metal_desaba"); fx(Fx::Pedra, m, 0.8, 8); fx(Fx::Onda, m, 3.4, 0.28, ACO); tremor(0.7); }
+	else if (q == "chao") { const V c(o.pos.x, o.piso, o.pos.z); fx(Fx::Marca, c, 2.8); fx(Fx::Pedra, c, 1.1, 13); fx(Fx::Detritos, c, 0.5, 6, CHAO, c); fx(Fx::PoRasteiro, c, 6, 0.9, CHAO); jogo.saida.tocar("pouso_forte"); jogo.soprarCarros(c, 7, 14, this); tremor(0.9); }
+	else if (!p.segura) jogo.saida.tocar("dash"); // solto: repele ou martela
+}
+
 /* ---------- o ferro que está no ar, girando em volta dele ou já solto ---------- */
 void Lutador::levarFerros(double dt)
 {
@@ -155,6 +235,12 @@ void Lutador::levarFerros(double dt)
 		const auto noMuro = [&] { return hipo2(x.pos.x, x.pos.z) > R.raioArena + 6 || (jogo.praca && x.pos.y < 60 && jogo.muro.em(x.pos.x, x.pos.z) < 0.2); };
 		const auto rombo = [&](double raio) { if (jogo.praca && jogo.muro.em(x.pos.x, x.pos.z) < 0.4) { const V n_ = jogo.muro.sai(x.pos.x, x.pos.z); jogo.baterPredio(x.pos, n_, raio, 0); } };
 		const auto naPedra = [&](double raio, double forca) { if (Pedra* q = jogo.pedraEm(x.pos, 0.2)) { jogo.ferir(*q, x.pos - x.dir, x.pos + x.dir * 1.6, raio, 1, forca, x.dir * 8, cfg.corRaio); return true; } return false; };
+		if (x.que == FerroE::barra) // voa até o corpo dele, encosta e se dobra; fica ali enquanto a mão estiver fechada
+		{
+			const bool rege = regendo(); if (x.pegou) { x.pos = o.meio(); if (!rege || !caca.preso || o.estado != Est::atingido) morre(); continue; }
+			if (!rege || (o.estado != Est::atingido && o.estado != Est::arremessado)) { morre(); continue; } if (x.t < x.dura) continue; if (caca.preso) { x.pegou = true; x.t = 0; x.pos = o.meio(); } else x.t = x.dura; continue; // à espera da batida
+		}
+		if (x.que == FerroE::parede) { if (x.t > x.dura + x.forca || (x.t < x.dura && !regendo())) morre(); continue; }
 		if (x.que == FerroE::lamina && !x.solta) // girando em volta dele
 		{
 			if (estado != Est::enxame) { morre(); continue; }

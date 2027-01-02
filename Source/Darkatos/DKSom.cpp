@@ -2,6 +2,7 @@
 #include "AudioDevice.h"
 #include "Components/AudioComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -156,6 +157,7 @@ void UDKSom::Tick(float Dt)
 		FFaixa& F = P.Value; if (F.bParada) continue; F.Nivel += (F.Alvo - F.Nivel) * (1.f - FMath::Exp(-Dt / F.Tau)); F.Onde += Dt; UAudioComponent* C = Musicos.FindRef(P.Key);
 		if (F.bUmaVez && F.Onde >= F.Dura) { F.bAcabou = F.bParada = true; F.Nivel = 0.f; } else if (!F.bUmaVez && F.Dura > 0.f) F.Onde = FMath::Fmod(F.Onde, F.Dura);
 		if (P.Key != Ativa && T > F.Calada) { F.bParada = true; if (C) C->Stop(); }
+		else if (P.Key == Ativa && C && !F.bUmaVez && !F.bParada && !C->IsPlaying() && T > F.Tentou + 1.0) { F.Tentou = T; UE_LOG(LogTemp, Warning, TEXT("SOM: a música %s caiu, toquei de novo"), *P.Key); C->Play(F.Onde); } // em laço ela nunca acaba sozinha: se parou, o Unreal não conseguiu tocar
 	}
 	const bool bFrente = T >= FrenteDe && T < FrenteAte; Frente += ((bFrente ? EfeitosNaFala : 1.f) - Frente) * (1.f - FMath::Exp(-Dt / (bFrente ? 0.06f : 0.3f)));
 	FAudioDevice* A = Onde && Onde->GetWorld() ? Onde->GetWorld()->GetAudioDeviceRaw() : nullptr; if (!A || !MesaGeral) return;

@@ -72,9 +72,11 @@ private:
 	double Espera(const FString& Quem, const FString& Evento, int32 Prio, TArray<FString>& Corta) const;
 	double Agora() const;
 	float Abafado() const { return FMath::Lerp(0.25f, 1.f, FMath::Clamp(static_cast<float>(Agora() - FimAbafado) / 0.6f, 0.f, 1.f)); }
-	struct FFaixa { float Nivel = 0.f, Alvo = 0.f, Tau = 0.35f; double Calada = 0.0; bool bParada = true, bUmaVez = false, bAcabou = false; float Onde = 0.f, Dura = 0.f; };
+	struct FFaixa { float Nivel = 0.f, Alvo = 0.f, Tau = 0.35f; double Calada = 0.0, Tentou = 0.0; bool bNova = true, bParada = true, bUmaVez = false, bAcabou = false; float Onde = 0.f, Dura = 0.f; };
 	/** põe esta música no ar; vazio: nenhuma. Continua: volta de onde parou. Devolve false se era de uma vez só e acabou */
 	bool Musica(const FString& Nome, float Nivel = 1.f, bool bContinua = false, bool bDeNovo = false, bool bUmaVez = false);
+	/** traz a música do disco e monta o canal dela, sem tocar */
+	void Aprontar(const FString& Nome);
 	void Adiantar(float Segundos);
 	void Buscar(const FString& Nome, float Segundos);
 	bool TemMusica(const FString& Nome);

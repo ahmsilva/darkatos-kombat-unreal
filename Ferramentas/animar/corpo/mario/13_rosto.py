@@ -42,6 +42,7 @@ for p in G2['meshes'][0]['primitives']:
     if G2['materials'][p['material']]['name']=='M_Olho': # a íris continua redonda, e um pouco acima do meio da abertura, como na foto: a pálpebra de cima cobre a ponta dela
         e=ler(G2,B2,A['TEXCOORD_2'])[:,0]>.5; uv=ler(G2,B2,A['TEXCOORD_0']).astype(float).copy()
         for l in(0,1): c=vem(np.array([[(MD.OLHO[l][0]+MD.OLHO[l][1])/2,0,MD.OLHO[l][2]]]))[0]; c[2]+=.0011; m=e==bool(l); uv[m]=np.stack([(q[m,0]-c[0])/R_IRIS,(q[m,2]-c[2])/R_IRIS],1); print('LOG olho',l,c.round(4),'frente',q[m,1].min().round(4))
+        uv[abs(ler(G2,B2,A['TEXCOORD_1'])[:,1]-.028)<1e-6,1]-=2.6 # o filete de lágrima anda com a pálpebra: longe da íris no desenho, ele não leva um pedaço dela junto
         poe(G2,B2,A['TEXCOORD_0'],uv)
         falta=-ler(G2,B2,A['TEXCOORD_1']).min(1); q[:,1]+=np.interp(falta,[.06,.25,.7],[0,.0030,.0080]) # fora da abertura o globo recua, para não furar a bochecha
     poe(G2,B2,A['POSITION'],volta(q)); poe(G2,B2,A['NORMAL'],volta(nr))

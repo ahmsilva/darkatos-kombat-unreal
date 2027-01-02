@@ -5,6 +5,7 @@
 #include "DKPonte.h"
 #include "DKSom.h"
 #include "DKTelas.h"
+#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Regras/Cena.h"
@@ -32,7 +33,7 @@ namespace { constexpr float SobeTrans = 5.f, EfeitosTrans = 0.45f, EfeitosBatida
 
 namespace
 {
-	const TCHAR* const DoMenu = TEXT("menu"); // toca desde a tela de carregamento
+	const TCHAR* const DoMenu = TEXT("menu"); // começa quando o menu abre, com tudo carregado
 	/** as que embalam a luta: cada uma sorteia a sua. Para pôr mais uma, o .ogg em Fonte/Musicas, importar.py musicas e o nome aqui */
 	const TCHAR* const DeBatalha[] = { TEXT("batalha_rock"), TEXT("batalha_colosso") };
 }
@@ -49,17 +50,21 @@ void UDKSom::Buscar(const FString& Nome, float Segundos)
 	FFaixa& F = Faixas[Nome]; F.Onde = Segundos; F.bParada = F.bAcabou = false; if (UAudioComponent* C = Musicos.FindRef(Nome)) { C->Stop(); C->Play(Segundos); }
 }
 
+void UDKSom::Aprontar(const FString& Nome)
+{
+	if (Nome.IsEmpty() || Faixas.Contains(Nome)) return;
+	USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Musicas/%s.%s"), *Nome, *Nome)); FFaixa& F = Faixas.Add(Nome); F.Dura = W ? W->Duration : 0.f; if (!W) return; // GetDuration de um som em laço é infinito
+	W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; USoundSubmix* M = MesaMusica ? Mesa(*(TEXT("_") + Nome), MesaMusica, true, -34, 10, 3, 20, 400, 11.68f + (Nome.StartsWith(PROPRIA) ? SobeTrans : 0.f)) : nullptr; if (M) { Mesas.Add(Nome, M); W->SoundSubmixObject = M; }
+	if (UAudioComponent* C = UGameplayStatics::CreateSound2D(Onde, W, 1.f, 1.f, 0.f, nullptr, false, false)) { C->bIsUISound = true; Musicos.Add(Nome, C); }
+}
+
 bool UDKSom::Musica(const FString& Nome, float Nivel, bool bContinua, bool bDeNovo, bool bUmaVez)
 {
 	if (Nome != Ativa) { if (FFaixa* F = Faixas.Find(Ativa)) { F->Alvo = 0.f; F->Tau = 0.25f; F->Calada = Agora() + 1.2; } Ativa.Reset(); }
 	if (Nome.IsEmpty()) return true;
 	if (Ativa.IsEmpty())
 	{
-		if (!Faixas.Contains(Nome))
-		{
-			USoundWave* W = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/Musicas/%s.%s"), *Nome, *Nome)); FFaixa& F = Faixas.Add(Nome); F.Dura = W ? W->Duration : 0.f; // GetDuration de um som em laço é infinito
-			if (W) { W->bLooping = !bUmaVez; W->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; USoundSubmix* M = MesaMusica ? Mesa(*(TEXT("_") + Nome), MesaMusica, true, -34, 10, 3, 20, 400, 11.68f + (Nome.StartsWith(PROPRIA) ? SobeTrans : 0.f)) : nullptr; if (M) { Mesas.Add(Nome, M); W->SoundSubmixObject = M; } if (UAudioComponent* C = UGameplayStatics::CreateSound2D(Onde, W, 1.f, 1.f, 0.f, nullptr, false, false)) { C->bIsUISound = true; Musicos.Add(Nome, C); } }
-		}
+		Aprontar(Nome); if (Faixas[Nome].bNova) { Faixas[Nome].bNova = false; if (const UAudioComponent* C = Musicos.FindRef(Nome)) if (USoundWave* W = Cast<USoundWave>(C->Sound)) W->bLooping = !bUmaVez; }
 		Ativa = Nome; Faixas[Nome].bUmaVez = bUmaVez; if (!bContinua) bDeNovo = true;
 	}
 	FFaixa& F = Faixas[Nome]; if (bDeNovo) Buscar(Nome, 0.f); else if (F.bUmaVez && F.bAcabou) return false; else if (F.bParada) Buscar(Nome, F.Onde);
@@ -71,7 +76,7 @@ void UDKSom::Adiantar(float S) { if (const FFaixa* F = Faixas.Find(Ativa)) if (F
 /** a primeira regra que servir vale */
 void UDKSom::Reger(const ADKModo& M)
 {
-	const FString Menu = TemMusica(DoMenu) ? FString(DoMenu) : FString(); if (!M.Luta) { QuerRecuo = 1.f; Musica(Menu, 1.f, true); return; } // o jogo ainda está carregando
+	const FString Menu = TemMusica(DoMenu) ? FString(DoMenu) : FString(); if (M.Abrindo() || !M.Luta) { QuerRecuo = 1.f; Aprontar(Menu); return; } // o jogo ainda está carregando: a do menu só fica pronta, e começa do início quando ele abre. Pedida no primeiro quadro, com o arquivo ainda sendo preparado, ela podia falhar calada
 	const FDKTelas& T = *M.Telas; const dk::Partida& L = *M.Luta; const bool bMenu = T.NoMenu(), bFim = L.fase == dk::Fase::fim; const dk::Cena* C = bMenu ? nullptr : L.cena.get(); const float Pausa = M.bPausado ? 0.3f : 1.f; QuerRecuo = 1.f;
 	if (!bMenu) if (FFaixa* F = Faixas.Find(DoMenu); F && F->bParada) F->Onde = 0.f; // depois de uma luta a do menu começa de novo; entre as telas do menu, volta de onde parou
 	/* o som da transformação do Lendário é uma trilha só, montada em cima dos cortes da cena. Entra no ponto em que a cena está, então volta certo de uma pausa; se pularem a cena ou ela acabar, UDKSom::Tick a apaga */
@@ -83,8 +88,8 @@ void UDKSom::Reger(const ADKModo& M)
 	auto Dele = [](const TCHAR* Tipo, const dk::Lutador& Q) { return FString(Tipo) + TEXT("_") + DK::Texto(Q.cfg.id); };
 	if (C && C->qual == dk::Cena::tengai && C->i <= 0 && !C->final) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // Tengai Shinsei: silêncio só no selo. A música entra com a pedra no espaço e vai até o fim, com ele contemplando a cidade
 	if (C && (C->final || C->qual == dk::Cena::tengai) && TemMusica(Dele(TEXT("ultimate"), C->a))) { MusicaEsp.Reset(); Musica(Dele(TEXT("ultimate"), C->a), bFim ? 0.6f * Pausa : Pausa); return; }
-	/* cada especial pode ter a sua: especial_quem_cena vale antes de especial_quem. Essa entra com a cena e segue até o fim dela, sem procurar a virada */
-	const FString DaCena = C ? Dele(TEXT("especial"), C->a) + TEXT("_") + UTF8_TO_TCHAR(C->nomeCena()) : FString(); const bool bDaCena = TemMusica(DaCena); const FString NomeEsp = bDaCena ? DaCena : C ? Dele(TEXT("especial"), C->a) : FString();
+	/* cada especial pode ter a sua: especial_quem_cena vale antes de especial_quem. Essa entra com a cena e segue até o fim dela, sem procurar a virada. A do Roveda é uma só para os dois Ultimates e também entra com a cena: começa na pancada da música */
+	const FString DaCena = C ? Dele(TEXT("especial"), C->a) + TEXT("_") + UTF8_TO_TCHAR(C->nomeCena()) : FString(); const bool bDaCena = TemMusica(DaCena) || (C && C->a.cfg.metal); const FString NomeEsp = TemMusica(DaCena) ? DaCena : C ? Dele(TEXT("especial"), C->a) : FString();
 	/* o especial do Dedos: entra com a cena, a virada cai na explosão, e some em dois segundos e meio depois dela */
 	bool bEntra = false; if (C) FimCena = L.t; else CineMusica = nullptr; // a próxima cena pode nascer no mesmo lugar da memória
 	if (C && C != CineMusica && !bDaCena && TemMusica(NomeEsp)) if (const double Espera = C->batidaEm - 10.5; C->real < Espera) { MusicaEsp.Reset(); MusicaTrans.Reset(); Musica(FString()); return; } // a câmera lenta esticou a cena: abre em silêncio, e a música entra na hora de a virada cair na explosão
@@ -92,7 +97,7 @@ void UDKSom::Reger(const ADKModo& M)
 	if (!MusicaEsp.IsEmpty() && !bMenu)
 	{
 		const float Some = 1.f - static_cast<float>(L.t - FimCena) / 2.5f;
-		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (C && !bBatida && ((C->qual == dk::Cena::pescoco ? C->i > dk::Cena::pEstrondo || C->doEstalo() >= 0 : C->qual == dk::Cena::aviso ? C->i > dk::Cena::aImpacto || (C->i == dk::Cena::aImpacto && C->t >= dk::Cena::CHEGA) : C->i >= 6) || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
+		if (Some > 0.f && (!C || C == CineMusica) && Musica(MusicaEsp, Some * Pausa * (bFim ? 0.6f : 1.f), true, bEntra, true)) { if (FFaixa* F = bEntra && C && C->a.cfg.metal ? Faixas.Find(MusicaEsp) : nullptr) F->Nivel = F->Alvo; /* sem subir aos poucos, que comeria a pancada */ if (C && !bBatida && ((C->qual == dk::Cena::pescoco ? C->i > dk::Cena::pEstrondo || C->doEstalo() >= 0 : C->qual == dk::Cena::aviso ? C->i > dk::Cena::aImpacto || (C->i == dk::Cena::aImpacto && C->t >= dk::Cena::CHEGA) : C->i >= 6) || C->final)) { bBatida = true; Adiantar(10.7f); } return; }
 	}
 	MusicaEsp.Reset();
 	/* a transformação toca a música feita para ela (transformacao_), que entra junto com a cena; sem essa, a do Ultimate de quem se transforma. Some em três segundos depois */

@@ -46,6 +46,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MatAco;
 	FString Pasta;
 	float TempoVivo = 0.f;
+	/** a pose feita à mão do Roveda no menu, respirando: uma mão erguida, de palma para cima, e a outra em punho */
+	void Impor(); bool bImpoe = false;
 	bool bEspadaNaMao = false, bRosto = false, bRostoARKit = false; // bRosto / bRostoARKit: rosto novo com expressões faciais ao vivo
 public:
 	void EspadaNaMao(bool bSim);
@@ -77,7 +79,7 @@ public:
 	float Claridade(const FString& Chave) const;
 	int32 Borrados = 0; // retratos tirados sem as texturas inteiras, para o teste automático; na qualidade baixa é normal
 	bool RetratosProntos() const { return Fila.IsEmpty(); } int32 RetratosQueFaltam() const { return Fila.Num(); }
-	/** -DKCartaz: fotografa cada lutador para a tela de carregamento, em Fonte/Telas/T_Cartaz_*.png. Uma vez por quadro, até devolver false. Depois: importar.py cartazes */
+	/** -DKCartaz: fotografa cada lutador (com -DKCartazSo=roveda, só ele) para a tela de carregamento, em Fonte/Telas/T_Cartaz_*.png. Uma vez por quadro, até devolver false. Depois: importar.py cartazes */
 	bool Cartaz();
 	UMaterialInstanceDynamic* Retrato(const FString& Chave, bool bApagado = false) const;
 	/** o ícone do placar, já com a moldura e a energia da cor do lutador; a cabeça passa por cima da borda. Lado 0 fica à esquerda e olha para a direita; 1, o contrário. bBriga: a cara de luta, no lugar da séria */

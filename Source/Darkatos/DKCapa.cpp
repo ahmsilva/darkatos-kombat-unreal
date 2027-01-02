@@ -26,6 +26,8 @@ namespace
 		int32 Lin = 29;                             // linhas de pano, contando as da gola
 		float Comprimento = 104.f, Barra = 86.f;    // da gola até a barra e a largura embaixo, em centímetros
 		float FolgaGola = 1.5f, AteBacia = 38.f;    // distância da gola ao corpo; da última linha presa até a bacia
+		/** a capa costurada no traje: Manto, do decote até onde o pano se solta, em cm; Relevo, por ponto do desenho do manto, quanto o pano sai da grade para seguir as dobras do traje; em cada vão da grade entram SubC colunas e SubL linhas */
+		TArray<float> Relevo; float Manto = 0.f; int32 SubC = 2, SubL = 2;
 		/** a capa modelada (corpo/dedos/9_capa.py): cada ponto tem um lugar na grade de pano (coluna e linha, com fração), quanto sai dela e para onde olha quando o pano está esticado */
 		struct FFio { float C, L, Sai; FVector3f N, T; float Sinal; FVector2f Uv; };
 		TArray<FFio> Fios; TArray<int32> Tri; TArray<float> VaoU, VaoW; // em cada nó da grade desenhada, com o pano em repouso: de uma coluna à outra e de uma linha à outra
@@ -43,6 +45,11 @@ namespace
 			for (const auto* Lista : { G, C, A, O2 }) for (const auto& X : *Lista) { const auto& L = X->AsArray(); FPonto Q; Q.Lugar = Vetor(L[0]->AsArray(), 0); Q.Fora = Vetor(L[1]->AsArray(), 0); for (int32 i = 2; i < L.Num(); i++) { const auto& O = L[i]->AsArray(); Q.Pesos.Emplace(FName(*O[0]->AsString()), O[1]->AsNumber()); } double Soma = 0.0; for (const auto& O : Q.Pesos) Soma += O.Value; for (auto& O : Q.Pesos) O.Value /= FMath::Max(Soma, 0.001); /* o arredondamento do arquivo, longe do centro do mundo, tiraria a gola do lugar */ (Lista == G ? Gola : Lista == C ? Pele : Lista == A ? Costas : Ombros).Add(Q); }
 			bValido = Col > 2 && Presas > 0 && Presas < Lin && Gola.Num() == Col * Presas && Pele.Num() == Gola.Num() && Ombros.Num() % FMath::Max(Col, 1) == 0 && Ombros.Num() < Col * (Lin - Presas);
 			for (const FIntPoint& L : Elos) bValido &= Bolas.IsValidIndex(L.X) && Bolas.IsValidIndex(L.Y);
+			if (const TArray<TSharedPtr<FJsonValue>>* R = nullptr; J->TryGetArrayField(TEXT("relevo"), R))
+			{
+				J->TryGetNumberField(TEXT("manto"), Manto); J->TryGetNumberField(TEXT("subColunas"), SubC); J->TryGetNumberField(TEXT("subLinhas"), SubL);
+				Relevo.Reserve(R->Num()); for (const auto& X : *R) Relevo.Add(X->AsNumber()); bValido &= Manto > 0.f && SubC > 0 && SubL > 0 && Relevo.Num() == ((Col - 1) * SubC + 1) * ((Presas - 1) * SubL + 1);
+			}
 			if (FString N; J->TryGetStringField(TEXT("malha"), N)) LerMalha(FPaths::ProjectContentDir() / TEXT("Dados") / N);
 			if (!bValido) UE_LOG(LogTemp, Error, TEXT("%s esta incompleto"), Arquivo);
 			Musculo.Ler(Quem, Gola.Num() + Pele.Num() + Costas.Num() + Ombros.Num());
@@ -181,7 +188,7 @@ void UDKCapa::Medir(USkeletalMeshComponent* Corpo)
 		const auto Era = Sobe; const auto ForaEra = Fora;
 		for (int32 i = 0; i < Era.Num(); i++) { const int32 k = i % M.Col; double S = 0.0; int32 N = 0; FVector D = ForaEra[i]; for (const int32 j : { k ? i - 1 : -1, k < M.Col - 1 ? i + 1 : -1, i - M.Col, i + M.Col }) if (Era.IsValidIndex(j)) { S += Era[j]; D += ForaEra[j]; N++; } Sobe[i] = FMath::Max(Era[i], S / N); Fora[i] = D.GetSafeNormal(); }
 	}
-	for (int32 i = 0; i < Sobe.Num(); i++) { Agora.Gola[i] += Fora[i] * Sobe[i]; if (i >= M.Col * 4) Encosta(Agora.Gola[i], Agora.Pele, Agora.Fora, M.FolgaGola * Corpo->GetComponentScale().X, Corpo->GetComponentScale().X); }
+	for (int32 i = 0; i < Sobe.Num(); i++) { Agora.Gola[i] += Fora[i] * Sobe[i]; if (i >= M.Col * 4 && M.Relevo.IsEmpty()) /* a costurada já tem a pele exata embaixo de cada ponto */ Encosta(Agora.Gola[i], Agora.Pele, Agora.Fora, M.FolgaGola * Corpo->GetComponentScale().X, Corpo->GetComponentScale().X); }
 	Agora.Bacia = Corpo->GetSocketLocation("Hips"); Agora.Peito = Corpo->GetSocketLocation("Spine2"); Agora.CostasBacia = Osso("Hips").TransformVectorNoScale(Tras); Agora.CostasPeito = Osso("Spine2").TransformVectorNoScale(Tras);
 	Escala = Corpo->GetComponentScale().X;
 	Chao = FMath::Min(1.5, FMath::Min(Corpo->GetSocketLocation("LeftToeBase").Z, Corpo->GetSocketLocation("RightToeBase").Z)); // num buraco, ou no palco dos menus, o chão é mais baixo
@@ -370,7 +377,7 @@ void UDKCapa::Desviar()
 	}
 	for (int32 i = K * Col; i < P.Num(); i++)
 	{
-		FVector& X = P[i]; Bate[i] = FVector::ZeroVector; const double Desce = (i / Col - K + 1) * Dl;
+		FVector& X = P[i]; Bate[i] = FVector::ZeroVector; const double Desce = (i / Col - K + 1) * Dl, Rente = M.Relevo.IsEmpty() ? 0.0 : FMath::Max(0.0, 1.0 - (i / Col - K) / 3.0) * 0.8 * Escala; // ao sair da costura o pano ainda vem rente ao traje, e se afasta aos poucos
 		// fica atrás do corpo; das pernas para baixo pode avançar um pouco, para cair dos lados; a capa grande, também por fora dos braços
 		{
 			const double T = FMath::Clamp(FVector::DotProduct(X - Meio.Bacia, Coluna) / Coluna2, 0.0, 1.0); const FVector C = FMath::Lerp(Meio.CostasBacia, Meio.CostasPeito, T).GetSafeNormal();
@@ -381,12 +388,12 @@ void UDKCapa::Desviar()
 		for (const FElo& E : Elos)
 		{
 			if (FVector::DistSquared(X, E.Meio) >= E.Longe2) continue;
-			const double T = FMath::Clamp(FVector::DotProduct(X - E.A, E.D) / E.D2, 0.0, 1.0), R = E.RA + E.RD * T; const FVector B = E.A + E.D * T; FVector D = X - B;
+			const double T = FMath::Clamp(FVector::DotProduct(X - E.A, E.D) / E.D2, 0.0, 1.0), R = E.RA + E.RD * T - Rente; const FVector B = E.A + E.D * T; FVector D = X - B;
 			if (D.SizeSquared() >= R * R) continue;
 			const double Frente = FVector::DotProduct(D, E.Costas); if (Frente < 0.0 && i / Col >= K + Macias) D -= E.Costas * (2.0 * Frente); // sai sempre pelas costas, nunca pela barriga; só o que cobre os ombros fica do lado em que está
 			const FVector N = D.GetSafeNormal(KINDA_SMALL_NUMBER, E.Costas.IsZero() ? Meio.CostasPeito : E.Costas); X = B + N * R; Bate[i] = N;
 		}
-		if (i < (K + 10) * Col) if (const FVector N = Encosta(X, Meio.Pele, Meio.Fora, Fora, Escala); !N.IsZero()) Bate[i] = N;
+		if (i < (K + 10) * Col) if (const FVector N = Encosta(X, Meio.Pele, Meio.Fora, Fora - Rente, Escala); !N.IsZero()) Bate[i] = N;
 		if (X.Z < Chao) { X.Z = Chao; Bate[i] = FVector::UpVector; }
 	}
 }
@@ -394,7 +401,8 @@ void UDKCapa::Desviar()
 /** a conta usa poucos pontos; o desenho põe mais um entre cada dois, em curva, para a dobra não sair em quina nem a sombra em triângulos */
 void UDKCapa::Desenhar()
 {
-	const FMolde& M = Molde(Molda); const int32 Col = M.Col, Lin = M.Lin, C2 = Col * 2 - 1, L2 = Lin * 2 - 1, N = C2 * L2;
+	const FMolde& M = Molde(Molda); if (M.Relevo.Num() > 0) { DesenharCosturada(); return; }
+	const int32 Col = M.Col, Lin = M.Lin, C2 = Col * 2 - 1, L2 = Lin * 2 - 1, N = C2 * L2;
 	TArray<FVector> Lugar, Normais; TArray<FVector2D> Uv; TArray<FProcMeshTangent> Tan; Lugar.SetNumUninitialized(N); Normais.SetNumUninitialized(N); Uv.SetNumUninitialized(N); Tan.SetNum(N);
 	for (int32 l = 0; l < Lin; l++) for (int32 k = 0; k < Col; k++) Lugar[l * 2 * C2 + k * 2] = P[l * Col + k] - Tronco;
 	auto Curva = [&](int32 De, int32 Salto, int32 Qual, int32 Fim) // o ponto do meio entre dois vizinhos, na linha que começa em De
@@ -415,6 +423,57 @@ void UDKCapa::Desenhar()
 	if (GetNumSections() > 0) { UpdateMeshSection_LinearColor(0, Lugar, Normais, Uv, TArray<FLinearColor>(), Tan); return; }
 	TArray<int32> Tri; for (int32 l = 0; l < L2 - 1; l++) for (int32 k = 0; k < C2 - 1; k++) { const int32 i = l * C2 + k; Tri.Append({ i, i + C2, i + 1, i + 1, i + C2, i + C2 + 1 }); }
 	CreateMeshSection_LinearColor(0, Lugar, Tri, Normais, Uv, TArray<FLinearColor>(), Tan, false);
+}
+
+/** a capa costurada no traje. O manto sai em pontos miúdos, com o relevo que o faz seguir as dobras do traje (a mesma conta de Ferramentas/animar/capa.mjs), e dali o pano segue solto. Em volta, um cordão de costura no decote e a bainha enrolada nas duas beiras: sem eles o pano parecia papel */
+void UDKCapa::DesenharCosturada()
+{
+	constexpr int32 Gomos = 6; constexpr double Cordao = 0.38, Beirada = 0.24; // pontos na volta do cordão; raios, em cm
+	const FMolde& M = Molde(Molda); const int32 Col = M.Col, Lin = M.Lin, K = M.Presas, C2 = (Col - 1) * M.SubC + 1, LM = (K - 1) * M.SubL + 1, L2 = LM + (Lin - K) * 2, N = C2 * L2;
+	const double VaoManto = M.Manto / (K - 1), VaoSolto = M.Comprimento / (Lin - K), Total = M.Manto + M.Comprimento; auto Vao = [&](int32 l) { return l < K - 1 ? VaoManto : VaoSolto; };
+	// de B a C, passando liso por A e D; os vãos entre eles podem ser diferentes
+	auto Entre = [](const FVector* A, const FVector& B, const FVector& C, const FVector* D, double t, double h0, double h, double h1)
+	{
+		const FVector Reto = (C - B) / h, TB = A ? ((B - *A) * (h / h0) + Reto * h0) / (h0 + h) : Reto, TC = D ? ((*D - C) * (h / h1) + Reto * h1) / (h1 + h) : Reto; const double t2 = t * t, t3 = t2 * t;
+		return B * (2 * t3 - 3 * t2 + 1) + C * (3 * t2 - 2 * t3) + (TB * (t3 - 2 * t2 + t) + TC * (t3 - t2)) * h;
+	};
+	TArray<FVector> Grade, V3, N3; TArray<FVector2D> Uv; TArray<FProcMeshTangent> Tan; Grade.SetNumUninitialized(N);
+	const int32 Volta = L2 * 2 + C2 - 2, Todos = N + Volta * (Gomos + 1); V3.SetNumUninitialized(Todos); N3.SetNumUninitialized(Todos); Uv.SetNumUninitialized(Todos); Tan.SetNum(Todos);
+	TArray<FVector, TInlineAllocator<64>> Fila; Fila.SetNumUninitialized(Col);
+	for (int32 y = 0; y < L2; y++)
+	{
+		const int32 l = FMath::Min(Lin - 2, y < LM ? y / M.SubL : K - 1 + (y - LM + 1) / 2); const double t = y < LM ? y / double(M.SubL) - l : (y - LM + 1) * 0.5 + K - 1 - l, v = (y < LM ? y * VaoManto / M.SubL : M.Manto + (y - LM + 1) * 0.5 * VaoSolto) / Total;
+		for (int32 k = 0; k < Col; k++) { const int32 i = l * Col + k; Fila[k] = Entre(l ? &P[i - Col] : nullptr, P[i], P[i + Col], l + 2 < Lin ? &P[i + Col * 2] : nullptr, t, Vao(l - 1), Vao(l), Vao(l + 1)) - Tronco; }
+		for (int32 x = 0; x < C2; x++) { const int32 k = FMath::Min(Col - 2, x / M.SubC); Grade[y * C2 + x] = Entre(k ? &Fila[k - 1] : nullptr, Fila[k], Fila[k + 1], k + 2 < Col ? &Fila[k + 2] : nullptr, x / double(M.SubC) - k, 1, 1, 1); Uv[y * C2 + x] = FVector2D(x / double(C2 - 1), v); }
+	}
+	// para que lado ficam as colunas e as linhas em cada ponto; U x W olha para o corpo
+	auto Rumos = [&](const TArray<FVector>& X, int32 i, FVector& U, FVector& W) { const int32 y = i / C2, x = i % C2; U = X[x < C2 - 1 ? i + 1 : i] - X[x ? i - 1 : i]; W = X[y < L2 - 1 ? i + C2 : i] - X[y ? i - C2 : i]; };
+	FVector U, W; constexpr int32 Some = 8; // em quantas linhas do pano solto a dobra do manto se desfaz
+	for (int32 i = 0; i < N; i++)
+	{
+		const int32 y = i / C2; V3[i] = Grade[i]; if (y >= LM + Some) continue;
+		const double Sai = y < LM ? M.Relevo[i] : M.Relevo[(LM - 1) * C2 + i % C2] * (1.0 - FMath::SmoothStep(0.0, 1.0, (y - LM + 1) / double(Some + 1))); Rumos(Grade, i, U, W); V3[i] += FVector::CrossProduct(W, U).GetSafeNormal() * (Sai * Escala);
+	}
+	for (int32 i = 0; i < N; i++) { Rumos(V3, i, U, W); N3[i] = FVector::CrossProduct(U, W).GetSafeNormal(); Tan[i].TangentX = U.GetSafeNormal(); }
+	// o cordão: sobe pela beira direita, dá a volta no decote e desce pela esquerda
+	auto Caminho = [&](int32 q) { return q < L2 ? (L2 - 1 - q) * C2 : q < L2 + C2 - 1 ? q - L2 + 1 : (q - L2 - C2 + 3) * C2 - 1; };
+	FVector LadoEra = FVector::ZeroVector;
+	for (int32 q = 0; q < Volta; q++)
+	{
+		const int32 i = Caminho(q); const bool bDecote = q >= L2 - 1 && q <= L2 + C2 - 2; const double R = bDecote ? Cordao : Beirada;
+		const FVector Vai = (V3[Caminho(FMath::Min(q + 1, Volta - 1))] - V3[Caminho(FMath::Max(q - 1, 0))]).GetSafeNormal(), Lado = FVector::CrossProduct(Vai, -N3[i]).GetSafeNormal(KINDA_SMALL_NUMBER, LadoEra), Cima = FVector::CrossProduct(Lado, Vai); LadoEra = Lado;
+		for (int32 g = 0; g <= Gomos; g++)
+		{
+			const double A = g * UE_DOUBLE_TWO_PI / Gomos, Anda = A * R; const int32 j = N + q * (Gomos + 1) + g; const FVector D = Cima * FMath::Cos(A) + Lado * FMath::Sin(A);
+			V3[j] = V3[i] + D * (R * Escala); N3[j] = D; Uv[j] = Uv[i] + (bDecote ? FVector2D(0.0, Anda / Total) : FVector2D(Anda / M.Barra, 0.0)); Tan[j].TangentX = bDecote ? Vai : Lado * FMath::Cos(A) - Cima * FMath::Sin(A);
+		}
+	}
+	SetWorldLocation(Tronco); // a peça anda com o corpo: parada na origem, a imagem borraria só a capa no voo rápido
+	if (GetNumSections() > 0) { UpdateMeshSection_LinearColor(0, V3, N3, Uv, TArray<FLinearColor>(), Tan); return; }
+	TArray<int32> Tri; Tri.Reserve(((L2 - 1) * (C2 - 1) + (Volta - 1) * Gomos) * 6);
+	for (int32 y = 0; y < L2 - 1; y++) for (int32 x = 0; x < C2 - 1; x++) { const int32 i = y * C2 + x; Tri.Append({ i, i + C2, i + 1, i + 1, i + C2, i + C2 + 1 }); }
+	for (int32 q = 0; q < Volta - 1; q++) for (int32 g = 0; g < Gomos; g++) { const int32 a = N + q * (Gomos + 1) + g, b = a + Gomos + 1; Tri.Append({ a, b, a + 1, a + 1, b, b + 1 }); }
+	CreateMeshSection_LinearColor(0, V3, Tri, N3, Uv, TArray<FLinearColor>(), Tan, false);
 }
 
 /** a capa modelada presa na grade: cada ponto fica no lugar dele do pano e sai para fora o que saía no modelo. Lugar e Normais: a grade já com os pontos do meio */

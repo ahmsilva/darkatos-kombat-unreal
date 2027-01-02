@@ -33,6 +33,11 @@ namespace
 		virtual dk::V cabo() override { return Dono->L->cfg.espada ? Ponto(Dono->Lamina(0.f)) : mao(true); }
 		virtual dk::V frente() override { dk::V V = DK::DeLugar(Dono->Rosto() * 100); return V.normaliza(); }
 		virtual bool espadaFora() override { return Dono->EspadaFora(); }
+		virtual bool juntas(dk::V* P) override
+		{
+			static const FName NOMES[JUNTAS] = { "Hips", "Neck", "RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand", "RightUpLeg", "RightLeg", "RightFoot", "LeftUpLeg", "LeftLeg", "LeftFoot" };
+			for (int32 i = 0; i < JUNTAS; i++) P[i] = DK::DeLugar(Dono->Osso(NOMES[i])); return true;
+		}
 		virtual dk::V ponta() override { return Dono->L->cfg.espada ? Ponto(Dono->Lamina(ADKLutador::PontaDaLamina)) : mao(true); }
 	};
 	bool E(dk::Est X, std::initializer_list<dk::Est> Lista) { for (dk::Est Y : Lista) if (X == Y) return true; return false; }
@@ -647,7 +652,7 @@ void ADKLutador::Mostrar(float Dt, float DtLuta, float Agora)
 		}
 		if (const dk::Cena* Fe = L->jogo.cena.get(); Fe && L->estado == dk::Est::cine && (Fe->qual == dk::Cena::sepulcro || Fe->qual == dk::Cena::agulha)) // o Roveda nunca grita: a raiva dele é fria. Quem está preso, sim
 		{
-			const int32 i = Fe->final ? 5 + Fe->i : Fe->i; if (&Fe->a == L) { RaivaAlvo = i >= 5 ? 0.15f : Fe->qual == dk::Cena::sepulcro && i >= 3 ? 0.9f : 0.55f; DorAlvo = 0.f; BocaAlvo = Fala; }
+			const int32 i = Fe->final ? 5 + Fe->i : Fe->i; if (&Fe->a == L) { RaivaAlvo = i >= 5 ? 0.45f : Fe->qual == dk::Cena::sepulcro && i >= 3 ? 0.9f : 0.55f; DorAlvo = 0.f; BocaAlvo = Fala; }
 			else { RaivaAlvo = 0.f; DorAlvo = i >= 1 ? 1.f : 0.6f; BocaAlvo = FMath::Max(Fala, i < 5 ? 0.7f : 0.15f); }
 		}
 		if (L->cfg.metal && L->estado != dk::Est::cine && !E(L->estado, { dk::Est::atingido, dk::Est::arremessado, dk::Est::caido })) { BocaAlvo = FMath::Max(Fala, bGritoForte ? 0.18f : 0.f); RaivaAlvo *= 0.75f; }
@@ -1523,6 +1528,12 @@ void ADKLutador::Pose(float DtLuta)
 	case Est::congelado: if (bReagiu || T < 0.05) X.Mostra(TEXT("gelo"), [&] { FDKPose P = X.Pose(TEXT("dor_corpo")); if (bAr) X.PernasNoAr(P); return P; }(), 0.01f); break;
 	case Est::atingido:
 	{
+		if (L->noFerro()) // as barras do Roveda o prendem: de pé no ar, braços colados no corpo e pernas juntas. Ele força, e não cede; quando é levado, o corpo vai atrás do ferro
+		{
+			if (bReagiu) TDor = 0.f; bNoChao = false; const float t = Relogio, Soco = FMath::Exp(-TDor * 7.f), Luta = 0.5f + 0.5f * FMath::Sin(t * 5.3f + 1.2f * FMath::Sin(t * 2.1f)); FDKPose P = X.Pose(TEXT("preso_ferro")); P.Rumo(X.Pose(TEXT("preso_ferro_luta")), 0.75f * Luta * (1.f - Soco)); P.Rumo(X.Pose(TEXT("preso_ferro_bate")), 0.9f * Soco);
+			const dk::V De(L->dir.z, 0, -L->dir.x); const float Fr = static_cast<float>(L->vel.ponto(L->dir)), La = static_cast<float>(L->vel.ponto(De)); P[QuadrilFrente] += 34.f * FMath::Tanh(Fr / 22.f); P[QuadrilLado] += 32.f * FMath::Tanh(La / 22.f); P[CabecaFrente] -= 14.f * FMath::Tanh(Fr / 22.f);
+			P[QuadrilX] += FMath::Sin(t * 61.f) * 0.35f; P[TroncoFrente] += FMath::Sin(t * 53.f) * 0.9f; P[CabecaLado] += FMath::Sin(t * 41.f) * 1.1f; X.Mostra(TEXT("ferro"), P, 0.028f); break;
+		}
 		if (L->cravo > 0) { bNoChao = false; TDor = 9.f; X.Mostra(TEXT("cravado"), Seq(TEXT("cravado"), T), 0.014f, bReagiu); break; } // de costas na pedra, braços abertos; depois o corpo cede
 		if (bReagiu)
 		{
@@ -1654,7 +1665,7 @@ void ADKLutador::Sacode(FDKPose& P, float DtLuta, bool bReagiu, bool bGuardou)
 {
 	using dk::Est; using namespace dkp; using Es = FDKEsqueleto; UDKAnim* Tela = Cast<UDKAnim>(Malha->GetAnimInstance());
 	const FVector VelAgora = DK::Dir(L->vel), Muda = VelAgora - VelVista; VelVista = VelAgora; const bool bCasca = L->casca < CascaVista && L->brilhoHit > 0; CascaVista = L->casca; // bCasca: aguentou a pancada sem parar o que fazia
-	if (!Tela || !Tela->Esqueleto.Valido() || E(L->estado, { Est::preso, Est::congelado })) { Fisica.Parar(); return; }
+	if (!Tela || !Tela->Esqueleto.Valido() || E(L->estado, { Est::preso, Est::congelado }) || L->noFerro()) { Fisica.Parar(); return; }
 	const FTransform MV = Malha->GetComponentTransform();
 	if (bReagiu || bGuardou || bCasca)
 	{
@@ -1961,6 +1972,11 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 		if (L->aprox > 0.05 && T < 0.05) { Voando(); break; }
 		const dk::Golpe& G = *L->golpe; const float Bate = G.bate, Pico = FMath::Exp(-FMath::Square((tE - Bate) / 0.09f)); // a força toda na hora do impacto
 		Duas(M(TEXT("punho")), 46.f, 0.35f + Pico);
+		if (G.id.rfind("mag_", 0) == 0) // a mão é que segura o rival: aberta quando chama o ferro, em garra enquanto o leva, fechada quando aperta
+		{
+			const float K = FMath::SmoothStep(0.45f, 1.f, tE / FMath::Max(0.02f, Bate)); const bool bSolta = G.id == "mag_repele" || G.id == "mag_martela"; FDKMao F = G.id == "mag_prende" ? Mistura(TEXT("aberta"), TEXT("garra"), K) : G.id == "mag_aperta" ? Mistura(TEXT("garra"), TEXT("punho"), K) : bSolta ? Mistura(TEXT("garra"), TEXT("aberta"), K) : M(TEXT("garra"));
+			const int32 l = G.membro == "handL" ? 1 : 0; if (bSolta || G.id == "mag_prensa") Duas(F, 34.f, 0.5f + 0.7f * Pico); else { Uma(l, F, 34.f, 0.6f + 0.7f * Pico); Uma(1 - l, M(TEXT("relaxa")), 18.f, 0.3f); } break;
+		}
 		const int32 l = G.membro == "handL" ? 1 : 0; const bool bMao = G.membro == "handL" || G.membro == "handR";
 		if (bMao && !G.esp && (G.efeito == "fogo" || G.efeito == "metal" || (G.efeito == "ki" && L->cfg.duasMaos))) { const FDKMao F = Mistura(TEXT("garra"), TEXT("aberta"), (tE - Bate * 0.6f) / FMath::Max(0.02f, Bate * 0.4f)); Duas(F, 42.f, 0.4f + Pico); if (G.efeito == "metal" && G.id != "repulsa" && G.id != "estacas") Uma(1 - l, M(TEXT("relaxa")), 20.f, 0.2f); }
 		else if (bMao && (G.id == "naCara" || G.id == "mundo")) { const FDKMao F = Mistura(TEXT("garra"), TEXT("aberta"), (tE - Bate * 0.6f) / FMath::Max(0.02f, Bate * 0.4f)); if (G.id == "mundo") Duas(F, 44.f, 0.5f + Pico); else Uma(l, F, 44.f, 0.5f + Pico); } // a bola estoura na palma
@@ -2044,6 +2060,7 @@ void ADKLutador::Maos(float DtLuta, FDKPose* P)
 		{
 			const int32 i = C->final ? 5 + C->i : C->i; const float s = static_cast<float>(C->t); const bool bSep = C->qual == dk::Cena::sepulcro;
 			if (&C->a != L) { if (i < 5) Duas(M(TEXT("aberta")), 26.f, 1.3f); else { Duas(M(TEXT("relaxa")), 9.f); Respira(0.8f, 1.8f); } }
+			else if (bSep && i >= 5) { const float T = i == 6 ? s + 3.2f : s, K = FMath::SmoothStep(0.55f, 0.85f, T), D = FMath::SmoothStep(1.6f, 3.f, T); Uma(0, Mistura(TEXT("punho"), TEXT("aberta"), K * (1.f - 0.12f * D)), 30.f, 0.9f * (1.f - D) + 0.3f); Uma(1, Mistura(TEXT("relaxa"), TEXT("aberta"), 0.85f * D), 10.f); if (D > 0.5f) Respira(0.9f, 1.6f); } // ele segura a esfera fechada no punho; a mão se abre, e ela cai
 			else if (bSep && (i == 3 || i == 4)) { const float K = i == 4 ? FMath::SmoothStep(0.f, 0.85f, s) : 0.f; Uma(0, Mistura(TEXT("garra"), TEXT("punho"), K), 30.f, 0.9f + K); Uma(1, M(TEXT("relaxa")), 10.f); } // é o gesto da cena: a mão fecha, e a esfera fecha com ela
 			else if (i == 0) { Uma(0, M(TEXT("aberta")), 30.f, 0.8f); Uma(1, M(bSep ? TEXT("relaxa") : TEXT("aberta")), 20.f, 0.4f); }
 			else if (i >= 5) { Duas(Mistura(TEXT("aberta"), TEXT("relaxa"), FMath::SmoothStep(0.3f, 1.2f, s)), 14.f, 0.3f); Respira(0.9f, 1.6f); }

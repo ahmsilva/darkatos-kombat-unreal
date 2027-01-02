@@ -45,8 +45,8 @@ for (const g of grupos) {
 }
 
 /* ---------- a gola: linhas do pano que andam com a pele ---------- */
-// só a linha do pescoço fica presa, da clavícula à nuca; dali o pano já sai solto por cima dos ombros
-const COL = modelada?.colunas ?? 25, PRESAS = modelada?.presas ?? 2, LINHAS = modelada?.linhas ?? 36, FOLGA = 1.3; // centímetros acima da pele
+// no Dedos o manto inteiro é costurado no traje: nasce na beira do decote, entra por baixo da faixa do peito e cobre os ombros; só atrás deles o pano fica solto
+const COL = modelada?.colunas ?? 25, PRESAS = modelada?.presas ?? 9, LINHAS = modelada?.linhas ?? 42, FOLGA = 0.3, FUNDO = -0.7; // centímetros acima do traje; FUNDO: o que passa por baixo da faixa do peito
 const tris = []; for (let t = 0; t < I.length; t += 3) if (!/Head|ForeArm|Hand/.test(dono[I[t]]) && P[I[t]][2] > 100) tris.push([I[t], I[t + 1], I[t + 2]]);
 const vet = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** a pele de fora: vem de longe, no rumo -d, e para no primeiro triângulo. Procurar só o mais perto pegava as abas viradas para dentro que sobram na malha, e a gola saía embolada */
@@ -61,26 +61,37 @@ const deFora = (p, d, longe = 22) => {
 };
 const rumoDe = ([x, y, z]) => uni([x - lim(x * 0.62, -15, 15), y + 2.5, Math.max(0, z - 136)]); // para fora do ombro e das costas, sempre liso
 const curva = (chaves, u) => { const x = lim(u, 0, 1) * (chaves.length - 1), i = Math.min(chaves.length - 2, Math.floor(x)), t = x - i, a = chaves[Math.max(0, i - 1)], b = chaves[i], c = chaves[i + 1], d = chaves[Math.min(chaves.length - 1, i + 2)]; return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)); };
-// meia linha, do meio das costas até a beira esquerda: contorna o pescoço e termina na clavícula
+// os quatro lados da metade esquerda do manto: o decote (da nuca até a faixa do peito), a beira da frente (por baixo da faixa até a ponta dela e dali por cima do ombro), onde o pano se solta, atrás, e o meio das costas
+const DECOTE = [[0, -10.3, 151.4], [4.5, -10.7, 151.7], [8.5, -9, 152.3], [9.5, -5, 151.5], [8.4, -1.2, 149.1], [6.9, 1.5, 147.3], [4.5, 4, 146]];
+const BEIRA = [[4.5, 4, 146], [8.8, 4.7, 145.7], [12.2, 3.9, 145.4], [14.9, -0.2, 145.7], [18.4, -4.8, 146], [20.6, -8.3, 146], [21, -11.8, 145.6]];
+const SOLTA = [[0, -16.6, 146], [5, -16.8, 146], [9.5, -16.9, 146], [14.3, -16.5, 146], [18.6, -14.6, 146], [21, -11.8, 145.6]];
+const MEIO = [[0, -10.3, 151.4], [0, -13.2, 150], [0, -15.3, 148.2], [0, -16.6, 146]];
+// daqui em diante o pano é solto, mas descansa atrás dos ombros: uma puxada leve o chama de volta para estes lugares, senão ele escorrega para um lado só
 const linhas = [
-  [[0, -13, 150], [5, -11.5, 150.5], [10, -5, 150.5], [11.2, 1, 148.5], [11.2, 5.5, 146]],
-  [[0, -15.5, 147], [6.5, -14.5, 147.5], [11.5, -8.5, 148], [14, -2, 147.5], [14.2, 4, 146]],
-  // daqui em diante o pano é solto, mas descansa por cima dos ombros: uma puxada leve o chama de volta para estes lugares, senão ele escorrega para um lado só
-  [[0, -16.5, 142.5], [6.5, -16, 143], [13, -11.5, 145.5], [17, -4, 146.5], [17.5, 3, 145.5]],
-  [[0, -17, 137.5], [7, -17, 138], [14, -14, 141.5], [19.5, -7, 145], [20.5, 1, 145.5]],
-  [[0, -17, 132.5], [7, -17.5, 133], [14.5, -16, 136], [21, -11, 141], [23.5, -3, 145]],
+  [[0, -17.4, 141.7], [5.5, -17.8, 141.7], [10.5, -18, 141.8], [15.5, -17.6, 141.8], [20, -15.5, 141.6], [22.6, -12.4, 141.4]],
+  [[0, -17.7, 137.4], [6, -18.3, 137.4], [11.5, -18.7, 137.4], [17, -18.3, 137.4], [21.5, -16, 137.3], [24, -12.8, 137.2]],
+  [[0, -17.8, 133.1], [6.5, -18.6, 133.1], [12.5, -19.2, 133.1], [18.3, -18.8, 133.1], [23, -16.4, 133], [25.2, -13.2, 133]],
 ];
-const MACIAS = modelada ? 5 : linhas.length - PRESAS, TODAS = PRESAS + MACIAS, pontos = [];
+/** a mesma curva, com o passo sempre igual */
+const passoIgual = (chaves) => { const N = 200, X = Array.from({ length: N + 1 }, (_, i) => curva(chaves, i / N)), S = [0]; for (let i = 1; i <= N; i++) S.push(S[i - 1] + tam(menos(X[i], X[i - 1]))); return (u) => { const q = lim(u, 0, 1) * S[N]; let i = 1; while (i < N && S[i] < q) i++; return mix(X[i - 1], X[i], (q - S[i - 1]) / (S[i] - S[i - 1] || 1)); }; };
+const [oDecote, aBeira, aSolta, oMeio] = [DECOTE, BEIRA, SOLTA, MEIO].map(passoIgual);
+/** s: 0 no meio das costas, 1 na beira da frente; t: 0 no decote, 1 onde o pano se solta */
+const manto = (s, t) => [0, 1, 2].map((i) => (1 - t) * oDecote(s)[i] + t * aSolta(s)[i] + (1 - s) * oMeio(t)[i] + s * aBeira(t)[i] - (1 - s) * (1 - t) * DECOTE[0][i] - s * (1 - t) * BEIRA[0][i] - (1 - s) * t * SOLTA[0][i] - s * t * SOLTA.at(-1)[i]);
+/** quanto o pano fica acima do traje: na beira da frente, até a ponta da faixa do peito, ele entra por baixo dela */
+const liso = (a, b, x) => { const q = lim((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+const folga = (s, t) => FOLGA + (FUNDO - FOLGA) * liso(0.93, 0.98, s) * (1 - liso(0.24, 0.36, t)) + 0.35 * liso(0.8, 1, t); // no fim sobra um pouco, para o pano já sair por cima da quina em que o manto esculpido acaba
+const MACIAS = modelada ? 5 : linhas.length, TODAS = PRESAS + MACIAS, pontos = [];
 for (let l = 0; l < TODAS; l++) for (let k = 0; k < COL; k++) {
-  const u = k / (COL - 1) * 2 - 1, c = curva(linhas[l] ?? linhas.at(-1), Math.abs(u)); pontos.push([c[0] * (u < 0 ? -1 : 1), c[1], c[2]]);
+  const u = k / (COL - 1) * 2 - 1, c = l < PRESAS ? manto(Math.abs(u), l / (PRESAS - 1)) : passoIgual(linhas[l - PRESAS] ?? linhas.at(-1))(Math.abs(u)); pontos.push([c[0] * (u < 0 ? -1 : 1), c[1], c[2]]);
 }
 const somaPesos = (ids, w) => { const m = {}; ids.forEach((v, i) => J[v].forEach((o, c) => { if (nomes[o] === 'Head') return; /* virar o rosto não puxa a gola */ const q = W[v][c] * w[i]; if (q > 0) m[nomes[o]] = (m[nomes[o]] ?? 0) + q; })); return m; };
 const fecha = (m) => { const L = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5), s = L.reduce((a, [, q]) => a + q, 0); return L.map(([o, q]) => [o, red(q / s)]); };
 const chute = modelada?.grade.slice(0, TODAS * COL) ?? pontos, rumos = chute.map(rumoDe), pegos = chute.map((p, i) => deFora(p, rumos[i])); pegos.forEach((x, i) => { if (!x) pegos[i] = pegos[i + 1] ?? pegos[i - 1]; }); /* entre a gola do traje e o pescoço há um vão: ali vale a pele do vizinho */ if (pegos.some((r) => !r)) throw new Error('a gola ficou fora do corpo');
-let lugar = modelada ? chute : pegos.map((r) => mais(r.q, r.d, FOLGA));
-if (!modelada) { // alisa ao longo da linha e só sobe: nunca entra na pele
+const acima = (i) => i < PRESAS * COL ? folga(Math.abs(i % COL / (COL - 1) * 2 - 1), Math.floor(i / COL) / (PRESAS - 1)) : 1.3;
+let lugar = modelada ? chute : pegos.map((r, i) => mais(r.q, r.d, acima(i)));
+if (!modelada) { // as linhas soltas: alisa ao longo de cada uma e só sobe, nunca entra na pele. As do manto ficam coladas
   let alto = pegos.map((r, i) => dot(menos(lugar[i], chute[i]), rumos[i])); const chao = alto.slice();
-  for (let volta = 0; volta < 12; volta++) alto = alto.map((a, i) => { const k = i % COL, V = [a]; if (k) V.push(alto[i - 1]); if (k < COL - 1) V.push(alto[i + 1]); return Math.max(chao[i], V.reduce((x, y) => x + y, 0) / V.length); });
+  for (let volta = 0; volta < 12; volta++) alto = alto.map((a, i) => { if (i < PRESAS * COL) return a; const k = i % COL, V = [a]; if (k) V.push(alto[i - 1]); if (k < COL - 1) V.push(alto[i + 1]); return Math.max(chao[i], V.reduce((x, y) => x + y, 0) / V.length); });
   lugar = chute.map((p, i) => mais(p, rumos[i], alto[i]));
 }
 const at = (l, k) => lugar[l * COL + k], normais = rumos;
@@ -89,21 +100,44 @@ const at = (l, k) => lugar[l * COL + k], normais = rumos;
 let mapas = pegos.map((r) => somaPesos(r.ids, r.w));
 for (let volta = 0; volta < 5; volta++) mapas = mapas.map((m, i) => { const k = i % COL, l = Math.floor(i / COL), V = [[m, 2]]; if (k) V.push([mapas[i - 1], 1]); if (k < COL - 1) V.push([mapas[i + 1], 1]); if (l) V.push([mapas[i - COL], 1]); if (l < TODAS - 1) V.push([mapas[i + COL], 1]); const S = {}, T = V.reduce((a, [, q]) => a + q, 0); for (const [x, q] of V) { const t = Object.values(x).reduce((a, b) => a + b, 0); for (const o in x) S[o] = (S[o] ?? 0) + x[o] / t * q / T; } return S; });
 
+if (!modelada) for (let i = 0; i < PRESAS * COL; i++) mapas[i] = somaPesos(pegos[i].ids, pegos[i].w); // costurado: cada ponto anda exatamente como o traje embaixo dele
+
 const comp = (l) => { let s = 0; for (let k = 1; k < COL; k++) s += tam(menos(at(l, k), at(l, k - 1))); return s; };
 console.log('largura das linhas da gola:', Array.from({ length: PRESAS }, (_, l) => comp(l).toFixed(0)).join(' '), '| altura entre elas:', Array.from({ length: PRESAS - 1 }, (_, l) => tam(menos(at(l, COL >> 1), at(l + 1, COL >> 1))).toFixed(1) + '/' + tam(menos(at(l, 0), at(l + 1, 0))).toFixed(1)).join(' '));
 const elos = [...new Set(grupos.flatMap((g) => g.elos))], direito = (o) => o.replace('Left', 'Right');
 const saida = [], quem = {}; for (const b of todas) { quem[b.nome] = saida.length; saida.push([b.osso, ...b.v.map((v) => red(v, 2))]); if (!b.meio) { quem[b.nome + '_d'] = saida.length; saida.push([direito(b.osso), ...espelho(b.v).map((v) => red(v, 2))]); } }
 const ligas = elos.flatMap((e) => { const [a, b] = e.split('-'); return [[quem[a], quem[b]], ...(todas[idx[a]].meio ? [] : [[quem[a + '_d'], quem[b + '_d']]])]; });
-const embaixo = () => pegos.slice(0, COL * PRESAS).map(pontoDaPele); // a pele logo abaixo de cada ponto, com o movimento verdadeiro dela
+const embaixo = () => pegos.slice(0, COL * PRESAS).map((r, i) => pontoDaPele(modelada ? r : { ...r, q: mais(lugar[i], r.d, -FOLGA) })); // a pele logo abaixo de cada ponto, com o movimento verdadeiro dela
 // as escápulas mexem mais do que os cones mostram: ali quem segura o pano são pontos da própria pele
 const pontoDaPele = (r) => [r.q.map((v) => red(v, 2)), r.d.map((v) => red(v)), ...fecha(somaPesos(r.ids, r.w))], costas = [];
 for (let z = 138; z > 108; z -= 2.8) for (let x = -17.4; x <= 17.5; x += 2.9) { const r = deFora([x, -21, z], uni([x * 0.02, -1, 0]), 12); if (r && r.q[1] < -6) costas.push(pontoDaPele(r)); }
 for (let x = -24; x <= 24; x += 3) for (let g = 30; g <= 150; g += 13) { const c = [x * 0.93, -3, Math.abs(x) > 15 ? 137 : 138], s = g * Math.PI / 180, d = uni([x * 0.028, Math.cos(s), Math.sin(s)]), r = deFora(c, d, 30); if (r && r.q[2] > 136 && !(Math.abs(r.q[0]) < 10 && r.q[2] > 149) && !(r.q[1] > 7 && Math.abs(r.q[0]) < 9)) costas.push(pontoDaPele(r)); } // por cima dos ombros
+/* ---------- o manto desenhado: o pano segue as dobras esculpidas no traje ---------- */
+// a mesma conta de UDKCapa::Desenhar, na pose de repouso: a grade fina e, em cada ponto dela, quanto o pano sai (relevo) para passar rente por cima do traje
+const SUBC = 3, SUBL = 4, C2 = (COL - 1) * SUBC + 1; let fino = null;
+if (!modelada) {
+  const nos = PRESAS + MACIAS, Hm = Array.from({ length: COL }, (_, k) => { let s = 0; for (let l = 1; l < PRESAS; l++) s += tam(menos(at(l, k), at(l - 1, k))); return s; }).reduce((a, b) => a + b) / COL, vao = (l) => l < PRESAS - 1 ? Hm / (PRESAS - 1) : 144 / (LINHAS - PRESAS);
+  const entre = (A, B, C, D, t, h0, h, h1) => B.map((_, i) => { const m = (C[i] - B[i]) / h, a = A ? ((B[i] - A[i]) / h0 * h + m * h0) / (h0 + h) : m, d = D ? ((D[i] - C[i]) / h1 * h + m * h1) / (h1 + h) : m, t2 = t * t, t3 = t2 * t; return B[i] * (2 * t3 - 3 * t2 + 1) + C[i] * (3 * t2 - 2 * t3) + h * (a * (t3 - 2 * t2 + t) + d * (t3 - t2)); });
+  const L2 = (PRESAS - 1) * SUBL + 1, X = [];
+  for (let y = 0; y <= L2; y++) { // uma linha a mais, já no pano solto, para a última ter para onde olhar
+    const solta = y === L2, l = solta ? PRESAS - 1 : Math.min(PRESAS - 2, Math.floor(y / SUBL)), t = solta ? 0.5 : y / SUBL - l, R = Array.from({ length: COL }, (_, k) => entre(l ? at(l - 1, k) : null, at(l, k), at(l + 1, k), l + 2 < nos ? at(l + 2, k) : null, t, vao(l - 1), vao(l), vao(l + 1)));
+    for (let x = 0; x < C2; x++) { const k = Math.min(COL - 2, Math.floor(x / SUBC)); X.push(entre(R[k - 1], R[k], R[k + 1], R[k + 2], x / SUBC - k, 1, 1, 1)); }
+  }
+  const sai = (i) => { const y = Math.floor(i / C2), x = i % C2, U = menos(X[x < C2 - 1 ? i + 1 : i], X[x ? i - 1 : i]), V = menos(X[i + C2], X[y ? i - C2 : i]); return uni(vet(V, U)); };
+  let alto = [], conta = 0; const N = C2 * L2, lados = [];
+  for (let i = 0; i < N; i++) { const n = lados[i] = sai(i), s = Math.abs(i % C2 / (C2 - 1) * 2 - 1), t = Math.floor(i / C2) / (L2 - 1), r = deFora(X[i], n, 2.5), d = r ? dot(menos(r.q, X[i]), n) : null; if (d === null || d < -2.5) { conta++; alto.push(0); } else alto.push(d + folga(s, t)); }
+  const cru = alto.slice(); // a dobra esculpida tem quinas: o pano passa por cima delas um pouco mais macio
+  for (let v = 0; v < 2; v++) { const era = alto.slice(); alto = era.map((a, i) => { const x = i % C2; let s = 2 * a, n = 2; for (const j of [x ? i - 1 : -1, x < C2 - 1 ? i + 1 : -1, i - C2, i + C2]) if (j >= 0 && j < N) { s += era[j]; n++; } return Math.max(cru[i], s / n); }); }
+  fino = { relevo: alto.map((v) => red(v, 2)), manto: Hm };
+  console.log('manto:', Hm.toFixed(1), 'cm em média do decote até soltar; relevo de', Math.min(...alto).toFixed(2), 'a', Math.max(...alto).toFixed(2), 'cm;', conta, 'pontos sem traje embaixo');
+  if (process.env.DK_VER) fs.writeFileSync(process.env.DK_VER, JSON.stringify({ C2, pontos: X.slice(0, N).map((p, i) => mais(p, lados[i], alto[i])), lados })); // para olhar fora do jogo
+}
 const presos = lugar.map((p, i) => [p.map((v) => red(v, 2)), normais[i].map((v) => red(v)), ...fecha(mapas[i])]);
 const linha = (L) => L.map((v) => JSON.stringify(v)).join(',\n');
 fs.writeFileSync(path.join(raiz, `Content/Dados/capa${modelada ? '_' + QUEM.toLowerCase() : ''}.json`), `{
-"_leia": "Feito por Ferramentas/animar/capa.mjs a partir de SK_${QUEM}.glb. Em centímetros, na pose de repouso: X é a esquerda do lutador, Y a frente, Z para cima. bolas: [osso, x, y, z, raio]; elos: bolas ligadas por um cone que o pano não atravessa; gola: linha por linha, [lugar, para fora da pele, [osso, peso]...]; ombros: as linhas seguintes, soltas, no lugar em que descansam por cima dos ombros; pele: igual à gola, para o ponto do corpo que está embaixo de cada um; costas: pontos da pele das costas, de onde o pano não passa; presas: quantas linhas a gola tem; linhas: todas as do pano; comprimento, barra e bacia: da última linha presa até a barra, largura embaixo e até o quadril${modelada ? '; malha: a capa modelada, em cima da grade' : ''}.",
-"colunas": ${COL}, "presas": ${PRESAS},${modelada ? ` "linhas": ${modelada.linhas}, "comprimento": ${red(modelada.comprimento, 1)}, "barra": ${red(modelada.barra, 1)}, "bacia": ${red(modelada.bacia, 1)}, "folgaGola": 0.2, "malha": "capa_${QUEM.toLowerCase()}.malha",` : ` "linhas": ${LINHAS}, "comprimento": 147, "barra": 102, "bacia": 52, "folgaGola": 1.3,`}
+"_leia": "Feito por Ferramentas/animar/capa.mjs a partir de SK_${QUEM}.glb. Em centímetros, na pose de repouso: X é a esquerda do lutador, Y a frente, Z para cima. bolas: [osso, x, y, z, raio]; elos: bolas ligadas por um cone que o pano não atravessa; gola: linha por linha, [lugar, para fora da pele, [osso, peso]...]; ombros: as linhas seguintes, soltas, no lugar em que descansam; pele: igual à gola, para o ponto do corpo que está embaixo de cada um; costas: pontos da pele das costas, de onde o pano não passa; presas: quantas linhas a gola tem; linhas: todas as do pano; comprimento, barra e bacia: da última linha presa até a barra, largura embaixo e até o quadril${modelada ? '; malha: a capa modelada, em cima da grade' : '; manto: do decote até onde o pano se solta; relevo: por ponto do desenho do manto (subColunas e subLinhas por vão da grade), quanto o pano sai dela para seguir as dobras do traje'}.",
+"colunas": ${COL}, "presas": ${PRESAS},${modelada ? ` "linhas": ${modelada.linhas}, "comprimento": ${red(modelada.comprimento, 1)}, "barra": ${red(modelada.barra, 1)}, "bacia": ${red(modelada.bacia, 1)}, "folgaGola": 0.2, "malha": "capa_${QUEM.toLowerCase()}.malha",` : ` "linhas": ${LINHAS}, "comprimento": 144, "barra": 102, "bacia": 49, "folgaGola": ${FOLGA}, "manto": ${red(fino.manto, 1)}, "subColunas": ${SUBC}, "subLinhas": ${SUBL},
+"relevo": ${JSON.stringify(fino.relevo)},`}
 "bolas": [
 ${linha(saida)}
 ],

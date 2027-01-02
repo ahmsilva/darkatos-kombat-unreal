@@ -9,6 +9,7 @@
 - `escolha_boris.ogg`: música da seleção do Boris. "Sasuke's Theme" (Toshio Masuda, de Naruto), a partir de 0:08, de um arquivo enviado pelo André.
 - `escolha_marcao.ogg`: música da seleção do Marcão do Mal. "Guy menu theme", quase inteira (só sem o silêncio das pontas), com o volume nivelado com o das outras, de um arquivo enviado pelo André. Autor e licença não registrados: confira antes de publicar o jogo.
 - `escolha_roveda.ogg`: música da seleção e da entrada do Roveda. "Harkonnen Arena" (Hans Zimmer, de Dune: Part Two), de 0:44 a 2:56, com o volume nivelado com o das outras, de um arquivo enviado pelo André.
+- `especial_roveda.ogg`: música dos dois especiais do Roveda. A mesma "Harkonnen Arena", de 1:23 a 2:56, no mesmo volume.
 - `entrada_boris.ogg`: música da entrada do Boris. "Girei", o tema do Pain (Naruto Shippuden), quase inteira, de um arquivo enviado pelo André.
 - `ultimate_boris.ogg`: música do ultimate do Boris. "akatsuki theme" (Naruto Shippuden), só a primeira parte (0:01 a 1:28), de um arquivo enviado pelo André.
 - `transformacao_raff.ogg`: música da transformação do Raff, que segue até a forma acabar. "10's" (Pantera), versão instrumental de RandomMusicRedux, a partir de 2:46 (o solo entra quando a forma nova aparece), cortada de um arquivo enviado pelo Boris.

@@ -832,6 +832,7 @@ void Lutador::cacar(const Cacada& c, int etapa, bool some)
 /** prepara o passo atual: de onde sai, onde chega e para onde manda o rival */
 void Lutador::darPasso()
 {
+	if (!caca.que->etapas[caca.etapa][caca.passo].gesto.empty()) { darGesto(); return; }
 	Lutador& o = *alvo; auto k = caca; k.p = &k.que->etapas[k.etapa][k.passo]; const Passo& p = *k.p; // atacar limpa a caçada: ela é montada aqui e volta no fim
 	V f = k.some ? V(o.dir.x, 0, o.dir.z) : V(o.vel.x, 0, o.vel.z); const bool preso_ = !k.some && o.cravo > 0; if (preso_) f = V(-o.dir.x, 0, -o.dir.z); else if (!k.some && f.tam2() < 9) f = k.frente;
 	if (f.tam2() < 0.01) f = V(0, 0, 1); f.normaliza();
@@ -880,8 +881,9 @@ void Lutador::atualizarCacada(double dt, const Comandos& it)
 	if (it.socoP || it.chuteP) { caca.pediu = true; caca.pediuPe = !it.socoP; }
 	const bool vale = !o.derrotado() && !o.ausente() && (caca.some ? !e(o.estado, { Est::caido, Est::vitoria, Est::cine, Est::preso }) : e(o.estado, { Est::arremessado, Est::atingido })), junto = caca.corre.tam2() > 0 && o.estado == Est::atingido;
 	if (vale && junto) levarNaCaca(); if (!caca.some && o.estado == Est::livre) perseg = 0; // ele se soltou: a próxima começa do começo
+	if (!p.gesto.empty()) { if (const int era = caca.fase; reger(dt, vale), era == 0) return; }
 	V la = o.pos + caca.para; if (lado == 0) la.soma(o.vel, junto ? dt * 0.9 : dt); // o primeiro anda antes do segundo: conta o passo que o rival ainda vai dar
-	if (caca.fase == 0)
+	if (p.gesto.empty() && caca.fase == 0)
 	{
 		if (!vale) { muda(Est::livre); return; } // escapou, ou caiu antes de ele chegar
 		if (!caca.some)
@@ -897,7 +899,8 @@ void Lutador::atualizarCacada(double dt, const Comandos& it)
 		rastroDaCaca(dt); if (caca.u >= caca.tempo - 1e-6) baterNaCaca();
 		return;
 	}
-	if (p.cruza > 0 && caca.u <= p.fica) { vel = caca.vai * (p.cruza / p.fica * (1.5 - caca.u / p.fica)); if (V h(caca.vai.x, 0, caca.vai.z); h.tam2() > 0.05) virar(h.normaliza(), 1); }
+	if (!p.gesto.empty()) {} // quem o segura no lugar é reger
+	else if (p.cruza > 0 && caca.u <= p.fica) { vel = caca.vai * (p.cruza / p.fica * (1.5 - caca.u / p.fica)); if (V h(caca.vai.x, 0, caca.vai.z); h.tam2() > 0.05) virar(h.normaliza(), 1); }
 	else if (vale && junto && p.cruza <= 0) { vel = (la - pos) * (1 / dt); dashing = caca.corre.tam2() > 225; }
 	else vel *= 1 - amort(10, dt);
 	rastroDaCaca(dt); if (caca.u < p.fica) return;
@@ -917,7 +920,7 @@ void Lutador::baterNaCaca()
 	conectou = r == Deu::acertou || r == Deu::defendeu; vazio = !conectou; if (conectou && !g.efeito.empty()) efeitoGolpe(g, r == Deu::defendeu, !p.segura);
 	if (r != Deu::acertou || o.derrotado() || !e(o.estado, { Est::arremessado, Est::atingido })) { if (r == Deu::desviou) perseg = 0; if (!conectou) jogo.saida.tocar("vento"); caca.ativo = false; vel *= 0.15; return; }
 	o.quicou = false; o.vel = caca.manda * p.forca; caca.corre = p.segura ? o.vel : V(); if (p.segura) { levarNaCaca(); if (V f(pos.x - o.pos.x, 0, pos.z - o.pos.z); f.tam2() > 0.05) o.dir = f.normaliza(); }
-	caca.vai = -caca.para; caca.vai.normaliza(); vel = o.vel * 0.3;
+	caca.vai = -caca.para; caca.vai.normaliza(); vel = o.vel * 0.3; if (!p.gesto.empty()) { vel = V(); baterGesto(); }
 	const V m = o.meio(); const bool ultimo = !caca.some && caca.etapa + 1 == static_cast<int>(caca.que->etapas.size()) && caca.passo + 1 == static_cast<int>(caca.que->etapas[caca.etapa].size());
 	if (!p.segura && (p.jeito == "sonico" || p.jeito == "vento" || p.jeito == "bruto" || p.jeito == "ferro")) { fx(Fx::Barreira, m + caca.manda * 1.1, ultimo ? 3.2 : 1.7, 0, "#ffffff", m + caca.manda * 2.1); if (ultimo) { jogo.saida.tocar("estrondo"); jogo.soprarVidros(m, 16); } }
 	if (p.jeito == "raio" || p.jeito == "cortes") for (int i = 0; i < 2; i++) fx(Fx::Relampago, m, 0.07, 0.4, i ? "#ffffff" : cr, m + V(jogo.ale() - 0.5, jogo.ale() - 0.5, jogo.ale() - 0.5) * 3.4);

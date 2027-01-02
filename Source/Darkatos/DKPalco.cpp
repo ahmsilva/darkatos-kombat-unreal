@@ -6,6 +6,7 @@
 #include "DKVisual.h"
 #include "Animation/AnimSequence.h"
 #include "DKAnim.h"
+#include "DKMovimento.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -151,18 +152,31 @@ void ADKBoneco::Pose(const FString& Nome, float Parada)
 	{
 		A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s/Anim/%s.%s"), *Pasta, *Nome, *Nome));
 	}
-	if (!A) { UE_LOG(LogTemp, Error, TEXT("Falta a animação %s/%s"), *Pasta, *Nome); return; }
+	bImpoe = false; if (!A) { UE_LOG(LogTemp, Error, TEXT("Falta a animação %s/%s"), *Pasta, *Nome); return; }
 	if (FDKMusculo M; M.Ler(Malha->GetSkeletalMeshAsset()), M.Tem()) // com musculatura, quem toca o clipe é o mesmo UDKAnim da luta: ele gira o deltoide e põe as formas
 	{
 		Malha->SetAnimationMode(EAnimationMode::AnimationBlueprint); Malha->SetAnimInstanceClass(UDKAnim::StaticClass());
-		if (UDKAnim* T = Cast<UDKAnim>(Malha->GetAnimInstance())) { T->LerMusculo(Malha->GetSkeletalMeshAsset()); T->Camadas.Reset(); if (Parada >= 0.f) T->Marcar(A, Parada, 0.f, true); else T->Tocar(A, true, 0.f); }
+		if (UDKAnim* T = Cast<UDKAnim>(Malha->GetAnimInstance()))
+		{
+			bImpoe = Parada < 0.f && Pasta == TEXT("/Game/Roveda"); T->bMaos = false; T->bSeco = true; // o retrato do placar, parado, continua no clipe
+			if (bImpoe) { T->LerCorpo(Malha->GetSkeletalMeshAsset()); Impor(); } else { T->LerMusculo(Malha->GetSkeletalMeshAsset()); T->Camadas.Reset(); if (Parada >= 0.f) T->Marcar(A, Parada, 0.f, true); else T->Tocar(A, true, 0.f); }
+		}
 	}
 	else { Malha->PlayAnimation(A, true); if (Parada >= 0.f) { Malha->SetPosition(Parada, false); Malha->Stop(); } }
 	Malha->TickAnimation(0.f, false); Malha->RefreshBoneTransforms();
 }
+void ADKBoneco::Impor()
+{
+	UDKAnim* const T = Cast<UDKAnim>(Malha->GetAnimInstance()); if (!T) return;
+	FDKPose P = FDKAcervo::Pegar().Pose(TEXT("rov_impoe")); FDKMao Ergue = FDKMao::Pegar(TEXT("garra")); const float R = FMath::Sin(TempoVivo * 1.5f), R2 = FMath::Sin(TempoVivo * 1.5f - 0.8f), B = FMath::Sin(TempoVivo * 0.55f); // respira fundo e devagar; a mão que segura o metal no ar sobe e desce um pouco depois do peito
+	P[dkp::TroncoFrente] -= 1.3f * R; P[dkp::CabecaFrente] += 1.1f * R2; P[dkp::TroncoGira] += 1.1f * B; P[dkp::CabecaGira] -= 1.1f * B; P[dkp::QuadrilZ] += 0.35f * R;
+	P[dkp::D(dkp::OmbroSobe)] += 1.2f * R; P[dkp::E(dkp::OmbroSobe)] += 1.2f * R; P[dkp::D(dkp::BracoFrente)] += 2.2f * R2; P[dkp::D(dkp::Cotovelo)] += 1.8f * R2; P[dkp::E(dkp::BracoAbre)] += 0.8f * R;
+	for (int32 i = 0; i < 4; i++) { const float F = 4.f * FMath::Sin(TempoVivo * 1.1f - 0.45f * i); Ergue.Dobra(i, 0.5f * F, F, 0.6f * F); }
+	T->Mostrar(P, 0.f); T->MostrarMaos(Ergue, FDKMao::Pegar(TEXT("punho")));
+}
 void ADKBoneco::Mostrar(float Dt)
 {
-	TempoVivo += Dt;
+	TempoVivo += Dt; if (bImpoe) Impor();
 	if (Capa->IsVisible()) Capa->Atualizar(Malha, Dt);
 	float BateMenu = 0.f;
 	if (bRosto) // no menu ele encara a tela: sobrancelha um pouco baixa, pisca de vez em quando
@@ -172,11 +186,12 @@ void ADKBoneco::Mostrar(float Dt)
 	}
 	else if (bRostoARKit) // novo Marcao no menu/selecao: olhar vivo, piscada natural e sorriso confiante sutil! O Raff encara sério, de testa mais fechada
 	{
-		const bool bMario = Pasta == TEXT("/Game/Mario"), bRaff = bMario || Pasta == TEXT("/Game/Raff"); /* nos dois o rosto é do mesmo material do corpo */ UMaterialInstanceDynamic* const Rugas = bRaff ? MatPele.Get() : MatRosto.Get();
+		const bool bMario = Pasta == TEXT("/Game/Mario"), bRoveda = Pasta == TEXT("/Game/Roveda"), bRaff = bMario || bRoveda || Pasta == TEXT("/Game/Raff"); /* nos três o rosto é do mesmo material do corpo */ UMaterialInstanceDynamic* const Rugas = bRaff ? MatPele.Get() : MatRosto.Get();
 		const float Ciclo = FMath::Fmod(TempoVivo + 1.1f, 3.9f), Bate = Ciclo < 0.17f ? FMath::Sin(Ciclo / 0.17f * UE_PI) : 0.f;
-		const float Sorri = bMario ? 0.20f + 0.07f * FMath::Sin(TempoVivo * 0.43f) : bRaff ? 0.09f + 0.05f * FMath::Sin(TempoVivo * 0.43f) : 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f), Testa = (bRaff ? 0.32f : 0.14f) + 0.06f * FMath::Sin(TempoVivo * 0.7f);
+		const float Sorri = bRoveda ? 0.f : bMario ? 0.20f + 0.07f * FMath::Sin(TempoVivo * 0.43f) : bRaff ? 0.09f + 0.05f * FMath::Sin(TempoVivo * 0.43f) : 0.24f + 0.08f * FMath::Sin(TempoVivo * 0.55f), Testa = (bRoveda ? 0.94f : bRaff ? 0.32f : 0.14f) + 0.06f * FMath::Sin(TempoVivo * 0.7f);
 		Malha->SetMorphTarget("eyeBlinkLeft", Bate); Malha->SetMorphTarget("eyeBlinkRight", Bate);
 		Malha->SetMorphTarget("eyeSquintLeft", 0.18f * (1.f - Bate)); Malha->SetMorphTarget("eyeSquintRight", 0.18f * (1.f - Bate));
+		if (bRoveda) for (const TCHAR* L : { TEXT("Left"), TEXT("Right") }) { Malha->SetMorphTarget(*(FString(TEXT("eyeSquint")) + L), 0.38f * (1.f - Bate)); Malha->SetMorphTarget(*(FString(TEXT("noseSneer")) + L), 0.28f); Malha->SetMorphTarget(*(FString(TEXT("mouthFrown")) + L), 0.16f); } // severo: aperta os olhos e não sorri
 		Malha->SetMorphTarget("browDownLeft", Testa); Malha->SetMorphTarget("browDownRight", Testa);
 		Malha->SetMorphTarget("mouthSmileLeft", Sorri); Malha->SetMorphTarget("mouthSmileRight", Sorri * 0.78f);
 		Malha->SetMorphTarget("cheekSquintLeft", Sorri * 0.45f); Malha->SetMorphTarget("cheekSquintRight", Sorri * 0.38f);
@@ -231,7 +246,7 @@ void ADKBoneco::Careta(const FCareta& C)
 			Um(TEXT("browDown"), Franze); Um(TEXT("browOuterUp"), 0.35f * C.Raiva * Lado); Um(TEXT("eyeBlink"), C.Dor * (Lado == 1.f ? 1.f : 0.45f)); Um(TEXT("eyeSquint"), FMath::Max(Aperta, 0.6f * C.Riso)); Um(TEXT("eyeWide"), FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala)); Um(TEXT("noseSneer"), FMath::Max(C.Raiva, C.Grito) * Lado);
 			Um(TEXT("mouthUpperUp"), 0.95f * Dentes * Lado); Um(TEXT("mouthLowerDown"), 0.6f * Dentes); Um(TEXT("mouthStretch"), 0.5f * Dentes); Um(TEXT("mouthSmile"), 0.65f * C.Riso); Um(TEXT("mouthFrown"), 0.35f * C.Raiva * (1.f - C.Riso)); Um(TEXT("cheekSquint"), 0.6f * Dentes);
 		}
-		if (UMaterialInstanceDynamic* const Rugas = MatRosto ? MatRosto.Get() : Pasta == TEXT("/Game/Raff") || Pasta == TEXT("/Game/Mario") ? MatPele.Get() : nullptr) // no Raff e no Mario o rosto é do mesmo material do corpo
+		if (UMaterialInstanceDynamic* const Rugas = MatRosto ? MatRosto.Get() : Pasta == TEXT("/Game/Raff") || Pasta == TEXT("/Game/Mario") || Pasta == TEXT("/Game/Roveda") ? MatPele.Get() : nullptr) // no Raff, no Mario e no Roveda o rosto é do mesmo material do corpo
 		{
 			Rugas->SetScalarParameterValue(MatRosto ? "Raiva" : "Franze", FMath::Clamp(Franze, 0.f, 1.f)); Rugas->SetScalarParameterValue("Dor", C.Dor); Rugas->SetScalarParameterValue("Dano", C.Dano); Rugas->SetScalarParameterValue("Ergue", 0.25f * C.Dor); Rugas->SetScalarParameterValue("Fecha", FMath::Clamp(FMath::Max3(Aperta, 0.8f * C.Dor, 0.7f * C.Riso), 0.f, 1.f)); Rugas->SetScalarParameterValue("Nariz", FMath::Clamp(FMath::Max(C.Raiva, C.Grito), 0.f, 1.f)); Rugas->SetScalarParameterValue("Riso", C.Riso);
 			if (MatGlobo) { MatGlobo->SetScalarParameterValue("FechaE", FMath::Clamp(C.Dor, 0.f, 1.f)); MatGlobo->SetScalarParameterValue("FechaD", FMath::Clamp(0.45f * C.Dor, 0.f, 1.f)); MatGlobo->SetScalarParameterValue("Arregala", FMath::Clamp(FMath::Max(0.25f * C.Grito, 0.9f * C.Arregala), 0.f, 1.f)); }
@@ -388,6 +403,7 @@ bool ADKPalco::Retratar()
 /** do peito para cima, com o fundo vazio e o rosto sempre no mesmo lugar (meio da largura, 19% da altura): a fileira da tela de carregamento recorta daqui */
 bool ADKPalco::Cartaz()
 {
+	static const FString So = [] { FString S; FParse::Value(FCommandLine::Get(), TEXT("DKCartazSo="), S); return S; }(); if (!So.IsEmpty()) while (Ficha(iCartaz) && DK::Texto(Ficha(iCartaz)->id) != So) iCartaz++;
 	constexpr int32 L = 2000, A = 1600; const dk::Ficha* const F = Ficha(iCartaz); if (!F) return false; ADKBoneco* const B = Bonecos[0]; const double Agora = FPlatformTime::Seconds(); Acordar(true);
 	if (Espera == 0) { Desde = Agitado = Agora; Calmos = 0; bVitrine = false; Mostrando[0].Reset(); B->Vestir(*F); PoseDeMenu(B); B->SetActorLocation(No(0, 0, 0)); Virar(B, -0.35, 1); CabecaMenu = B->Cabeca(); }
 	B->Mostrar(1.f / 60); Espera++; if (!Recorte) Recorte = Tela(L, A);

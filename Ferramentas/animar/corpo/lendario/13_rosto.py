@@ -76,6 +76,13 @@ if os.environ.get('DK_QUEM_ROSTO') in('Raff','Mario','Roveda'): # e a pele amass
     T_=ju[I]; A_=np.unique(np.sort(np.concatenate([T_[:,[0,1]],T_[:,[1,2]],T_[:,[2,0]]]),1),axis=0); A_=A_[(A_[:,0]!=A_[:,1])&(peso[A_].max(1)>0)]; gr=np.maximum(np.bincount(A_.ravel(),minlength=nj),1); y_=X_[:,1].copy()
     for _ in range(60): m_=(np.bincount(A_[:,0],y_[A_[:,1]],nj)+np.bincount(A_[:,1],y_[A_[:,0]],nj))/gr; y_=np.where(peso>0,y_+(m_-y_)*.6*peso,y_)
     y_=X_[:,1]+np.where(abs(y_-X_[:,1])<.006,y_-X_[:,1],0); P[:,1]+=(y_-X_[:,1])[ju]; print('LOG canto liso',int((peso>0).sum()),'pontos, até mm',round(abs(y_-X_[:,1]).max()*1000,1))
+alto0,baixo0=alto,baixo # os contornos em que a pele foi pintada
+if os.environ.get('DK_QUEM_ROSTO')=='Mario': # a pálpebra pousa no olho: a de cima cobre mais da íris e a de baixo encosta nela, senão ele vive de olho arregalado. A pele desce inteira, com a pintura, e dali para baixo tudo usa os contornos novos
+    DESCE,SOBE=.080,.085 # quanto do vão cada uma fecha
+    alto=lambda x,o:alto0(x,o)-DESCE*(alto0(x,o)-baixo0(x,o)); baixo=lambda x,o:baixo0(x,o)+SOBE*(alto0(x,o)-baixo0(x,o)); FORMAS.alto,FORMAS.baixo=alto,baixo
+    for e,o in enumerate(OLHO):
+        x,z=P[:,0],P[:,2].copy(); xx=np.clip(x,o[0],o[1]); t_,b_=alto0(xx,o),baixo0(xx,o); m=F_&(x>o[0]-.001)&(x<o[1]+.001); du,dl=z-t_,b_-z; u=np.where(m&(du>-.0004),1-ss(0,.0066,du),0.); l=np.where(m&(dl>-.0004)&(du<0),1-ss(0,.0070,dl),0.)
+        dz=(t_-b_)*(SOBE*l-DESCE*u); P[:,1]+=(globo(xx,z+dz,e)-globo(xx,z,e))*np.maximum(u,l); P[:,2]+=dz; print('LOG pálpebra',e,'desce até mm',round(-dz.min()*1000,2),'sobe até mm',round(dz.max()*1000,2))
 # ---- lábio de cima e lábio de baixo se separam: o que está no vinco ganha uma cópia
 P=D['POSITION']; no=abs(P[:,2]-vinco(P[:,0]))<1.5e-4; no&=(abs(P[:,0]-X0)<LARGO+.0004)&F_[:len(P)]; c=P[I].mean(1); desce=(c[:,2]<vinco(c[:,0]))&frente(c)&(abs(c[:,0]-X0)<LARGO+.004); troca=np.arange(len(P)); q=np.unique(I[desce][no[I[desce]]]); troca[q]=len(P)+np.arange(len(q))
 for k in D: D[k]=np.concatenate([D[k],D[k][q]])
@@ -129,12 +136,31 @@ pele0=np.where(frente(D['POSITION']))[0]; ONDE=D['POSITION'].copy()
 def beira(sel):
     i=np.where(sel)[0]; o=i[np.argsort(ONDE[i,0])]; x=ONDE[o,0]; return o[np.r_[True,np.diff(x)>2e-5]]
 usa=np.zeros(len(ONDE),bool); usa[np.unique(I)]=True
+sorteio=np.random.default_rng(7)
+def cilios(e,o,sinal,borda,xs,yb,yg):
+    """os cílios do Mario: em tufos que se juntam na ponta, finos e fechados na raiz; a raiz escura na quina da pálpebra de cima; e o filete de lágrima na de baixo"""
+    cima=sinal>0; L_=o[1]-o[0]; nt,por=(30,4) if cima else (17,3); c=o[0]+L_*(.045+.91*(np.arange(nt)+.5+sorteio.uniform(-.28,.28,nt))/nt); c=np.repeat(c,por); n=len(c); x=np.clip(c+sorteio.normal(0,.00030,n),o[0]+.0008,o[1]-.0008)
+    fora=(x-(o[0]+o[1])/2)/L_*2; comp=(.0056 if cima else .0029)*np.repeat(sorteio.uniform(.82,1.10,nt),por)*sorteio.uniform(.72,1.05,n)*(.60+.40*np.sqrt(np.clip(1-fora**2,0,1))+.16*fora*np.sign(o[0]-X0))
+    r0=np.stack([x,np.interp(x,xs,yb)+.00010,borda(x,o)+(.00005 if cima else 0)],1); rumo=un(np.stack([fora*.50+(c-x)/comp*.75+sorteio.normal(0,.05,n),-np.ones(n),sinal*np.full(n,.15 if cima else .30)],1)); sobe=np.array([0,0,1.])*sinal; k=np.array([0.,.34,.68,1.]); q=len(k)
+    eixo=r0[:,None]+rumo[:,None]*(comp[:,None]*k)[...,None]+sobe*((comp[:,None]*(.53 if cima else .40)*k**2.1)[...,None]); lg=np.array([1.,.74,.42,.06])*(.000105 if cima else .000070); lat=un(np.cross(rumo,sobe))
+    v=np.concatenate([eixo-lat[:,None]*lg[None,:,None],eixo+lat[:,None]*lg[None,:,None]],1).reshape(-1,3); f=np.concatenate([np.array([[a,a+1,a+q+1],[a,a+q+1,a+q]]) for a in range(q-1)]); tri=(f[None]+np.arange(n)[:,None,None]*2*q).reshape(-1,3)
+    raiz=np.repeat(r0,2*q,0); des=move(raiz,np.ones(len(v)),palp=np.full(len(v),float(sinal))); rel=v-raiz
+    for nome,ac,ab_ in CILIO:
+        a=np.radians(ac if cima else ab_); des[nome+('Left' if e else 'Right')]+=np.stack([rel[:,0]*0,rel[:,1]*np.cos(a)-rel[:,2]*np.sin(a)-rel[:,1],rel[:,1]*np.sin(a)+rel[:,2]*np.cos(a)-rel[:,2]],1)
+    poe('M_Pelo',v,tri,np.stack([np.repeat(sorteio.random(n),2*q),np.tile(k,2*n)],1),des,np.zeros((len(v),2)),np.repeat(un(np.array([[0,-1,.35]])),len(v),0))
+    z=borda(xs,o); beirada=np.stack([xs,yb,z],1); fim_=np.sqrt(np.clip(arco(xs,o),0,1))
+    if cima: # a quina da pálpebra fica escura, da largura de um risco: é a raiz dos fios, não maquiagem
+        h=.00011*fim_; F=[np.stack([xs,yb-1.5*h-.00006,z+h],1),np.stack([xs,yb-.00008,z-.00009],1),np.stack([xs,yb*.55+yg*.45,z-.00010],1)]; pos=np.concatenate(F)
+        poe('M_Pelo',pos,grade(3,33,True),np.zeros((99,2)),move(np.tile(beirada,(3,1)),np.ones(99),palp=np.ones(99)),np.zeros((99,2)),np.repeat(un(np.array([[0,-1.,.10],[0,-.8,-.6],[0,-.3,-1.]])),33,0))
+    else: # a lágrima: um filete côncavo entre a beira da pálpebra e o globo. Vai com o material do olho, que é liso ali (U1.y = 0,028)
+        za=z+.00034*fim_; F=[np.stack([xs,yg-.00058*fim_-.00002,z-.00006],1),np.stack([xs,yg-.00022*fim_-.00002,z+.00011*fim_],1),np.stack([xs,globo(xs,za,e)-.00006,za],1)]; pos=np.concatenate(F)
+        poe(OLHO_MAT,pos,grade(3,33),np.stack([(pos[:,0]-IRIS[e][0])/R_IRIS,(pos[:,2]-IRIS[e][1])/R_IRIS],1),move(pos,np.ones(99),palp=-np.ones(99)),np.stack([(np.tile(alto(xs,o),3)-pos[:,2])*100,np.full(99,.028)],1),np.repeat(un(np.array([[0,-.35,1.],[0,-.8,.65],[0,-1.,.05]])),33,0),np.stack([np.full(99,float(e)),np.zeros(99)],1))
 # pálpebras com espessura, cílios e globo (U2.x = 0 no olho direito, 1 no esquerdo)
 for e,o in enumerate(OLHO):
     xs=np.linspace(o[0]+.0002,o[1]-.0002,33)
     for borda,sinal in((alto,1),(baixo,-1)):
         b_=beira(usa&(abs(ONDE[:,2]-borda(ONDE[:,0],o))<2e-4)&(ONDE[:,0]>o[0])&(ONDE[:,0]<o[1])&(ONDE[:,1]<-.022)); z=borda(xs,o); yb=np.interp(xs,ONDE[b_,0],ONDE[b_,1]); yg=globo(xs,z,e)
-        L=[np.stack([xs,yb*(1-k)+(yg+.0012)*k-.00025*np.sin(np.pi*k),z+sinal*(-.0001+.0009*k*k)],1) for k in(0,.33,.67,1)]; pos=np.concatenate(L); cp=perto(np.stack([xs,z+sinal*.0016],1),pele0); n0=junta(pos,grade(4,33,sinal<0),np.tile(cp,4),np.tile(plano(xs,z+sinal*.0004),(4,1)),0)
+        L=[np.stack([xs,yb*(1-k)+(yg+.0012)*k-.00025*np.sin(np.pi*k),z+sinal*(-.0001+.0009*k*k)],1) for k in(0,.33,.67,1)]; pos=np.concatenate(L); cp=perto(np.stack([xs,z+sinal*.0016],1),pele0); n0=junta(pos,grade(4,33,sinal<0),np.tile(cp,4),np.tile(plano(xs,(alto0 if sinal>0 else baixo0)(xs,o)+sinal*.0004),(4,1)),0)
         borda0=np.tile(L[0],(4,1)); EXTRA.append((n0,move(borda0,np.ones(len(pos)),palp=np.full(len(pos),float(sinal)))))
         # cílios (2 segmentos por fio: mesma curva em close-up, menos vértices sob morph)
         nc=56 if sinal>0 else 30; x=np.sort(rng.uniform(o[0]+.0012,o[1]-.0014,nc)); r0=np.stack([x,np.interp(x,xs,yb)+.0003,borda(x,o)],1); fora=(x-(o[0]+o[1])/2)/(o[1]-o[0])*2; comp=(.0044 if sinal>0 else .0024)*rng.uniform(.7,1.1,nc)*(.65+.35*np.sqrt(np.clip(1-fora**2,0,1))+.12*fora*np.sign(o[0]-X0))
@@ -144,7 +170,9 @@ for e,o in enumerate(OLHO):
         rel=v-np.repeat(r0,6,0)
         for nome,ac,ab_ in CILIO:
             a=np.radians(ac if sinal>0 else ab_); des[nome+(('Left' if e else 'Right') if FORMAS else '')]+=np.stack([rel[:,0]*0,rel[:,1]*np.cos(a)-rel[:,2]*np.sin(a)-rel[:,1],rel[:,1]*np.sin(a)+rel[:,2]*np.cos(a)-rel[:,2]],1)
-        poe('M_Pelo',v,tri,np.stack([np.repeat(rng.random(nc),6),np.tile(k,2*nc)],1),des,np.zeros((nc*6,2)),np.repeat(un(np.array([[0,-1,.35]])),nc*6,0))
+        sorte=rng.random(nc)
+        if os.environ.get('DK_QUEM_ROSTO')=='Mario': cilios(e,o,sinal,borda,xs,yb,yg); continue # os sorteios de cima ficam, para a sobrancelha e a barba saírem iguais
+        poe('M_Pelo',v,tri,np.stack([np.repeat(sorte,6),np.tile(k,2*nc)],1),des,np.zeros((nc*6,2)),np.repeat(un(np.array([[0,-1,.35]])),nc*6,0))
     gx,gz=np.meshgrid(np.linspace(o[0]-.004,o[1]+.004,21),np.linspace(o[2]-o[4]-.0042,o[2]+o[3]+.0042,13)); x,z=gx.ravel(),gz.ravel(); y=globo(x,z,e); nn=un(np.stack([GLOBO[e][1]+28*(x-IRIS[e][0]),-np.ones(len(x)),68*(z-IRIS[e][1])],1)); xx=np.clip(x,o[0],o[1])
     poe(OLHO_MAT,np.stack([x,y,z],1),grade(13,21),np.stack([(x-IRIS[e][0])/R_IRIS,(z-IRIS[e][1])/R_IRIS],1),nada(len(x)),np.stack([(alto(xx,o)-z)*100,(z-baixo(xx,o))*100],1),nn,np.stack([np.full(len(x),float(e)),np.zeros(len(x))],1))
     x=np.repeat(np.linspace(o[0]-(.009 if e else -.001),o[1]+(-.001 if e else .009),9),2); z=np.tile([o[2]-.0055,o[2]+.0050],9); pos=np.stack([x,globo(np.clip(x,o[0],o[1]),np.full(18,o[2]),e)+.0045,z],1); poe('M_Boca',pos,grade(9,2),np.tile([[0.,1.]],(18,1)),nada(18)) # atrás do globo, escuro: não se vê o avesso do cabelo pelo canto
@@ -246,7 +274,7 @@ for k,p in enumerate(prims):
 for mat in(OLHO_MAT,'M_Boca','M_Pelo'):
     d=PECAS[mat]; p=np.concatenate(d['p']); tri=np.concatenate(d['i']); m={k:limpa_m(np.concatenate(v)) for k,v in d['m'].items()}; gg=np.arange(len(p)); a=normais(p,tri,gg); n=np.concatenate(d['n']); dada=~np.isnan(n[:,0]); n=np.where(dada[:,None],n,a); w=np.zeros((len(p),NJ)); w[:,CABECA]=1; mn={k:np.where(np.linalg.norm(m[k],axis=1,keepdims=True)>0,(normais(p+m[k],tri,gg)-a)*(~dada)[:,None],0.) for k in EXPR}
     G['materials'].append({'name':mat,'doubleSided':True,'pbrMetallicRoughness':{'baseColorFactor':[.5,.4,.35,1],'metallicFactor':0,'roughnessFactor':.5}})
-    nova.append(prim(p,n,np.concatenate(d['u']),np.concatenate(d['v']),np.concatenate(d['w2']),np.zeros((len(p),2)),w,tri,None if mat==OLHO_MAT else m,None if mat==OLHO_MAT else mn,len(G['materials'])-1)); print('LOG',mat,len(p),'pontos',len(tri),'triângulos')
+    nova.append(prim(p,n,np.concatenate(d['u']),np.concatenate(d['v']),np.concatenate(d['w2']),np.zeros((len(p),2)),w,tri,None if mat==OLHO_MAT and not MARIO else m,None if mat==OLHO_MAT and not MARIO else mn,len(G['materials'])-1)); print('LOG',mat,len(p),'pontos',len(tri),'triângulos')
 G['meshes'][0]['primitives']=nova; G['meshes'][0]['extras']={'targetNames':EXPR}; G['meshes'][0]['weights']=[0]*len(EXPR)
 for s in G['skins']:
     if 'inverseBindMatrices' in s: s['inverseBindMatrices']=velho(s['inverseBindMatrices'])

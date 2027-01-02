@@ -59,6 +59,8 @@ public:
 	void MostrarMaos(const FDKMao& Direita, const FDKMao& Esquerda) { Maos[0] = Direita; Maos[1] = Esquerda; bMaos = Dedos.Tem(); }
 	/** depois de trocar o modelo */
 	void Ler(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); Dedos.Ler(Modelo); Armadura.Ler(Modelo); Colisao.Ler(Modelo); LerMusculo(Modelo); bMaos = false; }
+	/** o esqueleto, os dedos e a musculatura: a pose feita à mão que um lutador mostra no menu (ADKBoneco::Impor) */
+	void LerCorpo(const USkeletalMesh* Modelo) { Esqueleto.Ler(Modelo); Dedos.Ler(Modelo); LerMusculo(Modelo); bMaos = false; }
 	/** só a musculatura: as telas do menu, que tocam clipes prontos, não precisam do resto */
 	void LerMusculo(const USkeletalMesh* Modelo) { Musculo.Ler(Modelo); MusculoVersao++; }
 	virtual void NativeUpdateAnimation(float Dt) override;

@@ -100,7 +100,9 @@ void FDKEsqueleto::Resolver(const FDKPose& P, float Piso, FCorpo& Corpo_, bool b
 	{
 		const int32 V = l * PorLado, C = l ? CoxaE : CoxaD; const float S = l ? 1.f : -1.f;
 		const FQuat Coxa = G[Quadril] * Gx(P[V + CoxaFrente]) * Gy(-S * P[V + CoxaAbre]) * Gz(-S * P[V + CoxaTorce]), Perna = Coxa * Gx(-P[V + Joelho]);
-		Q[0] = Coxa * Alinha[C]; Q[1] = Perna * Alinha[C + 1]; Q[2] = Perna * Gx(-P[V + Pe]); Q[3] = Q[2];
+		Q[0] = Coxa * Alinha[C]; Q[1] = Perna * Alinha[C + 1]; // as poses pedem até 65 graus de ponta, e um tornozelo solto não chega lá: de pé no ar ele só pende; com o corpo deitado, no voo rápido, estica mais
+		const float Deitado = 1.f - FMath::Clamp(static_cast<float>(G[Quadril].RotateVector(Ez).Z), 0.f, 1.f), Pede = P[V + Pe], Pende = Pede <= 12.f ? Pede : 12.f + (Pede - 12.f) * FMath::Lerp(0.28f, 0.62f, Deitado), Solto = FMath::Max(0.f, Pende);
+		Q[2] = Perna * Gx(-Pende) * Gy(S * Solto * 0.2f); Q[3] = Q[2] * Gx(Solto * 0.28f); // relaxado, a sola vira um pouco para dentro e os dedos não seguem a ponta
 	};
 	FQuat Solta[2][4];
 	for (int32 l = 0; l < 2; l++) // a perna solta também não entra no chão

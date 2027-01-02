@@ -8,7 +8,7 @@ class UMaterialInstanceDynamic;
 class FDKManto;
 class UStaticMeshComponent;
 
-/** Capa de pano. Só a gola, na linha do pescoço, anda presa na pele; dali para baixo, já por cima dos ombros, o pano é solto, puxado pelo peso, pelo vento e pelo movimento, e não atravessa o corpo.
+/** Capa de pano. A do Dedos é costurada no traje: nasce na beira do decote, entra por baixo da faixa do peito e cobre os ombros seguindo as dobras esculpidas nele; só atrás dos ombros o pano é solto, puxado pelo peso, pelo vento e pelo movimento, e não atravessa o corpo.
     A gola e a forma do corpo estão em Content/Dados/capa.json, tirados do modelo por Ferramentas/animar/capa.mjs.
     A do Soberano (a forma transformada do Dedos) é outra: capa_soberano.json, e em cima da grade de pano anda a capa modelada dele, capa_soberano.malha. */
 UCLASS()
@@ -49,6 +49,7 @@ private:
 	void Passo(float H, float Parte);
 	void Desviar();
 	void Desenhar();
+	void DesenharCosturada();
 	void DesenharModelada(const TArray<FVector>& Lugar, const TArray<FVector>& Normais, int32 C2, int32 L2);
 	double Comprido() const; // da última linha presa até a barra, no mundo
 	double Largo(double F, double Topo) const; // numa altura do pano: F = 0 na gola, 1 na barra

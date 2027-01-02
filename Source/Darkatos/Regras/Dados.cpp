@@ -159,7 +159,12 @@ std::string Dados::ler(const std::string& regras, const std::string& golpesJson,
 				std::vector<Passo> L;
 				for (const Json& x : e.lista)
 				{
-					Passo s; s.golpe = acha(x.s("golpe")); s.tempo = std::fmax(0.05, x.n("tempo", 0.3)); s.fica = std::fmax(0.02, x.n("fica", 0.12)); s.forca = x.n("forca", 30); s.dano = x.n("dano", 12); s.segura = x.b("segura"); s.cruza = x.n("cruza"); s.gira = x.n("gira") * 0.017453292519943295; s.trava = x.n("trava", 0.07); s.quadro = x.b("quadro"); s.jeito = x.s("jeito");
+					Passo s; s.golpe = acha(x.s("golpe")); s.tempo = std::fmax(0.05, x.n("tempo", 0.3)); s.fica = std::fmax(0.02, x.n("fica", 0.12)); s.forca = x.n("forca", 30); s.dano = x.n("dano", 12); s.segura = x.b("segura"); s.cruza = x.n("cruza"); s.gira = x.n("gira") * 0.017453292519943295; s.trava = x.n("trava", 0.07); s.quadro = x.b("quadro"); s.jeito = x.s("jeito"); s.gesto = x.s("gesto");
+					if (!s.gesto.empty())
+					{
+						bool existe = false; for (const char* q : { "prende", "barra", "parede", "chao", "prensa", "aperta", "repele", "martela" }) existe = existe || s.gesto == q; if (!existe || (L.empty() && s.gesto != "prende")) { erro = "Caçada \"" + c.nome + "\": gesto desconhecido, ou a etapa não começa por prende"; continue; }
+						s.onde = vetor(x["onde"]); s.manda = vetor(x["manda"]); s.arco = vetor(x["arco"]); if (s.segura) s.forca = 0; else if (s.manda.tam2() < 0.01) { erro = "Caçada \"" + c.nome + "\": o gesto que solta precisa de manda"; continue; } else s.manda.normaliza(); L.push_back(s); continue;
+					}
 					s.onde = vetor(x["onde"]); s.manda = vetor(x["manda"]); s.arco = vetor(x["arco"]); if (s.onde.tam2() < 0.01 || s.manda.tam2() < 0.01) { erro = "Caçada \"" + c.nome + "\": todo passo precisa de onde e manda"; continue; }
 					const bool curto = s.golpe && !s.golpe->esp && s.golpe->membro.rfind("foot", 0) != 0; s.onde.normaliza(); s.onde *= x.n("longe", s.golpe && s.golpe->efeito == "metal" ? 3.9 : curto ? 1.12 : 1.3); s.manda.normaliza(); L.push_back(s);
 				}

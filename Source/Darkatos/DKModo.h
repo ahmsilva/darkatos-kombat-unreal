@@ -81,6 +81,8 @@ public:
 	float TempoPreparo = 0.f, Quadros = 60.f;
 	/** ainda trazendo os arquivos do disco e montando o mundo, aos poucos, atrás da tela de carregamento: Luta e os atores ainda não existem */
 	bool bCarregando = false;
+	/** do início do jogo até o primeiro menu, ou a primeira luta, aparecer */
+	bool Abrindo() const { return bAbertura; }
 private:
 	/* o carregamento: um pouco por quadro, na ordem em que a tela mostra os lutadores (DKCarga) */
 	struct FPeca { FName Pacote; int32 Quem; }; // Quem: o lutador dono do arquivo; -1, a arena e os materiais

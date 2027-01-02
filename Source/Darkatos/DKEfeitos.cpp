@@ -653,7 +653,7 @@ void ADKEfeitos::AuraSolar(const V3& Meio, const V3& Eixo, float T, float Acende
 	FDKPeca X; X.Tipo = ETipo::Solar; X.P = Meio * 100.f; X.Q = Eixo * 100.f; X.Tam = 320.f; X.N[0] = T; X.N[1] = Acende; X.N[2] = Carga; X.N[3] = Puxa.X; X.N[4] = Puxa.Y; X.N[5] = Puxa.Z; Solares.Add(X);
 }
 void ADKEfeitos::Ponto(const V3& P, const FLinearColor& Cor, float Tam) { FDKPeca X; X.Tipo = Escura(Cor) ? ETipo::Sombra : ETipo::Ponto; X.P = P * 100.f; X.Cor = Tom(Cor); X.Tam = Tam * (Escura(Cor) ? 80.f : 100.f); X.N[0] = 1; Agora.Add(X); }
-void ADKEfeitos::Fita(const TArray<V3>& P, const TArray<float>& F, const V3& Cor, const V3& Quente, float Larg, float Alfa) { FDKFio Y; Y.bVeu = true; Y.P.Reserve(P.Num()); for (const V3& Q : P) Y.P.Add(Q * 100.f); Y.F = F; Y.Cor = Cor; Y.Quente = Quente; Y.Larg = Larg * 100.f; Y.Alfa = Alfa; Fitas.Add(MoveTemp(Y)); }
+void ADKEfeitos::Fita(const TArray<V3>& P, const TArray<float>& F, const V3& Cor, const V3& Quente, float Larg, float Alfa) { FDKFio Y; Y.bVeu = true; Y.Tronco = P.Num(); /* a fita inteira é um tronco só, com quantos pontos vierem */ Y.P.Reserve(P.Num()); for (const V3& Q : P) Y.P.Add(Q * 100.f); Y.F = F; Y.Cor = Cor; Y.Quente = Quente; Y.Larg = Larg * 100.f; Y.Alfa = Alfa; Fitas.Add(MoveTemp(Y)); }
 void ADKEfeitos::Entorta(const V3& P, float Raio, float Forca) { FDKPeca X; X.Tipo = ETipo::Onda; X.P = P * 100.f; X.Tam = Raio * 100.f; X.N[0] = Forca; Dobras.Add(X); }
 
 void ADKEfeitos::Vibra(const V3& P, float Raio, float F, bool bDentro, const FLinearColor& Cor, float Sorteio)

@@ -63,6 +63,8 @@ void ADKEnsaio::Montar()
 	/* energia */
 	/* o golpe final do choque de socos, do começo ao fim e com a câmera do jogo: -DKEnsaio=Remate -DKEu=boris -DKRival=marcao -DKComEfeitos -UseFixedTimeStep -FPS=30 */
 	Trechos.Add({ TEXT("Remate"), 0.0f, 3.6f, 109, 0, 0, [=] { Perto(1.9, 0)(); P->rematarJa(0); }, nullptr }); Trechos.Last().bJogo = true;
+	/* os Ultimates inteiros, com a câmera do jogo, 30 fotos por segundo: Ult, com a luta seguindo; UltFim, decidindo a luta. Mais -DKEu, -DKRival, -DKForma (transformado), -DKComEfeitos -UseFixedTimeStep -FPS=30 */
+	for (const bool bFim : { false, true }) { Trechos.Add({ bFim ? TEXT("UltFim") : TEXT("Ult"), 0.0f, 24.f, 721, 0, 0, [=] { Perto(4, 0)(); P->decidirLogo(bFim); P->vit[0] = P->vit[1] = 0; if (bFim) R->vida = 60; if (FParse::Param(FCommandLine::Get(), TEXT("DKForma"))) J->tTrans = 25; P->iniciarCena(J, R); }, nullptr }); Trechos.Last().bJogo = true; }
 	Trechos.Add({ TEXT("Ki"), 0.1f, 2.0f, 12, 30, 330, [=] { Perto(20, 0)(); J->ki = 0; }, [this](Comandos& C) { if (T > 0.2f && T < 1.6f) C.carregar = true; } });
 	Trechos.Add({ TEXT("Raiva"), 0.12f, 0.9f, 12, 30, 330, Perto(24, 0), [this](Comandos& C) { C.ultP = T > 0.1f && T < 0.12f; } });
 	Trechos.Add({ TEXT("Raio"), 0.1f, 2.6f, 18, 60, 380, Perto(22, 0), [this](Comandos& C) { C.raioP = T > 0.1f && T < 0.12f; } });

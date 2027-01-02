@@ -89,8 +89,8 @@ public:
 	struct { double forca = 0; V onde; std::string cor = "#ff3a0a"; } brasa;
 	/** a Alvorada Escarlate, desenhada pelo DKFogo.cpp. petalas: cada corte deixa uma faixa de fogo atravessada no ar, de de até ate, dobrada para o lado de curva; flor: a força delas; solNasce: de 0 a 1, o sol de fogo em solOnde; lamina: até onde a espada cresce, em metros; fenda: o corte aberto no chão, ardendo */
 	struct Petala { V de, ate, curva; double t = 0, fase = 0; }; std::vector<Petala> petalas; double flor = 0, solNasce = 0, solRaio = 6, lamina = 0, laminaAntes = 0, fenda = 0; V solOnde, solAntes, fendaDe, fendaAte;
-	/** o ferro dos Ultimates do Roveda, desenhado pelo DKMetal.cpp. c: o meio do rival; pe: de onde os pedaços sobem; prende: as tiras em volta dele; sobe: as chapas saindo do chão; casca: elas se fechando na esfera de raio raio; lancas: as doze se formando; crava: quantas já entraram; aperta: a esfera amassada; abre: ela se desmanchando; agulha: a agulha tomando forma, com a ponta em ponta, comp metros e grossa de largura; quente: o ferro em brasa; flor: as pontas brotando em volta de florOnde; paira: os pedaços parados no ar em volta dele, na cena final; some: tudo voltando para a terra */
-	static constexpr int LANCAS = 12; struct Ferro { bool ativo = false, grande = false; V c, pe, ponta, florOnde; double prende = 0, sobe = 0, casca = 0, raio = 2.3, lancas = 0, crava = 0, aperta = 0, abre = 0, giro = 0, agulha = 0, quente = 0, comp = 26, grossa = 3, flor = 0, florRaio = 10, paira = 0, some = 0; } ferro, ferroAntes;
+	/** o ferro dos Ultimates do Roveda, desenhado pelo DKMetal.cpp. c: o meio do rival; pe: de onde os pedaços sobem; prende: as tiras em volta dele; sobe: as chapas saindo do chão; casca: elas se fechando na esfera de raio raio; lancas: as doze se formando; crava: quantas já entraram; aperta: a esfera amassada; abre: ela se desmanchando; agulha: a agulha tomando forma, com a ponta em ponta, comp metros e grossa de largura; quente: o ferro em brasa; flor: as pontas brotando em volta de florOnde; paira: os pedaços parados no ar em volta dele, na cena final; some: tudo voltando para a terra; boca: o poço por onde o ferro do fundo da Terra sobe; veio: até onde os veios derretidos já subiram, e seca: quanto deles já passou; esfria: a agulha endurecendo, de cima para baixo */
+	static constexpr int LANCAS = 12; struct Ferro { bool ativo = false, grande = false; V c, pe, ponta, florOnde; double prende = 0, sobe = 0, casca = 0, raio = 2.3, lancas = 0, crava = 0, aperta = 0, abre = 0, giro = 0, agulha = 0, quente = 0, comp = 26, grossa = 3, flor = 0, florRaio = 10, paira = 0, some = 0, veio = 0, seca = 0, esfria = 0; V boca; } ferro, ferroAntes;
 	Ruina ruina, ruinaAntes;
 	Fera fera, feraAntes;
 	Espaco espaco = Espaco::nenhum; V centro;
@@ -209,7 +209,7 @@ private:
 	void iniPurgatorio(); void passoPurgatorio(double k, double dt);
 	void iniAlvorada(); void passoAlvorada(double k, double dt);
 	void iniSepulcro(); void passoSepulcro(double k, double dt);
-	void iniAgulha(); void passoAgulha(double k, double dt);
+	void iniAgulha(); void passoAgulha(double k, double dt); void fimDaAgulha(double T);
 	void iniPescoco(); void passoPescoco(double k, double dt);
 	void iniAviso(); void passoAviso(double k, double dt);
 	void iniDragao(); void passoDragao(double k, double dt);
